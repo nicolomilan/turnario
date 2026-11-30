@@ -472,7 +472,7 @@ async function loadAll(){
       sel(sb.from('occupancy').select('day,rooms').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('shift_notes').select('*').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7)).order('created_at',{ascending:false})),
       sel(sb.from('rework_windows').select('*').eq('business_id',b).eq('month',ui.month+'-01').order('created_at',{ascending:false})),
-      sel(sb.from('keep_days').select('*').eq('business_id',b).gte('day',ui.month+'-01').lte('day',ui.month+'-31'))]);
+      sel(sb.from('keep_days').select('*').eq('business_id',b).gte('day',from).lte('day',to))]);
     const reqIds=[...new Set(days.map(x=>x.request_id).concat(offers.map(o=>o.request_id)))];
     const requests=reqIds.length?await sel(sb.from('requests').select('*').in('id',reqIds).order('created_at',{ascending:false})):[];
     D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),snotes,rwins,keeps,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
