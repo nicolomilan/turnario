@@ -552,6 +552,7 @@ H.apply_plan = async (me, p) => {
   const [y, mo] = month.split('-').map(Number), label = `${MESI[mo - 1]} ${y}`;
   const pubs = new Set((await q(db.from('publications').select('department_id').eq('month', dateOf(month, 0)).in('department_id', depts)) as any[]).map((x) => x.department_id));
   for (const m of members) if (touched[m.id] && pubs.has(m.department_id)) await notify(m, `I tuoi turni di ${label} sono cambiati (${touched[m.id]} ${touched[m.id] === 1 ? 'giorno' : 'giorni'}).`, `Turnario: turni di ${label} aggiornati`);
+  await snapshot(depts, month, me.id, `Piano "${v.label}" applicato`);
   await log(b, `${me.name} ha applicato il piano "${v.label}" per ${label} (${allDepts.map((d: any) => d.name).join(', ')}${from ? `, dal ${fmt(fromDay)}` : ''}): ${logs.length} celle cambiate.`);
   return { ok: true, changed: logs.length, batch };
 };
@@ -571,6 +572,7 @@ H.publish_month = async (me, p) => {
   const [y, mo] = p.month.split('-').map(Number), label = `${MESI[mo - 1]} ${y}`;
   const ms = await q(db.from('members').select('*').eq('business_id', b).eq('active', true).in('department_id', todo.map((d: any) => d.id))) as Member[];
   for (const m of ms) if (m.id !== me.id) await notify(m, `Sono pubblicati i turni di ${label}.`, `Turnario: turni di ${label} pubblicati`);
+  await snapshot(todo.map((d: any) => d.id), p.month, me.id, 'Pubblicazione');
   await log(b, `${me.name} ha pubblicato i turni di ${label} (${todo.map((d: any) => d.name).join(', ')}).`);
   return { ok: true, published: todo.length };
 };
@@ -585,6 +587,12 @@ H.unpublish_month = async (me, p) => {
   return { ok: true };
 };
 
+// Registro indelebile: salva una versione dei turni pubblicati (solo se è cambiato qualcosa)
+async function snapshot(depIds: string[], month: string, actor: string | null, why: string) {
+  const first0 = month.length === 7 ? dateOf(month, 0) : month;
+  const pubs = new Set((await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', depIds)) as any[]).map((x) => x.department_id));
+  for (const d of depIds) if (pubs.has(d)) await db.rpc('take_snapshot', { dep: d, mon: first0, actor, why });
+}
 // Lucchetto su una cella: la rigenerazione non la tocca
 H.toggle_lock = async (me, p) => {
   needMember(me);
@@ -644,6 +652,8 @@ H.undo_change = async (me, p) => {
     done++;
   }
   await q(db.from('change_log').update({ undone_at: new Date().toISOString() }).eq('batch', p.batch));
+  { const mm = monthOf(rows[0].day), ds = [...new Set((await q(db.from('members').select('department_id').in('id', [...new Set(rows.map((r) => r.member_id))])) as any[]).map((x) => x.department_id))];
+    await snapshot(ds, mm, me.id, 'Modifica annullata'); }
   await log(me.business_id, `${me.name} ha annullato una modifica (${done} celle${skipped ? `, ${skipped} lasciate perché cambiate dopo` : ''}).`);
   return { ok: true, done, skipped };
 };
@@ -924,6 +934,25 @@ H.unlock_keep = async (me, p) => {
   await notify(m, `Per coprire tutti i turni ${first(me)} ha dovuto sbloccare il tuo ${fmt(k.day)}${p.reason ? `: ${String(p.reason).slice(0, 150)}` : ''}. Ti avviso quando i nuovi turni sono pronti.`, `Turnario: sbloccato il tuo ${fmt(k.day)}`);
   await log(me.business_id, `${me.name} ha sbloccato il giorno da tenere di ${m.name} (${fmt(k.day)}).`);
   return { ok: true };
+};
+
+/* ---------- Presa visione dei turni ---------- */
+H.ack = async (me, p) => {
+  needMember(me);
+  const sn = (await q(db.from('schedule_snapshots').select('id,department_id,business_id').eq('id', p.snapshot_id).eq('business_id', me.business_id)) as any[])[0];
+  if (!sn) fail(404, 'Versione non trovata.');
+  if (sn.department_id !== me.department_id) fail(403, 'Non è il tuo team.');
+  await q(db.from('acknowledgements').upsert({ member_id: me.id, snapshot_id: sn.id, business_id: me.business_id }));
+  return { ok: true };
+};
+// salvataggio manuale di una versione (es. prima di una riunione)
+H.save_snapshot = async (me, p) => {
+  if (!isMonth(p.month)) fail(400, 'Mese non valido.');
+  const dp = await needTeamEditor(me, p.department_id);
+  if (!(await q(db.from('publications').select('department_id').eq('department_id', dp.id).eq('month', dateOf(p.month, 0))) as any[]).length) fail(400, 'Si salvano solo i mesi pubblicati.');
+  const { data, error } = await db.rpc('take_snapshot', { dep: dp.id, mon: dateOf(p.month, 0), actor: me.id, why: String(p.reason || 'Salvataggio manuale').slice(0, 120) });
+  if (error) fail(500, error.message);
+  return { ok: true, id: data };
 };
 
 /* ---------- Occupazione prevista (importata dal PMS o scritta a mano) ---------- */

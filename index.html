@@ -459,7 +459,7 @@ async function loadAll(){
     // si parte sempre dal mese reale di oggi (anche se non ha ancora turni)
     if(!ui.month)ui.month=todayStr().slice(0,7);
     const from=`${ui.month}-01`,to=`${ui.month}-${pad(new Date(+ui.month.slice(0,4),+ui.month.slice(5,7),0).getDate())}`;
-    const [assignments0,days,offers,notifs,log,events,pubs,locks,leaves,occ,snotes,rwins,keeps]=await Promise.all([
+    const [assignments0,days,offers,notifs,log,events,pubs,locks,leaves,occ,snotes,rwins,keeps,snaps,acks]=await Promise.all([
       sel(sb.from('assignments').select('member_id,day,code,skill').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7))),
       sel(sb.from('request_days').select('*').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('offers').select('*').eq('business_id',b).or(`and(day.gte.${from},day.lte.${to}),status.eq.pending`)),
@@ -472,10 +472,12 @@ async function loadAll(){
       sel(sb.from('occupancy').select('day,rooms').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('shift_notes').select('*').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7)).order('created_at',{ascending:false})),
       sel(sb.from('rework_windows').select('*').eq('business_id',b).eq('month',ui.month+'-01').order('created_at',{ascending:false})),
-      sel(sb.from('keep_days').select('*').eq('business_id',b).gte('day',from).lte('day',to))]);
+      sel(sb.from('keep_days').select('*').eq('business_id',b).gte('day',from).lte('day',to)),
+      sel(sb.from('schedule_snapshots').select('id,department_id,month,version,hash,prev_hash,reason,created_by,created_at').eq('business_id',b).eq('month',from).order('version',{ascending:false})),
+      sel(sb.from('acknowledgements').select('member_id,snapshot_id,seen_at').eq('business_id',b))]);
     const reqIds=[...new Set(days.map(x=>x.request_id).concat(offers.map(o=>o.request_id)))];
     const requests=reqIds.length?await sel(sb.from('requests').select('*').in('id',reqIds).order('created_at',{ascending:false})):[];
-    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),snotes,rwins,keeps,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
+    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),snotes,rwins,keeps,snaps,acks,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
     // (serve per "Vedi come": il server già nasconde le bozze a chi non fa i turni)
     D.assignments=assignments0.filter(a=>{const m=mem(a.member_id);return !m||canEditTeam(m.department_id)||isPublished(m.department_id,a.day.slice(0,7))});
     if(ui.preview&&ui.preview.month!==ui.month)ui.preview=null;
@@ -1763,6 +1765,64 @@ A.devprofile=function(){
     ${pk?`<div class="info" style="margin:4px 0 14px"><b>Accesso con ${apple?'Face ID':'passkey'}</b><br>Niente password: entri con il volto o l'impronta.${hasPasskeyHere()?'<br><small>Già attivo su questo dispositivo.</small>':''}<div class="row" style="margin-top:10px"><button class="ghost sm" data-act="passkeyadd">${hasPasskeyHere()?'Aggiungi di nuovo':'Attiva '+(apple?'Face ID':'passkey')}</button></div></div>`:''}
     <label class="f">Nuova password<input type="password" id="p-new" minlength="8" autocomplete="new-password" placeholder="Almeno 8 caratteri"></label>`,
     `<button class="ghost danger" data-act="logout">Esci</button><button class="ghost" data-act="mclose">Chiudi</button><button class="primary" data-act="chpw">Cambia password</button>`)};
+</script>
+<script>
+/* ===== Registro indelebile, confronto versioni, PDF firmato, presa visione ===== */
+(function(){const st=document.createElement('style');st.textContent=`
+.reg{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hash{font:11px ui-monospace,Menlo,monospace;color:var(--muted);word-break:break-all}
+.ver{padding:10px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08));display:flex;gap:10px;align-items:center}
+.ver:last-child{border:0}.ver input{width:auto}.ver .grow{flex:1}
+.diffp{margin:10px 0 4px;font-weight:700}.diffr{font-size:14px;padding:3px 0}
+.ackbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+`;document.head.appendChild(st)})();
+const lastSnap=depId=>(D.snaps||[]).find(x=>x.department_id===depId);
+const acked=(mid,sid)=>(D.acks||[]).some(a=>a.member_id===mid&&a.snapshot_id===sid);
+const shortH=x=>x?x.slice(0,8)+'…'+x.slice(-4):'';
+function snapCard(depId){
+  const sn=lastSnap(depId);if(!sn||!isPublished(depId))return'';
+  const team=employees(depId),seen=team.filter(e=>acked(e.id,sn.id)),miss=team.filter(e=>!acked(e.id,sn.id));
+  return`<div class="card"><div class="reg"><div><b>Registro turni · versione ${sn.version}</b><br><small class="muted">${h(sn.reason||'')} · ${ago(sn.created_at)}</small><div class="hash">Impronta ${h(shortH(sn.hash))}</div></div>
+   <div class="row"><button class="ghost sm" data-act="versions">Versioni</button><button class="ghost sm" data-act="snapsave">Salva versione</button></div></div>
+   <p class="muted" style="margin:10px 0 0;font-size:13px">Presa visione: <b>${seen.length}/${team.length}</b>${miss.length?` · mancano ${h(miss.map(e=>e.name.split(' ')[0]).join(', '))}`:' · tutti'}</p></div>`;
+}
+const _turniReg=V.turni;
+V.turni=()=>{const html=_turniReg();if(ui.preview||!editableTeams().length)return html;const c=snapCard(ui.dept);if(!c)return html;
+  const i=html.indexOf('<div class="toolbar">');return i<0?html:html.slice(0,i)+c+html.slice(i)};
+// dipendente: conferma di aver visto la versione nuova
+const _meseReg=V.mese;
+V.mese=()=>{const html=_meseReg();const me=D.me;if(!me.department_id||notGenerated())return html;const sn=lastSnap(me.department_id);if(!sn||acked(me.id,sn.id)||ui.asMember)return html;
+  const bar=`<div class="card" style="background:var(--accent-soft)"><div class="ackbar"><div><b>${sn.version>1?'I tuoi turni sono stati aggiornati':'Turni pubblicati'}</b><br><small class="muted">Versione ${sn.version} · ${ago(sn.created_at)}. Conferma di averli visti.</small></div><button class="primary sm" data-act="ack" data-v="${sn.id}">Ho visto</button></div></div>`;
+  const i=html.indexOf('</h2>');return i<0?bar+html:html.slice(0,i+5)+bar+html.slice(i+5)};
+async function snapData(ids){const{data,error}=await sb.from('schedule_snapshots').select('id,data,version,hash,reason,created_at,created_by,department_id').in('id',ids);if(error)throw error;return data}
+function printSnapshot(sn){
+  const dp=dept(sn.department_id),n=daysIn(),days=[...Array(n).keys()],people={};
+  sn.data.forEach(([id,nm,day,code])=>{(people[id]||(people[id]={name:nm,s:Array(n).fill('R')})).s[+day.slice(8)-1]=code});
+  employees(dp.id).forEach(e=>{if(!people[e.id])people[e.id]={name:e.name,s:Array(n).fill('R')}});
+  const rows=Object.values(people).sort((a,b)=>a.name.localeCompare(b.name));
+  document.getElementById('print').innerHTML=`<h1>${h(D.business.name)} · ${h(dp.name)} · Turni ${monthLabel(ui.month)}</h1>
+   <table><thead><tr><th class="n">Versione ${sn.version}</th>${days.map(d=>`<th class="${isWe(d)||isHol(d)?'we':''}">${GG[dow(d)][0]}<br>${d+1}</th>`).join('')}<th>Gg</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td class="n">${h(r.name)}</td>${r.s.map(c=>`<td class="${c==='R'?'R':''}">${c==='R'?'·':h(c)}</td>`).join('')}<td>${r.s.filter(c=>c!=='R').length}</td></tr>`).join('')}</tbody></table>
+   <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${s.start_time}–${s.end_time}</span>`).join('')}</div>
+   <div style="margin-top:8px;border-top:.5px solid #999;padding-top:4px">Registro Turnario · versione ${sn.version} del ${new Date(sn.created_at).toLocaleString('it-IT')} · ${h(sn.reason||'')}${sn.created_by?' · '+h(name(sn.created_by)):''}<br>Impronta SHA-256: ${h(sn.hash)}<br>Le versioni non sono modificabili: ogni impronta dipende dalla precedente, quindi qualsiasi alterazione è riconoscibile.</div>`;
+  setTimeout(()=>window.print(),50)}
+Object.assign(A,{
+  async ack(v){D.acks=(D.acks||[]).concat([{member_id:D.me.id,snapshot_id:v}]);render();try{await api('ack',{snapshot_id:v});toast('Grazie, presa visione registrata')}catch(e){toast(e.message)}},
+  snapsave(){confirmBox('Salvare adesso una versione dei turni nel registro? Non si potrà più modificare.','Salva',()=>run(()=>api('save_snapshot',{month:ui.month,department_id:ui.dept}),'Versione salvata'))},
+  versions(){const list=(D.snaps||[]).filter(x=>x.department_id===ui.dept);ui.cmp=[];
+    modal(`<h3>Registro · ${h(dept(ui.dept).name)}</h3><p class="muted">${monthLabel(ui.month)}. Seleziona due versioni per vederne le differenze. Nessuna versione si può modificare.</p>
+     ${list.map(x=>`<div class="ver"><input type="checkbox" data-cmp="${x.id}"><div class="grow"><b>Versione ${x.version}</b> · ${h(x.reason||'')}<br><small class="muted">${new Date(x.created_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${x.created_by?' · '+h(name(x.created_by)):''} · presa visione ${employees(ui.dept).filter(e=>acked(e.id,x.id)).length}/${employees(ui.dept).length}</small><div class="hash">${h(shortH(x.hash))}</div></div><button class="ghost sm" data-act="snapprint" data-v="${x.id}">PDF</button></div>`).join('')||'<div class="empty">Ancora nessuna versione</div>'}`,
+     `<button class="ghost" data-act="mclose">Chiudi</button><button class="primary" data-act="snapcmp">Confronta</button>`)},
+  async snapprint(v){try{const[sn]=await snapData([v]);closeModal();printSnapshot(sn)}catch(e){toast(e.message)}},
+  async snapcmp(){const ids=[...document.querySelectorAll('[data-cmp]:checked')].map(x=>x.dataset.cmp);if(ids.length!==2)return toast('Seleziona due versioni');
+    try{const[a,b]=(await snapData(ids)).sort((x,y)=>x.version-y.version);const key=r=>r[0]+'|'+r[2];
+      const ma=new Map(a.data.map(r=>[key(r),r])),mb=new Map(b.data.map(r=>[key(r),r])),ch={};
+      new Set([...ma.keys(),...mb.keys()]).forEach(k=>{const x=ma.get(k),y=mb.get(k),cx=x?x[3]:'R',cy=y?y[3]:'R';if(cx!==cy){const r=x||y;(ch[r[1]]||(ch[r[1]]=[])).push([r[2],cx,cy])}});
+      const names=Object.keys(ch).sort(),lab=c=>c==='R'?'riposo':c;
+      modal(`<h3>Versione ${a.version} → ${b.version}</h3><p class="muted">${names.length?`${Object.values(ch).reduce((n,x)=>n+x.length,0)} celle cambiate per ${names.length} persone.`:'Nessuna differenza nei turni.'}</p>
+       ${names.map(nm=>`<div class="diffp">${h(nm)}</div>${ch[nm].sort().map(([d,x,y])=>`<div class="diffr">${fmtS(d)}: ${h(lab(x))} → <b>${h(lab(y))}</b></div>`).join('')}`).join('')}`,
+       `<button class="ghost" data-act="versions">Indietro</button><button class="primary" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
+});
 </script>
 
 
