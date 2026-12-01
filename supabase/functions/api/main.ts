@@ -461,7 +461,11 @@ H.generate = async (me, p) => {
   // ferie e malattie approvate: riposo fisso e monte giorni ridotto in proporzione
   const lv = await leaveDays(b, first0, last0), leaveBy: Record<string, number> = {};
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
-  const T0 = targetDays(n, biz.rules), targetAdj = Object.fromEntries(Object.entries(leaveBy).map(([id, k]) => [id, Math.round((k * T0) / n)]));
+  const T0 = targetDays(n, biz.rules), targetAdj: Record<string, number> = Object.fromEntries(Object.entries(leaveBy).map(([id, k]) => [id, Math.round((k * T0) / n)]));
+  // contratto: giorni a settimana (part time compreso) cambiano il monte giorni; i part time con giorni fissi lavorano solo quelli
+  const cts = await q(db.from('contracts').select('*').eq('business_id', b)) as any[];
+  const ctBy = new Map(cts.map((c: any) => [c.member_id, c]));
+  for (const c of cts) { const tgt = Math.round((n * Number(c.days_per_week)) / 7); targetAdj[c.member_id] = (targetAdj[c.member_id] || 0) + Math.max(0, T0 - tgt); }
   const pre = await ctxDays(b, addDays(first0, -CTX_DAYS), addDays(first0, -1), members.map((m: any) => m.id));
   const history = await historyFor(b, month, members, shifts);
   // occupazione prevista (dal PMS): sopra/sotto una soglia aggiunge o toglie persone
@@ -484,6 +488,8 @@ H.generate = async (me, p) => {
       fixed[id] = {};
       for (let d = 0; d < n; d++) {
         if (lv.has(`${id}|${dateOf(month, d)}`) && d >= fromIdx) { fixed[id][d] = { code: 'R', skill: null }; continue; }
+        const ct: any = ctBy.get(id);
+        if (ct && ct.part_days && ct.part_days.length && !ct.part_days.includes(dow(d)) && d >= fromIdx && !lockSet.has(`${id}|${d}`)) { fixed[id][d] = { code: 'R', skill: null }; continue; }
         const isLocked = lockSet.has(`${id}|${d}`);
         if (isLocked || d < fromIdx || (onlyIds && !onlyIds.includes(id))) { fixed[id][d] = { code: cur[id][d], skill: curSk[id][d] }; if (isLocked && d >= fromIdx) locked++; }
       }
@@ -1085,7 +1091,8 @@ H.request_leave = async (me, p) => {
   const clash = await q(db.from('leaves').select('id').eq('member_id', me.id).in('status', ['pending', 'approved']).lte('date_from', p.to).gte('date_to', p.from)) as any[];
   if (clash.length) fail(409, 'Hai già ferie o una richiesta in quei giorni.');
   const days = leaveCount(p.from, p.to);
-  await q(db.from('leaves').insert({ business_id: me.business_id, member_id: me.id, kind, date_from: p.from, date_to: p.to, days, note: String(p.note || '').slice(0, 300) || null }));
+  const hours = kind === 'permesso' && Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : null;
+  await q(db.from('leaves').insert({ business_id: me.business_id, member_id: me.id, kind, date_from: p.from, date_to: p.to, days, hours, note: String(p.note || '').slice(0, 300) || null }));
   for (const a of await approversOf(me)) await notify(a, `${me.name} chiede ${LK[kind]} dal ${fmt(p.from)} al ${fmt(p.to)} (${days} gg).`, `Turnario: richiesta di ${LK[kind]} da ${first(me)}`);
   await log(me.business_id, `${me.name} ha chiesto ${LK[kind]} dal ${fmt(p.from)} al ${fmt(p.to)}.`);
   return { ok: true, message: `Richiesta inviata (${days} giorni).` };
@@ -1119,6 +1126,36 @@ H.decide_leave = async (me, p) => {
   await log(me.business_id, `${me.name} ha ${ok ? 'approvato' : 'rifiutato'} ${LK[l.kind]} di ${m.name} (${fmt(l.date_from)} → ${fmt(l.date_to)}).`);
   return { ok: true, holes, from: l.date_from, message: ok ? (holes ? `Approvate. ${holes} turni ora scoperti: rigenera dal ${fmt(l.date_from)}.` : 'Approvate.') : 'Rifiutate.' };
 };
+// Contratto: tipo, ore, giorni, ferie e ROL annui (CCNL Turismo come base)
+H.set_contract = async (me, p) => {
+  needMember(me);
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
+  await needMemberEditor(me, m);
+  const n = (v: any, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x * 2) / 2)) : d; };
+  const kind = p.kind === 'part' ? 'part' : 'full';
+  const parts = Array.isArray(p.part_days) ? [...new Set(p.part_days.map(Number).filter((x: number) => x >= 0 && x <= 6))] : null;
+  const row = { member_id: m.id, business_id: me.business_id, ccnl: 'turismo', kind,
+    weekly_hours: n(p.weekly_hours, 1, 48, 40), days_per_week: n(p.days_per_week, 1, 6, 5),
+    part_days: kind === 'part' && parts && parts.length ? parts : null,
+    leave_days_year: n(p.leave_days_year, 0, 60, 26), rol_hours_year: n(p.rol_hours_year, 0, 300, 104),
+    start_date: isDate(p.start_date) ? p.start_date : null, updated_at: new Date().toISOString() };
+  await q(db.from('contracts').upsert(row));
+  await log(me.business_id, `${me.name} ha aggiornato il contratto di ${m.name}.`);
+  return { ok: true };
+};
+// Residui letti dalla busta paga (dalla foto, confermati a mano): diventano il punto di partenza del saldo
+H.save_payslip = async (me, p) => {
+  needMember(me);
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
+  await needMemberEditor(me, m);
+  if (!isMonth(p.period)) fail(400, 'Mese della busta paga non valido.');
+  const num = (v: any) => v === '' || v == null ? null : (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : null);
+  const ll = num(p.leave_left), rl = num(p.rol_left_hours);
+  if (ll == null && rl == null) fail(400, 'Inserisci almeno un residuo.');
+  await q(db.from('payslip_readings').upsert({ business_id: me.business_id, member_id: m.id, period: `${p.period}-01`, leave_left: ll, rol_left_hours: rl, created_by: me.id }, { onConflict: 'member_id,period' }));
+  await log(me.business_id, `${me.name} ha registrato i residui della busta paga di ${p.period} per ${m.name}.`);
+  return { ok: true };
+};
 H.set_balance = async (me, p) => {
   needMember(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
@@ -1137,19 +1174,49 @@ H.leaves_overview = async (me, p) => {
   const ms = (await q(db.from('members').select('id,name,department_id').eq('business_id', me.business_id).eq('active', true)) as any[])
     .filter((m: any) => m.id === me.id || mine.includes(m.department_id));
   const ids = ms.map((m: any) => m.id);
-  const [bal, lv, lvPrev] = await Promise.all([
+  const [bal, lv, lvPrev, cts, slips] = await Promise.all([
     q(db.from('leave_balances').select('*').in('member_id', ids).eq('year', year)),
     q(db.from('leaves').select('*').in('member_id', ids).lte('date_from', `${year}-12-31`).gte('date_to', `${year}-01-01`).order('created_at')),
     q(db.from('leaves').select('member_id,date_from,date_to,kind').in('member_id', ids).eq('status', 'approved').eq('kind', 'ferie').gte('date_from', `${year - 1}-06-01`).lte('date_from', `${year - 1}-09-30`)),
+    q(db.from('contracts').select('*').in('member_id', ids)),
+    q(db.from('payslip_readings').select('*').in('member_id', ids).gte('period', `${year}-01-01`).lte('period', `${year}-12-01`).order('period', { ascending: false })),
   ]) as any[];
   const summerPrev: Record<string, number> = {};
   lvPrev.forEach((l: any) => (summerPrev[l.member_id] = (summerPrev[l.member_id] || 0) + leaveCount(l.date_from, l.date_to)));
+  // mesi maturati nell'anno fino a oggi (dal mese di assunzione se è di quest'anno)
+  const now = new Date(), curY = now.getFullYear(), curM = now.getMonth() + 1;
+  const monthsTo = (fromM: number) => (year < curY ? 12 : year > curY ? 0 : curM) - fromM + 1;
+  const r2 = (x: number) => Math.round(x * 100) / 100;
   const people = ms.map((m: any) => {
-    const b = bal.find((x: any) => x.member_id === m.id) || { entitled: 26, carried: 0 };
-    const mine2 = lv.filter((l: any) => l.member_id === m.id && l.kind === 'ferie');
-    const used = mine2.filter((l: any) => l.status === 'approved').reduce((a: number, l: any) => a + Number(l.days), 0);
-    const pend = mine2.filter((l: any) => l.status === 'pending').reduce((a: number, l: any) => a + Number(l.days), 0);
-    return { id: m.id, name: m.name, department_id: m.department_id, entitled: Number(b.entitled), carried: Number(b.carried), used, pending: pend, left: Number(b.entitled) + Number(b.carried) - used, summerPrev: summerPrev[m.id] || 0 };
+    const c = cts.find((x: any) => x.member_id === m.id) || { kind: 'full', weekly_hours: 40, days_per_week: 5, leave_days_year: 26, rol_hours_year: 104, start_date: null, part_days: null };
+    const b = bal.find((x: any) => x.member_id === m.id) || { carried: 0 };
+    const annual = Number(c.leave_days_year), rolAnnual = Number(c.rol_hours_year), hpd = Number(c.weekly_hours) / Number(c.days_per_week);
+    const startM = c.start_date && Number(c.start_date.slice(0, 4)) === year ? Number(c.start_date.slice(5, 7)) : 1;
+    const mineL = lv.filter((l: any) => l.member_id === m.id);
+    const fer = mineL.filter((l: any) => l.kind === 'ferie'), per = mineL.filter((l: any) => l.kind === 'permesso');
+    const days = (l: any) => Number(l.days), hrs = (l: any) => l.hours != null ? Number(l.hours) : Number(l.days) * hpd;
+    const used = fer.filter((l: any) => l.status === 'approved').reduce((a: number, l: any) => a + days(l), 0);
+    const pend = fer.filter((l: any) => l.status === 'pending').reduce((a: number, l: any) => a + days(l), 0);
+    const rolUsed = per.filter((l: any) => l.status === 'approved').reduce((a: number, l: any) => a + hrs(l), 0);
+    const accrued = r2((annual / 12) * Math.max(0, monthsTo(startM)));
+    const rolAccrued = r2((rolAnnual / 12) * Math.max(0, monthsTo(startM)));
+    // se c'è una busta paga letta, i suoi residui sono il punto di partenza
+    const sl = slips.find((x: any) => x.member_id === m.id && x.period.slice(0, 7) <= `${curY}-${pad(curM)}`);
+    let left: number, rolLeft: number;
+    if (sl) {
+      const pm = Number(sl.period.slice(5, 7)), after = Math.max(0, (year < curY ? 12 : curM) - pm);
+      const pEnd = addDays(`${sl.period.slice(0, 7)}-01`, daysIn(sl.period.slice(0, 7)) - 1);
+      const usedAfter = fer.filter((l: any) => l.status === 'approved' && l.date_from > pEnd).reduce((a: number, l: any) => a + days(l), 0);
+      const rolAfter = per.filter((l: any) => l.status === 'approved' && l.date_from > pEnd).reduce((a: number, l: any) => a + hrs(l), 0);
+      left = r2(Number(sl.leave_left ?? 0) + (annual / 12) * after - usedAfter);
+      rolLeft = r2(Number(sl.rol_left_hours ?? 0) + (rolAnnual / 12) * after - rolAfter);
+    } else {
+      left = r2(Number(b.carried) + accrued - used);
+      rolLeft = r2(rolAccrued - rolUsed);
+    }
+    const toCome = r2((annual / 12) * Math.max(0, (year === curY ? 12 - curM : year > curY ? 12 - startM + 1 : 0)));
+    return { id: m.id, name: m.name, department_id: m.department_id, contract: c, entitled: annual, carried: Number(b.carried), accrued, used, pending: pend,
+      left, leftYearEnd: r2(left + toCome), rolLeft, rolAnnual, payslip: sl ? { period: sl.period, leave_left: sl.leave_left, rol_left_hours: sl.rol_left_hours } : null, summerPrev: summerPrev[m.id] || 0 };
   });
   const isSummer = (l: any) => Number(l.date_from.slice(5, 7)) >= 6 && Number(l.date_from.slice(5, 7)) <= 9;
   const pending = lv.filter((l: any) => l.status === 'pending' && l.member_id !== me.id || (l.status === 'pending' && me.role === 'manager'))

@@ -1485,16 +1485,19 @@ V.ferie=()=>{
   if(L.error)return`<h2>Ferie e permessi</h2><div class="card empty">${h(L.error)}</div>`;
   const me=(L.people||[]).find(p=>p.id===D.me.id),y=L.year,today=todayStr();
   const mine=(L.mine||[]).slice().sort((a,b)=>a.date_from<b.date_from?1:-1);
-  const myCard=D.me.department_id||!isMgr()?`<div class="card"><h3>Il mio saldo ${y}</h3>${me?`<div class="bal"><div><b>${me.entitled+me.carried}</b>spettanti</div><div><b>${me.used}</b>usati</div><div><b>${me.pending}</b>in attesa</div><div><b>${me.left}</b>restanti</div></div>`:''}
-    <div class="two"><label class="f">Tipo<select id="lv-kind"><option value="ferie">Ferie</option><option value="permesso">Permesso</option></select></label><label class="f">Nota (facoltativa)<input id="lv-note" maxlength="300" placeholder="Es. matrimonio di mia sorella"></label></div>
+  const myCard=D.me.department_id||!isMgr()?`<div class="card"><h3>Il mio saldo ${y}</h3>${me?`<div class="bal"><div><b>${fmtN(me.left)}</b>ferie oggi</div><div><b>${fmtN(me.leftYearEnd)}</b>a fine anno</div><div><b>${fmtN(me.pending)}</b>in attesa</div><div><b>${fmtN(me.rolLeft)}h</b>permessi</div></div>
+    <p class="muted" style="font-size:13px;margin-top:-4px">${ctLabel(me.contract)} · maturate ${fmtN(me.accrued)} di ${fmtN(me.entitled)} gg, usate ${fmtN(me.used)}${me.payslip?` · ripartito dalla busta paga di ${monthLabel(me.payslip.period.slice(0,7)).toLowerCase()}`:''}</p>`:''}
+    <div class="two"><label class="f">Tipo<select id="lv-kind" onchange="document.getElementById('lv-hwrap').style.display=this.value==='permesso'?'':'none'"><option value="ferie">Ferie</option><option value="permesso">Permesso (ROL)</option></select></label>
+    <label class="f" id="lv-hwrap" style="display:none">Ore di permesso (vuoto = giornata intera)<input type="number" id="lv-hours" min="0.5" max="24" step="0.5" placeholder="Es. 3"></label><label class="f">Nota (facoltativa)<input id="lv-note" maxlength="300" placeholder="Es. matrimonio di mia sorella"></label></div>
     <div class="two"><label class="f">Dal<input type="date" id="lv-from" min="${today}"></label><label class="f">Al<input type="date" id="lv-to" min="${today}"></label></div>
     <p class="muted" style="font-size:13px">Si contano i giorni esclusi domeniche e festivi. Le ferie estive (giugno–settembre) chiedile presto: a parità, passa prima chi l'anno scorso ne ha avute meno.</p>
     <button class="primary" data-act="lvsend">Invia la richiesta</button>
     ${mine.length?`<h3 style="margin-top:18px">Le mie richieste</h3>${mine.map(l=>`<div class="lvrow"><div><b>${lvKind(l.kind)}</b> ${fmtS(l.date_from)}${l.date_to!==l.date_from?' → '+fmtS(l.date_to):''}<br><small>${l.kind==='malattia'?'':l.days+' gg · '}${ago(l.created_at)}</small></div><div class="row"><span class="tag ${LST[l.status][1]}">${LST[l.status][0]}</span>${(l.status==='pending'||(l.status==='approved'&&l.date_from>today))&&l.kind!=='malattia'?`<button class="link danger" data-act="lvcancel" data-v="${l.id}">Annulla</button>`:''}</div></div>`).join('')}`:''}</div>`:'';
   const dec=L.canDecide?`<div class="card"><h3>Da approvare</h3>${(L.pending||[]).length?L.pending.map(l=>`<div class="lvrow"><div><span class="prio" title="Priorità">${l.priority}</span><b>${h(l.name)}</b> · ${lvKind(l.kind)}<br><small>${fmtS(l.date_from)} → ${fmtS(l.date_to)} · ${l.days} gg · restano ${l.left}${l.summer?` · estate scorsa ${l.summerPrev} gg`:''}</small>${l.overlap?`<br><span class="tag warn">Negli stessi giorni ${l.overlap===1?'è via un altro collega':`sono via altri ${l.overlap}`}</span>`:''}${l.note?`<br><small>${h(l.note)}</small>`:''}</div>
       <div class="row" style="flex-wrap:nowrap"><button class="ghost sm" data-act="lvno" data-v="${l.id}">No</button><button class="primary sm" data-act="lvok" data-v="${l.id}">Approva</button></div></div>`).join(''):'<div class="empty">Nessuna richiesta in attesa</div>'}</div>
-    <div class="card" style="overflow-x:auto"><h3>Saldi del team ${y}</h3><table class="rep"><thead><tr><th>Persona</th><th>Spettanti</th><th>Usati</th><th>In attesa</th><th>Restanti</th><th></th></tr></thead><tbody>
-    ${L.people.filter(p=>p.id!==D.me.id||isMgr()).map(p=>`<tr><td>${h(p.name)}</td><td>${p.entitled+p.carried}</td><td>${p.used}</td><td>${p.pending}</td><td class="${p.left<0?'bad':''}">${p.left}</td><td><button class="link" data-act="lvbal" data-v="${p.id}">Modifica</button></td></tr>`).join('')}</tbody></table></div>`:'';
+    <div class="card" style="overflow-x:auto"><h3>Saldi del team ${y}</h3><table class="rep"><thead><tr><th>Persona</th><th>Contratto</th><th>Ferie oggi</th><th>Fine anno</th><th>In attesa</th><th>Permessi</th><th>Busta paga</th><th></th></tr></thead><tbody>
+    ${L.people.filter(p=>p.id!==D.me.id||isMgr()).map(p=>`<tr><td>${h(p.name)}</td><td><small>${ctLabel(p.contract)}</small></td><td class="${p.left<0?'bad':''}">${fmtN(p.left)}</td><td>${fmtN(p.leftYearEnd)}</td><td>${fmtN(p.pending)}</td><td class="${p.rolLeft<0?'bad':''}">${fmtN(p.rolLeft)}h</td><td><small>${p.payslip?monthLabel(p.payslip.period.slice(0,7)):'—'}</small></td><td><button class="link" data-act="lvbal" data-v="${p.id}">Modifica</button></td></tr>`).join('')}</tbody></table>
+    <p class="muted" style="font-size:13px">Le ferie maturano ogni mese (CCNL Turismo: 26 giorni l'anno = 2,17 al mese; permessi ROL ed ex festività 104 ore l'anno). Con una busta paga letta, il saldo riparte dai suoi residui.</p></div>`:'';
   return`<h2>Ferie e permessi</h2><div class="toolbar"><select id="lv-year" style="width:auto">${[y-1,y,y+1].map(k=>`<option ${k===y?'selected':''}>${k}</option>`).join('')}</select></div>${dec}${myCard}`;
 };
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='lv-year'){ui.lvYear=+e.target.value;ui.lv=null;render()}});
@@ -1508,8 +1511,8 @@ Object.assign(A,{
     `<button class="ghost" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
   async swapsend(v){const[day,to,day2]=v.split('|');closeModal();await run(()=>api('propose_swap',{day,to_member:to,day2}))},
   forceoffer(v){const o=D.offers.find(x=>x.id===v);confirmBox(`Assegnare a ${h(name(o.to_member))} ${fmtS(o.day)}${o.type==='swap'?` (e lasciarlo libero ${fmtS(o.day2)})`:''}? Riceve subito una notifica.`,'Assegna',()=>run(()=>api('force_offer',{offer_id:v})))},
-  async lvsend(){const kind=document.getElementById('lv-kind').value,from=document.getElementById('lv-from').value,to=document.getElementById('lv-to').value||from,note=document.getElementById('lv-note').value.trim();
-    if(!from)return toast('Scegli le date');const r=await run(()=>api('request_leave',{kind,from,to,note}));if(r){ui.lv=null;render()}},
+  async lvsend(){const kind=document.getElementById('lv-kind').value,from=document.getElementById('lv-from').value,to=document.getElementById('lv-to').value||from,note=document.getElementById('lv-note').value.trim(),hours=(document.getElementById('lv-hours')||{}).value;
+    if(!from)return toast('Scegli le date');const r=await run(()=>api('request_leave',{kind,from,to,note,hours}));if(r){ui.lv=null;render()}},
   lvcancel(v){confirmBox('Annullare questa richiesta di ferie?','Annulla',async()=>{await run(()=>api('cancel_leave',{id:v}),'Annullata');ui.lv=null;render()},true)},
   async lvok(v){const r=await run(()=>api('decide_leave',{id:v,approve:true}));ui.lv=null;render();if(r&&r.holes)setTimeout(()=>toast(r.message),1600)},
   lvno(v){confirmBox('Non approvare questa richiesta?','Non approvare',async()=>{await run(()=>api('decide_leave',{id:v,approve:false}));ui.lv=null;render()},true)},
@@ -1823,6 +1826,67 @@ Object.assign(A,{
        ${names.map(nm=>`<div class="diffp">${h(nm)}</div>${ch[nm].sort().map(([d,x,y])=>`<div class="diffr">${fmtS(d)}: ${h(lab(x))} → <b>${h(lab(y))}</b></div>`).join('')}`).join('')}`,
        `<button class="ghost" data-act="versions">Indietro</button><button class="primary" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
 });
+</script>
+<script>
+/* ===== Contratti (CCNL Turismo), maturazione ferie, part time, lettura della busta paga ===== */
+const fmtN=x=>{const n=Math.round((+x||0)*100)/100;return String(n).replace('.',',')};
+const GGS=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
+function ctLabel(c){if(!c)return'Full time 40h';return c.kind==='part'?`Part time ${fmtN(c.weekly_hours)}h${c.part_days&&c.part_days.length?' · '+c.part_days.map(d=>GGS[d]).join(' '):''}`:`Full time ${fmtN(c.weekly_hours)}h/${fmtN(c.days_per_week)}gg`}
+A.lvbal=function(v){const p=ui.lv.people.find(x=>x.id===v),c=p.contract||{},pd=new Set(c.part_days||[]);
+  const prev=(()=>{const d=new Date();d.setMonth(d.getMonth()-1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();
+  modal(`<h3>${h(p.name)}</h3>
+   <h4 style="margin:6px 0">Contratto · CCNL Turismo</h4>
+   <div class="two"><label class="f">Tipo<select id="c-kind" onchange="document.getElementById('c-pd').style.display=this.value==='part'?'':'none'"><option value="full" ${c.kind!=='part'?'selected':''}>Full time</option><option value="part" ${c.kind==='part'?'selected':''}>Part time</option></select></label>
+   <label class="f">Ore a settimana<input type="number" id="c-h" min="1" max="48" step="0.5" value="${c.weekly_hours??40}"></label></div>
+   <div class="two"><label class="f">Giorni di lavoro a settimana<input type="number" id="c-d" min="1" max="6" step="0.5" value="${c.days_per_week??5}"></label>
+   <label class="f">Assunto il (facoltativo)<input type="date" id="c-start" value="${c.start_date||''}"></label></div>
+   <div id="c-pd" style="${c.kind==='part'?'':'display:none'}"><label class="f">Giorni fissi del part time (vuoto = qualsiasi)</label><div class="row" style="flex-wrap:wrap;gap:6px">${[1,2,3,4,5,6,0].map(d=>`<label style="display:flex;gap:4px;align-items:center;font-weight:500"><input type="checkbox" class="c-day" value="${d}" style="width:auto" ${pd.has(d)?'checked':''}>${GGS[d]}</label>`).join('')}</div></div>
+   <div class="two"><label class="f">Ferie all'anno (giorni)<input type="number" id="c-fe" min="0" max="60" step="0.5" value="${c.leave_days_year??26}"></label>
+   <label class="f">Permessi ROL + ex festività (ore/anno)<input type="number" id="c-rol" min="0" max="300" step="0.5" value="${c.rol_hours_year??104}"></label></div>
+   <label class="f">Ferie residue dall'anno prima (giorni)<input type="number" id="b-car" min="0" max="99" step="0.5" value="${p.carried}"></label>
+   <h4 style="margin:16px 0 6px">Busta paga</h4>
+   <p class="muted" style="font-size:13px;margin-top:0">Fotografa la parte con ferie e permessi: leggo i residui qui sul telefono e li controlli prima di salvarli. L'immagine non viene salvata.</p>
+   <label class="ghost sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15))">📷 Leggi la busta paga<input type="file" accept="image/*" id="ps-file" style="display:none"></label>
+   <div id="ps-status" class="muted" style="font-size:13px;margin:8px 0"></div>
+   <div class="two"><label class="f">Mese della busta paga<input type="month" id="ps-period" value="${p.payslip?p.payslip.period.slice(0,7):prev}"></label>
+   <label class="f">Ferie residue (giorni)<input type="number" id="ps-fe" step="0.01" value="${p.payslip&&p.payslip.leave_left!=null?p.payslip.leave_left:''}"></label></div>
+   <label class="f">Permessi residui (ore)<input type="number" id="ps-rol" step="0.01" value="${p.payslip&&p.payslip.rol_left_hours!=null?p.payslip.rol_left_hours:''}"></label>`,
+   `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="ctsave" data-v="${v}">Salva</button>`);
+  setTimeout(()=>{const f=document.getElementById('ps-file');if(f)f.onchange=()=>f.files[0]&&readPayslip(f.files[0],(+document.getElementById('c-h').value||40)/(+document.getElementById('c-d').value||5))},30)};
+A.ctsave=async function(v){const g=id=>(document.getElementById(id)||{}).value;
+  const body={member_id:v,kind:g('c-kind'),weekly_hours:g('c-h'),days_per_week:g('c-d'),start_date:g('c-start')||null,leave_days_year:g('c-fe'),rol_hours_year:g('c-rol'),part_days:[...document.querySelectorAll('.c-day:checked')].map(x=>+x.value)};
+  const car=g('b-car'),fe=g('ps-fe'),rol=g('ps-rol'),per=g('ps-period');closeModal();
+  await run(async()=>{await api('set_contract',body);await api('set_balance',{member_id:v,year:ui.lv.year,entitled:body.leave_days_year,carried:car});
+    if(fe!==''||rol!=='')await api('save_payslip',{member_id:v,period:per,leave_left:fe,rol_left_hours:rol});return{message:'Salvato'}});
+  ui.lv=null;render()};
+function loadTesseract(){return window.Tesseract?Promise.resolve():new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('Non riesco a caricare il lettore'));document.head.appendChild(sc)})}
+// cerca i residui di ferie e permessi nel testo della busta paga
+function parsePayslip(txt,hpd){
+  const nums=l=>(l.match(/-?\d{1,4}(?:[.,]\d{1,2})?/g)||[]).map(x=>+x.replace(',','.'));
+  const lines=txt.split(/\n/).map(l=>l.trim()).filter(Boolean),out={hits:[]};
+  // tabella con intestazioni (Ferie | ROL | Ex fest.) e una riga Saldo/Residuo
+  const hi=lines.findIndex(l=>/ferie/i.test(l)&&/(rol|perm|fest)/i.test(l));
+  if(hi>=0){const head=lines[hi].toLowerCase(),order=[['fe',head.search(/ferie/)],['rol',head.search(/rol|perm/)],['ex',head.search(/fest/)]].filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+    const row=lines.slice(hi+1,hi+8).find(l=>/(saldo|resid|spett|da godere)/i.test(l));
+    if(row){const ns=nums(row).filter(x=>!(x>1900&&x<2100));if(ns.length>=order.length){const tail=ns.slice(-order.length);order.forEach((k,i)=>out[k]=tail[i]);out.hits.push(lines[hi],row)}}}
+  // altrimenti riga per riga: l'ultimo numero della riga è il residuo
+  if(out.fe==null){const l=lines.find(l=>/ferie/i.test(l)&&nums(l).length);if(l){out.fe=nums(l).slice(-1)[0];out.hits.push(l)}}
+  if(out.rol==null){const l=lines.find(l=>/(\brol\b|permess|p\.?\s?r\.?\s?o\.?\s?l)/i.test(l)&&nums(l).length);if(l){out.rol=nums(l).slice(-1)[0];out.hits.push(l)}}
+  if(out.ex==null){const l=lines.find(l=>/ex.?fest/i.test(l)&&nums(l).length);if(l){out.ex=nums(l).slice(-1)[0];out.hits.push(l)}}
+  // ferie scritte in ore (numeri grandi): le converto in giorni
+  if(out.fe!=null&&out.fe>40){out.feHours=out.fe;out.fe=Math.round(out.fe/hpd*100)/100}
+  const M={gennaio:1,febbraio:2,marzo:3,aprile:4,maggio:5,giugno:6,luglio:7,agosto:8,settembre:9,ottobre:10,novembre:11,dicembre:12};
+  const mm=txt.toLowerCase().match(/(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\s+(20\d\d)/)||txt.match(/\b(0?[1-9]|1[0-2])\s*[\/.-]\s*(20\d\d)\b/);
+  if(mm){const m=isNaN(+mm[1])?M[mm[1]]:+mm[1];out.period=`${mm[2]}-${String(m).padStart(2,'0')}`}
+  return out}
+async function readPayslip(file,hpd){const st=document.getElementById('ps-status');const say=t=>{if(st)st.textContent=t};
+  try{say('Carico il lettore…');await loadTesseract();say('Leggo la foto… (qualche secondo)');
+    const r=await Tesseract.recognize(file,'ita',{logger:m=>{if(m.status==='recognizing text')say(`Leggo la foto… ${Math.round(m.progress*100)}%`)}});
+    const P=parsePayslip(r.data.text,hpd),set=(id,v)=>{const e=document.getElementById(id);if(e&&v!=null)e.value=v};
+    set('ps-fe',P.fe);set('ps-rol',P.rol!=null||P.ex!=null?Math.round(((P.rol||0)+(P.ex||0))*100)/100:null);set('ps-period',P.period);
+    say(P.hits.length?`Trovato: ${P.fe!=null?`ferie ${fmtN(P.fe)} gg${P.feHours?` (da ${fmtN(P.feHours)} ore)`:''}`:'ferie non trovate'} · ${P.rol!=null||P.ex!=null?`permessi ${fmtN((P.rol||0)+(P.ex||0))} h`:'permessi non trovati'}. Controlla i numeri prima di salvare.`
+      :'Non ho trovato ferie e permessi: prova una foto più dritta e vicina alla tabella, oppure scrivi i numeri a mano.');
+  }catch(e){say('Lettura non riuscita: '+e.message+'. Puoi scrivere i numeri a mano.')}}
 </script>
 
 
