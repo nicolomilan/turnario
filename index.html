@@ -882,6 +882,7 @@ function renderDev(){
   <div class="row" style="margin-bottom:10px"><input id="map-q" class="grow" style="width:auto" placeholder="Cerca un luogo o un hotel (es. Rimini)"><button class="ghost" data-act="mapsearch">Cerca</button></div>
   <div id="map"></div>
   <div class="row" style="margin-bottom:16px"><button class="primary sm" data-act="maphotels">${I.pin.replace('<svg','<svg width="18" height="18"')}Trova hotel in quest'area</button><button class="ghost sm" data-act="mapadd">Aggiungi al centro della mappa</button></div>
+  <div class="card" style="background:var(--accent-soft)"><h3>Nuova struttura</h3><p class="muted" style="margin-top:0">Installazione guidata: rispondi a qualche domanda e configuro tutto io. Puoi anche cercare l'hotel sulla mappa qui sotto.</p><button class="primary" data-act="wzstart">Avvia l'installazione guidata</button></div>
   <div class="card"><h3>I tuoi hotel</h3>${H.length?H.map(b=>`<div class="hotel"><div class="grow"><b>${h(b.name)}</b><br><small>${h(b.address||'Senza indirizzo')} · ${b.count} persone</small></div>
     <button class="primary sm" data-act="enterhotel" data-v="${b.id}">Entra</button>${b.lat==null?`<button class="ghost sm" data-act="locate" data-v="${b.id}">Posiziona</button>`:''}<button class="ghost sm danger" data-act="delhotel" data-v="${b.id}">Elimina</button></div>`).join(''):'<div class="empty">Nessun hotel. Cercalo sulla mappa e aggiungilo.</div>'}</div>
   <div class="card"><h3>Privacy</h3><div class="toggle"><input type="checkbox" id="f-devnotes" ${ui.devNotes?'checked':''}><label for="f-devnotes">Lo sviluppatore può leggere le note riservate (entrando con "Vedi come" nel responsabile del team)</label></div>
@@ -902,8 +903,8 @@ async function run2(fn,msg){try{const r=await fn();if(msg)toast(msg);await loadA
 function addHotelSheet(name,lat,lng,address){
   modal(`<h3>Aggiungi hotel</h3><label class="f">Nome<input id="nh-name" value="${h(name||'')}"></label><label class="f">Indirizzo<input id="nh-addr" value="${h(address||'')}"></label>
   <div class="toggle"><input type="checkbox" id="nh-demo" checked><label for="nh-demo">Crea organigramma e personale di prova (nomi finti)</label></div>
-  <p class="muted">Team: Direzione, Front Office e Ristorante, con responsabili, mansioni e fabbisogni già impostati. Puoi modificare tutto dopo.</p>`,
-  `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="addhotelok" data-v="${lat},${lng}">Aggiungi</button>`);
+  <p class="muted"><b>Installazione guidata</b>: una serie di domande e configuro tutto io (reparti, turni, persone, regole, contratti, presenze, report). <b>Aggiunta rapida</b>: Direzione, Front Office e Ristorante con valori di base.</p>`,
+  `<button class="ghost" data-act="mclose">Annulla</button><button class="ghost" data-act="addhotelok" data-v="${lat},${lng}">Aggiunta rapida</button><button class="primary" data-act="wzstart" data-v="${lat},${lng}">Installazione guidata</button>`);
 }
 function chooseAs(bizId){
   sel(sb.from('members').select('*').eq('business_id',bizId).eq('active',true).order('name')).then(async ms=>{
@@ -2118,6 +2119,147 @@ V.mese=()=>{const html=_meseAtt();if(isMgr()||ui.asMember)return html;
   const card=`<div class="card" style="background:var(--warn-soft)"><h3>La direzione ti chiede una spiegazione</h3>${it.map(x=>`<div style="margin:8px 0"><b>${AKL[x.kind]}</b> del ${fmtS(x.day)}${x.note?`<br><small>${h(x.note)}</small>`:''}<textarea id="aa-${x.id}" rows="2" maxlength="500" placeholder="Es. ho scambiato a voce con Marco"></textarea><button class="primary sm" style="margin-top:6px" data-act="attans" data-v="${x.id}">Invia risposta</button></div>`).join('')}</div>`;
   const i=html.indexOf('</h2>');return i<0?card+html:html.slice(0,i+5)+card+html.slice(i+5)};
 A.attans=async function(v){const t=document.getElementById('aa-'+v).value.trim();if(!t)return toast('Scrivi la risposta');await run(()=>api('att_answer',{id:v,answer:t}),'Risposta inviata');ui.attMy=undefined;render()};
+</script>
+<script>
+/* ===== Installazione guidata (solo sviluppatore): domande stile Claude → configurazione completa ===== */
+(function(){const st=document.createElement('style');st.textContent=`
+#wz{position:fixed;inset:0;z-index:300;overflow:auto;background:var(--bg,#EEF1F6);padding:env(safe-area-inset-top) 0 40px}
+#wz .in{max-width:640px;margin:0 auto;padding:18px 18px 120px}
+#wz .bar{height:6px;border-radius:6px;background:var(--line,rgba(0,0,0,.08));overflow:hidden;margin:6px 0 18px}#wz .bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+#wz .top2{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+#wz h2{font-size:26px;line-height:1.2;margin:4px 0 6px}#wz .hint{color:var(--muted);margin:0 0 16px}
+#wz .opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:14px 16px;margin:0 0 10px;border-radius:18px;border:1.5px solid var(--line,rgba(0,0,0,.1));background:var(--card,rgba(255,255,255,.75));cursor:pointer;font:inherit;color:inherit}
+#wz .opt.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}#wz .opt .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);margin-top:1px;display:grid;place-items:center}
+#wz .opt.multi .dot{border-radius:7px}#wz .opt.on .dot{border-color:var(--accent);background:var(--accent)}#wz .opt.on .dot::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}
+#wz .opt.multi.on .dot::after{width:10px;height:6px;border-radius:0;background:none;border-left:2.5px solid #fff;border-bottom:2.5px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+#wz .opt b{display:block}#wz .opt small{color:var(--muted)}#wz .rec{font-size:11px;font-weight:700;color:var(--accent);margin-left:6px}
+#wz textarea,#wz input,#wz select{width:100%}#wz .nav{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--card,rgba(255,255,255,.85));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line,rgba(0,0,0,.08))}
+#wz .nav .in2{max-width:640px;margin:0 auto;display:flex;gap:10px}#wz .nav button{flex:1;padding:14px;font-size:16px}
+#wz .grid2{display:grid;grid-template-columns:1fr 92px 92px;gap:8px;align-items:center;margin:6px 0}#wz .grid2 b{font-weight:600}
+#wz .sum{padding:12px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08));display:flex;justify-content:space-between;gap:10px}#wz .sum small{color:var(--muted)}
+#wz .ai{font-size:12px;color:var(--muted);margin-top:6px}
+`;document.head.appendChild(st)})();
+const WZD={dir:'Direzione',fo:'Ricevimento',sala:'Ristorante e sala',cuc:'Cucina',bar:'Bar',piani:'Piani e pulizie',spa:'Spa e benessere',man:'Manutenzione'};
+const WZPRESET={
+ dir:[['Giornata 9–17, lun–ven pieno e weekend ridotto',[['Giornata','09:00','17:00',2,1]],1],['Mattina 8–16 e sera 14–22',[['Mattina','08:00','16:00',1,1],['Sera','14:00','22:00',1,1]]]],
+ fo:[['Mattina 7–15, pomeriggio 15–23, notte 23–7',[['Mattina','07:00','15:00',2,2],['Pomeriggio','15:00','23:00',1,1],['Notte','23:00','07:00',1,1]],1],['Mattina 7–15 e pomeriggio 15–23 (notte esterna)',[['Mattina','07:00','15:00',2,2],['Pomeriggio','15:00','23:00',1,1]]],['Due turni lunghi 7–19 e 19–7',[['Giorno','07:00','19:00',1,1],['Notte','19:00','07:00',1,1]]]],
+ sala:[['Pranzo 10:30–15:30 e cena 18–23:30',[['Pranzo','10:30','15:30',3,3],['Cena','18:00','23:30',3,4]],1],['Colazione 6:30–11 e spezzato 11–15 / 18–23',[['Colazione','06:30','11:00',2,2],['Spezzato','11:00','15:00',2,2,'18:00','23:00']]],['Colazione e pranzo 6:30–14:30, cena 15–23',[['Mattina','06:30','14:30',2,2],['Cena','15:00','23:00',2,3]]]],
+ cuc:[['Pranzo 9–15 e cena 17–23:30',[['Pranzo','09:00','15:00',2,2],['Cena','17:00','23:30',2,3]],1],['Spezzato 10–14 / 18–22',[['Spezzato','10:00','14:00',2,2,'18:00','22:00']]]],
+ bar:[['Mattina 7–15 e sera 15–24',[['Mattina','07:00','15:00',1,1],['Sera','15:00','00:00',1,2]],1],['Solo sera 17–1',[['Sera','17:00','01:00',1,2]]]],
+ piani:[['Mattina 8–14',[['Mattina','08:00','14:00',3,4]],1],['Mattina 8–14 e pomeriggio 14–20',[['Mattina','08:00','14:00',3,4],['Pomeriggio','14:00','20:00',1,1]]]],
+ spa:[['Giornata 10–19',[['Giornata','10:00','19:00',2,2]],1],['10–16 e 14–20',[['Mattina','10:00','16:00',1,1],['Sera','14:00','20:00',1,1]]]],
+ man:[['Giornata 8–17',[['Giornata','08:00','17:00',1,0]],1]],
+ x:[['Mattina 7–15 e pomeriggio 15–23',[['Mattina','07:00','15:00',1,1],['Pomeriggio','15:00','23:00',1,1]],1]]};
+const WZREP=['Giorni lavorati per team','Costo del personale stimato','Personale per camera occupata','Giorni sopra o sotto organico','Turni scoperti e chi li ha coperti','Ferie non godute per team','Ferie estive','Malattie del mese','Permessi ROL','Notti, weekend e festivi per persona','Weekend liberi e riposi garantiti','Sesti giorni e giorni isolati','Scambi e coperture','Richieste rifiutate o scadute','Presa visione dei turni','Modifiche dopo la pubblicazione','Puntualità dei responsabili nel pubblicare','Qualità dei piani','Eventi e stagioni: previsto contro effettivo','Copertura dei responsabili'];
+// lettura locale delle risposte aperte (senza IA)
+function wzTimes(t){const out=[];String(t||'').split(/[,;\n]+/).forEach(seg=>{const rs=[...seg.matchAll(/(\d{1,2})(?:[:.](\d{2}))?\s*[-–a]\s*(\d{1,2})(?:[:.](\d{2}))?/g)].map(m=>[`${p2(m[1])}:${m[2]||'00'}`,`${p2(+m[3]%24)}:${m[4]||'00'}`]);
+  if(!rs.length)return;const st=+rs[0][0].slice(0,2),nm=/notte/i.test(seg)?'Notte':/pranzo/i.test(seg)?'Pranzo':/cena/i.test(seg)?'Cena':/colaz/i.test(seg)?'Colazione':rs.length>1?'Spezzato':st<11?'Mattina':st<17?'Pomeriggio':st>=19?'Notte':'Sera';
+  out.push({name:nm,start_time:rs[0][0],end_time:rs[0][1],start2:rs[1]?rs[1][0]:null,end2:rs[1]?rs[1][1]:null,need:1,needWeekend:1})});return out}
+function wzPeople(t,depts){return String(t||'').split(/\n+/).map(l=>l.trim()).filter(Boolean).map((l,i)=>{const parts=l.split(/[,;\t]+/).map(x=>x.trim()).filter(Boolean),em=parts.find(x=>/@/.test(x))||'',rest=parts.filter(x=>x!==em);
+  const nm=rest[0]||'',low=l.toLowerCase(),dep=depts.find(d=>rest.slice(1).some(x=>x.toLowerCase().includes(d.name.toLowerCase().slice(0,5))||d.name.toLowerCase().includes(x.toLowerCase().slice(0,5))&&x.length>3));
+  const job=rest.slice(1).find(x=>!dep||!(x.toLowerCase().includes(dep.name.toLowerCase().slice(0,5))||dep.name.toLowerCase().includes(x.toLowerCase().slice(0,5))))||'';
+  const pt=low.match(/part[\s-]?time\s*(\d+)?/);
+  return{key:'p'+i,name:nm,email:em,job,dept:dep?dep.key:(/direttor|vice/.test(low)&&depts.find(d=>d.key==='dir')?'dir':null),manager:/\bdirettore\b|general manager/.test(low)&&!/vice/.test(low),part:!!pt,weekly_hours:pt&&pt[1]?+pt[1]:undefined,days_per_week:pt?3:undefined}}).filter(x=>x.name)}
+function wzDemoPeople(depts){const N=['Giorgio Bellini','Federica Neri','Alessandro Riva','Marta Conti','Luca Ferri','Sara Gallo','Paolo Greco','Elena Bassi','Davide Rizzi','Chiara Moretti','Marco Esposito','Giulia Romano','Andrea Colombo','Francesca Ricci','Simone Marino','Laura Costa','Matteo Bruno','Valentina Galli','Stefano Lombardi','Alice Barbieri','Nicola Fontana','Silvia Caruso','Roberto Mancini','Anna Villa'];let k=0;const out=[];
+  depts.forEach(d=>{const n=d.key==='dir'?3:Math.max(3,Math.ceil((d.shifts||[]).reduce((a,s)=>a+Math.max(s.need,s.needWeekend||0),0)*1.6));for(let i=0;i<n&&k<N.length*3;i++){const nm=N[k%N.length]+(k>=N.length?' '+(Math.floor(k/N.length)+1):'');out.push({key:'p'+k,name:nm,email:'',job:d.key==='dir'?['Direttore','Vice direttore','Front Office manager'][i]||'Responsabile':i===0?`Responsabile ${d.name.toLowerCase()}`:'',dept:d.key,manager:d.key==='dir'&&i===0});k++}});return out}
+function wzState(){return ui.wz||(ui.wz={i:0,ans:{},ai:null})}
+const wzA=id=>wzState().ans[id]||(wzState().ans[id]={});
+function wzDepts(){const A=wzA('depts'),list=(A.multi||['dir','fo']).map(k=>({key:k,name:WZD[k]}));String(A.other||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).forEach((n,i)=>list.push({key:'x'+i,name:n.charAt(0).toUpperCase()+n.slice(1)}));
+  return list.map(d=>{const S=wzA('sh_'+d.key),pre=WZPRESET[d.key]||WZPRESET.x;let sh;if(S.other)sh=S.aiShifts||wzTimes(S.other);else{const p=pre[S.choice??pre.findIndex(x=>x[2])]||pre[0];sh=p[1].map(([name,st,en,need,nw,s2,e2])=>({name,start_time:st,end_time:en,start2:s2||null,end2:e2||null,need,needWeekend:nw}))}
+    const N=wzA('need_'+d.key).form||{};sh=sh.map((s,i)=>({...s,code:(s.name[0]||'T').toUpperCase(),need:N['n'+i]!=null?+N['n'+i]:s.need,needWeekend:N['w'+i]!=null?+N['w'+i]:s.needWeekend}));
+    const used=new Set();sh.forEach((s,i)=>{let c=s.code;if(c==='R'||used.has(c))c=(s.name.slice(0,2).toUpperCase().replace(/[^A-Z]/g,'')||'T'+i).slice(0,2);if(c==='R'||used.has(c))c=String.fromCharCode(65+i);used.add(c);s.code=c});return{...d,shifts:sh}})}
+function wzPeopleList(){const A=wzA('people'),dp=wzDepts();return A.choice==='demo'?wzDemoPeople(dp):A.choice==='later'?[]:(A.aiPeople||wzPeople(A.other,dp))}
+function wzSteps(){const S=[];const dp=wzDepts();
+  S.push({id:'name',q:'Come si chiama la struttura?',hint:'Nome, indirizzo e camere: le camere servono per adattare il personale all\'occupazione.',type:'form',fields:[['name','Nome della struttura','text'],['address','Indirizzo o città','text'],['rooms','Numero di camere','number']],ok:A=>!!(A.form&&A.form.name)});
+  S.push({id:'kind',q:'Che tipo di struttura è?',hint:'Mi serve per proporti turni e regole adatti.',type:'single',options:[['city','Hotel di città','Aperto tutto l\'anno, clientela business e turisti',1],['season','Hotel stagionale','Mare o montagna, con apertura e chiusura'],['resort','Resort con più servizi','Spa, ristoranti, animazione'],['rest','Hotel con ristorante aperto al pubblico','La sala lavora anche per esterni']]});
+  S.push({id:'depts',q:'Quali reparti fanno i turni?',hint:'Seleziona tutti quelli che vuoi gestire con Turnario. In "Altro" scrivi reparti diversi, separati da virgola.',type:'multi',options:Object.entries(WZD).map(([k,v])=>[k,v,'',['dir','fo'].includes(k)]),def:['dir','fo'],otherPh:'Es. Portineria, Animazione'});
+  dp.forEach(d=>{const pre=WZPRESET[d.key]||WZPRESET.x;
+    S.push({id:'sh_'+d.key,q:`${d.name}: che turni fate?`,hint:'Scegli quello più vicino, oppure scrivilo com\'è davvero.',type:'single',options:pre.map((p,i)=>[i,p[0],'',!!p[2]]),otherPh:'Es. 7-15, 15-23, 23-7 · per uno spezzato: 10-14 e 18-22',aiSchema:'{"shifts":[{"name":"","start_time":"HH:MM","end_time":"HH:MM","start2":"HH:MM o null","end2":"HH:MM o null","need":1,"needWeekend":1}]}'});
+    S.push({id:'need_'+d.key,q:`${d.name}: quante persone servono?`,hint:'Per ogni turno: nei giorni feriali e nel weekend.',type:'needs',dept:d.key})});
+  S.push({id:'people',q:'Chi lavora nella struttura?',hint:'Scrivi una persona per riga: nome e cognome, reparto, ruolo, email (facoltativa). Per i part time aggiungi "part time 24".',type:'single',options:[['list','Scrivo l\'elenco','',1],['demo','Crea persone di prova','Nomi finti, per provare subito'],['later','Le aggiungo dopo','']],otherPh:'Mario Rossi, Ricevimento, Front Office manager, mario@hotel.it\nGiulia Bianchi, Ricevimento, receptionist, part time 24',otherFor:'list',aiSchema:'{"people":[{"name":"","dept":"nome reparto","job":"","email":"","part":false,"weekly_hours":40}]}'});
+  if(wzPeopleList().length)S.push({id:'org',q:'Chi fa i turni di ogni reparto?',hint:'Ho provato a indovinarlo dai ruoli: controlla. Il direttore vede e approva tutto.',type:'org'});
+  S.push({id:'rest',q:'Quali regole di riposo vuoi rispettare?',hint:'Quelle consigliate sono già selezionate (CCNL e buona pratica).',type:'multi',options:[['rest11','Almeno 11 ore tra due turni','',1],['night2','2 giorni liberi dopo le notti','',1],['max5','Massimo 5 giorni di fila (6 solo se serve)','',1],['nosingle','Niente giorni di lavoro isolati','',1],['wk','Almeno un weekend libero al mese','',1],['blk','Almeno 3 giorni di riposo di fila al mese','',1]],def:['rest11','night2','max5','nosingle','wk','blk'],otherPh:'Es. massimo 4 notti di fila'});
+  if(wzPeopleList().length)S.push({id:'dirwe',q:'E la direzione nel weekend?',hint:'Diventano regole del generatore.',type:'single',options:[['a','Direttore mai nel weekend, vice al massimo 1 al mese','',1],['b','Direttore mai nel weekend',''],['c','Nessuna regola particolare','']]});
+  S.push({id:'swap',q:'Come funzionano i cambi turno tra colleghi?',hint:'Turnario propone i cambi ai colleghi compatibili.',type:'single',options:[['auto','Vince il primo collega che accetta','Il cambio si applica subito',1],['ok','Serve sempre l\'ok del responsabile','Più controllo, un passaggio in più']]});
+  S.push({id:'expiry',q:'Quanto tempo hanno i colleghi per rispondere?',hint:'Poi la richiesta passa al responsabile con le opzioni migliori.',type:'single',options:[['6','6 ore',''],['12','12 ore','',1],['24','24 ore','']]});
+  S.push({id:'contract',q:'Che contratto applicate?',hint:'Serve per ferie, permessi e monte giorni.',type:'single',options:[['t5','CCNL Turismo, 40 ore su 5 giorni','26 giorni di ferie, 104 ore di permessi',1],['t6','CCNL Turismo, 40 ore su 6 giorni','26 giorni di ferie, 104 ore di permessi'],['pe','CCNL Pubblici esercizi, 40 ore su 6 giorni','']],otherPh:'Es. 38 ore su 5 giorni, 28 giorni di ferie'});
+  S.push({id:'season',q:'La struttura è aperta tutto l\'anno?',hint:'Le stagioni si ripetono ogni anno da sole.',type:'single',options:[['open','Sì, tutto l\'anno','',wzA('kind').choice!=='season'],['closed','No, chiude per un periodo','',wzA('kind').choice==='season'],['high','Sì, ma in alta stagione serve più personale','']],extra:'season'});
+  S.push({id:'punch',q:'Usate un sistema di timbrature?',hint:'Se sì, la direzione potrà importare il file e vedere ritardi, uscite anticipate e timbrature mancanti.',type:'single',options:[['Zucchetti','Zucchetti',''],['Fluida','Fluida',''],['Solari','Solari',''],['Jibble','Jibble',''],['no','Non usiamo timbrature','']],otherPh:'Nome di un altro portale',extra:'punch'});
+  S.push({id:'report',q:'Cosa vuole vedere la direzione ogni mese?',hint:'Le più utili sono già selezionate.',type:'multi',options:WZREP.map((x,i)=>[i,x,'',[0,1,4,5,9,10,14,19].includes(i)]),def:[0,1,4,5,9,10,14,19],extra:'report'});
+  S.push({id:'accounts',q:'Creo gli accessi per il personale?',hint:'Solo per chi ha un\'email. Al primo accesso ognuno sceglie la sua password.',type:'single',options:[['yes','Sì, con password temporanea','Alla fine stampi i fogli da consegnare',1],['no','No, li creo dopo','']]});
+  S.push({id:'sum',q:'Ecco cosa installo',hint:'Tocca una voce per cambiarla.',type:'summary'});return S}
+function wzOpen(seed){ui.wz={i:0,ans:{},seed:seed||{}};if(seed)ui.wz.ans.name={form:{name:seed.name||'',address:seed.address||'',rooms:''}};
+  if(ui.wzAI===undefined)api('dev_setup_ai',{question:'',answer:'',schema:''}).then(r=>{ui.wzAI=!!r.configured}).catch(()=>{ui.wzAI=false});wzRender()}
+function wzRender(){const W=wzState(),S=wzSteps();if(W.i>=S.length)W.i=S.length-1;const s=S[W.i],A=wzA(s.id);let el=document.getElementById('wz');if(!el){el=document.createElement('div');el.id='wz';document.body.appendChild(el)}
+  const rec=r=>r?'<span class="rec">Consigliato</span>':'';
+  const opt=(o,multi)=>{const[v,l,d,r]=o;const on=multi?(A.multi||s.def||[]).map(String).includes(String(v)):String(A.choice??(s.options.find(x=>x[3])||[])[0])===String(v)&&!A.other;return`<button class="opt ${multi?'multi':''} ${on?'on':''}" data-act="wzpick" data-v="${h(String(v))}"><span class="dot"></span><span><b>${h(l)}${rec(r)}</b>${d?`<small>${h(d)}</small>`:''}</span></button>`};
+  let body='';
+  if(s.type==='single'||s.type==='multi'){body=s.options.map(o=>opt(o,s.type==='multi')).join('');
+    const showOther=s.otherPh&&(!s.otherFor||String(A.choice??s.options.find(x=>x[3])[0])===s.otherFor);
+    if(showOther)body+=`<label class="f" style="margin-top:6px">${s.otherFor?'Elenco':'Altro (scrivi tu)'}<textarea id="wz-o" rows="${s.otherFor?6:2}" placeholder="${h(s.otherPh)}">${h(A.other||'')}</textarea></label>${ui.wzAI?'<div class="ai">✦ Le risposte scritte le legge l\'IA di Claude</div>':'<div class="ai">Le risposte scritte le leggo qui sul telefono: controlla il riepilogo alla fine.</div>'}`;
+    if(s.extra==='season'&&['closed','high'].includes(A.choice))body+=`<div class="two"><label class="f">Dal<input type="date" id="wz-sf" value="${A.sf||'2027-11-01'}"></label><label class="f">Al<input type="date" id="wz-st" value="${A.st||'2028-03-31'}"></label></div>${A.choice==='high'?`<label class="f">Persone in più per turno<input type="number" id="wz-sd" min="1" max="5" value="${A.sd||1}"></label>`:''}`;
+    if(s.extra==='punch'&&A.choice!=='no'&&(A.choice||A.other))body+=`<div class="two"><label class="f">Tolleranza ritardi (minuti)<input type="number" id="wz-pt" min="0" max="30" value="${A.pt??5}"></label><label class="f">Chi vede le presenze<select id="wz-pv"><option value="dir">Solo il direttore</option><option value="vice" ${A.pv==='vice'?'selected':''}>Direttore e vice</option></select></label></div>`;
+    if(s.extra==='report')body+=`<div class="toggle"><input type="checkbox" id="wz-rn" ${A.rn!==false?'checked':''}><label for="wz-rn">Avviso alla direzione all'inizio di ogni mese</label></div>`;}
+  if(s.type==='form')body=s.fields.map(([k,l,t])=>`<label class="f">${l}<input id="wz-${k}" type="${t}" value="${h((A.form||{})[k]??'')}"></label>`).join('')+(s.id==='name'?`<div class="row" style="gap:6px;flex-wrap:wrap">${[30,60,100,150,250].map(n=>`<button class="ghost sm" data-act="wzrooms" data-v="${n}">${n} camere</button>`).join('')}</div>`:'');
+  if(s.type==='needs'){const d=wzDepts().find(x=>x.key===s.dept);body=`<div class="grid2"><span></span><small>Feriali</small><small>Weekend</small></div>`+d.shifts.map((x,i)=>`<div class="grid2"><b>${h(x.name)} <small class="muted">${shTimes(x)}</small></b><input type="number" min="0" max="50" id="wz-n${i}" value="${x.need}"><input type="number" min="0" max="50" id="wz-w${i}" value="${x.needWeekend??x.need}"></div>`).join('')}
+  if(s.type==='org'){const P=wzPeopleList(),dp=wzDepts(),o=A.form||wzGuessOrg(P,dp),sel=(id,v,none)=>`<select id="${id}"><option value="">${none}</option>${P.map(p=>`<option value="${p.key}" ${p.key===v?'selected':''}>${h(p.name)}${p.job?' · '+h(p.job):''}</option>`).join('')}</select>`;
+    body=`<label class="f">Direttore${sel('wz-dir',o.director,'—')}</label><label class="f">Vice direttore${sel('wz-vice',o.vice,'Nessuno')}</label>`+dp.map(d=>`<div class="two"><label class="f">${h(d.name)}: fa i turni${sel('wz-s-'+d.key,o['s_'+d.key],'La direzione')}</label><label class="f">Sostituto${sel('wz-d-'+d.key,o['d_'+d.key],'Nessuno')}</label></div>`).join('')}
+  if(s.type==='summary'){const C=wzConfig();body=[['name',`${h(C.name)}${C.totalRooms?` · ${C.totalRooms} camere`:''}`,h(C.address||'')],['depts',C.departments.map(d=>h(d.name)).join(', '),C.departments.map(d=>`${h(d.name)}: ${d.shifts.map(s=>`${h(s.name)} ${shTimes(s)} (${s.need}/${s.needWeekend})`).join(', ')}`).join('<br>')],['people',`${C.people.length} persone`,C.people.slice(0,8).map(p=>h(p.name)).join(', ')+(C.people.length>8?'…':'')],
+    ['rest','Regole di riposo',`${C.rules.minRest} ore tra turni · max ${C.rules.maxConsec} di fila · ${C.rules.freeWeekends?'weekend libero':'—'}`],['swap','Cambi',C.rules.managerApproval?'Con ok del responsabile':'Primo che accetta'],['contract','Contratto',`${C.contract.weekly_hours} ore su ${C.contract.days_per_week} giorni · ${C.contract.leave_days_year} giorni di ferie`],['season','Stagioni',C.seasons.length?C.seasons.map(x=>h(x.name)).join(', '):'Aperta tutto l\'anno'],['punch','Timbrature',C.attendance?`${h(C.attendance.portal)} · tolleranza ${C.attendance.tolIn}′`:'Nessuna'],['report','Report direzione',`${C.directorReport.fields.length} voci`],['accounts','Accessi',C.createAccounts?`Creati per ${C.people.filter(p=>/@/.test(p.email||'')).length} persone con email`:'Dopo']]
+    .map(([id,t,d])=>`<div class="sum" data-act="wzgo" data-v="${id}" style="cursor:pointer"><div><b>${t}</b><br><small>${d}</small></div><small>Modifica</small></div>`).join('')}
+  el.innerHTML=`<div class="in"><div class="top2"><span>Installazione guidata · domanda ${W.i+1} di ${S.length}</span><button class="link" data-act="wzclose">Chiudi</button></div><div class="bar"><i style="width:${Math.round((W.i+1)/S.length*100)}%"></i></div>
+   <h2>${h(s.q)}</h2><p class="hint">${h(s.hint||'')}</p>${body}</div>
+   <div class="nav"><div class="in2">${W.i?'<button class="ghost" data-act="wzback">Indietro</button>':''}<button class="primary" data-act="${s.type==='summary'?'wzinstall':'wznext'}">${s.type==='summary'?'Installa':'Avanti'}</button></div></div>`;
+  el.scrollTop=0}
+function wzGuessOrg(P,dp){const o={},f=re=>(P.find(p=>re.test((p.job||'').toLowerCase()))||{}).key;o.director=(P.find(p=>p.manager)||{}).key||f(/direttor(e|ice)(?! di)/);o.vice=f(/vice/);
+  dp.forEach(d=>{const inD=P.filter(p=>p.dept===d.key);o['s_'+d.key]=d.key==='dir'?o.director:(inD.find(p=>/manager|responsabil|capo|maître|chef|governant/i.test(p.job||''))||{}).key;o['d_'+d.key]=(inD.find(p=>/assistant|sostitut|vice|second/i.test(p.job||'')&&p.key!==o['s_'+d.key])||{}).key});return o}
+function wzSave(){const W=wzState(),s=wzSteps()[W.i],A=wzA(s.id),g=id=>{const e=document.getElementById(id);return e?e.value:undefined};
+  const o=g('wz-o');if(o!==undefined)A.other=o.trim();
+  if(s.type==='form'){A.form={};s.fields.forEach(([k])=>A.form[k]=g('wz-'+k))}
+  if(s.type==='needs'){A.form={};wzDepts().find(x=>x.key===s.dept).shifts.forEach((x,i)=>{A.form['n'+i]=g('wz-n'+i);A.form['w'+i]=g('wz-w'+i)})}
+  if(s.type==='org'){const dp=wzDepts();A.form={director:g('wz-dir'),vice:g('wz-vice')};dp.forEach(d=>{A.form['s_'+d.key]=g('wz-s-'+d.key);A.form['d_'+d.key]=g('wz-d-'+d.key)})}
+  if(s.extra==='season'){if(g('wz-sf'))A.sf=g('wz-sf');if(g('wz-st'))A.st=g('wz-st');if(g('wz-sd'))A.sd=g('wz-sd')}
+  if(s.extra==='punch'){if(g('wz-pt')!==undefined)A.pt=g('wz-pt');if(g('wz-pv'))A.pv=g('wz-pv')}
+  if(s.extra==='report'){const c=document.getElementById('wz-rn');if(c)A.rn=c.checked}
+  if(s.type==='single'&&A.choice===undefined&&!A.other){const r=s.options.find(x=>x[3]);if(r)A.choice=r[0]}
+  if(s.type==='multi'&&!A.multi)A.multi=(s.def||[]).slice()}
+function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R=wzA('rest'),rm=(R.multi||['rest11','night2','max5','nosingle','wk','blk']).map(String),ct=wzA('contract'),O=(wzA('org').form)||wzGuessOrg(P,dp);
+  let contract={weekly_hours:40,days_per_week:5,leave_days_year:26,rol_hours_year:104};if(ct.choice==='t6'||ct.choice==='pe')contract.days_per_week=6;
+  if(ct.other){const h1=ct.other.match(/(\d{2})\s*ore/),d1=ct.other.match(/(\d)\s*giorn/),f1=ct.other.match(/(\d{2})\s*giorni di ferie|ferie\D*(\d{2})/);if(h1)contract.weekly_hours=+h1[1];if(d1)contract.days_per_week=+d1[1];if(f1)contract.leave_days_year=+(f1[1]||f1[2])}
+  const se=wzA('season'),seasons=[];if(se.choice==='closed'||se.choice==='high')seasons.push({name:se.choice==='closed'?'Chiusura':'Alta stagione',from_md:(se.sf||'2027-11-01').slice(5),to_md:(se.st||'2028-03-31').slice(5),closed:se.choice==='closed',delta:se.choice==='high'?+(se.sd||1):0});
+  const pu=wzA('punch'),portal=pu.other||(pu.choice&&pu.choice!=='no'?pu.choice:null),rp=wzA('report');
+  const notes=Object.entries(wzState().ans).filter(([k,a])=>a.other&&!/^sh_|people/.test(k)).map(([k,a])=>`${k}: ${a.other}`);
+  return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',notes,
+    departments:dp,people:P.map(p=>({...p,dept:p.dept||null})),
+    rules:{minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',offerExpiryH:+(wzA('expiry').choice||12)},
+    direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null},
+    departmentsOrg:O,contract,seasons,attendance:portal?{portal,tolIn:+(pu.pt??5),tolOut:+(pu.pt??5),viewers:pu.pv==='vice'&&O.vice?[O.vice]:[]}:null,
+    directorReport:{fields:(rp.multi||[0,1,4,5,9,10,14,19]).map(i=>WZREP[+i]),notify:rp.rn!==false},createAccounts:wzA('accounts').choice!=='no'}}
+async function wzAI(s,A){if(!ui.wzAI||!A.other||!s.aiSchema)return;try{const r=await api('dev_setup_ai',{question:s.q,answer:A.other,schema:s.aiSchema});
+  if(r.data&&r.data.shifts)A.aiShifts=r.data.shifts.map(x=>({...x,need:+x.need||1,needWeekend:+(x.needWeekend??x.need)||1}));
+  if(r.data&&r.data.people){const dp=wzDepts();A.aiPeople=r.data.people.map((p,i)=>({key:'p'+i,name:p.name,email:p.email||'',job:p.job||'',dept:(dp.find(d=>d.name.toLowerCase().includes(String(p.dept||'').toLowerCase().slice(0,5)))||{}).key||null,manager:/^direttore$/i.test(p.job||''),part:!!p.part,weekly_hours:p.weekly_hours}))}}catch(_){}}
+A.wzstart=function(v){const[la,lo]=String(v||'').split(',').map(Number);const nm=(document.getElementById('nh-name')||{}).value,ad=(document.getElementById('nh-addr')||{}).value;closeModal();wzOpen({name:nm,address:ad,lat:la,lng:lo})};
+Object.assign(A,{
+  wzpick(v){const W=wzState(),s=wzSteps()[W.i],X=wzA(s.id);const o=document.getElementById('wz-o');if(o)X.other=o.value.trim();
+    if(s.type==='multi'){const cur=(X.multi||(s.def||[]).slice()).map(String);X.multi=cur.includes(v)?cur.filter(x=>x!==v):cur.concat([v])}else{X.choice=isNaN(+v)?v:+v;if(!s.otherFor)X.other=''}wzSave();wzRender()},
+  wzrooms(v){document.getElementById('wz-rooms').value=v},
+  async wznext(){const W=wzState(),s=wzSteps()[W.i];wzSave();const X=wzA(s.id);
+    if(s.ok&&!s.ok(X))return toast('Manca una risposta');if(s.id==='depts'&&!wzDepts().length)return toast('Scegli almeno un reparto');
+    if(X.other&&s.aiSchema){busy(true);await wzAI(s,X);busy(false)}
+    if(s.id.startsWith('sh_')&&X.other&&!(X.aiShifts||wzTimes(X.other)).length)return toast('Non riesco a leggere gli orari: scrivi tipo 7-15, 15-23');
+    W.i++;wzRender()},
+  wzback(){wzSave();wzState().i--;wzRender()},
+  wzgo(v){const S=wzSteps(),i=S.findIndex(x=>x.id===v||x.id.startsWith(v));if(i>=0){wzState().i=i;wzRender()}},
+  wzclose(){confirmBox('Chiudere l\'installazione? Le risposte restano finché non ricarichi la pagina.','Chiudi',()=>{const el=document.getElementById('wz');if(el)el.remove()})},
+  async wzinstall(){const C=wzConfig();if(!C.name)return toast('Manca il nome');const O=C.departmentsOrg;C.departments=C.departments.map(d=>({...d,scheduler:O['s_'+d.key]||null,deputy:O['d_'+d.key]||null}));
+    try{busy(true);const r=await api('dev_setup_apply',{config:C});busy(false);const el=document.getElementById('wz');if(el)el.remove();ui.wz=null;
+      const cr=(r.credentials||[]).filter(x=>x.password);
+      modal(`<h3>Installazione completata</h3><p class="muted">${h(C.name)}: ${C.departments.length} reparti, ${C.people.length} persone${cr.length?`, ${cr.length} accessi creati`:''}.</p>${(r.credentials||[]).filter(x=>x.error).map(x=>`<p class="muted" style="font-size:13px">${h(x.name)}: ${h(x.error)}</p>`).join('')}
+       <p class="muted">Prossimo passo: entra con "Vedi come" il direttore, vai in Planning e genera il primo mese.</p>`,
+       `${cr.length?`<button class="ghost" data-act="wzcreds">Stampa i fogli di accesso</button>`:''}<button class="primary" data-act="mclose">Fatto</button>`);ui.wzCreds={name:C.name,list:cr};
+      if(typeof vDevBoot==='function'){try{const x=await api('dev_status');ui.hotels=x.hotels||ui.hotels;renderDev()}catch(_){}}}catch(e){busy(false);toast(e.message)}},
+  wzcreds(){const C=ui.wzCreds;if(!C)return;document.getElementById('print').innerHTML=C.list.map(x=>`<div style="page-break-after:always;padding:30px;font-size:14px"><h1>${h(C.name)} · Turnario</h1><p>Ciao <b>${h(x.name)}</b>, ecco il tuo accesso ai turni.</p><p>Sito: <b>nicolomilan.github.io/turnario</b><br>Email: <b>${h(x.email)}</b><br>Password temporanea: <b>${h(x.password)}</b></p><p>Al primo accesso ti chiederà di sceglierne una tua. Poi puoi attivare il Face ID dal profilo e aggiungere i turni al calendario del telefono.</p></div>`).join('');closeModal();setTimeout(()=>window.print(),50)},
+});
 </script>
 
 

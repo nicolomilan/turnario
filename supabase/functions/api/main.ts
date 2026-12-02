@@ -1750,6 +1750,95 @@ D.dev_create_hotel = async (u, p) => {
   await log(biz.id, `Hotel creato dallo sviluppatore${p.demo ? ' con personale di prova' : ''}.`);
   return { ok: true, business_id: biz.id };
 };
+// Installazione guidata: dalle risposte del questionario crea struttura, reparti, turni, persone, organigramma e impostazioni
+D.dev_setup_apply = async (u, p) => {
+  await needDev(u);
+  const c = p.config || {}, str = (x: any, n = 80) => String(x ?? '').trim().slice(0, n);
+  const T = (x: any) => /^\d\d:\d\d$/.test(String(x || '')) ? x : null;
+  const num = (x: any, lo: number, hi: number, d: number) => { const v = Number(x); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  const name = str(c.name); if (!name) fail(400, 'Manca il nome della struttura.');
+  const depts = (Array.isArray(c.departments) ? c.departments : []).slice(0, 12);
+  if (!depts.length) fail(400, 'Serve almeno un reparto.');
+  const r = c.rules || {};
+  const rules = {
+    minRest: num(r.minRest, 0, 24, 11), maxConsec: num(r.maxConsec, 1, 14, 5), maxConsecEx: num(r.maxConsecEx, 1, 14, 6), restPerWeek: 2, restAfterNight: num(r.restAfterNight, 0, 4, 2),
+    restBlock: r.restBlock === false ? 0 : 3, freeWeekends: r.freeWeekends === false ? 0 : 1, noSingleDays: r.noSingleDays !== false,
+    managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 72, 12), sendTo: 3, totalRooms: num(c.totalRooms, 0, 5000, 0),
+    attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
+    directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
+    setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
+  };
+  const biz = await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(Number(c.lat)) ? Number(c.lat) : null, lng: Number.isFinite(Number(c.lng)) ? Number(c.lng) : null, address: str(c.address, 200) || null, rules }).select().single()) as any;
+  const b = biz.id, depId: Record<string, string> = {};
+  const colors = ['#D97706', '#2563EB', '#4C1D95', '#0F9F6E', '#BE123C', '#0E7490', '#6D28D9', '#B45309'];
+  for (const [i, d] of depts.entries()) {
+    const dp = await q(db.from('departments').insert({ business_id: b, name: str(d.name, 60) || `Reparto ${i + 1}`, position: i }).select().single()) as any;
+    depId[d.key] = dp.id;
+    const used = new Set<string>();
+    for (const [k, sh] of (Array.isArray(d.shifts) ? d.shifts : []).slice(0, 8).entries()) {
+      let code = str(sh.code, 2).toUpperCase().replace(/[^A-Z]/g, '') || 'T';
+      if (code === 'R' || used.has(code)) code = String.fromCharCode(65 + k) + (code === 'R' ? 'X' : ''); used.add(code);
+      const st = T(sh.start_time), en = T(sh.end_time); if (!st || !en) continue;
+      const row = await q(db.from('shift_types').insert({ business_id: b, department_id: dp.id, code: code.slice(0, 2), name: str(sh.name, 40) || code, start_time: st, end_time: en,
+        start2: T(sh.start2) && T(sh.end2) ? sh.start2 : null, end2: T(sh.start2) && T(sh.end2) ? sh.end2 : null, need: num(sh.need, 0, 50, 1), color: colors[(i * 3 + k) % colors.length], position: k }).select().single()) as any;
+      // persone diverse nel weekend (es. direzione ridotta)
+      if (sh.needWeekend != null && Number(sh.needWeekend) !== Number(sh.need)) {
+        const rows = [0, 1, 2, 3, 4, 5, 6].map((wd) => ({ business_id: b, shift_type_id: row.id, weekday: wd, skill: null, need: wd === 0 || wd === 6 ? num(sh.needWeekend, 0, 50, 1) : num(sh.need, 0, 50, 1) }));
+        await db.from('shift_needs').insert(rows);
+      }
+    }
+  }
+  // persone (con o senza account), contratti, organigramma
+  const ppl = (Array.isArray(c.people) ? c.people : []).slice(0, 300), mid: Record<string, string> = {}, creds: any[] = [];
+  const cd = c.contract || {};
+  for (const x of ppl) {
+    const nm = str(x.name, 80); if (!nm) continue;
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x.email || '')) ? String(x.email).trim().toLowerCase() : null;
+    let user_id = null;
+    if (email && c.createAccounts) {
+      try { const pw = 'Turni-' + Math.random().toString(36).slice(2, 10); const usr = await createAuthUser(email, pw, nm, true); user_id = usr.id; creds.push({ name: nm, email, password: pw }); }
+      catch (e: any) { creds.push({ name: nm, email, error: e.message || 'Account non creato' }); }
+    }
+    const m = await q(db.from('members').insert({ business_id: b, user_id, name: nm, email: email || `${nm.toLowerCase().replace(/[^a-z]+/g, '.')}.${b.slice(0, 6)}@demo.turnario`, role: x.manager ? 'manager' : 'employee',
+      job: str(x.job, 60) || null, department_id: x.dept && depId[x.dept] ? depId[x.dept] : null, skills: [], languages: (x.languages || []).slice(0, 6) }).select().single()) as any;
+    mid[x.key] = m.id;
+    await db.from('contracts').insert({ member_id: m.id, business_id: b, kind: x.part ? 'part' : 'full', weekly_hours: num(x.weekly_hours ?? cd.weekly_hours, 1, 48, 40), days_per_week: num(x.days_per_week ?? cd.days_per_week, 1, 6, 5),
+      leave_days_year: num(cd.leave_days_year, 0, 60, 26), rol_hours_year: num(cd.rol_hours_year, 0, 300, 104) });
+  }
+  for (const d of depts) {
+    const sch = d.scheduler && mid[d.scheduler], dep = d.deputy && mid[d.deputy];
+    if (sch || dep) await q(db.from('departments').update({ scheduler_id: sch || null, deputy_id: dep || null }).eq('id', depId[d.key]));
+  }
+  // regole della direzione nel weekend
+  const R: any[] = [], dr = c.direction || {};
+  const lab = (k: string, extra: any, label: string, who: string) => mid[who] && R.push({ business_id: b, member_id: mid[who], source: 'note', kind: k, weight: 3, label, ...extra });
+  if (dr.director && dr.directorNoWeekend) { lab('unavailable_weekday', { weekday: 6 }, 'Mai di sabato', dr.director); lab('unavailable_weekday', { weekday: 0 }, 'Mai di domenica', dr.director); }
+  if (dr.vice && dr.viceMaxWeekends != null) lab('max_weekends_per_month', { value: num(dr.viceMaxWeekends, 0, 5, 1) }, `Max ${num(dr.viceMaxWeekends, 0, 5, 1)} weekend al mese`, dr.vice);
+  if (R.length) await db.from('member_rules').insert(R);
+  if (c.attendance && Array.isArray(c.attendance.viewers)) {
+    const v = c.attendance.viewers.map((k: string) => mid[k]).filter(Boolean);
+    if (v.length) await q(db.from('businesses').update({ rules: { ...rules, attendance: { ...rules.attendance, viewers: v } } }).eq('id', b));
+  }
+  for (const se of (Array.isArray(c.seasons) ? c.seasons : []).slice(0, 10)) {
+    if (!/^\d\d-\d\d$/.test(se.from_md || '') || !/^\d\d-\d\d$/.test(se.to_md || '')) continue;
+    const adj = se.closed ? [] : depts.flatMap((d: any) => (d.shifts || []).map((sh: any) => ({ department_id: depId[d.key], shift_code: String(sh.code || '').toUpperCase().slice(0, 2), skill: null, delta: Number(se.delta) || 0 }))).filter((a: any) => a.delta);
+    await db.from('seasons').insert({ business_id: b, name: str(se.name, 60) || 'Stagione', from_md: se.from_md, to_md: se.to_md, closed: !!se.closed, adjustments: adj });
+  }
+  await log(b, `Struttura installata dallo sviluppatore con l'installazione guidata (${depts.length} reparti, ${ppl.length} persone).`);
+  return { ok: true, business_id: b, credentials: creds };
+};
+// Risposte aperte interpretate dall'IA di Claude (si attiva con la chiave ANTHROPIC_API_KEY nelle impostazioni delle funzioni)
+D.dev_setup_ai = async (u, p) => {
+  await needDev(u);
+  const key = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!key) return { configured: false };
+  const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 1200, system: 'Sei l\'assistente di installazione di Turnario (turni per hotel). Interpreta la risposta in italiano e restituisci SOLO JSON valido secondo lo schema richiesto, senza testo extra.',
+      messages: [{ role: 'user', content: `Domanda: ${String(p.question || '').slice(0, 500)}\nSchema JSON atteso: ${String(p.schema || '').slice(0, 1500)}\nRisposta della struttura: ${String(p.answer || '').slice(0, 3000)}` }] }) });
+  if (!res.ok) return { configured: true, error: `IA non disponibile (${res.status})` };
+  const j = await res.json(), t = (j.content || []).map((x: any) => x.text || '').join('');
+  try { return { configured: true, data: JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) }; } catch { return { configured: true, error: 'Risposta non leggibile' }; }
+};
 D.dev_update_hotel = async (u, p) => {
   await needDev(u);
   const upd: any = {};
