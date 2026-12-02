@@ -17,7 +17,7 @@ export const targetDays = (n, rules) => n - Math.round((n * rules.restPerWeek) /
 export function gapOk(shifts, a, b, rules) {
   const s1 = shifts.find((s) => s.code === a), s2 = shifts.find((s) => s.code === b);
   if (!s1 || !s2) return true;
-  let end = toMin(s1.end_time);
+  let end = toMin(s1.end2 || s1.end_time); // turno spezzato: conta la fine della seconda parte
   if (end <= toMin(s1.start_time)) end += 1440;
   return 1440 + toMin(s2.start_time) - end >= rules.minRest * 60;
 }
@@ -164,11 +164,14 @@ export function comfortViolations(seq, rules, dow, pre = []) {
 // fixed: { id: { giorno: {code, skill} } } celle che non si toccano (bloccate, già passate, altre persone)
 // history: { id: {nights, weekends, holidays} } lavorati negli ultimi 12 mesi → equità nel tempo
 // holidays: giorni festivi del mese; current: turni attuali (per "meno cambi"); weights: {fair, comfort, stable}
-export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {} }) {
+export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {} }) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const hol = new Set(holidays);
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
   const fx = (e, md) => (fixed[e] ? fixed[e][md] : undefined);
+  // squadra: coppie da separare o da unire, nuovi assunti da affiancare, lingue richieste per turno
+  const pairs = team.pairs || {}, trainees = new Set(team.trainees || []), langs = team.langs || {}, langRules = team.langRules || [];
+  const isTr = (e) => trainees.has(e);
   const R = rng(seed), T0 = targetDays(n, rules), emps = memberIds;
   // monte giorni personale: chi è in ferie lavora proporzionalmente meno
   const TT = Object.fromEntries(emps.map((e) => [e, Math.max(0, T0 - (targetAdj[e] || 0))]));
@@ -260,6 +263,16 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             // meno cambi: preferisco lasciare il turno a chi lo ha già
             if (ws && current && current[e]) s -= current[e][md] === sl.code ? 6 * ws : 0;
             if (useProt && prot[e].has(md)) s += 50;
+            let banned = false;
+            for (const x of pairs[e] || []) {
+              if (seq[x.other] && seq[x.other][d] === sl.code && (!x.code || x.code === sl.code)) {
+                if (x.kind === 'not') { if (useProt) s += 80; else banned = true; } else s -= 10;
+              }
+            }
+            if (banned) continue;
+            // il nuovo assunto entra in un turno dove c'è già un collega esperto
+            if (isTr(e) && !emps.some((x) => !isTr(x) && seq[x][d] === sl.code)) s += 25;
+            for (const lr of langRules) if (lr.code === sl.code && (langs[e] || []).includes(lr.lang) && emps.filter((x) => seq[x][d] === sl.code && (langs[x] || []).includes(lr.lang)).length < (lr.min || 1)) s -= 12;
             if (s < bs) { bs = s; best = e; }
           }
           if (best) break;
@@ -308,12 +321,23 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     base += (w[e] - TT[e]) ** 2 * 5;
     for (let d = 1; d < n - 1; d++) if (seq[e][d] === 'R' && seq[e][d - 1] !== 'R' && seq[e][d + 1] !== 'R') base += 2;
   });
-  const parts = { unc, exc, soft, iso, comfort, changes, fair, base };
-  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes };
+  // problemi di squadra: nuovo assunto da solo, coppia da separare insieme, lingua mancante
+  let teamIssues = 0;
+  for (let d = 0; d < n; d++) {
+    const codes = new Set(emps.map((e) => seq[e][d]).filter((c) => c !== 'R'));
+    for (const c of codes) {
+      const on = emps.filter((e) => seq[e][d] === c);
+      if (trainees.size && on.some(isTr) && on.every(isTr)) teamIssues++;
+      for (const lr of langRules) if (lr.code === c && on.filter((e) => (langs[e] || []).includes(lr.lang)).length < (lr.min || 1)) teamIssues++;
+    }
+    for (const e of emps) for (const x of pairs[e] || []) if (x.kind === 'not' && seq[e][d] !== 'R' && seq[x.other] && seq[x.other][d] === seq[e][d] && (!x.code || x.code === seq[e][d])) teamIssues++;
+  }
+  const parts = { unc, exc, soft, iso, comfort, changes, fair, base, team: teamIssues };
+  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues };
 }
 export function scoreOf(p, weights = {}) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
-  return p.unc * 1000 + p.exc * 40 + p.soft + (p.iso * 25 + p.comfort * 60) * wc + p.changes * 3 * ws + p.fair * wf + p.base;
+  return p.unc * 1000 + (p.team || 0) * 120 + p.exc * 40 + p.soft + (p.iso * 25 + p.comfort * 60) * wc + p.changes * 3 * ws + p.fair * wf + p.base;
 }
 
 export function bestSchedule(opts, tries = 60) {
@@ -354,7 +378,7 @@ export function planMetrics(r, ids, shifts, dow, holidays = [], history = {}) {
   const cnt = (f, k) => ids.map((e) => hv(e, k) + r.seq[e].filter((c, d) => c !== 'R' && f(c, d)).length);
   const spread = (a) => (a.length ? Math.max(...a) - Math.min(...a) : 0);
   return {
-    uncovered: r.uncovered, isolated: r.isolated, comfortMisses: r.comfortMisses, exceptions: r.exceptions, changes: r.changes || 0,
+    uncovered: r.uncovered, isolated: r.isolated, comfortMisses: r.comfortMisses, exceptions: r.exceptions, changes: r.changes || 0, teamIssues: r.teamIssues || 0,
     nightsSpread: spread(cnt((c) => nights.has(c), 'nights')), weekendSpread: spread(cnt((c, d) => dow(d) === 0 || dow(d) === 6, 'weekends')), holidaySpread: spread(cnt((c, d) => hol.has(d), 'holidays')),
   };
 }

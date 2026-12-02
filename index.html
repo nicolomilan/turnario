@@ -365,6 +365,8 @@ const inMonth=s=>s&&s.slice(0,7)===ui.month;
 const dowOf=s=>new Date(s+'T12:00:00').getDay();
 const dow=d=>dowOf(dateOf(d));
 const isWe=d=>{const w=dow(d);return w===0||w===6};
+// orari del turno, anche spezzato (10:00–14:00 / 18:00–22:00)
+const shTimes=s=>s?`${s.start_time}–${s.end_time}${s.start2&&s.end2?` / ${s.start2}–${s.end2}`:''}`:'';
 // festività italiane (Pasqua compresa): contano come weekend per l'equità
 function easterOf(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),hh=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-hh-k)%7,m=Math.floor((a+11*hh+22*l)/451);return[Math.floor((hh+l-7*m+114)/31),((hh+l-7*m+114)%31)+1]}
 const HOLC={};
@@ -412,7 +414,7 @@ const AVC=['#1F4E46','#9A3412','#1E40AF','#6D28D9','#0E7490','#A21CAF','#4D7C0F'
 const avColor=id=>{let x=0;for(const c of String(id))x=(x*31+c.charCodeAt(0))|0;return AVC[Math.abs(x)%AVC.length]};
 const av=id=>`<span class="av" style="background:${avColor(id)}">${h(initials(name(id)))}</span>`;
 function ago(t){const m=Math.round((Date.now()-new Date(t).getTime())/60000);if(m<1)return'adesso';if(m<60)return m+' min fa';const hh=Math.round(m/60);if(hh<24)return hh+' h fa';return Math.round(hh/24)+' g fa'}
-function gapOk(depId,a,b){const s1=sdef(depId,a),s2=sdef(depId,b);if(!s1||!s2)return true;let end=toMin(s1.end_time);if(end<=toMin(s1.start_time))end+=1440;return 1440+toMin(s2.start_time)-end>=rules().minRest*60}
+function gapOk(depId,a,b){const s1=sdef(depId,a),s2=sdef(depId,b);if(!s1||!s2)return true;let end=toMin(s1.end2||s1.end_time);if(end<=toMin(s1.start_time))end+=1440;return 1440+toMin(s2.start_time)-end>=rules().minRest*60}
 const restN=()=>rules().restAfterNight??2;
 const exCap=()=>Math.max(rules().maxConsec,rules().maxConsecEx??rules().maxConsec+1);
 function softFlagsCtx(id){const pre=ctxOf(id,-1),seq=seqOf(id),all=[...pre,...seq];let run=0;return all.map(c=>{run=c==='R'?0:run+1;return run>rules().maxConsec&&run<=exCap()}).slice(7)}
@@ -459,8 +461,8 @@ async function loadAll(){
     // si parte sempre dal mese reale di oggi (anche se non ha ancora turni)
     if(!ui.month)ui.month=todayStr().slice(0,7);
     const from=`${ui.month}-01`,to=`${ui.month}-${pad(new Date(+ui.month.slice(0,4),+ui.month.slice(5,7),0).getDate())}`;
-    const [assignments0,days,offers,notifs,log,events,pubs,locks,leaves,occ,snotes,rwins,keeps,snaps,acks]=await Promise.all([
-      sel(sb.from('assignments').select('member_id,day,code,skill').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7))),
+    const [assignments0,days,offers,notifs,log,events,pubs,locks,leaves,occ,snotes,rwins,keeps,snaps,acks,seasons]=await Promise.all([
+      sel(sb.from('assignments').select('member_id,day,code,skill,custom_start,custom_end').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7))),
       sel(sb.from('request_days').select('*').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('offers').select('*').eq('business_id',b).or(`and(day.gte.${from},day.lte.${to}),status.eq.pending`)),
       sel(sb.from('notifications').select('*').eq('member_id',me.id).order('created_at',{ascending:false}).limit(30)),
@@ -474,10 +476,11 @@ async function loadAll(){
       sel(sb.from('rework_windows').select('*').eq('business_id',b).eq('month',ui.month+'-01').order('created_at',{ascending:false})),
       sel(sb.from('keep_days').select('*').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('schedule_snapshots').select('id,department_id,month,version,hash,prev_hash,reason,created_by,created_at').eq('business_id',b).eq('month',from).order('version',{ascending:false})),
-      sel(sb.from('acknowledgements').select('member_id,snapshot_id,seen_at').eq('business_id',b))]);
+      sel(sb.from('acknowledgements').select('member_id,snapshot_id,seen_at').eq('business_id',b)),
+      sel(sb.from('seasons').select('*').eq('business_id',b).order('from_md'))]);
     const reqIds=[...new Set(days.map(x=>x.request_id).concat(offers.map(o=>o.request_id)))];
     const requests=reqIds.length?await sel(sb.from('requests').select('*').in('id',reqIds).order('created_at',{ascending:false})):[];
-    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),snotes,rwins,keeps,snaps,acks,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
+    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),snotes,rwins,keeps,snaps,acks,seasons,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
     // (serve per "Vedi come": il server già nasconde le bozze a chi non fa i turni)
     D.assignments=assignments0.filter(a=>{const m=mem(a.member_id);return !m||canEditTeam(m.department_id)||isPublished(m.department_id,a.day.slice(0,7))});
     if(ui.preview&&ui.preview.month!==ui.month)ui.preview=null;
@@ -584,7 +587,7 @@ function dayTag(id,d){
   o=D.offers.find(o=>o.to_member===id&&o.type==='swap'&&o.day2===s&&ok(o));if(o)return`<span class="tag ok">Riposo dallo scambio con ${h(first(o.from_member))}</span>`;
   return'';
 }
-function shiftPill(depId,c){if(c==='R')return'<span class="rest">Riposo</span>';const s=sdef(depId,c);if(!s)return`<span class="pill" style="background:#888">${h(c)}</span>`;return`<span class="pill" style="background:${s.color}">${h(s.name)}</span><small>${s.start_time}–${s.end_time}</small>`}
+function shiftPill(depId,c){if(c==='R')return'<span class="rest">Riposo</span>';const s=sdef(depId,c);if(!s)return`<span class="pill" style="background:#888">${h(c)}</span>`;return`<span class="pill" style="background:${s.color}">${h(s.name)}</span><small>${shTimes(s)}</small>`}
 const monthsAround=()=>{const cur=todayStr().slice(0,7);return[...new Set([...D.months,cur,monthAdd(cur,1),monthAdd(cur,2)])].sort()};
 function monthPicker(id,list){return`<select id="${id}" style="width:auto">${list.map(m=>`<option value="${m}" ${m===ui.month?'selected':''}>${monthLabel(m)}${D.months.includes(m)?'':editableTeams().length?' (da generare)':' (non pubblicato)'}</option>`).join('')}</select>`}
 function notGenerated(dep){dep=dep===undefined?D.me.department_id:dep;return!D.months.includes(ui.month)||(!!dep&&!canEditTeam(dep)&&!isPublished(dep))}
@@ -596,7 +599,7 @@ V.mese=()=>{
   const seq=seqOf(me.id),n=daysIn(),w=seq.filter(x=>x!=='R').length,today=todayStr();
   const chips=shiftsOf(me.department_id).map(s=>`<span class="chip"><i style="background:${s.color}"></i>${h(s.name)}: ${seq.filter(x=>x===s.code).length}</span>`).join('');
   const nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&sdef(me.department_id,seq[nx]);
-  const hero=ns?`<div class="next" style="--c:${ns.color}"><small>${dateOf(nx)===today?'Oggi':'Prossimo turno'}</small><b>${fmt(nx)}</b><span>${h(ns.name)} · ${ns.start_time}–${ns.end_time}</span></div>`:'';
+  const hero=ns?`<div class="next" style="--c:${ns.color}"><small>${dateOf(nx)===today?'Oggi':'Prossimo turno'}</small><b>${fmt(nx)}</b><span>${h(ns.name)} · ${shTimes(ns)}</span></div>`:'';
   const W=winOf(me.department_id),WO=winOpen(W),mine=W?(D.keeps||[]).filter(k=>k.window_id===W.id&&k.member_id===me.id).length:0;
   const wbar=W?`<div class="card" style="background:var(--warn-soft)"><h3>Si rifanno i turni dal ${fmtS(W.from_day)}</h3><p class="muted" style="margin:0 0 6px">${W.reason?h(W.reason)+'. ':''}${WO?`Tocca <b>Tieni</b> sui giorni (riposi o turni) che non vuoi cambiare, entro <b>${new Date(W.closes_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</b>. Ferie e richieste approvate restano già bloccate.`:'La raccolta è chiusa: il responsabile sta preparando i nuovi turni.'}</p><small>Hai tenuto ${mine} ${mine===1?'giorno':'giorni'}${W.max_per_person!=null?` su ${W.max_per_person}`:''}.</small></div>`:'';
   const rows=seq.map((c,d)=>{const ds=dateOf(d),tag=dayTag(me.id,d),past=ds<today;
@@ -634,7 +637,7 @@ function offerCard(o){
   const A=mem(o.from_member),s=sdef(A.department_id,o.shift_code)||{name:o.shift_code,start_time:'',end_time:''},req=D.requests.find(r=>r.id===o.request_id);
   const others=D.offers.filter(x=>x.request_day_id===o.request_day_id&&x.to_member!==o.to_member&&x.status==='pending').map(x=>first(x.to_member));
   return`<div class="card"><div class="ohead">${av(o.from_member)}<div><b>${h(A.name)} ti chiede un cambio</b><small>${ago(o.created_at)}${req&&req.note?' · '+h(req.note):''}</small></div></div>
-  <div class="impact"><div class="imp plus"><small>Lavori tu</small><b>${fmtS(o.day)}</b><span>${h(s.name)} ${s.start_time}–${s.end_time}</span></div>
+  <div class="impact"><div class="imp plus"><small>Lavori tu</small><b>${fmtS(o.day)}</b><span>${h(s.name)} ${shTimes(s)}</span></div>
   ${o.type==='swap'?`<div class="imp minus"><small>In cambio sei libero/a</small><b>${fmtS(o.day2)}</b><span>${h(first(o.from_member))} fa il tuo ${h((sdef(A.department_id,o.shift2_code)||{}).name||o.shift2_code)}</span></div>`:`<div class="imp minus"><small>Copertura</small><b>Nessuno scambio</b><span>Recuperi un giorno sul tuo monte</span></div>`}</div>
   <div class="check">✓ Rispetta le regole: ${rules().minRest}h di riposo, max ${exCap()} giorni di fila, ${restN()} liberi dopo le notti</div>
   ${others.length?`<p class="muted">Chiesto anche a ${h(others.join(', '))}: il primo che accetta ottiene il cambio.</p>`:''}
@@ -683,10 +686,10 @@ function grid(depId,{editable=false,meId=null}={}){
     +(days.some(d=>occPct(d)!=null)?`<tr class="occrow"><td class="sticky">Occ. %</td>${days.map(d=>{const p=occPct(d);return`<td class="${p==null?'':p>=85?'hi':p<=40?'lo':''}">${p==null?'':p}</td>`}).join('')}<td></td></tr>`:'');
   const rows=emps.map(e=>{const seq=seqOf(e.id),vf=violFlagsCtx(e.id,depId),sf=softFlagsCtx(e.id);
     return`<tr class="${e.id===meId?'me':''}"><td class="sticky">${h(e.name)}</td>${seq.map((c,d)=>{const s=sdef(depId,c);
-      return`<td class="c ${c==='R'?'R':''} ${editable?'edit':''} ${vf[d]?'viol':sf[d]?'exc':''} ${c==='R'&&isWe(d)?'we':''}" ${s?`style="--c:${s.color}"`:''} ${editable?`data-act="cell" data-v="${e.id}|${d}"`:''}><span>${c==='R'?(leaveOn(e.id,d)?`<em class="lv">${LVL[leaveOn(e.id,d).kind][0]}</em>`:'·'):h(c)}</span>${editable&&isLocked(e.id,d)?'<i class="lk"></i>':''}${editable&&keepOf(e.id,d)?'<i class="kp"></i>':''}</td>`}).join('')}<td><b>${seq.filter(x=>x!=='R').length}</b></td></tr>`}).join('');
+      return`<td class="c ${c==='R'?'R':''} ${editable?'edit':''} ${vf[d]?'viol':sf[d]?'exc':''} ${c==='R'&&isWe(d)?'we':''}" ${s?`style="--c:${s.color}"`:''} ${editable?`data-act="cell" data-v="${e.id}|${d}"`:''}><span>${c==='R'?(leaveOn(e.id,d)?`<em class="lv">${LVL[leaveOn(e.id,d).kind][0]}</em>`:'·'):h(c)}</span>${editable&&isLocked(e.id,d)?'<i class="lk"></i>':''}${editable&&keepOf(e.id,d)?'<i class="kp"></i>':''}${(()=>{const a=c!=='R'&&D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));return a&&a.custom_start?`<i class="cu" title="${a.custom_start}–${a.custom_end}"></i>`:''})()}</td>`}).join('')}<td><b>${seq.filter(x=>x!=='R').length}</b></td></tr>`}).join('');
   const cov=covRows(depId,emps,days).map(r=>`<tr class="cov"><td class="sticky">${h(r.label)}</td>${r.cells.map(c=>c?`<td class="${c.k<c.need?'short':''}">${c.k}/${c.need}</td>`:'<td>–</td>').join('')}<td></td></tr>`).join('');
   return`<div class="gridwrap"><table class="grid"><thead>${head}</thead><tbody>${rows}${cov}</tbody></table></div>
-  <div class="legend">${sh.map(s=>`<span class="chip"><i style="background:${s.color}"></i><b>${h(s.code)}</b> ${h(s.name)} ${s.start_time}–${s.end_time}</span>`).join('')}<span class="chip">· Riposo</span></div>`;
+  <div class="legend">${sh.map(s=>`<span class="chip"><i style="background:${s.color}"></i><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span class="chip">· Riposo</span></div>`;
 }
 // fabbisogno del giorno per turno e mansione (stessa logica del server)
 const eventsOn=ds=>(D.events||[]).filter(e=>e.date_from<=ds&&e.date_to>=ds);
@@ -798,14 +801,15 @@ const A={
   resetpw(v){confirmBox(`Generare una nuova password temporanea per ${h(name(v))}?`,'Genera',async()=>{const r=await run(()=>api('reset_password',{member_id:v}));if(r&&r.password)showCred(name(v),mem(v).email,r.password,false)})},
   delemp(v){confirmBox(`Rimuovere ${h(name(v))}? Il suo account verrà disattivato e i suoi turni futuri cancellati. Poi rigenera i turni.`,'Rimuovi',()=>run(()=>api('remove_member',{member_id:v}),'Persona rimossa'),true)},
   async copycred(){try{await navigator.clipboard.writeText(document.getElementById('cred').textContent);toast('Copiato')}catch(e){toast('Copia non riuscita: seleziona il testo')}},
-  saverules(){const shifts=D.shifts.map(s=>({id:s.id,name:s.name,start_time:s.start_time,end_time:s.end_time,need:s.need}));
+  saverules(){const shifts=D.shifts.map(s=>({id:s.id,name:s.name,start_time:s.start_time,end_time:s.end_time,start2:s.start2||null,end2:s.end2||null,need:s.need}));
     document.querySelectorAll('[data-sh]').forEach(inp=>{const[id,f]=inp.dataset.sh.split('|');const s=shifts.find(x=>x.id===id);if(s)s[f]=f==='need'?+inp.value:inp.value});
     const r={...rules(),minRest:+document.getElementById('r-rest').value,maxConsec:+document.getElementById('r-consec').value,maxConsecEx:+document.getElementById('r-consecx').value,restPerWeek:+document.getElementById('r-rpw').value,restAfterNight:+document.getElementById('r-night').value,restBlock:+((document.getElementById('r-block')||{}).value??3),freeWeekends:+((document.getElementById('r-wkfree')||{}).value??1),noSingleDays:(document.getElementById('r-single')||{checked:true}).checked,sendTo:+document.getElementById('r-send').value,offerExpiryH:+((document.getElementById('r-exp')||{}).value??12)};
     run(()=>api('save_settings',{rules:r,shifts}),'Regole salvate')},
   addshift(v){modal(`<h3>Nuovo turno · ${h(dept(v).name)}</h3><div class="two"><label class="f">Sigla (1-2 lettere)<input id="s-code" maxlength="2" placeholder="Es. S"></label><label class="f">Nome<input id="s-name" placeholder="Es. Spezzato"></label>
-    <label class="f">Inizio<input type="time" id="s-start" value="09:00"></label><label class="f">Fine<input type="time" id="s-end" value="17:00"></label><label class="f">Persone necessarie<input type="number" id="s-need" value="1" min="0"></label></div>`,
+    <label class="f">Inizio<input type="time" id="s-start" value="09:00"></label><label class="f">Fine<input type="time" id="s-end" value="17:00"></label><label class="f">Persone necessarie<input type="number" id="s-need" value="1" min="0"></label></div>
+    <p class="muted" style="font-size:13px;margin:6px 0 2px">Turno spezzato? Aggiungi la seconda parte (es. 10–14 e 18–22):</p><div class="two"><label class="f">Poi dalle<input type="time" id="s-start2"></label><label class="f">alle<input type="time" id="s-end2"></label></div>`,
     `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="addshiftok" data-v="${v}">Aggiungi</button>`)},
-  addshiftok(v){const g=id=>document.getElementById(id).value;const p={department_id:v,code:g('s-code'),name:g('s-name'),start_time:g('s-start'),end_time:g('s-end'),need:+g('s-need')};closeModal();run(()=>api('add_shift',p),'Turno aggiunto')},
+  addshiftok(v){const g=id=>document.getElementById(id).value;const p={department_id:v,code:g('s-code'),name:g('s-name'),start_time:g('s-start'),end_time:g('s-end'),start2:g('s-start2')||null,end2:g('s-end2')||null,need:+g('s-need')};closeModal();run(()=>api('add_shift',p),'Turno aggiunto')},
   delshift(v){confirmBox('Eliminare questo turno? I turni già assegnati con questa sigla restano finché non rigeneri.','Elimina',()=>run(()=>api('delete_shift',{shift_id:v}),'Turno eliminato'),true)},
   adddept(){const n=document.getElementById('n-dep').value.trim();if(!n)return toast('Scrivi il nome del reparto');run(()=>api('add_department',{name:n}),'Reparto aggiunto')}
 };
@@ -1062,7 +1066,7 @@ function needEditor(s){const rows=D.needs.filter(x=>x.shift_type_id===s.id);
 function needRow(r={}){return`<div class="needrow"><input list="skills-list" placeholder="mansione (vuoto = chiunque)" value="${h(r.skill||'')}" data-n="skill"><select data-n="weekday"><option value="">ogni giorno</option>${WDS.map((d,i)=>`<option value="${i}" ${r.weekday===i?'selected':''}>${d}</option>`).join('')}</select><input type="number" min="0" max="50" value="${r.need??1}" data-n="need"><button class="ghost sm danger" data-act="needdel" aria-label="Elimina riga">✕</button></div>`}
 V.regole=()=>{const M=isMgr(),teams=editableTeams();
   return`<h2>Regole dei turni</h2><datalist id="skills-list">${allSkills().map(x=>`<option value="${h(x)}">`).join('')}</datalist>
-  ${teams.map(dp=>`<div class="card"><h3>${h(dp.name)}</h3>${shiftsOf(dp.id).map(s=>`<div class="shiftrow"><label><span class="code" style="background:${s.color}">${h(s.code)}</span>Nome<input data-sh="${s.id}|name" value="${h(s.name)}" ${M?'':'disabled'}></label><label>Inizio<input type="time" data-sh="${s.id}|start_time" value="${s.start_time}" ${M?'':'disabled'}></label><label>Fine<input type="time" data-sh="${s.id}|end_time" value="${s.end_time}" ${M?'':'disabled'}></label><label>Persone<input type="number" min="0" max="50" data-sh="${s.id}|need" value="${s.need}" ${M?'':'disabled'}></label><button class="ghost sm danger" data-act="delshift" data-v="${s.id}" title="Elimina" aria-label="Elimina turno">✕</button></div>${needEditor(s)}`).join('')||'<p class="muted">Nessun turno</p>'}
+  ${teams.map(dp=>`<div class="card"><h3>${h(dp.name)}</h3>${shiftsOf(dp.id).map(s=>`<div class="shiftrow"><label><span class="code" style="background:${s.color}">${h(s.code)}</span>Nome<input data-sh="${s.id}|name" value="${h(s.name)}" ${M?'':'disabled'}></label><label>Inizio<input type="time" data-sh="${s.id}|start_time" value="${s.start_time}" ${M?'':'disabled'}></label><label>Fine<input type="time" data-sh="${s.id}|end_time" value="${s.end_time}" ${M?'':'disabled'}></label><label title="Turno spezzato: seconda parte (facoltativa)">Poi dalle<input type="time" data-sh="${s.id}|start2" value="${s.start2||''}" ${M?'':'disabled'}></label><label>alle<input type="time" data-sh="${s.id}|end2" value="${s.end2||''}" ${M?'':'disabled'}></label><label>Persone<input type="number" min="0" max="50" data-sh="${s.id}|need" value="${s.need}" ${M?'':'disabled'}></label><button class="ghost sm danger" data-act="delshift" data-v="${s.id}" title="Elimina" aria-label="Elimina turno">✕</button></div>${needEditor(s)}`).join('')||'<p class="muted">Nessun turno</p>'}
   <button class="link" style="padding-left:0" data-act="addshift" data-v="${dp.id}">+ Aggiungi un turno</button></div>`).join('')}
   ${M?`<div class="card"><h3>Vincoli</h3><div class="two"><label class="f">Riposo minimo tra due turni (ore)<input type="number" id="r-rest" min="0" max="24" value="${rules().minRest}"></label><label class="f">Massimo giorni di fila (normale)<input type="number" id="r-consec" min="1" max="14" value="${rules().maxConsec}"></label><label class="f">Massimo in casi eccezionali<input type="number" id="r-consecx" min="1" max="14" value="${exCap()}"></label>
   <label class="f">Riposi a settimana<input type="number" id="r-rpw" min="0" max="4" value="${rules().restPerWeek}"></label><label class="f">Giorni liberi dopo le notti<input type="number" id="r-night" min="0" max="4" value="${restN()}"></label><label class="f">Colleghi da contattare per richiesta<input type="number" id="r-send" min="1" max="10" value="${rules().sendTo}"></label></div>
@@ -1252,7 +1256,7 @@ function teamOnDay(depId,d){return employees(depId).map(e=>({e,c:seqOf(e.id)[d],
 V.dashboard=()=>{
   const me=D.me,ti=todayIdx(),E=editableTeams(),tiles=[];
   if(me.department_id&&!notGenerated()){const seq=seqOf(me.id),today=todayStr(),nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&sdef(me.department_id,seq[nx]);
-    tiles.push(`<div class="tile card" data-act="tab" data-v="mese"><h4>Il mio prossimo turno</h4>${ns?`<div class="big" style="color:${ns.color}">${fmt(nx)}</div><div class="muted" style="margin:6px 0 0">${h(ns.name)} · ${ns.start_time}–${ns.end_time}</div>`:'<div class="muted">Nessun turno in programma</div>'}</div>`)}
+    tiles.push(`<div class="tile card" data-act="tab" data-v="mese"><h4>Il mio prossimo turno</h4>${ns?`<div class="big" style="color:${ns.color}">${fmt(nx)}</div><div class="muted" style="margin:6px 0 0">${h(ns.name)} · ${shTimes(ns)}</div>`:'<div class="muted">Nessun turno in programma</div>'}</div>`)}
   if(ti>=0&&!notGenerated()){const teams=D.departments;let tot=0;const rows=teams.map(dp=>{const x=teamOnDay(dp.id,ti);tot+=x.length;return`<li><b>${h(dp.name)}</b> · ${x.length} in turno</li>`}).join('');
     tiles.push(`<div class="tile card" data-act="tab" data-v="oggi"><h4>In turno oggi</h4><div class="big">${tot}</div><ul>${rows}</ul></div>`)}
   const todo=D.days.filter(x=>(x.status==='awaiting_manager'||x.status==='failed')&&canEditMember(x.member_id)).length,po=pendingOffersForMe().length;
@@ -1276,7 +1280,7 @@ V.oggi=()=>{
   return`<h2>In turno</h2><div class="daynav"><button class="ghost sm" data-act="oggimove" data-v="-1" aria-label="Giorno precedente">‹</button><b>${fmt(d)}${dateOf(d)===todayStr()?' · oggi':''}</b><button class="ghost sm" data-act="oggimove" data-v="1" aria-label="Giorno successivo">›</button></div>
   ${evs.length?`<div style="margin-bottom:10px">${evs.map(e=>`<span class="tag ev-${e.impact}">${h(e.name)}</span>`).join(' ')}</div>`:''}
   ${D.departments.map(dp=>{const sh=shiftsOf(dp.id),list=teamOnDay(dp.id,d);
-    return`<div class="card"><h3>${h(dp.name)}</h3>${sh.map(s=>{const p=list.filter(x=>x.c===s.code);return`<div class="shiftblock"><span class="pill" style="background:${s.color}">${h(s.name)}</span> <small>${s.start_time}–${s.end_time} · ${p.length}</small>
+    return`<div class="card"><h3>${h(dp.name)}</h3>${sh.map(s=>{const p=list.filter(x=>x.c===s.code);return`<div class="shiftblock"><span class="pill" style="background:${s.color}">${h(s.name)}</span> <small>${shTimes(s)} · ${p.length}</small>
       <div class="who2">${p.map(x=>`<span class="person">${av(x.e.id)}${h(x.e.name)}${x.a&&x.a.skill?` <small>${h(x.a.skill)}</small>`:''}${canEditTeam(dp.id)&&dateOf(d)>=addD(todayStr(),-1)?` <button class="link danger" style="padding:0 0 0 6px" data-act="absent" data-v="${x.e.id}|${d}">Assente</button>`:''}</span>`).join('')||'<small class="muted">Nessuno</small>'}</div></div>`}).join('')}
       ${(()=>{const off=(D.leaves||[]).filter(l=>l.status==='approved'&&l.date_from<=dateOf(d)&&l.date_to>=dateOf(d)&&(mem(l.member_id)||{}).department_id===dp.id);return off.length?`<p class="muted" style="font-size:13px;margin:8px 0 0">Assenti: ${off.map(l=>`${h(name(l.member_id))} (${LVL[l.kind][1].toLowerCase()})`).join(', ')}</p>`:''})()}</div>`}).join('')}`;
 };
@@ -1379,8 +1383,8 @@ V.turni=()=>{
     const hol=[...Array(daysIn()).keys()].filter(isHol).map(d=>`${d+1} ${holidayName(dateOf(d))}`);
     return`<h2>Planning turni</h2>${seg}${prevbar}${pubbar}
     <div class="toolbar">${monthPicker('f-month',list)}${P?'':`<button class="ghost sm" data-act="regenopt">Rigenera…</button><button class="ghost sm" data-act="history">Storico</button>`}</div>
-    ${P?'':`<div class="seg" style="margin-bottom:8px"><button class="${ui.lockMode?'':'on'}" data-act="lockmode" data-v="0">Modifica</button><button class="${ui.lockMode?'on':''}" data-act="lockmode" data-v="1">Lucchetto</button></div>
-    <p class="muted">${ui.lockMode?'Tocca una cella per bloccarla o sbloccarla: la rigenerazione non tocca le celle con il lucchetto.':'Tocca una cella per cambiare il turno: resta bloccata col lucchetto. Rosso = regola violata, arancio = 6° giorno di fila.'}</p>`}
+    ${P?'':`<div class="seg" style="margin-bottom:8px"><button class="${ui.lockMode?'':'on'}" data-act="lockmode" data-v="0">Modifica</button><button class="${ui.lockMode===true?'on':''}" data-act="lockmode" data-v="1">Lucchetto</button><button class="${ui.lockMode==='h'?'on':''}" data-act="lockmode" data-v="h">Orario</button></div>
+    <p class="muted">${ui.lockMode==='h'?'Tocca un turno per dargli un orario su misura (es. 9–13): la cella resta bloccata.':ui.lockMode?'Tocca una cella per bloccarla o sbloccarla: la rigenerazione non tocca le celle con il lucchetto.':'Tocca una cella per cambiare il turno: resta bloccata col lucchetto. Rosso = regola violata, arancio = 6° giorno di fila.'}</p>`}
     ${grid(depId,{editable:!P})}
     ${hol.length?`<p class="muted" style="font-size:13px">Festivi: ${h(hol.join(' · '))}</p>`:''}
     ${P?'':eventsCard(true)}
@@ -1583,7 +1587,7 @@ function myWeekCard(){
   const rows=days.map(ds=>{const c=codeOf(me.id,ds),s=sdef(me.department_id,c),lv=leaveOn(me.id,ds),hn=holidayName(ds);
     const mates=c==='R'?[]:employees(me.department_id).filter(e=>e.id!==me.id&&codeOf(e.id,ds)===c).map(e=>e.name.split(' ')[0]);
     const ev=(D.events||[]).filter(e=>e.date_from<=ds&&e.date_to>=ds);
-    return`<div class="d"><div class="dd"><small>${GG[dowOf(ds)]}</small><b>${+ds.slice(8)}</b></div><div class="grow">${s?`<span class="pill" style="background:${s.color}">${h(s.name)} ${s.start_time}–${s.end_time}</span>`:`<span class="tag">${lv?LVL[lv.kind][1]:'Riposo'}</span>`}${hn?` <span class="tag bad">${h(hn)}</span>`:''}${ev.map(e=>` <span class="tag ev-${e.impact}">${h(e.name)}</span>`).join('')}
+    return`<div class="d"><div class="dd"><small>${GG[dowOf(ds)]}</small><b>${+ds.slice(8)}</b></div><div class="grow">${s?`<span class="pill" style="background:${s.color}">${h(s.name)} ${shTimes(s)}</span>`:`<span class="tag">${lv?LVL[lv.kind][1]:'Riposo'}</span>`}${hn?` <span class="tag bad">${h(hn)}</span>`:''}${ev.map(e=>` <span class="tag ev-${e.impact}">${h(e.name)}</span>`).join('')}
       ${mates.length?`<div class="who">Con te: ${h(mates.join(', '))}</div>`:c!=='R'?'<div class="who">Da solo/a in questo turno</div>':''}</div></div>`}).join('');
   return`<div class="card"><h3>La mia settimana</h3><div class="wk7">${rows}</div></div>`;
 }
@@ -1641,7 +1645,7 @@ Object.assign(A,{
   print(){const teams=(ui.tab==='turni'?editableTeams():D.departments.filter(dp=>dp.id===D.me.department_id));const n=daysIn(),days=[...Array(n).keys()];
     const tbl=dp=>{const emps=employees(dp.id);return`<h2>${h(dp.name)}</h2><table><thead><tr><th class="n">${monthLabel(ui.month)}</th>${days.map(d=>`<th class="${isWe(d)||isHol(d)?'we':''}">${GG[dow(d)][0]}<br>${d+1}</th>`).join('')}<th>Gg</th></tr></thead><tbody>
       ${emps.map(e=>{const s=seqOf(e.id);return`<tr><td class="n">${h(e.name)}</td>${s.map((c,d)=>{const lv=c==='R'&&leaveOn(e.id,d);return`<td class="${c==='R'?'R':''}">${c==='R'?(lv?LVL[lv.kind][0]:'·'):h(c)}</td>`}).join('')}<td>${s.filter(x=>x!=='R').length}</td></tr>`}).join('')}</tbody></table>
-      <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${s.start_time}–${s.end_time}</span>`).join('')}<span>· riposo</span><span>Fe ferie · Pe permesso · Ma malattia</span></div>`};
+      <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span>· riposo</span><span>Fe ferie · Pe permesso · Ma malattia</span></div>`};
     document.getElementById('print').innerHTML=`<h1>${h(D.business.name)} · Turni ${monthLabel(ui.month)}</h1><div>${isPublished(teams[0]&&teams[0].id)?'Pubblicati':'Bozza'} · stampato il ${new Date().toLocaleDateString('it-IT')}</div>${teams.map(tbl).join('')}`;
     setTimeout(()=>window.print(),50)},
   async snadd(v){const dep=(document.getElementById('sn-dept')||{}).value||v,text=document.getElementById('sn-text').value.trim();if(!text)return toast('Scrivi la consegna');
@@ -1806,7 +1810,7 @@ function printSnapshot(sn){
   document.getElementById('print').innerHTML=`<h1>${h(D.business.name)} · ${h(dp.name)} · Turni ${monthLabel(ui.month)}</h1>
    <table><thead><tr><th class="n">Versione ${sn.version}</th>${days.map(d=>`<th class="${isWe(d)||isHol(d)?'we':''}">${GG[dow(d)][0]}<br>${d+1}</th>`).join('')}<th>Gg</th></tr></thead><tbody>
    ${rows.map(r=>`<tr><td class="n">${h(r.name)}</td>${r.s.map(c=>`<td class="${c==='R'?'R':''}">${c==='R'?'·':h(c)}</td>`).join('')}<td>${r.s.filter(c=>c!=='R').length}</td></tr>`).join('')}</tbody></table>
-   <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${s.start_time}–${s.end_time}</span>`).join('')}</div>
+   <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}</div>
    <div style="margin-top:8px;border-top:.5px solid #999;padding-top:4px">Registro Turnario · versione ${sn.version} del ${new Date(sn.created_at).toLocaleString('it-IT')} · ${h(sn.reason||'')}${sn.created_by?' · '+h(name(sn.created_by)):''}<br>Impronta SHA-256: ${h(sn.hash)}<br>Le versioni non sono modificabili: ogni impronta dipende dalla precedente, quindi qualsiasi alterazione è riconoscibile.</div>`;
   setTimeout(()=>window.print(),50)}
 Object.assign(A,{
@@ -1943,6 +1947,105 @@ Object.assign(A,{
       if(P.err||!P.rows.length){st.textContent=P.err||'Nessuna riga valida trovata.';return}
       st.textContent=`Trovate ${P.rows.length} giornate. Invio…`;try{const r=await api('import_punches',{rows:P.rows});
         st.innerHTML=`Importate <b>${r.imported}</b> giornate.${r.unmatched.length?`<br>Non riconosciuti: ${h(r.unmatched.join(', '))}. Aggiungi il loro badge in Personale e riprova.`:''}`}catch(e){st.textContent=e.message}}},30)},
+});
+</script>
+<script>
+/* ===== Generatore: orari su misura, squadra (coppie, nuovi, lingue), stagioni, punteggio, spiegazioni, simulatore ===== */
+(function(){const st=document.createElement('style');st.textContent=`
+.grid td.c i.cu{position:absolute;top:2px;left:2px;width:7px;height:7px;border-radius:2px;background:var(--info,#2563EB)}
+.qs{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:50%;font-weight:800;font-size:18px;color:#fff;background:var(--ok,#0F9F6E);flex:none}
+.qs.mid{background:var(--warn,#D97706)}.qs.low{background:var(--bad,#B91C1C)}
+.qrow{display:flex;gap:12px;align-items:center}.qrow ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.pairrow,.lrrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.pairrow select,.lrrow select,.lrrow input{width:auto;min-width:0}
+.tmrow{display:grid;grid-template-columns:1fr 150px 1fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
+@media(max-width:600px){.tmrow{grid-template-columns:1fr 1fr}.tmrow b{grid-column:1/-1}}
+`;document.head.appendChild(st)})();
+/* --- 20. punteggio di qualità 0–100 con i motivi --- */
+function quality(m){if(!m)return null;const why=[];let q=100;const pen=(x,k,t)=>{if(x>0){q-=x*k;why.push(t)}};
+  pen(m.uncovered,12,`${m.uncovered} turni scoperti`);pen(m.teamIssues||0,4,`${m.teamIssues} problemi di squadra (nuovi da soli, coppie, lingue)`);pen(m.comfortMisses,5,`${m.comfortMisses} persone senza weekend libero o 3 riposi di fila`);
+  pen(m.isolated,1.5,`${m.isolated} giorni di lavoro isolati`);pen(m.exceptions,2,`${m.exceptions} sesti giorni di fila`);
+  pen(Math.max(0,m.nightsSpread-3),2,`notti poco equilibrate (differenza ${m.nightsSpread})`);pen(Math.max(0,m.weekendSpread-3),2,`weekend poco equilibrati (differenza ${m.weekendSpread})`);
+  return{score:Math.max(0,Math.round(q)),why}}
+const qBadge=Q=>`<span class="qs ${Q.score<60?'low':Q.score<80?'mid':''}">${Q.score}</span>`;
+const _vsQ=versionsSheet;
+versionsSheet=function(){_vsQ();const P=ui.preview;if(!P)return;document.querySelectorAll('#modal .vcard').forEach(card=>{const b=card.querySelector('[data-act=vprev]');if(!b)return;const v=P.variants.find(x=>x.key===b.dataset.v);const Q=quality(v&&v.metrics);if(!Q)return;
+  const h4=card.querySelector('h4');if(h4)h4.insertAdjacentHTML('beforebegin',`<div class="qrow" style="margin-bottom:8px">${qBadge(Q)}<div><b>Qualità ${Q.score}/100</b>${Q.why.length?`<ul>${Q.why.slice(0,3).map(w=>`<li>${h(w)}</li>`).join('')}</ul>`:'<div class="muted" style="font-size:13px">Nessun problema</div>'}</div></div>`)})};
+/* --- 15. orario su misura --- */
+const _cellH=A.cell;
+A.cell=function(v,t,ev){if(ui.lockMode!=='h')return _cellH.apply(this,arguments);const[id,d]=v.split('|'),ds=dateOf(+d),a=D.assignments.find(x=>x.member_id===id&&x.day===ds);
+  if(!a)return toast('In quel giorno non c\'è un turno');const s=sdef((mem(id)||{}).department_id,a.code)||{};
+  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3><p class="muted">Turno ${h(s.name||a.code)} (${shTimes(s)}). Scegli un orario solo per questo giorno.</p><div class="two"><label class="f">Dalle<input type="time" id="ch-s" value="${a.custom_start||s.start_time||''}"></label><label class="f">Alle<input type="time" id="ch-e" value="${a.custom_end||s.end_time||''}"></label></div>`,
+   `${a.custom_start?`<button class="ghost danger" data-act="cellhours" data-v="${id}|${ds}|reset">Togli</button>`:''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="cellhours" data-v="${id}|${ds}">Salva</button>`)};
+A.lockmode=function(v){ui.lockMode=v==='1'?true:v==='h'?'h':false;render()};
+A.cellhours=async function(v){const[id,day,r]=v.split('|');const start=r?null:document.getElementById('ch-s').value,end=r?null:document.getElementById('ch-e').value;closeModal();await run(()=>api('set_cell_hours',{member_id:id,day,start,end}),r?'Orario tolto':'Orario salvato')};
+/* --- 16, 17, 18. squadra --- */
+async function teamSetup(depId){ui.ts=ui.ts||{};if(ui.ts[depId]!==undefined)return;ui.ts[depId]=null;try{ui.ts[depId]=await api('team_setup',{department_id:depId});render()}catch(e){ui.ts[depId]={error:e.message};render()}}
+function teamCard(dp){teamSetup(dp.id);const T=(ui.ts||{})[dp.id];if(!T)return`<div class="card"><h3>Squadra · ${h(dp.name)}</h3><div class="empty">Carico…</div></div>`;if(T.error)return'';
+  const ms=T.members,opt=sel=>ms.map(m=>`<option value="${m.id}" ${m.id===sel?'selected':''}>${h(m.name)}</option>`).join(''),sh=shiftsOf(dp.id);
+  const seen=new Set(),pairs=T.pairs.filter(x=>{const k=[x.member_id,x.other_member].sort().join('|')+x.kind;if(seen.has(k))return false;seen.add(k);return true});
+  const pairRow=(x,i)=>`<div class="pairrow" data-pair="${i}"><select class="p-a">${opt(x.member_id)}</select><select class="p-k"><option value="not_with" ${x.kind!=='with'?'selected':''}>mai insieme a</option><option value="with" ${x.kind==='with'?'selected':''}>meglio insieme a</option></select><select class="p-b">${opt(x.other_member)}</select><select class="p-c"><option value="">in ogni turno</option>${sh.map(s=>`<option value="${s.code}" ${x.shift_code===s.code?'selected':''}>solo ${h(s.name)}</option>`).join('')}</select><button class="link danger" data-act="pairdel" data-v="${i}">Togli</button></div>`;
+  return`<div class="card" data-team="${dp.id}"><h3>Squadra · ${h(dp.name)}</h3><p class="muted" style="margin-top:0">Il generatore ne tiene conto: niente nuovi assunti da soli, coppie separate o vicine, lingue garantite.</p>
+   <h4 style="margin:10px 0 2px">Coppie</h4><div class="t-pairs">${pairs.map(pairRow).join('')||'<div class="muted" style="font-size:13px">Nessuna coppia</div>'}</div><button class="link" style="padding-left:0" data-act="pairadd" data-v="${dp.id}">+ Aggiungi una coppia</button>
+   <h4 style="margin:14px 0 2px">Nuovi assunti e lingue</h4>${ms.map(m=>`<div class="tmrow" data-m="${m.id}"><b>${h(m.name)}</b><label class="f" style="margin:0">Da affiancare fino al<input type="date" class="t-tr" value="${m.trainee_until||''}"></label><label class="f" style="margin:0">Lingue (es. inglese, tedesco)<input class="t-lg" value="${h((m.languages||[]).join(', '))}"></label></div>`).join('')}
+   <h4 style="margin:14px 0 2px">Lingue richieste per turno</h4><div class="t-lr">${(T.lang_rules||[]).map((r,i)=>`<div class="lrrow">Almeno <input type="number" class="l-min" min="1" max="5" style="width:56px" value="${r.min}"> che parla <input class="l-lang" style="width:110px" value="${h(r.lang)}"> nel turno <select class="l-code">${sh.map(s=>`<option ${s.code===r.code?'selected':''}>${s.code}</option>`).join('')}</select> <button class="link danger" data-act="lrdel" data-v="${dp.id}|${i}">Togli</button></div>`).join('')}</div>
+   <button class="link" style="padding-left:0" data-act="lradd" data-v="${dp.id}">+ Aggiungi una lingua richiesta</button>
+   <div class="row" style="margin-top:10px"><button class="primary sm" data-act="teamsave" data-v="${dp.id}">Salva la squadra</button></div></div>`}
+/* --- 19. stagioni --- */
+function seasonsCard(){if(!isMgr())return'';const S=D.seasons||[];
+  return`<div class="card"><h3>Stagioni</h3><p class="muted" style="margin-top:0">Si ripetono ogni anno: alta stagione con più persone, bassa con meno, chiusura dell'hotel.</p>
+   ${S.map(x=>`<div class="lvrow"><div><b>${h(x.name)}</b><br><small>${x.from_md.split('-').reverse().join('/')} → ${x.to_md.split('-').reverse().join('/')} · ${x.closed?'struttura chiusa':`${(x.adjustments||[]).length} modifiche al personale`}</small></div><div class="row"><button class="ghost sm" data-act="seasonedit" data-v="${x.id}">Modifica</button></div></div>`).join('')||'<div class="empty">Nessuna stagione</div>'}
+   <button class="link" style="padding-left:0" data-act="seasonedit">+ Aggiungi una stagione</button></div>`}
+const _regS=V.regole;
+V.regole=()=>_regS()+editableTeams().map(teamCard).join('')+seasonsCard();
+/* --- 21. perché questi turni --- */
+const _meseW=V.mese;
+V.mese=()=>{const html=_meseW();if(!D.me.department_id||notGenerated())return html;return html+`<div class="row" style="margin:12px 0"><button class="ghost sm" data-act="whyme">Perché questi turni?</button></div>`};
+A.whyme=function(){const me=D.me,team=employees(me.department_id),n=daysIn(),days=[...Array(n).keys()];
+  const nightsOf=id=>{const s=seqOf(id);return s.filter(c=>(sdef(me.department_id,c)||{}).end_time&&isNightCode(me.department_id,c)).length};
+  const weOf=id=>{const s=seqOf(id);return days.filter(d=>(isWe(d)||isHol(d))&&s[d]!=='R').length};
+  const wOf=id=>seqOf(id).filter(c=>c!=='R').length,avg=f=>Math.round(team.reduce((a,e)=>a+f(e.id),0)/(team.length||1)*10)/10;
+  const my={w:wOf(me.id),n:nightsOf(me.id),we:weOf(me.id)},av={w:avg(wOf),n:avg(nightsOf),we:avg(weOf)};
+  const cmp=(a,b)=>a>b+0.6?'più della media':a<b-0.6?'meno della media':'in linea con la media';
+  const myPrefs=(D.prefs||[]).filter(p=>p.member_id===me.id),lv=(D.leaves||[]).filter(l=>l.member_id===me.id&&l.status==='approved'&&l.date_to>=dateOf(0)&&l.date_from<=dateOf(n-1));
+  const lines=[`<b>${my.w}</b> giorni di lavoro, ${cmp(my.w,av.w)} del team (${av.w}).`,`<b>${my.n}</b> notti, ${cmp(my.n,av.n)} (${av.n}). Le notti si dividono anche guardando gli ultimi 12 mesi: chi ne ha fatte di più ne riceve meno.`,`<b>${my.we}</b> giorni tra weekend e festivi, ${cmp(my.we,av.we)} (${av.we}).`];
+  if(lv.length)lines.push(`Ferie o permessi approvati: ${lv.map(l=>`${fmtS(l.date_from)}–${fmtS(l.date_to)}`).join(', ')} (il monte giorni si riduce di conseguenza).`);
+  lines.push('Regole che valgono per tutti: almeno 11 ore tra due turni, due giorni liberi dopo le notti, massimo 5 giorni di fila, un weekend libero e 3 riposi di fila al mese.');
+  lines.push('Il generatore considera anche le preferenze che hai indicato e le esigenze del servizio (eventi, occupazione, mansioni). Per dubbi parla con chi fa i turni.');
+  modal(`<h3>Perché questi turni?</h3>${lines.map(l=>`<p style="margin:8px 0">${l}</p>`).join('')}`,`<button class="primary" data-act="mclose">Ho capito</button>`)};
+function isNightCode(dep,c){const s=sdef(dep,c);if(!s)return false;const t=x=>{const[a,b]=x.split(':');return+a*60+ +b};return t(s.end_time)<=t(s.start_time)}
+/* --- 22. simulatore --- */
+const _turniSim=V.turni;
+V.turni=()=>_turniSim().replace('data-act="occ">Occupazione</button>','data-act="occ">Occupazione</button><button class="ghost sm" data-act="simopen">Simula</button>');
+Object.assign(A,{
+  pairadd(v){ui.ts[v].pairs.push({member_id:ui.ts[v].members[0].id,other_member:(ui.ts[v].members[1]||ui.ts[v].members[0]).id,kind:'not_with',shift_code:null});render()},
+  pairdel(v){const card=document.querySelector(`[data-pair="${v}"]`).closest('[data-team]'),dep=card.dataset.team;A._readTeam(dep);ui.ts[dep].pairs.splice(+v,1);render()},
+  lradd(v){A._readTeam(v);ui.ts[v].lang_rules.push({code:(shiftsOf(v)[0]||{}).code,lang:'inglese',min:1});render()},
+  lrdel(v){const[dep,i]=v.split('|');A._readTeam(dep);ui.ts[dep].lang_rules.splice(+i,1);render()},
+  _readTeam(dep){const card=document.querySelector(`[data-team="${dep}"]`),T=ui.ts[dep];if(!card)return;
+    T.pairs=[...card.querySelectorAll('[data-pair]')].map(r=>({member_id:r.querySelector('.p-a').value,other_member:r.querySelector('.p-b').value,kind:r.querySelector('.p-k').value,shift_code:r.querySelector('.p-c').value||null}));
+    T.lang_rules=[...card.querySelectorAll('.lrrow')].map(r=>({min:+r.querySelector('.l-min').value,lang:r.querySelector('.l-lang').value.trim().toLowerCase(),code:r.querySelector('.l-code').value}));
+    card.querySelectorAll('[data-m]').forEach(r=>{const m=T.members.find(x=>x.id===r.dataset.m);m.trainee_until=r.querySelector('.t-tr').value||null;m.languages=r.querySelector('.t-lg').value.split(/[,;]/).map(x=>x.trim().toLowerCase()).filter(Boolean)})},
+  async teamsave(v){A._readTeam(v);const T=ui.ts[v];
+    await run(()=>api('save_team_setup',{department_id:v,pairs:T.pairs.map(x=>({a:x.member_id,b:x.other_member,kind:x.kind==='with'?'with':'not',code:x.shift_code})),members:Object.fromEntries(T.members.map(m=>[m.id,{trainee_until:m.trainee_until,languages:m.languages}])),lang_rules:T.lang_rules}),'Squadra salvata: vale dalla prossima generazione');delete ui.ts[v]},
+  seasonedit(v){const x=(D.seasons||[]).find(s=>s.id===v)||{name:'',from_md:'07-01',to_md:'08-31',closed:false,adjustments:[]};const md2=s=>`2026-${s}`;
+    modal(`<h3>${v?'Modifica stagione':'Nuova stagione'}</h3><label class="f">Nome<input id="se-n" value="${h(x.name)}" placeholder="Es. Alta stagione"></label>
+     <div class="two"><label class="f">Dal<input type="date" id="se-f" value="${md2(x.from_md)}"></label><label class="f">Al<input type="date" id="se-t" value="${md2(x.to_md)}"></label></div>
+     <div class="toggle"><input type="checkbox" id="se-c" ${x.closed?'checked':''}><label for="se-c">Struttura chiusa (nessun turno)</label></div>
+     <p class="muted" style="font-size:13px;margin:10px 0 4px">Persone in più (+) o in meno (−) per turno:</p>
+     ${D.departments.map(dp=>shiftsOf(dp.id).map(s=>{const a=(x.adjustments||[]).find(z=>z.department_id===dp.id&&z.shift_code===s.code);return`<div class="lrrow"><span style="min-width:150px">${h(dp.name)} · ${h(s.name)}</span><input type="number" class="se-a" data-d="${dp.id}" data-c="${s.code}" min="-10" max="10" style="width:70px" value="${a?a.delta:0}"></div>`}).join('')).join('')}
+     <p class="muted" style="font-size:13px">L'anno non conta: la stagione si ripete ogni anno.</p>`,
+     `${v?`<button class="ghost danger" data-act="seasondel" data-v="${v}">Elimina</button>`:''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="seasonsave" data-v="${v||''}">Salva</button>`)},
+  async seasonsave(v){const g=id=>document.getElementById(id).value;const body={id:v||undefined,name:g('se-n')||'Stagione',from_md:g('se-f').slice(5),to_md:g('se-t').slice(5),closed:document.getElementById('se-c').checked,
+    adjustments:[...document.querySelectorAll('.se-a')].map(i=>({department_id:i.dataset.d,shift_code:i.dataset.c,delta:+i.value})).filter(a=>a.delta)};closeModal();await run(()=>api('save_season',body),'Stagione salvata')},
+  seasondel(v){confirmBox('Eliminare questa stagione?','Elimina',async()=>{closeModal();await run(()=>api('delete_season',{id:v}),'Eliminata')},true)},
+  simopen(){const emps=employees(ui.dept);modal(`<h3>Simula ${h(dept(ui.dept).name)}</h3><p class="muted">Cosa succede a ${monthLabel(ui.month).toLowerCase()} se cambia il personale? Calcolo senza toccare i turni.</p>
+    <p style="margin:6px 0 2px"><b>Chi non c'è</b></p><div class="plist">${emps.map(e=>`<label><input type="checkbox" class="sim-x" value="${e.id}">${h(e.name)}</label>`).join('')}</div>
+    <label class="f">Persone nuove in più<input type="number" id="sim-n" min="0" max="10" value="0"></label><div id="sim-out"></div>`,`<button class="ghost" data-act="mclose">Chiudi</button><button class="primary" data-act="simgo">Simula</button>`)},
+  async simgo(){const ex=[...document.querySelectorAll('.sim-x:checked')].map(x=>x.value),extra=+document.getElementById('sim-n').value,out=document.getElementById('sim-out');out.innerHTML='<div class="muted">Calcolo…</div>';
+    try{const[base,sim]=await Promise.all([api('generate',{month:ui.month,department_id:ui.dept,simulate:{exclude:[],extra:0}}),api('generate',{month:ui.month,department_id:ui.dept,simulate:{exclude:ex,extra}})]);
+      const b=base.variants[0].metrics,s=sim.variants[0].metrics,Qb=quality(b),Qs=quality(s),row=(l,k)=>`<tr><td>${l}</td><td>${b[k]}</td><td class="${s[k]>b[k]?'bad':''}">${s[k]}</td></tr>`;
+      out.innerHTML=`<table class="rep" style="margin-top:10px"><thead><tr><th></th><th>Oggi</th><th>Simulato</th></tr></thead><tbody><tr><td>Qualità</td><td>${Qb.score}</td><td class="${Qs.score<Qb.score?'bad':''}">${Qs.score}</td></tr>${row('Turni scoperti','uncovered')}${row('Riposi mancati','comfortMisses')}${row('Sesti giorni di fila','exceptions')}${row('Giorni isolati','isolated')}</tbody></table>
+       <p class="muted" style="font-size:13px">${s.uncovered>b.uncovered?`Mancherebbero ${s.uncovered-b.uncovered} turni: servono persone in più o un aiuto da altri team.`:'La copertura regge.'}</p>`}catch(e){out.innerHTML=`<div class="muted">${h(e.message)}</div>`}},
 });
 </script>
 

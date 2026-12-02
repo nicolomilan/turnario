@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   const [{ data: biz }, { data: shifts }, { data: asg0 }, { data: pubs }] = await Promise.all([
     db.from('businesses').select('name').eq('id', m.business_id).single(),
     db.from('shift_types').select('*').eq('department_id', m.department_id),
-    db.from('assignments').select('day,code').eq('member_id', m.id).gte('day', addDays(today, -45)).lte('day', addDays(today, 120)),
+    db.from('assignments').select('day,code,custom_start,custom_end').eq('member_id', m.id).gte('day', addDays(today, -45)).lte('day', addDays(today, 120)),
     db.from('publications').select('month').eq('department_id', m.department_id),
   ]);
   // nel calendario finiscono solo i mesi pubblicati (le bozze no)
@@ -51,19 +51,25 @@ Deno.serve(async (req) => {
   for (const a of asg || []) {
     const s = (shifts || []).find((x: any) => x.code === a.code);
     if (!s) continue;
-    const endDay = toMin(s.end_time) <= toMin(s.start_time) ? addDays(a.day, 1) : a.day; // notte: finisce il giorno dopo
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:${m.id}-${a.day}@turnario`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART;TZID=Europe/Rome:${local(a.day, s.start_time)}`,
-      `DTEND;TZID=Europe/Rome:${local(endDay, s.end_time)}`,
-      `SUMMARY:${esc(`${s.name} (${s.code})`)}`,
-      `DESCRIPTION:${esc(`Turno ${s.start_time}–${s.end_time} · ${biz?.name || ''}`)}`,
-      'TRANSP:OPAQUE',
-      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`Tra un'ora: ${s.name}`)}`, 'TRIGGER:-PT1H', 'END:VALARM',
-      'END:VEVENT',
-    );
+    // orario su misura della cella, oppure le parti del turno (due se è spezzato)
+    const parts: [string, string][] = a.custom_start && a.custom_end ? [[a.custom_start, a.custom_end]]
+      : [[s.start_time, s.end_time], ...(s.start2 && s.end2 ? [[s.start2, s.end2] as [string, string]] : [])];
+    const all = parts.map(([x, y]) => `${x}–${y}`).join(' e ');
+    parts.forEach(([st, en], i) => {
+      const endDay = toMin(en) <= toMin(st) ? addDays(a.day, 1) : a.day; // notte: finisce il giorno dopo
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${m.id}-${a.day}${i ? '-' + i : ''}@turnario`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=Europe/Rome:${local(a.day, st)}`,
+        `DTEND;TZID=Europe/Rome:${local(endDay, en)}`,
+        `SUMMARY:${esc(`${s.name} (${s.code})${parts.length > 1 ? (i ? ' · 2ª parte' : ' · 1ª parte') : ''}`)}`,
+        `DESCRIPTION:${esc(`Turno ${all} · ${biz?.name || ''}`)}`,
+        'TRANSP:OPAQUE',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`Tra un'ora: ${s.name}`)}`, 'TRIGGER:-PT1H', 'END:VALARM',
+        'END:VEVENT',
+      );
+    });
   }
   lines.push('END:VCALENDAR');
   return new Response(lines.map(fold).join('\r\n') + '\r\n', {

@@ -439,7 +439,14 @@ H.generate = async (me, p) => {
   // la direzione genera tutti i team; un responsabile solo i suoi
   const depts = allDepts.filter((d: any) => (me.role === 'manager' || schedulesDept(me, d)) && (!p.department_id || d.id === p.department_id));
   if (!depts.length) fail(403, 'Non gestisci i turni di nessun team.');
-  const members = allMembers.filter((m: any) => depts.some((d: any) => d.id === m.department_id));
+  let members = allMembers.filter((m: any) => depts.some((d: any) => d.id === m.department_id));
+  // simulatore: "se X va via" / "se arrivano N persone" (nessun salvataggio)
+  if (p.simulate) {
+    const ex = new Set(Array.isArray(p.simulate.exclude) ? p.simulate.exclude : []);
+    members = members.filter((m: any) => !ex.has(m.id));
+    const extra = Math.max(0, Math.min(10, Number(p.simulate.extra) || 0));
+    for (let i = 1; i <= extra && depts.length === 1; i++) members.push({ id: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`, name: `Nuovo ${i}`, department_id: depts[0].id, skills: p.simulate.skills || [], active: true });
+  }
   const onlyIds: string[] | null = Array.isArray(p.member_ids) && p.member_ids.length ? p.member_ids.filter((x: any) => members.some((m: any) => m.id === x)) : null;
   if (onlyIds && !onlyIds.length) fail(400, 'Nessuna persona valida.');
   // da quale giorno ricalcolare: mai i giorni già passati di un mese che ha già i turni
@@ -471,6 +478,9 @@ H.generate = async (me, p) => {
   // occupazione prevista (dal PMS): sopra/sotto una soglia aggiunge o toglie persone
   const occRows = await q(db.from('occupancy').select('day,rooms').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[];
   const occ = new Map(occRows.map((r: any) => [r.day, r.rooms])), totalRooms = Number(biz.rules?.totalRooms) || 0;
+  // stagioni (si ripetono ogni anno): chiusura o personale in più/in meno
+  const seasons = await q(db.from('seasons').select('*').eq('business_id', b)) as any[];
+  const seasonOn = (day: string) => { const md = day.slice(5); return seasons.filter((x: any) => x.from_md <= x.to_md ? md >= x.from_md && md <= x.to_md : md >= x.from_md || md <= x.to_md); };
   const variants: any[] = [];
   let locked = 0;
   for (const dp of depts) {
@@ -481,7 +491,8 @@ H.generate = async (me, p) => {
     const skills = Object.fromEntries(members.map((m: any) => [m.id, m.skills || []]));
     const dayAdjust = (d: number) => { const day = dateOf(month, d);
       const ev = evRows.filter((e: any) => e.date_from <= day && e.date_to >= day).flatMap((e: any) => (e.adjustments || []).filter((a: any) => a.department_id === dp.id));
-      return ev.concat(occAdjust(dp, occ.get(day), totalRooms)); };
+      const ss = seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ department_id: dp.id, shift_code: s.code, skill: null, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === dp.id));
+      return ev.concat(occAdjust(dp, occ.get(day), totalRooms), ss); };
     // celle fisse: bloccate, prima del giorno scelto, persone escluse
     const fixed: Record<string, Record<number, any>> = {};
     for (const id of ids) {
@@ -495,7 +506,15 @@ H.generate = async (me, p) => {
       }
     }
     const current = asg.length ? Object.fromEntries(ids.map((id: string) => [id, cur[id]])) : null;
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj }, 30);
+    // squadra: coppie, nuovi da affiancare, lingue
+    const pairs: Record<string, any[]> = {};
+    for (const r of ruleRows) if ((r.kind === 'not_with' || r.kind === 'with') && r.other_member && ids.includes(r.member_id) && ids.includes(r.other_member)) {
+      (pairs[r.member_id] ||= []).push({ other: r.other_member, kind: r.kind === 'not_with' ? 'not' : 'with', code: r.shift_code || null });
+      (pairs[r.other_member] ||= []).push({ other: r.member_id, kind: r.kind === 'not_with' ? 'not' : 'with', code: r.shift_code || null });
+    }
+    const team = { pairs, trainees: members.filter((m: any) => ids.includes(m.id) && m.trainee_until && m.trainee_until >= first0).map((m: any) => m.id),
+      langs: Object.fromEntries(members.filter((m: any) => ids.includes(m.id)).map((m: any) => [m.id, m.languages || []])), langRules: dp.lang_rules || [] };
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
       const m = planMetrics(v.result, ids, sh, dow, holidays, history);
@@ -505,6 +524,7 @@ H.generate = async (me, p) => {
     });
   }
   if (!variants.length) fail(400, 'Mancano persone o turni nei team.');
+  if (p.simulate) return { ok: true, simulate: true, variants: variants.map((v) => ({ key: v.key, label: v.label, metrics: v.metrics })) };
   const scope = { depts: depts.map((d: any) => d.id), from: fromIdx, members: onlyIds, month };
   await db.from('plan_drafts').delete().eq('business_id', b).eq('created_by', me.id);
   const draft = await q(db.from('plan_drafts').insert({ business_id: b, month: first0, scope, variants, created_by: me.id }).select('id').single()) as any;
@@ -693,7 +713,8 @@ H.save_settings = async (me, p) => {
   for (const s of p.shifts || []) {
     const t = /^\d\d:\d\d$/;
     if (!t.test(s.start_time) || !t.test(s.end_time)) fail(400, 'Orari non validi.');
-    await q(db.from('shift_types').update({ name: String(s.name).trim() || 'Turno', start_time: s.start_time, end_time: s.end_time, need: int(s.need, 0, 50, 1) }).eq('id', s.id).eq('business_id', me.business_id));
+    const sp = t.test(s.start2 || '') && t.test(s.end2 || '');
+    await q(db.from('shift_types').update({ name: String(s.name).trim() || 'Turno', start_time: s.start_time, end_time: s.end_time, start2: sp ? s.start2 : null, end2: sp ? s.end2 : null, need: int(s.need, 0, 50, 1) }).eq('id', s.id).eq('business_id', me.business_id));
   }
   await log(me.business_id, `${me.name} ha aggiornato le regole.`);
   return { ok: true };
@@ -711,7 +732,7 @@ H.add_shift = async (me, p) => {
   if (!/^[A-Z]{1,2}$/.test(code) || code === 'R') fail(400, 'Sigla: 1-2 lettere, diversa da R.');
   if (!/^\d\d:\d\d$/.test(p.start_time) || !/^\d\d:\d\d$/.test(p.end_time)) fail(400, 'Orari non validi.');
   const colors = ['#D97706', '#2563EB', '#4C1D95', '#0F9F6E', '#BE123C', '#0E7490', '#A21CAF'];
-  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
+  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
   if (error) fail(400, /duplicate/.test(error.message) ? 'Sigla già usata in questo reparto.' : error.message);
   return { ok: true };
 };
@@ -1026,6 +1047,58 @@ H.monthly_report = async (me, p) => {
       sick: sickDays, swaps, late, lateMin, early, missing };
   });
   return { month, punches: hasPunch, tolerance: tol, settings: biz.rules?.report || null, rows };
+};
+
+/* ---------- Squadra: coppie, nuovi assunti, lingue ---------- */
+H.team_setup = async (me, p) => {
+  const dp = await needTeamEditor(me, p.department_id);
+  const ms = await q(db.from('members').select('id,name,trainee_until,languages').eq('department_id', dp.id).eq('active', true)) as any[];
+  const ids = ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
+  const pr = await q(db.from('member_rules').select('id,member_id,other_member,kind,shift_code').in('kind', ['not_with', 'with']).in('member_id', ids)) as any[];
+  return { members: ms, pairs: pr, lang_rules: dp.lang_rules || [] };
+};
+H.save_team_setup = async (me, p) => {
+  const dp = await needTeamEditor(me, p.department_id);
+  const ms = await q(db.from('members').select('id').eq('department_id', dp.id)) as any[], ok = new Set(ms.map((m: any) => m.id));
+  for (const [id, v] of Object.entries(p.members || {}) as any) {
+    if (!ok.has(id)) continue;
+    await q(db.from('members').update({ trainee_until: isDate(v.trainee_until) ? v.trainee_until : null,
+      languages: (Array.isArray(v.languages) ? v.languages : []).map((x: any) => String(x).trim().toLowerCase().slice(0, 12)).filter(Boolean).slice(0, 8) }).eq('id', id));
+  }
+  const lr = (Array.isArray(p.lang_rules) ? p.lang_rules : []).slice(0, 8).map((r: any) => ({ code: String(r.code || '').slice(0, 2), lang: String(r.lang || '').trim().toLowerCase().slice(0, 12), min: Math.max(1, Math.min(5, Number(r.min) || 1)) })).filter((r: any) => r.code && r.lang);
+  await q(db.from('departments').update({ lang_rules: lr }).eq('id', dp.id));
+  if (Array.isArray(p.pairs)) {
+    const ids = [...ok].concat(['00000000-0000-0000-0000-000000000000']);
+    await q(db.from('member_rules').delete().in('kind', ['not_with', 'with']).in('member_id', ids));
+    const rows = p.pairs.filter((x: any) => ok.has(x.a) && ok.has(x.b) && x.a !== x.b).slice(0, 40)
+      .map((x: any) => ({ business_id: me.business_id, member_id: x.a, other_member: x.b, kind: x.kind === 'with' ? 'with' : 'not_with', shift_code: x.code || null, source: 'note', weight: 3, label: x.kind === 'with' ? 'Insieme a un collega' : 'Mai insieme a un collega', created_by: me.id }));
+    if (rows.length) await q(db.from('member_rules').insert(rows));
+  }
+  await log(me.business_id, `${me.name} ha aggiornato la squadra di ${dp.name}.`);
+  return { ok: true };
+};
+H.save_season = async (me, p) => {
+  needManager(me);
+  const md = (x: any) => /^\d\d-\d\d$/.test(String(x || ''));
+  if (!md(p.from_md) || !md(p.to_md)) fail(400, 'Date non valide (MM-GG).');
+  const row: any = { business_id: me.business_id, name: String(p.name || 'Stagione').trim().slice(0, 60), from_md: p.from_md, to_md: p.to_md, closed: !!p.closed,
+    adjustments: (Array.isArray(p.adjustments) ? p.adjustments : []).slice(0, 40).map((a: any) => ({ department_id: a.department_id, shift_code: String(a.shift_code || ''), skill: a.skill || null, delta: Math.max(-10, Math.min(10, Math.round(Number(a.delta) || 0))) })).filter((a: any) => a.delta) };
+  if (p.id) await q(db.from('seasons').update(row).eq('id', p.id).eq('business_id', me.business_id));
+  else await q(db.from('seasons').insert(row));
+  return { ok: true };
+};
+H.delete_season = async (me, p) => { needManager(me); await q(db.from('seasons').delete().eq('id', p.id).eq('business_id', me.business_id)); return { ok: true }; };
+// orario su misura per una cella (es. 9–13): resta il turno, cambiano solo le ore
+H.set_cell_hours = async (me, p) => {
+  needMember(me);
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
+  await needTeamEditor(me, m.department_id);
+  const t = (x: any) => /^\d\d:\d\d$/.test(String(x || '')) ? x : null;
+  const a = (await q(db.from('assignments').select('code').eq('member_id', m.id).eq('day', p.day)) as any[])[0];
+  if (!a) fail(400, 'In quel giorno non c\'è un turno.');
+  await q(db.from('assignments').update({ custom_start: t(p.start), custom_end: t(p.end) }).eq('member_id', m.id).eq('day', p.day));
+  await db.from('cell_locks').upsert({ business_id: me.business_id, member_id: m.id, day: p.day });
+  return { ok: true };
 };
 
 /* ---------- Presa visione dei turni ---------- */
