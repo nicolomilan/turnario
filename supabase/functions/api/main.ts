@@ -145,7 +145,7 @@ function rulesByMember(rows: any[]) {
 // chi gestisce le richieste di un dipendente: responsabile del suo team e sostituto (altrimenti la direzione)
 function managersFor(c: Ctx, memberId: string) {
   const m = c.byId.get(memberId), dp = c.depts.find((d: any) => d.id === m?.department_id);
-  const ids = [dp?.scheduler_id, dp?.deputy_id].filter(Boolean);
+  const ids = [dp?.scheduler_id, dp?.deputy_id, dp && delegActive(dp) ? dp.delegate_id : null].filter(Boolean);
   const list = c.members.filter((x) => x.active && ids.includes(x.id) && x.id !== memberId);
   return list.length ? list : c.members.filter((x) => x.active && x.role === 'manager' && x.id !== memberId);
 }
@@ -277,7 +277,10 @@ async function deptRow(me: Me, deptId: string | null) {
   return (await q(db.from('departments').select('*').eq('id', deptId).eq('business_id', me.business_id)) as any[])[0] || null;
 }
 // fa i turni di quel team (responsabile o sostituto)?
-const schedulesDept = (me: Me, dp: any) => !!dp && (dp.scheduler_id === me.id || dp.deputy_id === me.id);
+const todayRome = () => new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
+function delegActive(dp: any) { return !!dp?.delegate_id && (!dp.delegate_from || dp.delegate_from <= todayRome()) && (!dp.delegate_to || dp.delegate_to >= todayRome()); }
+const delegated = (me: Me, dp: any) => !!dp && dp.delegate_id === me.id && delegActive(dp);
+const schedulesDept = (me: Me, dp: any) => !!dp && (dp.scheduler_id === me.id || dp.deputy_id === me.id || delegated(me, dp));
 // può modificare turni e fabbisogni del team: responsabile, sostituto o direzione
 async function needTeamEditor(me: Me | null, deptId: string | null) {
   needMember(me);
@@ -419,11 +422,19 @@ async function historyFor(b: string, month: string, members: any[], shifts: any[
 
 // Calcola 3 versioni del piano (senza salvarle nei turni): la direzione sceglie e applica.
 // Opzioni: department_id, from (data: ricalcola solo da quel giorno), member_ids (solo quelle persone).
+// modello di mese: stessi giorni della settimana del mese di origine
+function templateSeqs(tpl: any, month: string, n: number, ids: string[]) {
+  const src = String(tpl.source_month).slice(0, 7), ns = daysIn(src);
+  const w0 = new Date(`${src}-01T12:00:00Z`).getUTCDay(), w1 = new Date(`${month}-01T12:00:00Z`).getUTCDay(), off = (w1 - w0 + 7) % 7;
+  return Object.fromEntries(ids.map((id) => { const sq = tpl.data?.members?.[id]; return [id, [...Array(n).keys()].map((d) => { let t = d + off; while (t >= ns) t -= 7; return sq?.[t] || 'R'; })]; }));
+}
 H.generate = async (me, p) => {
   needMember(me);
   if (!isMonth(p.month)) fail(400, 'Mese non valido.');
   const b = me.business_id, month = p.month, n = daysIn(month);
   const first0 = dateOf(month, 0), last0 = dateOf(month, n - 1);
+  const tpl = p.template_id ? (await q(db.from('month_templates').select('*').eq('id', p.template_id).eq('business_id', me.business_id)) as any[])[0] : null;
+  if (p.template_id && !tpl) fail(404, 'Modello non trovato.');
   const [biz, allDepts, shifts, allMembers, needsRows, ruleRows, evRows, asg, locks, reqLocks] = await Promise.all([
     q(db.from('businesses').select('*').eq('id', b).single()),
     q(db.from('departments').select('*').eq('business_id', b)),
@@ -509,7 +520,8 @@ H.generate = async (me, p) => {
         if (isLocked || d < fromIdx || (onlyIds && !onlyIds.includes(id))) { fixed[id][d] = { code: cur[id][d], skill: curSk[id][d] }; if (isLocked && d >= fromIdx) locked++; }
       }
     }
-    const current = asg.length ? Object.fromEntries(ids.map((id: string) => [id, cur[id]])) : null;
+    let current = asg.length ? Object.fromEntries(ids.map((id: string) => [id, cur[id]])) : null;
+    if (tpl && tpl.department_id === dp.id) current = templateSeqs(tpl, month, n, ids);
     // squadra: coppie, nuovi da affiancare, lingue
     const pairs: Record<string, any[]> = {};
     for (const r of ruleRows) if ((r.kind === 'not_with' || r.kind === 'with') && r.other_member && ids.includes(r.member_id) && ids.includes(r.other_member)) {
@@ -1264,6 +1276,129 @@ H.director_report = async (me, p) => {
   return { month, generatedAt: new Date().toISOString(), settings: rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true, hourlyCost: 20 }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
 };
 
+/* ---------- Responsabili e direzione: settimana, costi, avvisi, modelli, delega, commenti ---------- */
+async function myEditTeams(me: Me) {
+  const ds = await q(db.from('departments').select('*').eq('business_id', me.business_id).order('position')) as any[];
+  return me.role === 'manager' ? ds : ds.filter((d: any) => schedulesDept(me, d));
+}
+H.week_view = async (me, p) => {
+  needMember(me);
+  const from = isDate(p.from) ? p.from : todayRome(), to = addDays(from, 6);
+  let teams = await myEditTeams(me);
+  if (!teams.length) { const ds = await q(db.from('departments').select('*').eq('id', me.department_id || '00000000-0000-0000-0000-000000000000')) as any[]; teams = ds; }
+  if (!teams.length) fail(403, 'Nessun team da mostrare.');
+  const tids = teams.map((d: any) => d.id);
+  const [ms, asg, lv, pubs, occ, cm] = await Promise.all([
+    q(db.from('members').select('id,name,department_id,job').eq('business_id', me.business_id).eq('active', true).in('department_id', tids).order('name')),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
+    q(db.from('leaves').select('member_id,date_from,date_to,kind').eq('business_id', me.business_id).eq('status', 'approved').lte('date_from', to).gte('date_to', from)),
+    q(db.from('publications').select('department_id,month').in('department_id', tids)),
+    q(db.from('occupancy').select('day,rooms').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
+    me.role === 'manager' || teams.some((d: any) => schedulesDept(me, d)) ? q(db.from('day_comments').select('*').eq('business_id', me.business_id).gte('day', from).lte('day', to).order('created_at')) : Promise.resolve([]),
+  ]) as any[];
+  const days = [...Array(7).keys()].map((i) => addDays(from, i));
+  const editable = new Set((await myEditTeams(me)).map((d: any) => d.id));
+  const isPub = (dep: string, day: string) => pubs.some((x: any) => x.department_id === dep && x.month === `${day.slice(0, 7)}-01`);
+  const names = new Map(ms.map((m: any) => [m.id, m.name]));
+  return { from, days, occupancy: Object.fromEntries(occ.map((o: any) => [o.day, o.rooms])),
+    comments: cm.filter((c: any) => !c.department_id || tids.includes(c.department_id)).map((c: any) => ({ ...c, author_name: names.get(c.author) || '' })),
+    teams: teams.map((d: any) => ({ id: d.id, name: d.name, members: ms.filter((m: any) => m.department_id === d.id).map((m: any) => ({ id: m.id, name: m.name, job: m.job,
+      cells: days.map((day) => { if (!editable.has(d.id) && !isPub(d.id, day)) return { code: '' };
+        const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day); if (l) return { code: l.kind === 'permesso' ? 'PE' : 'FE' };
+        const a = asg.find((x: any) => x.member_id === m.id && x.day === day); return a ? { code: a.code, t: a.custom_start ? `${a.custom_start}-${a.custom_end}` : null } : { code: 'R' }; }) })) })) };
+};
+H.day_comment = async (me, p) => {
+  needMember(me);
+  const teams = await myEditTeams(me);
+  if (!teams.length) fail(403, 'I commenti sono riservati ai responsabili.');
+  if (p.delete) { const c = (await q(db.from('day_comments').select('*').eq('id', p.delete).eq('business_id', me.business_id)) as any[])[0]; if (!c) fail(404, 'Non trovato.');
+    if (c.author !== me.id && me.role !== 'manager') fail(403, 'Puoi cancellare solo i tuoi commenti.'); await q(db.from('day_comments').delete().eq('id', c.id)); return { ok: true }; }
+  if (!isDate(p.day)) fail(400, 'Data non valida.');
+  const text = String(p.text || '').trim().slice(0, 600); if (!text) fail(400, 'Scrivi il commento.');
+  if (p.department_id && !teams.some((d: any) => d.id === p.department_id)) fail(403, 'Non gestisci questo team.');
+  await q(db.from('day_comments').insert({ business_id: me.business_id, department_id: p.department_id || null, day: p.day, text, author: me.id }));
+  return { ok: true };
+};
+// costo del personale e personale per camera occupata
+H.staff_kpi = async (me, p) => {
+  const rules = await needDirection(me);
+  const month = /^\d{4}-\d\d$/.test(p.month || '') ? p.month : todayRome().slice(0, 7), a0 = `${month}-01`, z0 = dateOf(month, daysIn(month) - 1), b = me.business_id;
+  const [ds, ms, asg, sh, cts, occ] = await Promise.all([
+    q(db.from('departments').select('id,name').eq('business_id', b).order('position')),
+    q(db.from('members').select('id,name,department_id').eq('business_id', b)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', b).gte('day', a0).lte('day', z0)),
+    q(db.from('shift_types').select('*').eq('business_id', b)),
+    q(db.from('contracts').select('member_id,hourly_cost').eq('business_id', b)),
+    q(db.from('occupancy').select('day,rooms').eq('business_id', b).gte('day', a0).lte('day', z0)),
+  ]) as any[];
+  const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), one = (a: string, z: string) => { let d = t(z) - t(a); if (d <= 0) d += 1440; return d / 60; };
+  const defCost = Number(rules.hourlyCost) || 0, mOf = new Map(ms.map((m: any) => [m.id, m])), cOf = new Map(cts.map((c: any) => [c.member_id, c.hourly_cost]));
+  const roomNights = occ.reduce((x: number, o: any) => x + (o.rooms || 0), 0), occDays = occ.filter((o: any) => o.rooms > 0).length;
+  const teams = ds.map((d: any) => ({ id: d.id, name: d.name, hours: 0, shifts: 0, cost: 0, missingCost: 0 }));
+  for (const a of asg) { const m: any = mOf.get(a.member_id); if (!m) continue; const tm = teams.find((x: any) => x.id === m.department_id); if (!tm) continue;
+    const s = sh.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) continue;
+    const hrs = a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0);
+    const c = cOf.get(a.member_id) != null ? Number(cOf.get(a.member_id)) : defCost; tm.hours += hrs; tm.shifts++; tm.cost += hrs * c; if (!c) tm.missingCost += hrs; }
+  const r1 = (x: number) => Math.round(x * 10) / 10, r2 = (x: number) => Math.round(x * 100) / 100;
+  const out = teams.filter((x: any) => x.shifts).map((x: any) => ({ ...x, hours: r1(x.hours), cost: Math.round(x.cost), missingCost: r1(x.missingCost),
+    hoursPerRoom: roomNights ? r2(x.hours / roomNights) : null, staffPerRoom: roomNights ? r2(x.shifts / roomNights) : null, costPerRoom: roomNights && x.cost ? r2(x.cost / roomNights) : null }));
+  const tot = out.reduce((a: any, x: any) => ({ hours: a.hours + x.hours, shifts: a.shifts + x.shifts, cost: a.cost + x.cost, missingCost: a.missingCost + x.missingCost }), { hours: 0, shifts: 0, cost: 0, missingCost: 0 });
+  return { month, defaultCost: defCost, roomNights, occDays, totalRooms: rules.totalRooms || null, teams: out,
+    total: { ...tot, hours: r1(tot.hours), hoursPerRoom: roomNights ? r2(tot.hours / roomNights) : null, staffPerRoom: roomNights ? r2(tot.shifts / roomNights) : null, costPerRoom: roomNights && tot.cost ? r2(tot.cost / roomNights) : null } };
+};
+H.set_default_cost = async (me, p) => {
+  needManager(me);
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
+  const v = Math.min(500, Math.max(0, Number(p.cost) || 0));
+  await q(db.from('businesses').update({ rules: { ...(biz.rules || {}), hourlyCost: v } }).eq('id', me.business_id));
+  return { ok: true };
+};
+// avvisi intelligenti: solo per chi fa i turni
+H.alerts = async (me, p) => {
+  needMember(me);
+  const teams = await myEditTeams(me); if (!teams.length) return { items: [] };
+  if (p.refresh) await db.rpc('run_smart_alerts');
+  const rows = await q(db.from('alert_log').select('*').eq('business_id', me.business_id).in('department_id', teams.map((d: any) => d.id)).gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(30)) as any[];
+  return { items: rows.map((r: any) => ({ kind: r.kind, text: r.text, team: teams.find((d: any) => d.id === r.department_id)?.name, at: r.created_at })) };
+};
+// modelli di mese
+H.templates = async (me, p) => {
+  needMember(me);
+  const teams = await myEditTeams(me); if (!teams.length) return { items: [] };
+  const rows = await q(db.from('month_templates').select('id,name,department_id,source_month,created_at').eq('business_id', me.business_id).in('department_id', teams.map((d: any) => d.id)).order('created_at', { ascending: false })) as any[];
+  return { items: rows };
+};
+H.save_template = async (me, p) => {
+  const dp = await needTeamEditor(me, p.department_id);
+  if (!/^\d{4}-\d\d$/.test(p.month || '')) fail(400, 'Mese non valido.');
+  const name = String(p.name || '').trim().slice(0, 60); if (!name) fail(400, 'Dai un nome al modello.');
+  const n = daysIn(p.month), ms = await q(db.from('members').select('id').eq('department_id', dp.id).eq('active', true)) as any[];
+  const asg = await q(db.from('assignments').select('member_id,day,code').in('member_id', ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000'])).gte('day', `${p.month}-01`).lte('day', dateOf(p.month, n - 1))) as any[];
+  if (!asg.length) fail(400, 'In quel mese non ci sono turni da salvare.');
+  const members: Record<string, string[]> = {};
+  for (const m of ms) { members[m.id] = Array(n).fill('R'); }
+  for (const a of asg) if (members[a.member_id]) members[a.member_id][idxOf(a.day)] = a.code;
+  await q(db.from('month_templates').insert({ business_id: me.business_id, department_id: dp.id, name, source_month: `${p.month}-01`, data: { members }, created_by: me.id }));
+  return { ok: true, message: `Modello "${name}" salvato.` };
+};
+H.delete_template = async (me, p) => {
+  const t = (await q(db.from('month_templates').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!t) fail(404, 'Non trovato.');
+  await needTeamEditor(me, t.department_id); await q(db.from('month_templates').delete().eq('id', t.id)); return { ok: true };
+};
+// delega temporanea dei turni di un team
+H.set_delegate = async (me, p) => {
+  const dp = await needTeamEditor(me, p.department_id);
+  if (!(me.role === 'manager' || dp.scheduler_id === me.id || dp.deputy_id === me.id)) fail(403, 'Solo il responsabile o la direzione possono delegare.');
+  if (!p.member_id) { await q(db.from('departments').update({ delegate_id: null, delegate_from: null, delegate_to: null }).eq('id', dp.id)); return { ok: true, message: 'Delega tolta.' }; }
+  if (!isDate(p.from) || !isDate(p.to) || p.to < p.from) fail(400, 'Indica le date della delega.');
+  const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).eq('active', true)) as any[])[0];
+  if (!m || !m.user_id) fail(400, 'La persona deve avere un account attivo.');
+  await q(db.from('departments').update({ delegate_id: m.id, delegate_from: p.from, delegate_to: p.to }).eq('id', dp.id));
+  await notify(m, `${me.name} ti ha delegato i turni di ${dp.name} dal ${fmt(p.from)} al ${fmt(p.to)}. Li trovi in Planning turni.`, `Turnario: delega turni ${dp.name}`);
+  await log(me.business_id, `${me.name} ha delegato i turni di ${dp.name} a ${m.name} dal ${fmt(p.from)} al ${fmt(p.to)}.`);
+  return { ok: true, message: `Delega a ${m.name} attiva dal ${fmt(p.from)} al ${fmt(p.to)}.` };
+};
+
 /* ---------- Dipendenti: disponibilità, bacheca, saldo ore, promemoria, festivi, lingua ---------- */
 H.set_availability = async (me, p) => {
   needMember(me);
@@ -1611,7 +1746,7 @@ H.force_offer = async (me, p) => {
 /* ---------- Ferie, permessi e malattia ---------- */
 async function approversOf(me: Member) {
   const dp = me.department_id ? (await q(db.from('departments').select('*').eq('id', me.department_id)) as any[])[0] : null;
-  const ids = [dp?.scheduler_id, dp?.deputy_id].filter((x) => x && x !== me.id);
+  const ids = [dp?.scheduler_id, dp?.deputy_id, dp && delegActive(dp) ? dp.delegate_id : null].filter((x) => x && x !== me.id);
   const list = ids.length ? await q(db.from('members').select('*').in('id', ids).eq('active', true)) as Member[] : [];
   return list.length ? list : await q(db.from('members').select('*').eq('business_id', me.business_id).eq('role', 'manager').eq('active', true).neq('id', me.id)) as Member[];
 }
@@ -1672,7 +1807,8 @@ H.set_contract = async (me, p) => {
     weekly_hours: n(p.weekly_hours, 1, 48, 40), days_per_week: n(p.days_per_week, 1, 6, 5),
     part_days: kind === 'part' && parts && parts.length ? parts : null,
     leave_days_year: n(p.leave_days_year, 0, 60, 26), rol_hours_year: n(p.rol_hours_year, 0, 300, 104),
-    start_date: isDate(p.start_date) ? p.start_date : null, updated_at: new Date().toISOString() };
+    start_date: isDate(p.start_date) ? p.start_date : null, updated_at: new Date().toISOString(),
+    hourly_cost: p.hourly_cost === '' || p.hourly_cost == null || !Number.isFinite(Number(p.hourly_cost)) ? null : Math.min(500, Math.max(0, Number(p.hourly_cost))) };
   await q(db.from('contracts').upsert(row));
   await log(me.business_id, `${me.name} ha aggiornato il contratto di ${m.name}.`);
   return { ok: true };

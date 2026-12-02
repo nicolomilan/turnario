@@ -389,7 +389,8 @@ const worked=id=>seqOf(id).filter(x=>x!=='R').length;
 const isMgr=()=>D&&D.me.role==='manager';
 const employees=depId=>D.members.filter(m=>m.active&&(depId?m.department_id===depId:m.role==='employee'));
 // organigramma: chi fa i turni di quale team
-const myTeams=()=>D?D.departments.filter(d=>d.scheduler_id===D.me.id||d.deputy_id===D.me.id):[];
+const delegOn=d=>!!d.delegate_id&&(!d.delegate_from||d.delegate_from<=todayStr())&&(!d.delegate_to||d.delegate_to>=todayStr());
+const myTeams=()=>D?D.departments.filter(d=>d.scheduler_id===D.me.id||d.deputy_id===D.me.id||(d.delegate_id===D.me.id&&delegOn(d))):[];
 // la direzione è il "superiore" di chi fa i turni dei team che non gestisce lei (es. F&B manager)
 const leaders=()=>{if(!D||!isMgr())return[];const mine=new Set(myTeams().map(d=>d.id)),ids=new Set();D.departments.forEach(d=>[d.scheduler_id,d.deputy_id].forEach(x=>x&&ids.add(x)));
   return D.members.filter(m=>m.active&&ids.has(m.id)&&m.id!==D.me.id&&!mine.has(m.department_id))};
@@ -2435,6 +2436,94 @@ const _renderEmp=render;render=function(){_renderEmp.apply(this,arguments);try{t
 new MutationObserver(()=>{try{translateEN(document.getElementById('modal'))}catch(_){}}).observe(document.getElementById('modal')||document.body,{childList:true,subtree:true});
 (function(){const st=document.createElement('style');st.textContent=`.avg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.avg b{font-size:11px;text-align:center;opacity:.6}.avd{padding:8px 0;border-radius:10px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;color:inherit}.avd.no{background:#e5484d;color:#fff;border-color:#e5484d}.avd.pref{background:#f5a524;color:#fff;border-color:#f5a524}.avk{padding:1px 6px;border-radius:6px;color:#fff}.avk.no{background:#e5484d}.avk.pref{background:#f5a524}
 .bprow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,#eee)}.bprow:last-of-type{border-bottom:0}.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1;padding:7px 8px;border-radius:10px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;font-size:13px;color:inherit}.seg button.on{background:var(--accent,#0a84ff);color:#fff;border-color:transparent}.hb{width:100%;font-size:13px}.hb td,.hb th{padding:4px;text-align:right}.hb td:first-child,.hb th:first-child{text-align:left}`;document.head.appendChild(st)})();
+</script>
+
+<script>
+/* ===== Responsabili e direzione: settimana di tutti i team, costi, avvisi, approvazioni in blocco, modelli, delega, commenti ===== */
+const _navMgrE=navItems;
+navItems=function(){const it=_navMgrE();const ins=(after,x)=>{if(it.some(y=>y.id===x.id))return;const i=it.findIndex(y=>y.id===after);it.splice(i>=0?i+1:it.length,0,x)};
+  ins('turni',{id:'settimana',mod:'Planning',label:'Settimana di tutti i team',key:'K',show:!!D&&(isMgr()||myTeams().length>0)});
+  ins('direzione',{id:'costi',mod:'Report',label:'Costi e produttività',key:'J',show:canDir()});return it};
+const wkMon=s=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const wkAdd=(s,k)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+k);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const wkGG=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
+function loadWeek(){const f=ui.wkFrom||(ui.wkFrom=wkMon(todayStr()));if(ui.wk&&ui.wk.from===f)return;if(ui.wkBusy===f)return;ui.wkBusy=f;
+  api('week_view',{from:f}).then(r=>{ui.wk=r;ui.wkBusy=null;render()}).catch(e=>{ui.wkBusy=null;ui.wk={from:f,error:e.message};render()})}
+V.settimana=()=>{loadWeek();const W=ui.wk&&ui.wk.from===ui.wkFrom?ui.wk:null,f=ui.wkFrom,to=wkAdd(f,6),today=todayStr();
+  const head=`<h2>Settimana di tutti i team</h2><div class="toolbar"><button class="ghost sm" data-act="wkgo" data-v="-7">‹</button><b style="padding:0 8px">${Number(f.slice(8))} ${MESI[+f.slice(5,7)-1].slice(0,3).toLowerCase()} – ${Number(to.slice(8))} ${MESI[+to.slice(5,7)-1].slice(0,3).toLowerCase()} ${to.slice(0,4)}</b><button class="ghost sm" data-act="wkgo" data-v="7">›</button><button class="ghost sm" data-act="wkgo" data-v="0">Oggi</button></div>`;
+  if(!W)return head+'<div class="card empty">Caricamento…</div>';if(W.error)return head+`<div class="card empty">${h(W.error)}</div>`;
+  const col=(dep,c)=>c==='FE'||c==='PE'?'#8E8E93':((sdef(dep,c)||{}).color||'#999');
+  const cm=d=>W.comments.filter(c=>c.day===d);
+  const th=`<tr><th class="wn"></th>${W.days.map(d=>{const dw=new Date(d+'T12:00:00').getDay(),o=W.occupancy[d];return`<th class="${d===today?'wt':''} ${dw===0||dw===6?'we':''}" data-act="wkday" data-v="${d}"><div>${wkGG[dw]} ${Number(d.slice(8))}</div>${o!=null?`<small>${o} cam.</small>`:''}${cm(d).length?`<span class="wc">💬${cm(d).length}</span>`:''}</th>`}).join('')}</tr>`;
+  const body=W.teams.map(t=>`<tr class="wteam"><td colspan="8">${h(t.name)} <small class="muted">· ${t.members.length} persone</small></td></tr>${t.members.map(m=>`<tr><td class="wn">${h(m.name)}${m.job?`<br><small class="muted">${h(m.job)}</small>`:''}</td>${m.cells.map(c=>c.code===''?'<td class="wx">·</td>':c.code==='R'?'<td class="wr">R</td>':`<td><span class="code" style="background:${col(t.id,c.code)}">${h(c.code)}</span>${c.t?`<br><small>${h(c.t)}</small>`:''}</td>`).join('')}</tr>`).join('')}
+    <tr class="wsum"><td class="wn">In turno</td>${W.days.map((d,i)=>`<td>${t.members.filter(m=>m.cells[i].code&&!['R','FE','PE'].includes(m.cells[i].code)).length}</td>`).join('')}</tr>`).join('');
+  const cms=W.comments.length?`<div class="card"><h3>Commenti dei responsabili</h3><p class="muted" style="font-size:12px;margin-top:0">Li vedono solo la direzione e chi fa i turni.</p>${W.comments.map(c=>`<div class="bprow"><div style="flex:1"><b>${fmtS(c.day)}</b>${c.department_id?` · ${h((dept(c.department_id)||{}).name||'')}`:' · tutti'}<br>${h(c.text)}<br><small class="muted">${h(c.author_name)}</small></div>${c.author===D.me.id||isMgr()?`<button class="ghost sm" data-act="dcdel" data-v="${c.id}">✕</button>`:''}</div>`).join('')}</div>`:'';
+  return head+`<div class="card" style="overflow-x:auto;padding:8px"><table class="wk">${th}${body}</table><p class="muted" style="font-size:12px;margin:8px 4px 0">Tocca un giorno per aggiungere un commento riservato ai responsabili. FE = ferie, PE = permesso, · = turni non ancora pubblicati.</p></div>${cms}`};
+/* costi e personale per camera occupata */
+function loadKpi(){const m=ui.kpiM||(ui.kpiM=todayStr().slice(0,7));if(ui.kpi&&ui.kpi.month===m)return;if(ui.kpiBusy===m)return;ui.kpiBusy=m;
+  api('staff_kpi',{month:m}).then(r=>{ui.kpi=r;ui.kpiBusy=null;render()}).catch(e=>{ui.kpiBusy=null;ui.kpi={month:m,error:e.message};render()})}
+const kEur=x=>x==null?'—':'€ '+Math.round(x).toLocaleString('it-IT'),kDec=x=>x==null?'—':String(x).replace('.',',');
+V.costi=()=>{if(!canDir())return'<h2>Costi e produttività</h2><div class="card empty">Riservato alla direzione.</div>';loadKpi();const K=ui.kpi&&ui.kpi.month===ui.kpiM?ui.kpi:null,cur=todayStr().slice(0,7);
+  const head=`<h2>Costi e produttività</h2><div class="toolbar"><select data-kpim>${[2,1,0,-1,-2,-3,-4,-5].map(k=>monthAdd(cur,k)).map(m=>`<option value="${m}" ${m===ui.kpiM?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div>`;
+  if(!K)return head+'<div class="card empty">Caricamento…</div>';if(K.error)return head+`<div class="card empty">${h(K.error)}</div>`;const T=K.total;
+  return head+`<div class="tiles"><div class="tile"><small>Costo stimato</small><b>${T.cost?kEur(T.cost):'—'}</b></div><div class="tile"><small>Ore pianificate</small><b>${kDec(T.hours)}</b></div><div class="tile"><small>Turni per camera occupata</small><b>${kDec(T.staffPerRoom)}</b></div><div class="tile"><small>Costo per camera occupata</small><b>${T.costPerRoom?'€ '+kDec(T.costPerRoom):'—'}</b></div></div>
+  <div class="card" style="overflow-x:auto"><h3>Per team</h3><table class="hb"><tr><th>Team</th><th>Ore</th><th>Turni</th><th>Costo</th><th>Ore/camera</th><th>Turni/camera</th></tr>${K.teams.map(x=>`<tr><td>${h(x.name)}</td><td>${kDec(x.hours)}</td><td>${x.shifts}</td><td>${x.cost?kEur(x.cost):'—'}${x.missingCost&&x.cost?' *':''}</td><td>${kDec(x.hoursPerRoom)}</td><td>${kDec(x.staffPerRoom)}</td></tr>`).join('')||'<tr><td colspan="6">Nessun turno nel mese</td></tr>'}</table>
+  <p class="muted" style="font-size:12px">Camere occupate nel mese: <b>${K.roomNights||0}</b>${K.occDays?` su ${K.occDays} giorni inseriti`:''}${K.roomNights?'':' — inseriscile in Planning › Occupazione per avere gli indicatori per camera'}. Le ore sono quelle dei turni pianificati (spezzati e orari liberi compresi).${T.missingCost?` * ${kDec(T.missingCost)} ore senza costo orario.`:''}</p></div>
+  <div class="card"><h3>Costo orario</h3><p class="muted" style="font-size:13px;margin-top:0">Costo aziendale medio per ora (lordo + contributi). Puoi metterne uno diverso per persona nel suo contratto (Ferie e permessi › persona).</p>
+  <div class="row" style="gap:6px"><input type="number" id="kpi-cost" min="0" max="500" step="0.5" value="${K.defaultCost||''}" placeholder="Es. 22" style="max-width:140px"><button class="primary sm" data-act="kpicost" ${isMgr()?'':'disabled'}>Salva</button></div></div>`};
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-kpim]')){ui.kpiM=t.value;render()}});
+/* avvisi intelligenti nel Planning (solo per chi fa i turni) */
+function loadAlerts(force){if(ui.alBusy||(ui.al&&!force))return;ui.alBusy=true;api('alerts',{refresh:!!force}).then(r=>{ui.al=r.items;ui.alBusy=false;render()}).catch(()=>{ui.al=[];ui.alBusy=false})}
+const ALI={run:'🔁',weekend:'📅',publish:'📣',leave:'⏳'};
+function alertsCard(){loadAlerts();const it=(ui.al||[]).filter(a=>!ui.dept||!a.team||a.team===(dept(ui.dept)||{}).name);
+  return`<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Avvisi</h3><button class="ghost sm" data-act="alref">Controlla ora</button></div>
+  ${it.length?it.slice(0,8).map(a=>`<div class="bprow"><span>${ALI[a.kind]||'⚠️'}</span><div style="flex:1">${h(a.text)}<br><small class="muted">${new Date(a.at).toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</small></div></div>`).join(''):'<p class="muted" style="font-size:13px">Nessun avviso: troppi giorni di fila, weekend lavorati di seguito, turni non pubblicati e ferie in attesa vengono controllati ogni mattina.</p>'}</div>`}
+const _turniMgrE=V.turni;
+V.turni=()=>{let html=_turniMgrE();if(ui.preview||!editableTeams().length)return html;
+  html=html.replace('data-act="history">Storico</button>','data-act="history">Storico</button><button class="ghost sm" data-act="tplopen">Modelli</button><button class="ghost sm" data-act="delopen">Delega</button>');
+  return html+alertsCard()};
+/* approvazioni in blocco */
+const bulkBtn=(html,act,label)=>{const n=(html.match(new RegExp(`data-act="${act}"`,'g'))||[]).length;return n>=2?`<button class="primary sm" data-act="bulk" data-v="${act}">${label} (${n})</button>`:''};
+const _ferieB=V.ferie;V.ferie=()=>{const html=_ferieB(),b=bulkBtn(html,'lvok','Approva tutte');return b?html.replace('<h3>Da approvare</h3>',`<div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Da approvare</h3>${b}</div>`):html};
+['richieste','mrich'].forEach(k=>{const o=V[k];if(!o)return;V[k]=()=>{const html=o(),b=bulkBtn(html,'approve','Approva tutte');if(!b)return html;const i=html.indexOf('</h2>');return i<0?b+html:html.slice(0,i+5)+`<div class="toolbar">${b}</div>`+html.slice(i+5)}});
+Object.assign(A,{
+  wkgo(v){ui.wkFrom=+v===0?wkMon(todayStr()):wkAdd(ui.wkFrom||wkMon(todayStr()),+v);render()},
+  wkday(v){const ts=editableTeams();modal(`<h3>Commento del ${fmtS(v)}</h3><p class="muted">Lo vedono solo la direzione e chi fa i turni.</p>
+    <label class="f">Per<select id="dc-d">${isMgr()?'<option value="">Tutti i team</option>':''}${ts.map(d=>`<option value="${d.id}">${h(d.name)}</option>`).join('')}</select></label>
+    <label class="f">Commento<textarea id="dc-t" rows="3" maxlength="600" placeholder="Es. gruppo di 40 in arrivo alle 15, serve un rinforzo"></textarea></label>`,
+    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="dcsave" data-v="${v}">Salva</button>`)},
+  async dcsave(v){const t=document.getElementById('dc-t').value.trim(),d=document.getElementById('dc-d').value;if(!t)return toast('Scrivi il commento');closeModal();
+    try{await api('day_comment',{day:v,text:t,department_id:d||null});ui.wk=null;render();toast('Commento salvato')}catch(e){toast(e.message)}},
+  async dcdel(v){try{await api('day_comment',{delete:v});ui.wk=null;render()}catch(e){toast(e.message)}},
+  async kpicost(){const v=document.getElementById('kpi-cost').value;await run(()=>api('set_default_cost',{cost:v}),'Costo orario salvato');ui.kpi=null;render()},
+  alref(){loadAlerts(true);toast('Controllo in corso…')},
+  async bulk(act){const ids=[...document.querySelectorAll(`[data-act="${act}"]`)].map(b=>b.dataset.v);
+    confirmBox(`Approvare tutte le ${ids.length} richieste? Vengono approvate una alla volta, in ordine di priorità: se una crea un problema te lo dico e passo alla successiva.`,'Approva tutte',async()=>{let ok=0,ko=[];
+      for(const id of ids){try{await api(act==='lvok'?'decide_leave':'approve_day',act==='lvok'?{id,approve:true}:{request_day_id:id});ok++}catch(e){ko.push(e.message)}}
+      ui.lv=null;await loadAll();render();toast(`${ok} approvate${ko.length?` · ${ko.length} non riuscite: ${ko[0]}`:''}`)})},
+  async tplopen(){const dp=dept(ui.dept);let items=[];try{items=(await api('templates',{})).items.filter(t=>t.department_id===ui.dept)}catch(e){return toast(e.message)}
+    modal(`<h3>Modelli di mese · ${h(dp.name)}</h3><p class="muted">Salva un mese che ha funzionato bene e riusalo: il generatore parte dal modello (stessi giorni della settimana) e lo adatta a ferie, richieste e regole.</p>
+    ${items.map(t=>`<div class="bprow"><div style="flex:1"><b>${h(t.name)}</b><br><small class="muted">da ${monthLabel(t.source_month.slice(0,7))}</small></div><button class="ghost sm" data-act="tpldel" data-v="${t.id}">✕</button><button class="primary sm" data-act="tpluse" data-v="${t.id}">Usa per ${MESI[+ui.month.slice(5)-1].toLowerCase()}</button></div>`).join('')||'<p class="muted">Nessun modello salvato.</p>'}
+    <h4 style="margin:14px 0 4px">Salva ${monthLabel(ui.month)} come modello</h4><div class="row" style="gap:6px"><input id="tpl-n" maxlength="60" placeholder="Es. Mese tipo bassa stagione" style="flex:1"><button class="ghost sm" data-act="tplsave">Salva</button></div>`,
+    `<button class="ghost" data-act="mclose">Chiudi</button>`)},
+  async tplsave(){const n=document.getElementById('tpl-n').value.trim();if(!n)return toast('Dai un nome al modello');try{const r=await api('save_template',{department_id:ui.dept,month:ui.month,name:n});toast(r.message);A.tplopen()}catch(e){toast(e.message)}},
+  async tpldel(v){try{await api('delete_template',{id:v});A.tplopen()}catch(e){toast(e.message)}},
+  async tpluse(v){closeModal();toast('Creo il piano dal modello…');await computePlan({template_id:v})},
+  delopen(){const dp=dept(ui.dept),on=dp.delegate_id;const ms=D.members.filter(m=>m.active&&m.user_id&&m.id!==dp.scheduler_id).sort((a,b)=>a.name.localeCompare(b.name));
+    modal(`<h3>Delega i turni di ${h(dp.name)}</h3><p class="muted">Per un periodo (ferie, malattia, formazione) un'altra persona fa i turni del team al posto tuo: può generarli, cambiarli e pubblicarli. Alla fine della delega torna tutto come prima, da solo.</p>
+    ${on?`<div class="info" style="margin-bottom:10px">Delega attuale: <b>${h(name(dp.delegate_id))}</b>${dp.delegate_from?` dal ${fmtS(dp.delegate_from)} al ${fmtS(dp.delegate_to)}`:''}</div>`:''}
+    <label class="f">A chi<select id="dl-m">${ms.map(m=>`<option value="${m.id}" ${m.id===dp.delegate_id?'selected':''}>${h(m.name)}${m.department_id?' · '+h((dept(m.department_id)||{}).name||''):''}</option>`).join('')}</select></label>
+    <div class="two"><label class="f">Dal<input type="date" id="dl-f" value="${dp.delegate_from||todayStr()}"></label><label class="f">Al<input type="date" id="dl-t" value="${dp.delegate_to||''}"></label></div>`,
+    `${on?'<button class="ghost danger" data-act="delsave" data-v="off">Togli la delega</button>':''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="delsave">Delega</button>`)},
+  async delsave(v){const g=i=>document.getElementById(i).value;const body=v==='off'?{department_id:ui.dept,member_id:null}:{department_id:ui.dept,member_id:g('dl-m'),from:g('dl-f'),to:g('dl-t')};if(v!=='off'&&!body.to)return toast('Indica fino a quando');closeModal();await run(()=>api('set_delegate',body))},
+});
+/* costo orario nel contratto */
+const _ctOpenC=A.lvbal;
+if(_ctOpenC)A.lvbal=function(v){const r=_ctOpenC.apply(this,arguments);setTimeout(()=>{const fe=document.getElementById('c-fe');if(!fe||document.getElementById('c-cost'))return;const P=((ui.lv||{}).people||[]).find(x=>x.id===v)||{},c=P.contract||{};
+  const el=document.createElement('label');el.className='f';el.innerHTML=`Costo orario aziendale (€, vuoto = quello generale)<input type="number" id="c-cost" min="0" max="500" step="0.5" value="${c.hourly_cost??''}">`;fe.closest('.two').after(el)},20);return r};
+const _ctSaveC=A.ctsave;
+A.ctsave=async function(v){const c=document.getElementById('c-cost');if(c){const val=c.value;const _api=api;api=async(a,b)=>{if(a==='set_contract')b={...b,hourly_cost:val};return _api(a,b)};try{return await _ctSaveC.call(this,v)}finally{api=_api}}return _ctSaveC.call(this,v)};
+(function(){const st=document.createElement('style');st.textContent=`.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.6;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.75}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
 </script>
 
 </body>
