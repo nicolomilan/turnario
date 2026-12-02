@@ -467,6 +467,9 @@ H.generate = async (me, p) => {
   const lockSet = new Set([...locks, ...reqLocks, ...keeps].map((l: any) => `${l.member_id}|${idxOf(l.day)}`));
   // ferie e malattie approvate: riposo fisso e monte giorni ridotto in proporzione
   const lv = await leaveDays(b, first0, last0), leaveBy: Record<string, number> = {};
+  // disponibilità: "non posso" = riposo fisso, "preferirei libero" = preferenza
+  const avail = await q(db.from('availability').select('member_id,day,kind').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[];
+  for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
   const T0 = targetDays(n, biz.rules), targetAdj: Record<string, number> = Object.fromEntries(Object.entries(leaveBy).map(([id, k]) => [id, Math.round((k * T0) / n)]));
   // contratto: giorni a settimana (part time compreso) cambiano il monte giorni; i part time con giorni fissi lavorano solo quelli
@@ -499,6 +502,7 @@ H.generate = async (me, p) => {
       fixed[id] = {};
       for (let d = 0; d < n; d++) {
         if (lv.has(`${id}|${dateOf(month, d)}`) && d >= fromIdx) { fixed[id][d] = { code: 'R', skill: null }; continue; }
+        if (d >= fromIdx && !lockSet.has(`${id}|${d}`) && avail.some((a: any) => a.member_id === id && a.kind === 'no' && idxOf(a.day) === d)) { fixed[id][d] = { code: 'R', skill: null }; continue; }
         const ct: any = ctBy.get(id);
         if (ct && ct.part_days && ct.part_days.length && !ct.part_days.includes(dow(d)) && d >= fromIdx && !lockSet.has(`${id}|${d}`)) { fixed[id][d] = { code: 'R', skill: null }; continue; }
         const isLocked = lockSet.has(`${id}|${d}`);
@@ -1258,6 +1262,166 @@ H.director_report = async (me, p) => {
   return { month, generatedAt: new Date().toISOString(), settings: rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true, hourlyCost: 20 }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
 };
 
+/* ---------- Dipendenti: disponibilità, bacheca, saldo ore, promemoria, festivi, lingua ---------- */
+H.set_availability = async (me, p) => {
+  needMember(me);
+  if (!isDate(p.day)) fail(400, 'Data non valida.');
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
+  const dl = Number(biz.rules?.availabilityDeadline ?? 20), maxNo = Number(biz.rules?.availabilityMaxNo ?? 4);
+  const now = new Date(), cur = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`, next = monthOf(addDays(`${cur}-01`, 40));
+  const m = monthOf(p.day);
+  if (m <= cur) fail(400, 'Le disponibilità si danno per i mesi che devono ancora arrivare.');
+  if (m === next && now.getDate() > dl) fail(400, `Per ${m} la raccolta si è chiusa il ${dl} del mese.`);
+  if (me.department_id && (await q(db.from('publications').select('month').eq('department_id', me.department_id).eq('month', `${m}-01`)) as any[]).length) fail(409, 'I turni di quel mese sono già pubblicati: chiedi un cambio.');
+  if (!p.kind) { await q(db.from('availability').delete().eq('member_id', me.id).eq('day', p.day)); return { ok: true }; }
+  const kind = p.kind === 'no' ? 'no' : 'pref';
+  if (kind === 'no') {
+    const k = (await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').gte('day', `${m}-01`).lte('day', dateOf(m, daysIn(m) - 1)).neq('day', p.day)) as any[]).length;
+    if (k >= maxNo) fail(409, `Massimo ${maxNo} giorni "non posso" al mese: per periodi più lunghi chiedi le ferie.`);
+  }
+  await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, note: String(p.note || '').slice(0, 200) || null }));
+  return { ok: true };
+};
+H.board_post = async (me, p) => {
+  needMember(me);
+  if (!isDate(p.day) || p.day < new Date().toISOString().slice(0, 10)) fail(400, 'Data non valida.');
+  const a = (await q(db.from('assignments').select('code').eq('member_id', me.id).eq('day', p.day)) as any[])[0];
+  if (!a) fail(400, 'In quel giorno non hai un turno.');
+  const ex = await q(db.from('board_posts').select('id').eq('member_id', me.id).eq('day', p.day).in('status', ['open', 'pending'])) as any[];
+  if (ex.length) fail(409, 'Quel turno è già in bacheca.');
+  await q(db.from('board_posts').insert({ business_id: me.business_id, department_id: me.department_id, member_id: me.id, day: p.day, code: a.code, note: String(p.note || '').slice(0, 200) || null }));
+  const team = await q(db.from('members').select('*').eq('department_id', me.department_id).eq('active', true).neq('id', me.id)) as Member[];
+  const busy = new Set((await q(db.from('assignments').select('member_id').eq('day', p.day).in('member_id', team.map((x) => x.id).concat(['00000000-0000-0000-0000-000000000000']))) as any[]).map((x) => x.member_id));
+  for (const t of team) if (!busy.has(t.id)) await notify(t, `In bacheca: ${me.name} lascia il turno del ${fmt(p.day)} (${a.code}). Se ti va, prendilo da Il mio mese.`);
+  return { ok: true, message: 'Turno messo in bacheca: i colleghi liberi sono stati avvisati.' };
+};
+async function boardApply(me: Me, post: any, takerId: string) {
+  const c = await loadMonth(me.business_id, monthOf(post.day));
+  const o = { from: post.member_id, to: takerId, d: idxOf(post.day), shift: post.code, type: 'cover' };
+  if (c.seqs[post.member_id]?.[o.d] !== post.code) fail(409, 'Il turno nel frattempo è cambiato.');
+  if (!offerValid(deptCtx(c, post.department_id), o)) fail(409, 'Prenderlo romperebbe le regole dei turni (riposi o giorni di fila).');
+  const mt = { actor: takerId, source: 'bacheca', batch: crypto.randomUUID() };
+  const skill = c.skillSeqs[post.member_id]?.[o.d] ?? null;
+  await setCode(me.business_id, post.member_id, post.day, 'R', null, mt);
+  await setCode(me.business_id, takerId, post.day, post.code, skill, mt);
+}
+H.board_take = async (me, p) => {
+  needMember(me);
+  const post = (await q(db.from('board_posts').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
+  if (!post || post.status !== 'open') fail(409, 'Il turno non è più disponibile.');
+  if (post.member_id === me.id || post.department_id !== me.department_id) fail(403, 'Non puoi prendere questo turno.');
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
+  const owner = await q(db.from('members').select('*').eq('id', post.member_id).single()) as Member;
+  const claim = await q(db.from('board_posts').update({ status: biz.rules?.managerApproval ? 'pending' : 'taken', taken_by: me.id, closed_at: new Date().toISOString() }).eq('id', post.id).eq('status', 'open').select()) as any[];
+  if (!claim.length) fail(409, 'Un collega l\'ha preso prima di te.');
+  if (biz.rules?.managerApproval) {
+    for (const a of await approversOf(owner)) await notify(a, `Bacheca: ${me.name} vuole prendere il turno del ${fmt(post.day)} di ${owner.name}. Serve il tuo ok.`);
+    return { ok: true, message: 'Richiesta inviata: serve l\'ok del responsabile.' };
+  }
+  try { await boardApply(me, post, me.id); } catch (e) { await db.from('board_posts').update({ status: 'open', taken_by: null, closed_at: null }).eq('id', post.id); throw e; }
+  await notify(owner, `${me.name} ha preso il tuo turno del ${fmt(post.day)}: sei libero/a.`, `Turnario: turno del ${fmt(post.day)} preso`);
+  return { ok: true, message: 'Turno preso, i turni sono aggiornati.' };
+};
+H.board_cancel = async (me, p) => {
+  needMember(me);
+  const r = await q(db.from('board_posts').update({ status: 'cancelled', closed_at: new Date().toISOString() }).eq('id', p.id).eq('member_id', me.id).eq('status', 'open').select()) as any[];
+  if (!r.length) fail(409, 'Non si può più ritirare.');
+  return { ok: true };
+};
+H.board_decide = async (me, p) => {
+  needMember(me);
+  const post = (await q(db.from('board_posts').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
+  if (!post || post.status !== 'pending') fail(409, 'Già gestito.');
+  await needTeamEditor(me, post.department_id);
+  const owner = await q(db.from('members').select('*').eq('id', post.member_id).single()) as Member, taker = await q(db.from('members').select('*').eq('id', post.taken_by).single()) as Member;
+  if (!p.approve) { await q(db.from('board_posts').update({ status: 'open', taken_by: null, closed_at: null }).eq('id', post.id)); await notify(taker, `Il responsabile non ha approvato: il turno del ${fmt(post.day)} resta di ${owner.name}.`); return { ok: true }; }
+  await boardApply(me, post, taker.id);
+  await q(db.from('board_posts').update({ status: 'taken' }).eq('id', post.id));
+  await notify(owner, `Approvato: ${taker.name} fa il tuo turno del ${fmt(post.day)}.`); await notify(taker, `Approvato: il ${fmt(post.day)} lavori tu.`);
+  return { ok: true };
+};
+// saldo ore: ore dei turni pianificati contro ore da contratto (al netto di ferie, permessi e malattia)
+H.hours_balance = async (me, p) => {
+  needMember(me);
+  const year = Number(p.year) || new Date().getFullYear(), b = me.business_id;
+  let ms: any[];
+  if (p.team) { const all = await editableMemberIds(me); ms = all; } else ms = [{ id: me.id, name: me.name, department_id: me.department_id }];
+  const ids = ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
+  const [asg, shifts, cts, lv] = await Promise.all([
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').in('member_id', ids).gte('day', `${year}-01-01`).lte('day', `${year}-12-31`)),
+    q(db.from('shift_types').select('*').eq('business_id', b)),
+    q(db.from('contracts').select('*').in('member_id', ids)),
+    q(db.from('leaves').select('*').in('member_id', ids).eq('status', 'approved').lte('date_from', `${year}-12-31`).gte('date_to', `${year}-01-01`)),
+  ]) as any[];
+  const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), one = (a: string, z: string) => { let d = t(z) - t(a); if (d <= 0) d += 1440; return d; };
+  const curM = new Date().getFullYear() === year ? new Date().getMonth() + 1 : year < new Date().getFullYear() ? 12 : 0;
+  const out = ms.map((m: any) => {
+    const c = cts.find((x: any) => x.member_id === m.id) || { weekly_hours: 40, days_per_week: 5 }, hpd = Number(c.weekly_hours) / Number(c.days_per_week);
+    const months = [...Array(12).keys()].map((i) => {
+      const mo = `${year}-${pad(i + 1)}`, n = daysIn(mo), a0 = `${mo}-01`, z0 = dateOf(mo, n - 1);
+      const planned = asg.filter((a: any) => a.member_id === m.id && a.day.startsWith(mo)).reduce((tt: number, a: any) => { const s = shifts.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) return tt;
+        return tt + (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0)) / 60; }, 0);
+      const off = lv.filter((l: any) => l.member_id === m.id && l.date_from <= z0 && l.date_to >= a0).reduce((tt: number, l: any) => { const s1 = l.date_from < a0 ? a0 : l.date_from, e1 = l.date_to > z0 ? z0 : l.date_to;
+        return tt + (l.kind === 'permesso' && l.hours != null ? Number(l.hours) : leaveCount(s1, e1) * hpd); }, 0);
+      const expected = (Number(c.weekly_hours) * n) / 7 - off;
+      return { month: mo, planned: Math.round(planned * 10) / 10, expected: Math.round(expected * 10) / 10, balance: planned ? Math.round((planned - expected) * 10) / 10 : null };
+    });
+    const tot = months.slice(0, Math.max(curM, 0)).filter((x) => x.balance != null).reduce((tt, x) => tt + (x.balance || 0), 0);
+    return { id: m.id, name: m.name, months, total: Math.round(tot * 10) / 10 };
+  });
+  return { year, people: out };
+};
+H.set_reminder = async (me, p) => {
+  needMember(me);
+  const r = ['none', '1h', 'evening'].includes(p.reminder) ? p.reminder : '1h';
+  await q(db.from('calendar_tokens').update({ reminder: r }).eq('member_id', me.id));
+  return { ok: true };
+};
+H.set_lang = async (me, p) => { needMember(me); await q(db.from('members').update({ lang: p.lang === 'en' ? 'en' : 'it' }).eq('id', me.id)); return { ok: true }; };
+// votazione per un festivo: chi vuole lavorare, chi preferisce libero; poi sorteggio equo
+H.poll_create = async (me, p) => {
+  const dp = await needTeamEditor(me, p.department_id);
+  if (!isDate(p.day)) fail(400, 'Data non valida.');
+  const hours = Math.max(1, Math.min(336, Number(p.hours) || 72)), need = Math.max(0, Math.min(50, Math.round(Number(p.need) || 1)));
+  const title = String(p.title || '').trim().slice(0, 80) || `Chi lavora il ${fmt(p.day)}?`;
+  await q(db.from('holiday_polls').insert({ business_id: me.business_id, department_id: dp.id, day: p.day, title, need, closes_at: new Date(Date.now() + hours * 3600e3).toISOString(), created_by: me.id }));
+  const team = await q(db.from('members').select('*').eq('department_id', dp.id).eq('active', true)) as Member[];
+  for (const t of team) if (t.id !== me.id) await notify(t, `Votazione: ${title} Servono ${need} persone. Rispondi da Il mio mese.`, `Turnario: ${title}`);
+  return { ok: true };
+};
+H.poll_vote = async (me, p) => {
+  needMember(me);
+  const pl = (await q(db.from('holiday_polls').select('*').eq('id', p.poll_id).eq('business_id', me.business_id)) as any[])[0];
+  if (!pl || pl.status !== 'open' || Date.parse(pl.closes_at) < Date.now()) fail(409, 'La votazione è chiusa.');
+  if (pl.department_id !== me.department_id) fail(403, 'Non è per il tuo team.');
+  await q(db.from('holiday_votes').upsert({ poll_id: pl.id, member_id: me.id, business_id: me.business_id, vote: ['work', 'off', 'any'].includes(p.vote) ? p.vote : 'any' }));
+  return { ok: true };
+};
+H.poll_draw = async (me, p) => {
+  needMember(me);
+  const pl = (await q(db.from('holiday_polls').select('*').eq('id', p.poll_id).eq('business_id', me.business_id)) as any[])[0];
+  if (!pl || pl.status !== 'open') fail(409, 'Già sorteggiata.');
+  await needTeamEditor(me, pl.department_id);
+  const team = await q(db.from('members').select('*').eq('department_id', pl.department_id).eq('active', true)) as any[];
+  const votes = await q(db.from('holiday_votes').select('*').eq('poll_id', pl.id)) as any[];
+  const shifts = await q(db.from('shift_types').select('*').eq('department_id', pl.department_id)) as any[];
+  const hist = await historyFor(me.business_id, monthOf(pl.day), team, shifts);
+  const lvd = await leaveDays(me.business_id, pl.day, pl.day);
+  const vOf = (id: string) => votes.find((v: any) => v.member_id === id)?.vote || 'none';
+  const pool = team.filter((m: any) => !lvd.has(`${m.id}|${pl.day}`));
+  // ordine: chi vuole lavorare, poi indifferenti, poi chi non ha risposto, poi chi preferisce libero; a parità, chi ha fatto meno festivi; poi sorteggio
+  const rank: Record<string, number> = { work: 0, any: 1, none: 2, off: 3 };
+  const rnd = new Map(pool.map((m: any) => [m.id, Math.random()]));
+  const order = pool.slice().sort((a: any, c: any) => rank[vOf(a.id)] - rank[vOf(c.id)] || (hist[a.id]?.holidays || 0) - (hist[c.id]?.holidays || 0) || (rnd.get(a.id)! - rnd.get(c.id)!));
+  const workers = order.slice(0, pl.need).map((m: any) => m.id), free = order.slice(pl.need).map((m: any) => m.id);
+  // chi non lavora: riposo fisso quel giorno (le disponibilità le rispetta il generatore)
+  for (const id of free) await db.from('availability').upsert({ business_id: me.business_id, member_id: id, day: pl.day, kind: 'no', note: 'Sorteggio festivo' });
+  await q(db.from('holiday_polls').update({ status: 'drawn', result: { workers, free } }).eq('id', pl.id));
+  for (const m of team) await notify(m, workers.includes(m.id) ? `${pl.title} Lavori tu (sorteggio).` : `${pl.title} Sei libero/a (sorteggio).`);
+  await log(me.business_id, `${me.name} ha sorteggiato "${pl.title}": lavorano ${workers.map((id: string) => team.find((x: any) => x.id === id)?.name).join(', ')}.`);
+  return { ok: true, workers, free, message: 'Sorteggio fatto: rigenera i turni di quel giorno per applicarlo.' };
+};
+
 /* ---------- Squadra: coppie, nuovi assunti, lingue ---------- */
 H.team_setup = async (me, p) => {
   const dp = await needTeamEditor(me, p.department_id);
@@ -1639,10 +1803,10 @@ H.report_absence = async (me, p) => {
 H.calendar_link = async (me, p) => {
   needMember(me);
   if (p.reset) await q(db.from('calendar_tokens').delete().eq('member_id', me.id));
-  let row = (await q(db.from('calendar_tokens').select('token').eq('member_id', me.id)) as any[])[0];
-  if (!row) row = await q(db.from('calendar_tokens').insert({ member_id: me.id }).select('token').single());
+  let row = (await q(db.from('calendar_tokens').select('token,reminder').eq('member_id', me.id)) as any[])[0];
+  if (!row) row = await q(db.from('calendar_tokens').insert({ member_id: me.id }).select('token,reminder').single());
   const https = `${URL_}/functions/v1/calendar?t=${row.token}`;
-  return { ok: true, https, webcal: https.replace(/^https:/, 'webcal:') };
+  return { ok: true, https, webcal: https.replace(/^https:/, 'webcal:'), reminder: row.reminder || '1h' };
 };
 H.mark_read = async (me) => {
   needMember(me);

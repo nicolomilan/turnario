@@ -2324,5 +2324,115 @@ Object.assign(A,{
 
 
 
+<script>
+/* ===== Blocco dipendenti: disponibilità, bacheca, saldo ore, promemoria, festivi, inglese ===== */
+const EMP={};
+async function loadEmp(force){if(!D||(!D.me.department_id&&!editableTeams().length))return;if(EMP.busy||(EMP.ok&&!force))return;EMP.busy=true;
+  try{const me=D.me,nx=monthAdd(todayStr().slice(0,7),1);
+    const [av,bp,pl,vt]=await Promise.all([
+      sb.from('availability').select('day,kind,note,member_id').gte('day',todayStr()),
+      sb.from('board_posts').select('*').eq('business_id',D.business.id).in('status',['open','pending']).order('day'),
+      sb.from('holiday_polls').select('*').eq('business_id',D.business.id).neq('status','cancelled').gte('day',todayStr()).order('day'),
+      sb.from('holiday_votes').select('*').eq('business_id',D.business.id)]);
+    EMP.av=av.data||[];EMP.board=bp.data||[];EMP.polls=pl.data||[];EMP.votes=vt.data||[];EMP.next=nx;EMP.ok=true}
+  catch(e){console.warn(e)}finally{EMP.busy=false}render()}
+const _loadAllEmp=loadAll;loadAll=async function(){const r=await _loadAllEmp.apply(this,arguments);EMP.ok=false;return r};
+const AVL={no:'Non posso',pref:'Preferirei libero'};
+function availCard(){const me=D.me,m=EMP.next,n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),dl=Number(rules().availabilityDeadline??20),maxNo=Number(rules().availabilityMaxNo??4);
+  const closed=new Date().getDate()>dl,mine=EMP.av.filter(a=>a.member_id===me.id&&a.day.startsWith(m)),k=d=>(mine.find(a=>a.day===d)||{}).kind;
+  const first=(new Date(+m.slice(0,4),+m.slice(5,7)-1,1).getDay()+6)%7;
+  let cells='<div class="avg">'+['L','M','M','G','V','S','D'].map(x=>`<b>${x}</b>`).join('')+'<i></i>'.repeat(first);
+  for(let d=1;d<=n;d++){const day=`${m}-${pad(d)}`,kk=k(day);cells+=`<button class="avd ${kk||''}" ${closed?'disabled':''} data-act="avtap" data-v="${day}">${d}</button>`}
+  cells+='</div>';
+  return`<div class="card"><h3>Disponibilità per ${monthLabel(m)}</h3><p class="muted" style="font-size:13px">${closed?`Raccolta chiusa il ${dl}: per cambi chiedi al responsabile.`:`Tocca un giorno: <span class="avk no">non posso</span> → <span class="avk pref">preferirei libero</span> → niente. Entro il ${dl} del mese, massimo ${maxNo} "non posso".`}</p>${cells}
+  <p class="muted" style="font-size:12px;margin-top:6px">${mine.filter(a=>a.kind==='no').length} non posso · ${mine.filter(a=>a.kind==='pref').length} preferenze. Il responsabile le vede quando crea i turni.</p></div>`}
+function boardCard(){const me=D.me,posts=EMP.board.filter(p=>p.department_id===me.department_id);
+  const mineUp=D.assignments.filter(a=>a.member_id===me.id&&a.code!=='R'&&a.day>todayStr()).sort((a,b)=>a.day<b.day?-1:1).slice(0,40);
+  const busy=d=>D.assignments.some(a=>a.member_id===me.id&&a.day===d&&a.code!=='R');
+  const row=p=>{const own=p.member_id===me.id;return`<div class="bprow"><span class="code" style="background:${(sdef(p.department_id,p.code)||{}).color||'#999'}">${h(p.code)}</span><div style="flex:1"><b>${fmtS(p.day)}</b> · ${own?'il tuo turno':h(name(p.member_id))}${p.note?`<br><small class="muted">${h(p.note)}</small>`:''}${p.status==='pending'?`<br><small class="muted">In attesa del responsabile · ${h(name(p.taken_by))}</small>`:''}</div>
+    ${p.status==='open'?(own?`<button class="ghost sm" data-act="bpcancel" data-v="${p.id}">Ritira</button>`:busy(p.day)?'<small class="muted">lavori già</small>':`<button class="primary sm" data-act="bptake" data-v="${p.id}">Lo prendo</button>`):''}</div>`};
+  return`<div class="card"><h3>Bacheca scambi</h3><p class="muted" style="font-size:13px">Lascia un turno a chi lo vuole: chi è libero viene avvisato e lo prende con un tocco, se rispetta riposi e regole.</p>
+  ${posts.map(row).join('')||'<p class="muted">Nessun turno in bacheca.</p>'}
+  ${mineUp.length?`<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><select id="bp-day" style="flex:1;min-width:150px">${mineUp.map(a=>`<option value="${a.day}">${fmtS(a.day)} · ${h(a.code)}</option>`).join('')}</select><input id="bp-note" maxlength="200" placeholder="Nota (facoltativa)" style="flex:2;min-width:150px"><button class="ghost sm" data-act="bppost">Metti in bacheca</button></div>`:''}</div>`}
+function pollsCard(){const me=D.me,ps=EMP.polls.filter(p=>p.department_id===me.department_id);if(!ps.length)return'';
+  const my=id=>(EMP.votes.find(v=>v.poll_id===id&&v.member_id===me.id)||{}).vote;
+  return`<div class="card"><h3>Votazioni sui festivi</h3>${ps.map(p=>{const open=p.status==='open'&&Date.parse(p.closes_at)>Date.now(),v=my(p.id);
+    if(p.status==='drawn'){const w=(p.result||{}).workers||[];return`<div style="margin:8px 0"><b>${h(p.title)}</b><br><small>${w.includes(me.id)?'Lavori tu (sorteggio).':'Sei libero/a (sorteggio).'} Lavorano: ${w.map(first).map(h).join(', ')||'—'}</small></div>`}
+    return`<div style="margin:8px 0"><b>${h(p.title)}</b><br><small class="muted">Servono ${p.need} · si chiude il ${new Date(p.closes_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small>
+    <div class="seg" style="margin-top:6px">${[['work','Voglio lavorare'],['any','Mi è uguale'],['off','Preferisco libero']].map(([k,l])=>`<button class="${v===k?'on':''}" ${open?'':'disabled'} data-act="pvote" data-v="${p.id}|${k}">${l}</button>`).join('')}</div></div>`}).join('')}
+  <p class="muted" style="font-size:12px">Il sorteggio favorisce chi vuole lavorare e, a parità, chi ha fatto meno festivi negli ultimi 12 mesi.</p></div>`}
+function hoursCard(){if(ui.hb===undefined){ui.hb=null;api('hours_balance',{}).then(r=>{ui.hb=r;render()}).catch(()=>{ui.hb=false})}
+  const r=ui.hb;if(!r)return'';const p=r.people[0];if(!p)return'';const cm=todayStr().slice(0,7);
+  const ms=p.months.filter(x=>x.month<=monthAdd(cm,2)&&(x.planned||x.month===cm));const sg=x=>x==null?'—':(x>0?'+':'')+String(x).replace('.',',');
+  return`<div class="card"><h3>Saldo ore ${r.year}</h3><div class="big" style="font-size:26px;font-weight:700;color:${p.total<-4?'var(--danger)':p.total>4?'var(--warn)':'inherit'}">${sg(p.total)} h</div><p class="muted" style="font-size:13px">Ore dei turni contro ore del contratto (ferie e permessi esclusi), dall'inizio dell'anno a oggi.</p>
+  <table class="hb"><tr><th>Mese</th><th>Turni</th><th>Contratto</th><th>Saldo</th></tr>${ms.map(x=>`<tr><td>${MESI[+x.month.slice(5)-1].slice(0,3)}</td><td>${String(x.planned).replace('.',',')}</td><td>${String(x.expected).replace('.',',')}</td><td><b>${sg(x.balance)}</b></td></tr>`).join('')}</table></div>`}
+const _meseEmp=V.mese;
+V.mese=()=>{let html=_meseEmp();const me=D.me;if(!me.department_id||ui.preview)return html;if(!EMP.ok){loadEmp();return html}
+  return html+pollsCard()+boardCard()+availCard()+hoursCard()};
+Object.assign(A,{
+  async avtap(v){const cur=(EMP.av.find(a=>a.member_id===D.me.id&&a.day===v)||{}).kind,nx=!cur?'no':cur==='no'?'pref':null;
+    try{await api('set_availability',{day:v,kind:nx});EMP.av=EMP.av.filter(a=>!(a.member_id===D.me.id&&a.day===v));if(nx)EMP.av.push({member_id:D.me.id,day:v,kind:nx});render()}catch(e){toast(e.message)}},
+  async bppost(){const d=document.getElementById('bp-day').value,n=document.getElementById('bp-note').value.trim();await run(()=>api('board_post',{day:d,note:n}))},
+  async bptake(v){await run(()=>api('board_take',{id:v}))},
+  async bpcancel(v){await run(()=>api('board_cancel',{id:v}),'Turno ritirato dalla bacheca')},
+  async bpdecide(v){const[id,ok]=v.split('|');await run(()=>api('board_decide',{id,approve:ok==='1'}),ok==='1'?'Approvato':'Rifiutato')},
+  async pvote(v){const[id,k]=v.split('|');try{await api('poll_vote',{poll_id:id,vote:k});EMP.votes=EMP.votes.filter(x=>!(x.poll_id===id&&x.member_id===D.me.id));EMP.votes.push({poll_id:id,member_id:D.me.id,vote:k});render();toast('Voto salvato')}catch(e){toast(e.message)}},
+  pollnew(){const ts=editableTeams();modal(`<h3>Nuova votazione festivo</h3><p class="muted">Il team vota chi vuole lavorare; poi fai il sorteggio equo e chi resta libero ha il riposo fisso.</p>
+    <label class="f">Team<select id="pn-d">${ts.map(d=>`<option value="${d.id}" ${d.id===ui.dept?'selected':''}>${h(d.name)}</option>`).join('')}</select></label>
+    <label class="f">Giorno<input type="date" id="pn-day" min="${todayStr()}"></label><label class="f">Titolo<input id="pn-t" maxlength="80" placeholder="Es. Chi lavora a Natale?"></label>
+    <label class="f">Persone che servono<input type="number" id="pn-n" min="0" max="50" value="2"></label><label class="f">Chiusura voto tra (ore)<input type="number" id="pn-h" min="1" max="336" value="72"></label>`,
+    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="pollmake">Apri votazione</button>`)},
+  async pollmake(){const g=i=>document.getElementById(i).value;if(!g('pn-day'))return toast('Scegli il giorno');closeModal();await run(()=>api('poll_create',{department_id:g('pn-d'),day:g('pn-day'),title:g('pn-t'),need:+g('pn-n'),hours:+g('pn-h')}),'Votazione aperta: il team è stato avvisato')},
+  async polldraw(v){await run(()=>api('poll_draw',{poll_id:v}))},
+  async setrem(v){try{await api('set_reminder',{reminder:v});document.querySelectorAll('[data-act=setrem]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));toast('Promemoria aggiornato: il telefono lo applica al prossimo aggiornamento del calendario')}catch(e){toast(e.message)}},
+  async setlang(v){try{await api('set_lang',{lang:v});D.me.lang=v;closeModal();render()}catch(e){toast(e.message)}},
+  async hbteam(){try{const r=await api('hours_balance',{team:true});const sg=x=>(x>0?'+':'')+String(x).replace('.',',');
+    modal(`<h3>Saldo ore ${r.year}</h3><p class="muted">Turni contro contratto da inizio anno (ferie e permessi esclusi).</p><table class="hb"><tr><th>Persona</th><th>Saldo</th></tr>${r.people.sort((a,b)=>a.total-b.total).map(p=>`<tr><td>${h(p.name)}</td><td><b style="color:${p.total<-4?'var(--danger)':p.total>4?'var(--warn)':'inherit'}">${sg(p.total)} h</b></td></tr>`).join('')}</table>`,`<button class="primary" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
+});
+/* calendario: promemoria + guida widget */
+const _calEmp=A.calendar;
+A.calendar=async function(v){await _calEmp.call(this,v);const box=document.querySelector('#modal .box');if(!box||!box.querySelector('#cred'))return;
+  let rem='1h';try{const r=await api('calendar_link',{});rem=r.reminder}catch(_){}
+  const el=document.createElement('div');el.innerHTML=`<label class="f" style="margin-top:10px">Promemoria prima del turno</label><div class="seg">${[['none','Nessuno'],['1h','1 ora prima'],['evening','La sera prima (20:00)']].map(([k,l])=>`<button class="${rem===k?'on':''}" data-act="setrem" data-v="${k}">${l}</button>`).join('')}</div>
+  <details style="margin-top:12px"><summary><b>Turni nella schermata Home (widget)</b></summary><div class="muted" style="font-size:13px;line-height:1.5;margin-top:6px">
+  <b>iPhone</b>: tieni premuto sulla Home › <b>+</b> in alto › <b>Calendario</b> › scegli "Prossimo" o "Elenco" › Aggiungi. Il widget mostra i turni del calendario "Turni".<br>
+  <b>Android</b>: tieni premuto sulla Home › <b>Widget</b> › <b>Google Calendar</b> › "Programma" › trascinalo. In Google Calendar attiva il calendario dei turni (Impostazioni › il calendario › Sincronizza).<br>
+  Su entrambi puoi anche aggiungere Turnario alla Home: Condividi › Aggiungi alla schermata Home.</div></details>`;
+  const p=box.querySelector('#cred');p.parentNode.insertBefore(el,p)};
+/* profilo: lingua */
+const _profEmp=A.profile;
+A.profile=function(){_profEmp.apply(this,arguments);if(isMgr())return;const box=document.querySelector('#modal .box h3');if(!box)return;const el=document.createElement('div');
+  el.innerHTML=`<label class="f">Lingua · Language</label><div class="seg" style="margin-bottom:12px">${[['it','Italiano'],['en','English']].map(([k,l])=>`<button class="${(D.me.lang||'it')===k?'on':''}" data-act="setlang" data-v="${k}">${l}</button>`).join('')}</div>`;
+  box.parentNode.querySelector('p').after(el)};
+/* responsabili: richieste della bacheca da approvare, votazioni, saldo ore team */
+function mgrEmpCard(){if(!EMP.ok){loadEmp();return''}const ts=editableTeams().map(d=>d.id);
+  const pend=EMP.board.filter(p=>p.status==='pending'&&ts.includes(p.department_id)),polls=EMP.polls.filter(p=>ts.includes(p.department_id)&&p.status==='open');
+  const nAv=EMP.av.filter(a=>a.day.startsWith(EMP.next)&&ts.includes((mem(a.member_id)||{}).department_id));
+  const nv=id=>EMP.votes.filter(v=>v.poll_id===id);
+  return`<div class="card"><h3>Dai dipendenti</h3>
+  ${pend.map(p=>`<div class="bprow"><div style="flex:1">Bacheca: <b>${h(name(p.taken_by))}</b> prende il ${fmtS(p.day)} (${h(p.code)}) di ${h(name(p.member_id))}</div><button class="ghost sm" data-act="bpdecide" data-v="${p.id}|0">No</button><button class="primary sm" data-act="bpdecide" data-v="${p.id}|1">Ok</button></div>`).join('')}
+  <p class="muted" style="font-size:13px">Disponibilità per ${monthLabel(EMP.next)}: ${nAv.filter(a=>a.kind==='no').length} "non posso", ${nAv.filter(a=>a.kind==='pref').length} preferenze. Il generatore le rispetta da solo.</p>
+  ${polls.map(p=>{const vs=nv(p.id);return`<div class="bprow"><div style="flex:1"><b>${h(p.title)}</b><br><small class="muted">${vs.filter(v=>v.vote==='work').length} vogliono lavorare · ${vs.filter(v=>v.vote==='off').length} preferiscono libero · servono ${p.need}</small></div><button class="primary sm" data-act="polldraw" data-v="${p.id}">Sorteggia</button></div>`}).join('')}
+  <div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="pollnew">Votazione festivo</button><button class="ghost sm" data-act="hbteam">Saldo ore team</button></div></div>`}
+const _turniEmp=V.turni;
+V.turni=()=>{const html=_turniEmp();if(ui.preview||!editableTeams().length)return html;return html+mgrEmpCard()};
+/* inglese per le schermate dei dipendenti */
+const EN={'Il mio mese':'My month','Il mio planning':'My schedule','Le mie preferenze':'My preferences','Planning del mio team':'My team schedule','Calendario struttura':'Hotel calendar','In turno oggi':'On shift today','Richieste e scambi':'Requests & swaps','Data di lavoro':'Working date','Chiedi un giorno libero':'Ask for a day off','Ferie e permessi':'Leave','Oggi':'Today','Il mio reparto':'My team','Reparto':'Team','Richieste':'Requests','Le mie richieste':'My requests','Profilo':'Profile','Esci':'Log out','Chiudi':'Close','Fatto':'Done','Annulla':'Cancel','Invia':'Send','Invia richiesta':'Send request',
+ 'Bacheca scambi':'Shift board','Lo prendo':"I'll take it",'Ritira':'Withdraw','Metti in bacheca':'Post on board','Nessun turno in bacheca.':'No shifts on the board.','Votazioni sui festivi':'Holiday polls','Voglio lavorare':'I want to work','Mi è uguale':"I don't mind",'Preferisco libero':"I'd rather be off",
+ 'Collega il calendario':'Connect calendar','Cambia password':'Change password','Nuova password':'New password','Perché questi turni?':'Why these shifts?','Stampa / PDF':'Print / PDF','Turni':'Shifts','Riposo':'Day off','Mattina':'Morning','Pomeriggio':'Afternoon','Notte':'Night','Spezzato':'Split',
+ 'Promemoria prima del turno':'Reminder before shift','Nessuno':'None','1 ora prima':'1 hour before','La sera prima (20:00)':'The evening before (8 pm)','I turni nel calendario del telefono':'Shifts in your phone calendar','Ho visto i turni':"I've seen the schedule",'Notifiche':'Notifications',
+ 'Lunedì':'Monday','Martedì':'Tuesday','Mercoledì':'Wednesday','Giovedì':'Thursday','Venerdì':'Friday','Sabato':'Saturday','Domenica':'Sunday',
+ 'Gennaio':'January','Febbraio':'February','Marzo':'March','Aprile':'April','Maggio':'May','Giugno':'June','Luglio':'July','Agosto':'August','Settembre':'September','Ottobre':'October','Novembre':'November','Dicembre':'December'};
+const ENR=[[/^Disponibilità per (.+)$/,'Availability for $1'],[/^Saldo ore (\d+)$/,'Hours balance $1'],[/^(\d+) giorni lavorati$/,'$1 days worked'],[/^Lavori tu \(sorteggio\)\.$/,'You work (draw).'],[/^Sei libero\/a \(sorteggio\)\.$/,"You're off (draw)."]];
+function translateEN(root){if(!D||D.me.lang!=='en'||isMgr()||!root)return;const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;const mo=/(Gennaio|Febbraio|Marzo|Aprile|Maggio|Giugno|Luglio|Agosto|Settembre|Ottobre|Novembre|Dicembre)/g;
+  while((n=tw.nextNode())){const t=n.nodeValue.trim();if(!t)continue;if(EN[t]){n.nodeValue=n.nodeValue.replace(t,EN[t]);continue}let r=null;for(const[re,to]of ENR)if(re.test(t)){r=t.replace(re,to);break}
+    if(r){n.nodeValue=n.nodeValue.replace(t,r.replace(mo,m=>EN[m]))}else if(mo.test(t)){mo.lastIndex=0;n.nodeValue=n.nodeValue.replace(mo,m=>EN[m])}}
+  root.querySelectorAll('input[placeholder],textarea[placeholder]').forEach(i=>{if(EN[i.placeholder])i.placeholder=EN[i.placeholder]})}
+const _renderEmp=render;render=function(){_renderEmp.apply(this,arguments);try{translateEN(document.getElementById('app'))}catch(_){}}; 
+new MutationObserver(()=>{try{translateEN(document.getElementById('modal'))}catch(_){}}).observe(document.getElementById('modal')||document.body,{childList:true,subtree:true});
+(function(){const st=document.createElement('style');st.textContent=`.avg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.avg b{font-size:11px;text-align:center;opacity:.6}.avd{padding:8px 0;border-radius:10px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;color:inherit}.avd.no{background:#e5484d;color:#fff;border-color:#e5484d}.avd.pref{background:#f5a524;color:#fff;border-color:#f5a524}.avk{padding:1px 6px;border-radius:6px;color:#fff}.avk.no{background:#e5484d}.avk.pref{background:#f5a524}
+.bprow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,#eee)}.bprow:last-of-type{border-bottom:0}.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1;padding:7px 8px;border-radius:10px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;font-size:13px;color:inherit}.seg button.on{background:var(--accent,#0a84ff);color:#fff;border-color:transparent}.hb{width:100%;font-size:13px}.hb td,.hb th{padding:4px;text-align:right}.hb td:first-child,.hb th:first-child{text-align:left}`;document.head.appendChild(st)})();
+</script>
+
 </body>
 </html>
