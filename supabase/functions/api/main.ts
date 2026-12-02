@@ -712,8 +712,10 @@ H.save_settings = async (me, p) => {
   const r = p.rules || {};
   const int = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
   const maxConsec = int(r.maxConsec, 1, 14, 5);
-  const rules = { maxConsec, maxConsecEx: int(r.maxConsecEx ?? maxConsec + 1, maxConsec, 14, maxConsec + 1), minRest: int(r.minRest, 0, 24, 11), restPerWeek: int(r.restPerWeek, 0, 4, 2), restAfterNight: int(r.restAfterNight ?? 2, 0, 4, 2), restBlock: int(r.restBlock ?? 3, 0, 7, 3), freeWeekends: int(r.freeWeekends ?? 1, 0, 2, 1), noSingleDays: r.noSingleDays !== false, sendTo: int(r.sendTo, 1, 10, 3), managerApproval: !!r.managerApproval, offerExpiryH: int(r.offerExpiryH ?? 12, 1, 72, 12), leaveDays: int(r.leaveDays ?? 26, 0, 60, 26) };
-  await q(db.from('businesses').update({ rules, ...(p.name ? { name: String(p.name).trim() } : {}) }).eq('id', me.business_id));
+  const rules = { maxConsec, maxConsecEx: int(r.maxConsecEx ?? maxConsec + 1, maxConsec, 14, maxConsec + 1), minRest: int(r.minRest, 0, 24, 11), restPerWeek: int(r.restPerWeek, 0, 4, 2), restAfterNight: int(r.restAfterNight ?? 2, 0, 4, 2), restBlock: int(r.restBlock ?? 3, 0, 7, 3), freeWeekends: int(r.freeWeekends ?? 1, 0, 2, 1), noSingleDays: r.noSingleDays !== false, sendTo: int(r.sendTo, 1, 10, 3), managerApproval: !!r.managerApproval, offerExpiryH: int(r.offerExpiryH ?? 12, 1, 72, 12), leaveDays: int(r.leaveDays ?? 26, 0, 60, 26), availabilityDeadline: int(r.availabilityDeadline ?? 20, 1, 28, 20), availabilityMaxNo: int(r.availabilityMaxNo ?? 4, 0, 15, 4) };
+  // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
+  const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
+  await q(db.from('businesses').update({ rules: { ...old, ...rules }, ...(p.name ? { name: String(p.name).trim() } : {}) }).eq('id', me.business_id));
   for (const s of p.shifts || []) {
     const t = /^\d\d:\d\d$/;
     if (!t.test(s.start_time) || !t.test(s.end_time)) fail(400, 'Orari non validi.');
@@ -1277,7 +1279,7 @@ H.set_availability = async (me, p) => {
   const kind = p.kind === 'no' ? 'no' : 'pref';
   if (kind === 'no') {
     const k = (await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').gte('day', `${m}-01`).lte('day', dateOf(m, daysIn(m) - 1)).neq('day', p.day)) as any[]).length;
-    if (k >= maxNo) fail(409, `Massimo ${maxNo} giorni "non posso" al mese: per periodi più lunghi chiedi le ferie.`);
+    if (k >= maxNo) fail(409, maxNo ? `Massimo ${maxNo} giorni "non posso" al mese: per periodi più lunghi chiedi le ferie.` : 'In questa struttura si indicano solo le preferenze: per un giorno che non puoi chiedi le ferie o un permesso.');
   }
   await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, note: String(p.note || '').slice(0, 200) || null }));
   return { ok: true };
