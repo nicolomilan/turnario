@@ -1844,6 +1844,7 @@ A.lvbal=function(v){const p=ui.lv.people.find(x=>x.id===v),c=p.contract||{},pd=n
    <div class="two"><label class="f">Ferie all'anno (giorni)<input type="number" id="c-fe" min="0" max="60" step="0.5" value="${c.leave_days_year??26}"></label>
    <label class="f">Permessi ROL + ex festività (ore/anno)<input type="number" id="c-rol" min="0" max="300" step="0.5" value="${c.rol_hours_year??104}"></label></div>
    <label class="f">Ferie residue dall'anno prima (giorni)<input type="number" id="b-car" min="0" max="99" step="0.5" value="${p.carried}"></label>
+   <label class="f">Badge o matricola del portale presenze (facoltativo)<input id="c-badge" maxlength="40" value="${h((mem(v)||{}).badge||'')}" placeholder="Serve per abbinare le timbrature"></label>
    <h4 style="margin:16px 0 6px">Busta paga</h4>
    <p class="muted" style="font-size:13px;margin-top:0">Fotografa la parte con ferie e permessi: leggo i residui qui sul telefono e li controlli prima di salvarli. L'immagine non viene salvata.</p>
    <label class="ghost sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15))">📷 Leggi la busta paga<input type="file" accept="image/*" id="ps-file" style="display:none"></label>
@@ -1856,7 +1857,8 @@ A.lvbal=function(v){const p=ui.lv.people.find(x=>x.id===v),c=p.contract||{},pd=n
 A.ctsave=async function(v){const g=id=>(document.getElementById(id)||{}).value;
   const body={member_id:v,kind:g('c-kind'),weekly_hours:g('c-h'),days_per_week:g('c-d'),start_date:g('c-start')||null,leave_days_year:g('c-fe'),rol_hours_year:g('c-rol'),part_days:[...document.querySelectorAll('.c-day:checked')].map(x=>+x.value)};
   const car=g('b-car'),fe=g('ps-fe'),rol=g('ps-rol'),per=g('ps-period');closeModal();
-  await run(async()=>{await api('set_contract',body);await api('set_balance',{member_id:v,year:ui.lv.year,entitled:body.leave_days_year,carried:car});
+  const badge=g('c-badge');
+  await run(async()=>{await api('set_contract',body);if(badge!==undefined&&badge!==((mem(v)||{}).badge||''))await api('set_badge',{member_id:v,badge});await api('set_balance',{member_id:v,year:ui.lv.year,entitled:body.leave_days_year,carried:car});
     if(fe!==''||rol!=='')await api('save_payslip',{member_id:v,period:per,leave_left:fe,rol_left_hours:rol});return{message:'Salvato'}});
   ui.lv=null;render()};
 function loadTesseract(){return window.Tesseract?Promise.resolve():new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('Non riesco a caricare il lettore'));document.head.appendChild(sc)})}
@@ -1887,6 +1889,61 @@ async function readPayslip(file,hpd){const st=document.getElementById('ps-status
     say(P.hits.length?`Trovato: ${P.fe!=null?`ferie ${fmtN(P.fe)} gg${P.feHours?` (da ${fmtN(P.feHours)} ore)`:''}`:'ferie non trovate'} · ${P.rol!=null||P.ex!=null?`permessi ${fmtN((P.rol||0)+(P.ex||0))} h`:'permessi non trovati'}. Controlla i numeri prima di salvare.`
       :'Non ho trovato ferie e permessi: prova una foto più dritta e vicina alla tabella, oppure scrivi i numeri a mano.');
   }catch(e){say('Lettura non riuscita: '+e.message+'. Puoi scrivere i numeri a mano.')}}
+</script>
+<script>
+/* ===== Report mensile del personale + timbrature importate dal portale presenze ===== */
+const RF={worked:'Giorni lavorati',leave:'Ferie prese (gg)',leaveLeft:'Ferie non godute (gg)',permits:'Permessi (ore)',sick:'Malattia (gg)',swaps:'Cambi e coperture',late:'Ritardi',early:'Uscite anticipate',missing:'Timbrature mancanti'};
+const rset=()=>rules().report||{enabled:true,fields:Object.keys(RF),tolerance:5};
+const prevMonth=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`};
+const _repMR=V.report;
+V.report=()=>{const html=_repMR();if(!editableTeams().length)return html;const pm=prevMonth();
+  return html+`<div class="card"><h3>Report mensile del personale</h3><p class="muted" style="margin-top:0">Per ogni persona: ${rset().fields.map(f=>RF[f].toLowerCase()).join(', ')}. Ritardi, uscite anticipate e timbrature mancanti compaiono solo con le timbrature del portale presenze. Il 1° del mese ricevi un avviso quando è pronto.</p>
+   <div class="row" style="flex-wrap:wrap"><button class="primary sm" data-act="mrep" data-v="${ui.month}">Report di ${monthLabel(ui.month).toLowerCase()}</button>${pm!==ui.month?`<button class="ghost sm" data-act="mrep" data-v="${pm}">${monthLabel(pm)}</button>`:''}<button class="ghost sm" data-act="punchimp">Importa timbrature</button><button class="ghost sm" data-act="mrepset">Impostazioni</button></div></div>`};
+function parseCSV(t){const first=t.split(/\r?\n/)[0]||'',sep=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':(first.includes('\t')?'\t':',');
+  const out=[];let row=[],cur='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'&&t[i+1]==='"'){cur+='"';i++}else if(c==='"')q=false;else cur+=c}else if(c==='"')q=true;else if(c===sep){row.push(cur);cur=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cur);out.push(row);row=[];cur=''}else cur+=c}
+  if(cur||row.length){row.push(cur);out.push(row)}return out.filter(r=>r.some(x=>x.trim()))}
+// riconosce le colonne più comuni degli export dei portali presenze (una riga per giorno o una riga per timbratura)
+function punchRows(txt){const R=parseCSV(txt);if(R.length<2)return{rows:[],err:'File vuoto'};const H=R[0].map(x=>x.trim().toLowerCase());
+  const col=re=>H.findIndex(x=>re.test(x));const ck=[col(/badge|matricol|codice/),col(/mail/),col(/dipendent|nominativ|^nome|cognome/)].filter(i=>i>=0);
+  const cd=col(/^data|giorno|date/),ci=col(/entrat|ingress|^in$|inizio/),co=col(/uscit|^out$|fine/),ct=col(/^ora|orario|timbratura|time/),cv=col(/verso|tipo|e\/u|direzione/);
+  if(!ck.length||cd<0)return{rows:[],err:'Non trovo le colonne del nome (o badge) e della data'};
+  const day=v=>{v=String(v).trim();let m=v.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return`${m[1]}-${m[2]}-${m[3]}`;m=v.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}return null};
+  const tm=v=>{const m=String(v||'').match(/(\d{1,2})[:.](\d{2})/);return m?`${m[1].padStart(2,'0')}:${m[2]}`:null};
+  const key=r=>{const nm=H[ck[ck.length-1]]&&/cognome/.test(H[ck[ck.length-1]])&&col(/^nome$/)>=0?`${r[col(/^nome$/)]} ${r[ck[ck.length-1]]}`:r[ck[0]];return String(nm||'').trim()};
+  const agg=new Map();
+  for(const r of R.slice(1)){const d=day(r[cd]),k=key(r);if(!d||!k)continue;const id=k+'|'+d,a=agg.get(id)||{key:k,day:d,in:null,out:null};
+    if(ci>=0||co>=0){a.in=a.in||tm(r[ci]);a.out=tm(r[co])||a.out}
+    else if(ct>=0){const t=tm(r[ct]),v=cv>=0?String(r[cv]).trim().toLowerCase():'';if(t){if(/^u|out|usc/.test(v))a.out=!a.out||t>a.out?t:a.out;else if(/^e|in|entr/.test(v)||!v)a.in=!a.in||t<a.in?t:a.in;if(!v&&a.in&&t>a.in)a.out=t}}
+    agg.set(id,a)}
+  // notti: l'uscita del mattino (senza entrata) va alla sera prima, se lì c'è un'entrata serale senza uscita
+  const list=[...agg.values()],byK=new Map(list.map(x=>[x.key+'|'+x.day,x]));
+  for(const x of list){if(x.in||!x.out||x.out>'12:00')continue;const p=new Date(x.day+'T12:00:00Z');p.setUTCDate(p.getUTCDate()-1);const pv=byK.get(x.key+'|'+p.toISOString().slice(0,10));
+    if(pv&&pv.in&&pv.in>='17:00'&&!pv.out){pv.out=x.out;x.out=null;x.drop=true}}
+  return{rows:list.filter(x=>!x.drop)}}
+Object.assign(A,{
+  async mrep(v){try{busy(true);const r=await api('monthly_report',{month:v});busy(false);const f=(rset().fields||Object.keys(RF)).filter(k=>r.punches||!['late','early','missing'].includes(k));
+    ui.mrep=r;const val=(x,k)=>k==='leaveLeft'?(x[k]==null?'—':fmtN(x[k])):k==='late'?(x.late?`${x.late} (${x.lateMin}′)`:'0'):fmtN(x[k]);
+    modal(`<h3>Report ${monthLabel(v).toLowerCase()}</h3><p class="muted" style="margin-top:0">${r.punches?`Timbrature presenti · tolleranza ${r.tolerance} minuti.`:'Nessuna timbratura importata per questo mese: ritardi e uscite non sono calcolati.'}</p>
+     <div style="overflow-x:auto"><table class="rep"><thead><tr><th>Persona</th>${f.map(k=>`<th>${RF[k]}</th>`).join('')}</tr></thead><tbody>${r.rows.map(x=>`<tr><td>${h(x.name)}</td>${f.map(k=>`<td class="${(k==='late'&&x.late>2)||(k==='missing'&&x.missing)||(k==='leaveLeft'&&x.leaveLeft<0)?'bad':''}">${val(x,k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
+     `<button class="ghost" data-act="mclose">Chiudi</button><button class="ghost" data-act="mrepcsv">CSV</button><button class="primary" data-act="mrepprint">Stampa / PDF</button>`)}catch(e){busy(false);toast(e.message)}},
+  mrepcsv(){const r=ui.mrep;if(!r)return;const f=(rset().fields||Object.keys(RF));const rows=[['Persona',...f.map(k=>RF[k])]].concat(r.rows.map(x=>[x.name,...f.map(k=>k==='late'?`${x.late} (${x.lateMin} min)`:x[k]==null?'':String(x[k]).replace('.',','))]));
+    download(`report-personale-${r.month}.csv`,'﻿'+rows.map(z=>z.map(c=>/[;"\n]/.test(c)?`"${String(c).replace(/"/g,'""')}"`:c).join(';')).join('\n'),'text/csv')},
+  mrepprint(){const r=ui.mrep;if(!r)return;const f=(rset().fields||Object.keys(RF)).filter(k=>r.punches||!['late','early','missing'].includes(k));
+    document.getElementById('print').innerHTML=`<h1>${h(D.business.name)} · Report del personale ${monthLabel(r.month)}</h1><table><thead><tr><th class="n">Persona</th>${f.map(k=>`<th>${RF[k]}</th>`).join('')}</tr></thead><tbody>${r.rows.map(x=>`<tr><td class="n">${h(x.name)}</td>${f.map(k=>`<td>${k==='late'?`${x.late} (${x.lateMin}′)`:x[k]==null?'—':fmtN(x[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><div style="margin-top:6px">Generato il ${new Date().toLocaleString('it-IT')}${r.punches?` · tolleranza ritardi ${r.tolerance} min`:''}</div>`;
+    closeModal();setTimeout(()=>window.print(),50)},
+  mrepset(){const st=rset();modal(`<h3>Report mensile</h3><div class="toggle"><input type="checkbox" id="rs-on" ${st.enabled!==false?'checked':''}><label for="rs-on">Avvisami il 1° di ogni mese</label></div>
+    <p class="muted" style="margin:10px 0 4px">Cosa mostrare</p>${Object.entries(RF).map(([k,l])=>`<div class="toggle"><input type="checkbox" class="rs-f" value="${k}" id="rs-${k}" ${(st.fields||[]).includes(k)?'checked':''}><label for="rs-${k}">${l}</label></div>`).join('')}
+    <label class="f">Tolleranza ritardi (minuti)<input type="number" id="rs-tol" min="0" max="60" value="${st.tolerance??5}"></label>`,
+    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mrepsetsave">Salva</button>`)},
+  async mrepsetsave(){const body={enabled:document.getElementById('rs-on').checked,fields:[...document.querySelectorAll('.rs-f:checked')].map(x=>x.value),tolerance:+document.getElementById('rs-tol').value};closeModal();await run(()=>api('report_settings',body),'Impostazioni salvate')},
+  punchimp(){modal(`<h3>Importa timbrature</h3><p class="muted" style="margin-top:0">Scarica dal portale presenze l'export del mese in CSV (o Excel salvato come CSV) e caricalo qui. Riconosco nome o badge, data, entrata e uscita, anche con una riga per ogni timbratura.</p>
+    <label class="ghost sm" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15))">📄 Scegli il file<input type="file" accept=".csv,text/csv,text/plain" id="pi-file" style="display:none"></label><div id="pi-st" class="muted" style="font-size:13px;margin-top:10px"></div>`,
+    `<button class="ghost" data-act="mclose">Chiudi</button>`);
+    setTimeout(()=>{const f=document.getElementById('pi-file');if(f)f.onchange=async()=>{const st=document.getElementById('pi-st');const txt=await f.files[0].text();const P=punchRows(txt);
+      if(P.err||!P.rows.length){st.textContent=P.err||'Nessuna riga valida trovata.';return}
+      st.textContent=`Trovate ${P.rows.length} giornate. Invio…`;try{const r=await api('import_punches',{rows:P.rows});
+        st.innerHTML=`Importate <b>${r.imported}</b> giornate.${r.unmatched.length?`<br>Non riconosciuti: ${h(r.unmatched.join(', '))}. Aggiungi il loro badge in Personale e riprova.`:''}`}catch(e){st.textContent=e.message}}},30)},
+});
 </script>
 
 
