@@ -2780,5 +2780,90 @@ A.profile=function(){_profBiz.apply(this,arguments);const L=ui.myBiz||[];if(L.le
   el.innerHTML=`<label class="f">Struttura</label><div class="seg" style="margin-bottom:12px">${L.map(b=>`<button class="${b.id===D.business.id?'on':''}" data-act="bizswitch" data-v="${b.id}">${h(b.name)}</button>`).join('')}</div>`;box.after(el)};
 </script>
 
+<script>
+/* ===== Sicurezza e qualità: codice di accesso, sessioni, controlli prima di pubblicare, stato, guida ===== */
+/* --- 46 accesso con codice --- */
+const _vLoginS=vLogin;
+vLogin=function(){const html=_vLoginS();return html.replace('<p class="muted" style="text-align:center">Password dimenticata?',`<button type="button" class="ghost" style="width:100%;margin-top:10px" data-act="codelogin">Entra con il codice o il QR</button><p class="muted" style="text-align:center">Password dimenticata?`)};
+async function doCodeLogin(code){try{const r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},body:JSON.stringify({action:'code_login',code})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Codice non valido');
+    let res=await sb.auth.verifyOtp({token_hash:j.token_hash,type:'magiclink'});if(res.error)res=await sb.auth.verifyOtp({token_hash:j.token_hash,type:'email'});if(res.error)throw new Error(res.error.message);toast('Benvenuto/a '+j.name.split(' ')[0]);return true}
+  catch(e){ui.err=e.message;toast(e.message);try{render()}catch(_){}return false}}
+A.codelogin=function(){modal(`<h3>Entra con il codice</h3><p class="muted">Il codice te lo dà il tuo responsabile (12 caratteri, es. ABCD-EFGH-JKLM). Se hai il QR, inquadralo con la fotocamera: si apre già collegato.</p><label class="f">Codice<input id="cl-code" autocapitalize="characters" autocomplete="one-time-code" placeholder="ABCD-EFGH-JKLM" style="text-transform:uppercase;letter-spacing:2px"></label>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="codego">Entra</button>`)};
+A.codego=async function(){const c=document.getElementById('cl-code').value;closeModal();await doCodeLogin(c)};
+(function(){const m=location.hash.match(/code=([A-Za-z0-9-]{12,16})/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
+  const go=async()=>{const s=(await sb.auth.getSession()).data.session;if(s){toast('Sei già dentro: per usare il codice esci prima');return}await doCodeLogin(m[1])};setTimeout(go,600)})();
+function loadQR(){return window.qrcode?Promise.resolve():new Promise((ok,ko)=>{setTimeout(()=>ko(new Error('QR non disponibile')),4000);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('Non riesco a caricare il QR'));document.head.appendChild(sc)})}
+async function showCode(name,code,mid){const url=`${location.origin}${location.pathname}#code=${code}`;let svg='';try{await loadQR();const q=qrcode(0,'M');q.addData(url);q.make();svg=q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){svg=''}
+  modal(`<h3>Accesso di ${h(name)}</h3><p class="muted">Fagli inquadrare il QR con la fotocamera, oppure dagli il codice da scrivere in "Entra con il codice". È personale: chi lo ha entra come ${h(name.split(' ')[0])}.</p>
+  ${svg?`<div class="qrbox">${svg}</div>`:''}<div class="cred" style="text-align:center;font-size:22px;letter-spacing:3px">${h(code)}</div>
+  <p class="muted" style="font-size:12px">Se lo perde o lo dà a qualcuno, crea un codice nuovo: il vecchio smette di funzionare.</p>`,
+  `<button class="ghost danger" data-act="coderev" data-v="${mid}">Disattiva</button><button class="ghost" data-act="codeprint" data-v="${h(name)}">Stampa</button><button class="primary" data-act="mclose">Fatto</button>`)}
+Object.assign(A,{
+  async codenew(v){try{const r=await api('code_create',{member_id:v});showCode(r.name,r.code,v)}catch(e){toast(e.message)}},
+  coderev(v){confirmBox('Disattivare il codice? La persona viene anche disconnessa dai suoi dispositivi.','Disattiva',()=>run(()=>api('code_revoke',{member_id:v})),true)},
+  codeprint(v){const box=document.querySelector('#modal .box');const w2=window.open('','_blank');if(!w2)return toast('Consenti i popup per stampare');w2.document.write(`<html><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>Turnario · ${h(D.business.name)}</h2><h3>${h(v)}</h3>${(box.querySelector('.qrbox')||{}).innerHTML||''}<p style="font-size:26px;letter-spacing:4px">${h(box.querySelector('.cred').textContent)}</p><p>Inquadra il QR con la fotocamera o scrivi il codice in "Entra con il codice".</p></body></html>`);w2.document.close();setTimeout(()=>w2.print(),300)},
+  async endmember(v){confirmBox(`Disconnettere ${h(name(v))} da tutti i dispositivi? Utile se ha perso il telefono.`,'Disconnetti',()=>run(()=>api('end_sessions',{member_id:v})),true)},
+});
+const _editempS=A.editemp;
+A.editemp=function(v){_editempS.apply(this,arguments);const m=mem(v);if(!m||m.role==='manager'||m.id===D.me.id)return;const row=document.querySelector('#modal .box .row:last-child');if(!row)return;
+  row.insertAdjacentHTML('afterbegin',`<button class="ghost" data-act="codenew" data-v="${m.id}">Codice / QR</button>${m.user_id?`<button class="ghost" data-act="endmember" data-v="${m.id}">Disconnetti</button>`:''}`)};
+/* aggiungi persona senza email */
+const _addempS=A.addemp;
+A.addemp=async function(){const ne=document.getElementById('n-noemail');if(!ne||!ne.checked)return _addempS.apply(this,arguments);const g=id=>document.getElementById(id).value.trim();const nm=g('n-name'),dp=g('n-dept');if(!nm)return toast('Inserisci il nome');if(dp==='__mgr')return toast('La direzione deve avere un\'email');
+  const r=await run(()=>api('add_member',{name:nm,no_email:true,department_id:dp,job:g('n-job'),skills:g('n-skills')}));if(r&&r.member)A.codenew(r.member.id)};
+const _staffS=V.staff;
+V.staff=()=>{const h0=_staffS();if(!isMgr())return h0;return h0.replace('<label class="f">Email<input id="n-email"','<label class="crrow"><input type="checkbox" id="n-noemail" onchange="document.getElementById(\'n-email\').disabled=this.checked">Senza email: entra con codice o QR</label><label class="f">Email<input id="n-email"')};
+/* nasconde gli indirizzi tecnici delle persone senza email */
+const _renderS=render;render=function(){_renderS.apply(this,arguments);try{const app=document.getElementById('app');const tw=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;while((n=tw.nextNode()))if(n.nodeValue.includes('@turnario.invalid'))n.nodeValue=n.nodeValue.replace(/[\w.+-]+@turnario\.invalid/g,'accesso con codice')}catch(_){}};
+/* --- 47 sessioni attive --- */
+const _profS=A.profile;
+A.profile=function(){_profS.apply(this,arguments);const box=document.querySelector('#modal .box');if(!box)return;const el=document.createElement('div');el.className='info';el.style.margin='0 0 14px';el.innerHTML='<b>Dispositivi collegati</b><div id="ses-list" class="muted" style="font-size:13px">Controllo…</div>';
+  const lab=box.querySelector('label.f:last-of-type');(lab||box.lastElementChild).before(el);
+  sb.rpc('my_sessions').then(({data,error})=>{const t=document.getElementById('ses-list');if(!t)return;if(error||!data){t.textContent='Non disponibile';return}
+    const dev=ua=>{ua=ua||'';const d=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Macintosh/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':'Dispositivo';return d+(/(CriOS|Chrome)/.test(ua)?' · Chrome':/Safari/.test(ua)?' · Safari':/Firefox/.test(ua)?' · Firefox':'')};
+    t.innerHTML=data.map(s=>`<div class="bprow"><div style="flex:1">${dev(s.user_agent)}${s.current?' <b>· questo</b>':''}<br><small>ultimo uso ${new Date(s.updated_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></div></div>`).join('')+(data.length>1?'<button class="ghost sm danger" style="margin-top:6px" data-act="sesothers">Esci da tutti gli altri dispositivi</button>':'')})};
+A.sesothers=async function(){const{error}=await sb.auth.signOut({scope:'others'});if(error)return toast(error.message);toast('Fatto: resti collegato solo qui');A.profile()};
+/* --- 48 controlli automatici prima di pubblicare --- */
+const CKI={ok:'✅',warn:'⚠️',error:'⛔'};
+const _pubS=A.publish;
+A.publish=async function(){const dp=dept(ui.dept);let r;try{r=await api('prepublish_check',{month:ui.month,department_id:ui.dept})}catch(e){return _pubS.apply(this,arguments)}
+  const errs=r.checks.filter(c=>c.level==='error'),warns=r.checks.filter(c=>c.level==='warn');
+  modal(`<h3>Controlli prima di pubblicare</h3><p class="muted">${h(dp.name)} · ${monthLabel(ui.month)}</p>${r.checks.map(c=>`<div class="ckrow ${c.level}"><span>${CKI[c.level]}</span><span>${h(c.text)}</span></div>`).join('')}
+    <p class="muted" style="font-size:13px;margin-top:10px">${errs.length?'Ci sono errori da correggere: non si può pubblicare.':warns.length?'Ci sono avvisi: puoi pubblicare lo stesso o sistemarli prima.':'Tutto a posto.'}</p>`,
+    `<button class="ghost" data-act="mclose">${errs.length?'Chiudi':'Annulla'}</button>${errs.length?'':`<button class="primary" data-act="pubgo">${warns.length?'Pubblica lo stesso':'Pubblica'}</button>`}`)};
+A.pubgo=function(){closeModal();run(()=>api('publish_month',{month:ui.month,department_id:ui.dept}),'Turni pubblicati')};
+/* --- 49 stato del servizio --- */
+function loadStatus(){if(ui.st!==undefined)return;ui.st=null;sb.from('app_status').select('*').eq('id',1).maybeSingle().then(({data})=>{ui.st=data||{level:'ok'};if(ui.st.level!=='ok')render()},()=>{ui.st={level:'ok'}})}
+const _operaHeaderS=operaHeader;
+operaHeader=function(b){loadStatus();const h0=_operaHeaderS(b);const S=ui.st;if(!S||S.level==='ok'||!S.message)return h0;return h0+`<div class="stbar ${S.level}">${S.level==='maintenance'?'🛠️':'ℹ️'} ${h(S.message)} <a href="status.html" target="_blank" rel="noopener">Stato</a></div>`};
+const _renderDevS=renderDev;
+renderDev=function(){_renderDevS.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('st-card'))return;const S=ui.st||{level:'ok'};loadStatus();
+  main.insertAdjacentHTML('beforeend',`<div class="card" id="st-card"><h3>Stato del servizio</h3><p class="muted" style="margin-top:0">Il messaggio compare in cima all'app per tutti e nella <a href="status.html" target="_blank">pagina di stato</a>.</p>
+  <div class="seg">${[['ok','Tutto funziona'],['info','Avviso'],['maintenance','Manutenzione']].map(([k,l])=>`<button class="${(S.level||'ok')===k?'on':''}" data-act="stlevel" data-v="${k}">${l}</button>`).join('')}</div>
+  <label class="f" style="margin-top:8px">Messaggio<input id="st-msg" maxlength="300" value="${h(S.message||'')}" placeholder="Es. Stasera dalle 23 alle 23:30 aggiornamento"></label><button class="primary sm" data-act="stsave">Salva</button></div>`)};
+A.stlevel=function(v){document.querySelectorAll('[data-act=stlevel]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))};
+A.stsave=async function(){const lv=(document.querySelector('[data-act=stlevel].on')||{}).dataset?.v||'ok',msg=document.getElementById('st-msg').value;try{await api('dev_set_status',{level:lv,message:msg});ui.st={level:lv,message:msg};toast('Stato aggiornato')}catch(e){toast(e.message)}};
+/* --- 50 guida in app --- */
+const TOUR={
+  emp:[['Il mio planning','Qui vedi i tuoi turni del mese, con il saldo ore, i corsi e la bacheca degli scambi.'],['Chiedere un giorno libero','In "Chiedi un giorno libero" scegli il giorno: i colleghi compatibili ricevono la proposta e il primo che accetta aggiorna i turni.'],['Ferie e permessi','Le chiedi in "Ferie e permessi" e vedi quanti giorni ti restano.'],['Disponibilità','Prima che escano i turni, nel tuo planning indichi i giorni "non posso" o "preferirei libero".'],['Calendario e notifiche','Nel Profilo colleghi il calendario del telefono e attivi le notifiche.']],
+  lead:[['Planning turni','Genera il mese: ti propongo tre versioni (equilibrata, più comoda, più equa) e scegli tu. Puoi bloccare celle e rifare solo alcuni giorni.'],['Pubblicare','Prima di pubblicare controllo calendario, riposi, copertura e ferie. Poi ognuno riceve i turni e li ha nel calendario.'],['Richieste e ferie','Approvi richieste e ferie, anche tutte insieme. Gli avvisi ti segnalano weekend di fila e giorni senza riposo.'],['Corsi','In "Corsi e formazione" metti un corso con orari diversi: adatto i turni di chi partecipa e dei colleghi.'],['Settimana di tutti i team','Una pagina con la settimana di ogni team, l\'occupazione e i commenti riservati ai responsabili.']],
+  dir:[['Report direzione','Ogni mese i numeri che contano: straordinari, ferie, equità, costi, puntualità nel pubblicare.'],['Costi e produttività','Costo del personale e turni per camera occupata, team per team.'],['Presenze e timbrature','Carichi l\'Excel del rilevatore presenze e ti mostro ritardi, timbrature mancate e uscite anticipate.'],['Export per il consulente','Il foglio presenze del mese nel formato del tuo consulente.'],['Personale','Aggiungi persone (anche senza email: entrano con codice o QR) e decidi chi fa i turni di ogni team.']]};
+const FAQ=[['Non vedo i turni del mese','Il responsabile non li ha ancora pubblicati: le bozze le vede solo chi fa i turni.'],['Ho dimenticato la password','Chiedi al responsabile: ti genera una password temporanea, oppure un codice o QR per entrare.'],['Come metto i turni nel calendario del telefono?','Profilo › Collega il calendario. Si aggiornano da soli anche dopo gli scambi.'],['Le notifiche non arrivano su iPhone','Turnario deve essere sulla schermata Home (Safari › Condividi › Aggiungi alla schermata Home) e va aperto da lì, poi Profilo › Attiva.'],['Posso cambiare un turno con un collega?','Sì: "Chiedi un giorno libero" propone lo scambio ai colleghi compatibili, oppure metti il turno in bacheca.'],['Perché ho questi turni?','In Il mio planning tocca "Perché questi turni?": ti spiego come li ho distribuiti.'],['Ho perso il telefono','Chiedi al responsabile di disconnetterti da tutti i dispositivi, oppure fallo tu dal Profilo da un altro dispositivo.'],['Chi vede le mie note?','Le note riservate le vedono solo i responsabili del tuo team e la direzione.'],['Il turno mi sembra sbagliato','Scrivi al responsabile: può correggere la cella e la modifica resta nel registro.']];
+const roleKey=()=>isMgr()?'dir':editableTeams().length?'lead':'emp';
+function tourShow(i){const st=TOUR[roleKey()],s=st[i];modal(`<small class="muted">${i+1} di ${st.length}</small><h3>${h(s[0])}</h3><p>${h(s[1])}</p><div class="tourdots">${st.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>`,
+  `<button class="ghost" data-act="tourend">Salta</button>${i<st.length-1?`<button class="primary" data-act="tourgo" data-v="${i+1}">Avanti</button>`:'<button class="primary" data-act="tourend">Inizia</button>'}`)}
+A.tourgo=v=>tourShow(+v);A.tourend=function(){try{localStorage.setItem('turnario:tour:'+roleKey(),'1')}catch(_){}closeModal()};
+A.tourstart=()=>tourShow(0);
+V.guida=()=>{const q=(ui.faqQ||'').toLowerCase(),f=FAQ.filter(([a,b])=>!q||(a+b).toLowerCase().includes(q));
+  return`<h2>Guida</h2><div class="card"><h3>Il giro dell'app</h3><p class="muted" style="margin-top:0">Cinque passaggi pensati per il tuo ruolo.</p><button class="primary sm" data-act="tourstart">Inizia il giro</button></div>
+  <div class="card"><h3>Domande frequenti</h3><input id="faq-q" placeholder="Cerca…" value="${h(ui.faqQ||'')}" style="width:100%;margin-bottom:8px">${f.map(([a,b])=>`<details class="faq"><summary>${h(a)}</summary><p>${h(b)}</p></details>`).join('')||'<p class="muted">Nessun risultato.</p>'}</div>
+  <div class="card"><h3>Serve aiuto?</h3><p class="muted" style="margin:0">Scrivi al tuo responsabile. Per problemi dell'app guarda la <a href="status.html" target="_blank" rel="noopener">pagina di stato</a>.</p></div>`};
+document.addEventListener('input',e=>{if(e.target.id==='faq-q'){ui.faqQ=e.target.value;const p=e.target.selectionStart;render();const i=document.getElementById('faq-q');if(i){i.focus();i.setSelectionRange(p,p)}}});
+const _navS=navItems;
+navItems=function(){const it=_navS();if(!it.some(x=>x.id==='guida'))it.push({id:'guida',mod:'Report',label:'Guida e domande',key:'Q',show:!!D});return it};
+const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(this,arguments);try{if(D&&!ui.asMember&&!localStorage.getItem('turnario:tour:'+roleKey())&&!document.querySelector('#modal .box'))setTimeout(()=>{if(!document.querySelector('#modal .box'))tourShow(0)},900)}catch(_){}return r};
+(function(){const st=document.createElement('style');st.textContent=`.qrbox{display:flex;justify-content:center;margin:8px auto 10px;max-width:220px}.qrbox svg{width:100%;height:auto;background:#fff;border-radius:12px}.ckrow{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#eee);font-size:14px}.ckrow.error{color:#B91C1C;font-weight:600}.stbar{padding:8px 14px;font-size:13px;text-align:center}.stbar.info{background:rgba(10,132,255,.12)}.stbar.maintenance{background:rgba(255,159,10,.18)}.stbar a{margin-left:6px}.tourdots{display:flex;gap:6px;justify-content:center;margin-top:10px}.tourdots i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.18)}.tourdots i.on{background:var(--accent,#0a84ff)}.faq{border-bottom:1px solid var(--line,#eee);padding:8px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{margin:6px 0 0;font-size:14px}`;document.head.appendChild(st)})();
+</script>
+
 </body>
 </html>

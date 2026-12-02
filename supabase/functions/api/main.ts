@@ -369,6 +369,12 @@ H.add_member = async (me, p) => {
     await log(me.business_id, `Aggiunta persona di prova ${name}.`);
     return { ok: true, member: m };
   }
+  // persona senza email: entrerà con il codice di accesso (o QR) creato dal responsabile
+  if (p.no_email) {
+    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: `senza-email-${crypto.randomUUID().slice(0, 8)}@turnario.invalid`, role: 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
+    await log(me.business_id, `${me.name} ha aggiunto ${name} (accesso con codice).`);
+    return { ok: true, member: m };
+  }
   const email = cleanEmail(p.email);
   if (!validEmail(email)) fail(400, 'Inserisci un\'email valida.');
   const role = p.role === 'manager' ? 'manager' : 'employee';
@@ -645,6 +651,9 @@ H.publish_month = async (me, p) => {
   const already = new Set((await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', depts.map((d: any) => d.id))) as any[]).map((x) => x.department_id));
   const todo = depts.filter((d: any) => !already.has(d.id));
   if (!todo.length) return { ok: true, already: true };
+  // controlli automatici prima di pubblicare: gli errori bloccano, gli avvisi si possono superare
+  if (!p.force) for (const d of todo) { const ck = await prepublishChecks(me, p.month, d); const errs = ck.filter((c: any) => c.level === 'error');
+    if (errs.length) fail(409, `${d.name}: ${errs.map((c: any) => c.text).join(' · ')}`); }
   await q(db.from('publications').insert(todo.map((d: any) => ({ business_id: b, department_id: d.id, month: first0, published_by: me.id }))));
   const [y, mo] = p.month.split('-').map(Number), label = `${MESI[mo - 1]} ${y}`;
   const ms = await q(db.from('members').select('*').eq('business_id', b).eq('active', true).in('department_id', todo.map((d: any) => d.id))) as Member[];
@@ -1310,6 +1319,94 @@ H.director_report = async (me, p) => {
   S.leaders = { noLeaderDays: noLeader, weekends: [...leaders].filter((id) => seq[id]).map((id) => ({ name: nm(id), weekends: wk.filter(([a, c]) => seq[id][a] !== 'R' || seq[id][c] !== 'R').length })) };
   return { month, generatedAt: new Date().toISOString(), settings: rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true, hourlyCost: 20 }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
 };
+
+/* ---------- Sicurezza e qualità ---------- */
+const CODE_AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(12)); const c = [...r].map((x) => CODE_AB[x % CODE_AB.length]).join(''); return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`; };
+const normCode = (c: string) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function sha256(t: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+H.code_create = async (me, p) => {
+  needMember(me);
+  const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).eq('active', true)) as Member[])[0]; if (!m) fail(404, 'Persona non trovata.');
+  if (m.id !== me.id) await needMemberEditor(me, m);
+  if (m.role === 'manager' && me.id !== m.id) fail(403, 'La direzione accede con la sua password.');
+  if (!m.user_id) { // account senza email: indirizzo tecnico che non riceve posta
+    const u = await createAuthUser(`code-${m.id}@turnario.invalid`, crypto.randomUUID() + 'Aa1!', m.name);
+    await q(db.from('members').update({ user_id: u.id }).eq('id', m.id)); }
+  const code = newCode();
+  await q(db.from('access_codes').upsert({ member_id: m.id, business_id: me.business_id, code_hash: await sha256(normCode(code)), created_by: me.id, created_at: new Date().toISOString(), last_used: null, uses: 0 }));
+  await log(me.business_id, `${me.name} ha creato un codice di accesso per ${m.name}.`);
+  return { ok: true, code, name: m.name };
+};
+H.code_revoke = async (me, p) => {
+  needMember(me);
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needMemberEditor(me, m);
+  await q(db.from('access_codes').delete().eq('member_id', m.id)); if (m.user_id) await db.rpc('end_sessions', { uid: m.user_id });
+  return { ok: true, message: 'Codice disattivato e sessioni chiuse.' };
+};
+H.code_status = async (me) => {
+  needMember(me);
+  const rows = await q(db.from('access_codes').select('member_id,created_at,last_used,uses').eq('business_id', me.business_id)) as any[];
+  return { items: rows };
+};
+H.code_login = async (_me, p) => {
+  const c = normCode(p.code); if (c.length !== 12) fail(400, 'Il codice ha 12 caratteri, es. ABCD-EFGH-JKLM.');
+  const row = (await q(db.from('access_codes').select('*').eq('code_hash', await sha256(c))) as any[])[0];
+  if (!row) { await new Promise((r) => setTimeout(r, 600)); fail(401, 'Codice non valido: chiedi al responsabile un codice nuovo.'); }
+  const m = (await q(db.from('members').select('*').eq('id', row.member_id).eq('active', true)) as Member[])[0]; if (!m || !m.user_id) fail(401, 'Account non attivo.');
+  const { data: u, error: ue } = await db.auth.admin.getUserById(m.user_id); if (ue || !u.user?.email) fail(400, 'Account non trovato.');
+  const { data, error } = await db.auth.admin.generateLink({ type: 'magiclink', email: u.user.email });
+  if (error || !data?.properties?.hashed_token) fail(500, 'Accesso non riuscito, riprova.');
+  await db.from('access_codes').update({ last_used: new Date().toISOString(), uses: (row.uses || 0) + 1 }).eq('member_id', m.id);
+  return { ok: true, token_hash: data.properties.hashed_token, name: m.name };
+};
+// sessioni: esci da tutti gli altri dispositivi (anche per conto di un dipendente che ha perso il telefono)
+H.end_sessions = async (me, p) => {
+  needMember(me);
+  if (p.member_id && p.member_id !== me.id) { const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needMemberEditor(me, m);
+    if (!m.user_id) return { ok: true, n: 0 }; const { data } = await db.rpc('end_sessions', { uid: m.user_id }); await notify(m, 'Per sicurezza sei stato disconnesso da tutti i dispositivi: accedi di nuovo.'); return { ok: true, n: data || 0, message: `${m.name} è stato disconnesso da tutti i dispositivi.` }; }
+  const { data } = await db.rpc('end_sessions', { uid: me.user_id, keep: p.keep || null });
+  return { ok: true, n: data || 0 };
+};
+// controlli automatici prima della pubblicazione
+async function prepublishChecks(me: Me, month: string, dp: any) {
+  const out: any[] = [], add = (level: string, text: string) => out.push({ level, text });
+  const n = daysIn(month), a0 = `${month}-01`, z0 = dateOf(month, n - 1);
+  // calendario: ultimo giorno giusto (28, 29, 30 o 31), date tutte valide
+  const real = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  if (real !== n || !isDate(z0) || isDate(dateOf(month, n))) add('error', `Calendario del mese sbagliato (${n} giorni invece di ${real})`); else add('ok', `Calendario corretto: ${n} giorni`);
+  const [ms, sh, asg, lv, biz] = await Promise.all([
+    q(db.from('members').select('id,name').eq('department_id', dp.id).eq('active', true)),
+    q(db.from('shift_types').select('*').eq('department_id', dp.id)),
+    q(db.from('assignments').select('member_id,day,code').eq('business_id', me.business_id).gte('day', a0).lte('day', z0)),
+    leaveDays(me.business_id, a0, z0),
+    q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
+  ]) as any[];
+  const ids = new Set(ms.map((m: any) => m.id)), mine = asg.filter((a: any) => ids.has(a.member_id)), codes = new Set(sh.map((s: any) => s.code));
+  if (!mine.length) { add('error', 'Non ci sono turni da pubblicare'); return out; }
+  const bad = mine.filter((a: any) => !codes.has(a.code)); bad.length ? add('error', `${bad.length} celle con codici che non esistono (${[...new Set(bad.map((a: any) => a.code))].join(', ')})`) : add('ok', 'Tutti i codici dei turni esistono');
+  const onLeave = mine.filter((a: any) => lv.has(`${a.member_id}|${a.day}`)); onLeave.length ? add('warn', `${onLeave.length} turni assegnati a chi è in ferie o malattia`) : add('ok', 'Nessuno in turno durante ferie o malattia');
+  const rules = biz.rules || {}, byM: Record<string, string[]> = {};
+  for (const m of ms) byM[m.id] = Array(n).fill('R'); for (const a of mine) byM[a.member_id][idxOf(a.day)] = a.code;
+  const work = sh.filter((s: any) => !s.is_course);
+  let rest = 0, long = 0; const longWho = new Set<string>();
+  for (const [id, seq] of Object.entries(byM)) { let run = 0;
+    for (let d = 0; d < n; d++) { if (seq[d] !== 'R') { run++; if (run > (rules.maxConsecEx ?? (rules.maxConsec ?? 5) + 1)) { long++; longWho.add(ms.find((m: any) => m.id === id)?.name); } } else run = 0;
+      if (d > 0 && seq[d] !== 'R' && seq[d - 1] !== 'R') { const s1 = work.find((s: any) => s.code === seq[d - 1]), s2 = work.find((s: any) => s.code === seq[d]);
+        if (s1 && s2) { let e = tmin(s1.end2 || s1.end_time); if (e <= tmin(s1.start_time)) e += 1440; if (1440 + tmin(s2.start_time) - e < (rules.minRest ?? 11) * 60) rest++; } } } }
+  rest ? add('warn', `${rest} volte meno di ${rules.minRest ?? 11} ore di riposo tra due turni`) : add('ok', 'Riposo minimo tra i turni rispettato');
+  long ? add('warn', `Troppi giorni di fila: ${[...longWho].join(', ')}`) : add('ok', 'Nessuno oltre il limite dei giorni di fila');
+  // copertura minima giorno per giorno
+  let holes = 0; for (let d = 0; d < n; d++) for (const s of work) { if (!s.need) continue; const have = Object.values(byM).filter((q2) => q2[d] === s.code).length; if (have < s.need) holes++; }
+  holes ? add('warn', `${holes} turni sotto il minimo di persone`) : add('ok', 'Tutti i turni hanno il minimo di persone');
+  const none = ms.filter((m: any) => byM[m.id].every((c) => c === 'R') && ![...Array(n).keys()].some((d) => lv.has(`${m.id}|${dateOf(month, d)}`)));
+  none.length ? add('warn', `Senza turni nel mese: ${none.map((m: any) => m.name).join(', ')}`) : add('ok', 'Tutti hanno i loro turni');
+  return out;
+}
+H.prepublish_check = async (me, p) => { if (!isMonth(p.month)) fail(400, 'Mese non valido.'); const dp = await needTeamEditor(me, p.department_id); return { checks: await prepublishChecks(me, p.month, dp) }; };
+// pagina di stato: messaggio di manutenzione dallo sviluppatore
+const setStatus = async (p: any) => {
+  await q(db.from('app_status').update({ level: ['ok', 'info', 'maintenance'].includes(p.level) ? p.level : 'ok', message: String(p.message || '').slice(0, 300) || null, updated_at: new Date().toISOString() }).eq('id', 1)); return { ok: true }; };
 
 /* ---------- Comunicazione e integrazioni ---------- */
 H.push_key = async () => { const r = (await q(db.from('app_secrets').select('value').eq('name', 'vapid_public')) as any[])[0]; return { key: r?.value || null }; };
@@ -2496,6 +2593,7 @@ async function needDev(user: any) {
   if (!r.length) fail(403, 'Riservato allo sviluppatore.');
 }
 const D: Record<string, (user: any, p: any) => Promise<any>> = {};
+D.dev_set_status = async (user, p) => { await needDev(user); return setStatus(p); };
 D.dev_bootstrap = async (_u, p) => {
   const n = await q(db.from('platform_admins').select('user_id')) as any[];
   if (n.length) fail(403, 'Lo sviluppatore esiste già.');
@@ -2677,6 +2775,8 @@ Deno.serve(async (req) => {
     const fn = H[body.action], dfn = D[body.action];
     if (!fn && !dfn) fail(400, 'Azione sconosciuta.');
     if (body.action === 'signup_business') { await limit('signup:ip:' + ip, 5, 3600); await limit('signup:all', 50, 86400); return json(await fn(null, body)); }
+    if (body.action === 'code_login') { await limit('code:ip:' + ip, 10, 600); await limit('code:all', 300, 3600); return json(await fn(null, body)); }
+    if (body.action === 'ping') return json({ ok: true, at: new Date().toISOString() });
     if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600); return json(await dfn(null, body)); }
     await limit('ip:' + ip, 600, 60);
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');

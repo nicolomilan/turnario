@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stato del servizio · Turnario</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{--bg:#EEF1F6;--card:rgba(255,255,255,.75);--text:#111;--muted:#5b6170;--accent:#007AFF;--ok:#1A7F37;--warn:#B25E00;--bad:#B91C1C}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b0d12;--card:rgba(28,30,36,.8);--text:#f2f3f5;--muted:#9aa0ab;--accent:#0A84FF;--ok:#3FB950;--warn:#F0A030;--bad:#F87171}}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif}
+  main{max-width:560px;margin:0 auto;padding:32px 18px 60px}
+  h1{font-size:26px;margin:0 0 4px}.muted{color:var(--muted)}
+  .card{background:var(--card);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:20px;padding:18px 20px;margin:16px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .big{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:700}
+  .dot{width:14px;height:14px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+  .ok .dot{background:var(--ok)}.warn .dot{background:var(--warn)}.bad .dot{background:var(--bad)}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(127,127,127,.18)}.row:last-child{border-bottom:0}
+  .row b{font-weight:600}.row span{font-size:14px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body><main>
+  <h1>Stato del servizio</h1><p class="muted">Turnario · controllato adesso dal tuo dispositivo</p>
+  <div class="card" id="sum"><div class="big"><span class="dot"></span><span>Controllo in corso…</span></div><p id="msg" class="muted" style="margin:8px 0 0"></p></div>
+  <div class="card" id="list"></div>
+  <p class="muted" style="font-size:13px">Aggiornato alle <span id="at"></span> · <a href="#" onclick="run();return false">Controlla di nuovo</a> · <a href="./">Apri Turnario</a></p>
+</main>
+<script>
+const URL_='https://tsqxwhfdkqaychjdggvs.supabase.co',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f';
+const timed=(p,ms=8000)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('tempo scaduto')),ms))]);
+async function check(name,fn){const t=performance.now();try{const ok=await timed(fn());return{name,ok,ms:Math.round(performance.now()-t)}}catch(e){return{name,ok:false,err:e.message}}}
+async function run(){
+  document.getElementById('at').textContent=new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+  let status={level:'ok',message:null};
+  const res=await Promise.all([
+    check('App',async()=>true),
+    check('Database',async()=>{const r=await fetch(`${URL_}/rest/v1/app_status?select=level,message,updated_at&id=eq.1`,{headers:{apikey:KEY}});if(!r.ok)return false;const j=await r.json();if(j[0])status=j[0];return true}),
+    check('Server dei turni',async()=>{const r=await fetch(`${URL_}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({action:'ping'})});return r.ok}),
+    check('Calendario del telefono',async()=>{const r=await fetch(`${URL_}/functions/v1/calendar?t=${'0'.repeat(64)}`);return r.status===404||r.ok}),
+    check('Accesso',async()=>{const r=await fetch(`${URL_}/auth/v1/health`,{headers:{apikey:KEY}});return r.ok}),
+  ]);
+  document.getElementById('list').innerHTML=res.map(x=>`<div class="row ${x.ok?'ok':'bad'}"><b>${x.name}</b><span>${x.ok?`Funziona${x.ms>1500?' · lento':''}`:'Non risponde'}</span></div>`).join('');
+  const bad=res.filter(x=>!x.ok).length,s=document.getElementById('sum');
+  const cls=status.level==='maintenance'?'warn':bad?'bad':status.level==='info'?'warn':'ok';
+  const txt=status.level==='maintenance'?'Manutenzione in corso':bad?(bad===res.length?'Servizio non raggiungibile':'Problemi su una parte del servizio'):'Tutto funziona';
+  s.className='card '+cls;s.querySelector('.big span:last-child').textContent=txt;
+  document.getElementById('msg').textContent=status.message||(bad?'Se non sei connesso a internet, controlla la rete e riprova.':'');
+}
+run();
+</script>
+</body></html>
