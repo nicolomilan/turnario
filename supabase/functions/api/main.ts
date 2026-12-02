@@ -1375,7 +1375,8 @@ async function prepublishChecks(me: Me, month: string, dp: any) {
   const n = daysIn(month), a0 = `${month}-01`, z0 = dateOf(month, n - 1);
   // calendario: ultimo giorno giusto (28, 29, 30 o 31), date tutte valide
   const real = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  if (real !== n || !isDate(z0) || isDate(dateOf(month, n))) add('error', `Calendario del mese sbagliato (${n} giorni invece di ${real})`); else add('ok', `Calendario corretto: ${n} giorni`);
+  const lastOk = new Date(`${z0}T12:00:00Z`).getUTCDate() === n && new Date(`${addDays(z0, 1)}T12:00:00Z`).getUTCDate() === 1;
+  if (real !== n || !lastOk) add('error', `Calendario del mese sbagliato (${n} giorni invece di ${real})`); else add('ok', `Calendario corretto: ${n} giorni`);
   const [ms, sh, asg, lv, biz] = await Promise.all([
     q(db.from('members').select('id,name').eq('department_id', dp.id).eq('active', true)),
     q(db.from('shift_types').select('*').eq('department_id', dp.id)),
