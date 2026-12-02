@@ -2276,7 +2276,7 @@ Object.assign(A,{
 const canDir=()=>!!D&&(isMgr()||[...((rules().directorReport||{}).viewers||[]),...((rules().attendance||{}).viewers||[])].includes(D.me.id));
 const _navDR=navItems;
 navItems=function(){const it=_navDR();if(!it.some(x=>x.id==='direzione')){const i=it.findIndex(x=>x.id==='report');it.splice(i>=0?i:it.length,0,{id:'direzione',mod:'Report',label:'Report direzione',key:'Y',show:canDir()})}return it};
-async function loadDR(force){const m=ui.drMonth||prevOrCur();if(ui.dr&&ui.dr.month===m&&!force)return;ui.dr={month:m,loading:true};try{const r=await api('director_report',{month:m});ui.dr=r;render()}catch(e){ui.dr={month:m,error:e.message};render()}}
+async function loadDR(force){const m=ui.drMonth||prevOrCur();if(ui.dr&&ui.dr.month===m&&!force)return;ui.dr={month:m,loading:true};try{const r=await api('director_report',{month:m});ui.dr={...r,month:m};render()}catch(e){ui.dr={month:m,error:e.message};render()}}
 function prevOrCur(){const d=new Date();return d.getDate()<8?(()=>{d.setDate(1);d.setMonth(d.getMonth()-1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})():`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
 const eur=x=>'€ '+Math.round(x).toLocaleString('it-IT');
 const tr=(a,b2,cls='')=>`<tr><td>${a}</td><td class="${cls}">${b2}</td></tr>`;
@@ -2448,7 +2448,7 @@ const wkMon=s=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-((d.getDay
 const wkAdd=(s,k)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+k);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const wkGG=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
 function loadWeek(){const f=ui.wkFrom||(ui.wkFrom=wkMon(todayStr()));if(ui.wk&&ui.wk.from===f)return;if(ui.wkBusy===f)return;ui.wkBusy=f;
-  api('week_view',{from:f}).then(r=>{ui.wk=r;ui.wkBusy=null;render()}).catch(e=>{ui.wkBusy=null;ui.wk={from:f,error:e.message};render()})}
+  api('week_view',{from:f}).then(r=>{ui.wk={...r,from:f};ui.wkBusy=null;render()}).catch(e=>{ui.wkBusy=null;ui.wk={from:f,error:e.message};render()})}
 V.settimana=()=>{loadWeek();const W=ui.wk&&ui.wk.from===ui.wkFrom?ui.wk:null,f=ui.wkFrom,to=wkAdd(f,6),today=todayStr();
   const head=`<h2>Settimana di tutti i team</h2><div class="toolbar"><button class="ghost sm" data-act="wkgo" data-v="-7">‹</button><b style="padding:0 8px">${Number(f.slice(8))} ${MESI[+f.slice(5,7)-1].slice(0,3).toLowerCase()} – ${Number(to.slice(8))} ${MESI[+to.slice(5,7)-1].slice(0,3).toLowerCase()} ${to.slice(0,4)}</b><button class="ghost sm" data-act="wkgo" data-v="7">›</button><button class="ghost sm" data-act="wkgo" data-v="0">Oggi</button></div>`;
   if(!W)return head+'<div class="card empty">Caricamento…</div>';if(W.error)return head+`<div class="card empty">${h(W.error)}</div>`;
@@ -2461,7 +2461,7 @@ V.settimana=()=>{loadWeek();const W=ui.wk&&ui.wk.from===ui.wkFrom?ui.wk:null,f=u
   return head+`<div class="card" style="overflow-x:auto;padding:8px"><table class="wk">${th}${body}</table><p class="muted" style="font-size:12px;margin:8px 4px 0">Tocca un giorno per aggiungere un commento riservato ai responsabili. FE = ferie, PE = permesso, · = turni non ancora pubblicati.</p></div>${cms}`};
 /* costi e personale per camera occupata */
 function loadKpi(){const m=ui.kpiM||(ui.kpiM=todayStr().slice(0,7));if(ui.kpi&&ui.kpi.month===m)return;if(ui.kpiBusy===m)return;ui.kpiBusy=m;
-  api('staff_kpi',{month:m}).then(r=>{ui.kpi=r;ui.kpiBusy=null;render()}).catch(e=>{ui.kpiBusy=null;ui.kpi={month:m,error:e.message};render()})}
+  api('staff_kpi',{month:m}).then(r=>{ui.kpi={...r,month:m};ui.kpiBusy=null;render()}).catch(e=>{ui.kpiBusy=null;ui.kpi={month:m,error:e.message};render()})}
 const kEur=x=>x==null?'—':'€ '+Math.round(x).toLocaleString('it-IT'),kDec=x=>x==null?'—':String(x).replace('.',',');
 V.costi=()=>{if(!canDir())return'<h2>Costi e produttività</h2><div class="card empty">Riservato alla direzione.</div>';loadKpi();const K=ui.kpi&&ui.kpi.month===ui.kpiM?ui.kpi:null,cur=todayStr().slice(0,7);
   const head=`<h2>Costi e produttività</h2><div class="toolbar"><select data-kpim>${[2,1,0,-1,-2,-3,-4,-5].map(k=>monthAdd(cur,k)).map(m=>`<option value="${m}" ${m===ui.kpiM?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div>`;
@@ -2733,7 +2733,7 @@ A.occ=function(){_occCI.apply(this,arguments);const ta=document.getElementById('
       if(other.length){await api('save_occupancy',{rows:other});}
       st.innerHTML=`Letti <b>${R.rows.length}</b> giorni${R.found?` (colonne "${h(String(R.found.date))}" e "${h(String(R.found.rooms??R.found.pct))}")`:''}: ${inM.length} di ${monthLabel(ui.month)} qui sotto${other.length?`, ${other.length} degli altri mesi già salvati`:''}. Premi Salva.`}catch(err){st.textContent='Errore: '+err.message}}};
 /* --- export per il consulente del lavoro --- */
-function loadPay(){const m=ui.payM||(ui.payM=monthAdd(todayStr().slice(0,7),-1));if(ui.pay&&ui.pay.month===m)return;if(ui.payBusy===m)return;ui.payBusy=m;api('payroll_export',{month:m}).then(r=>{ui.pay=r;ui.payBusy=null;render()}).catch(e=>{ui.pay={month:m,error:e.message};ui.payBusy=null;render()})}
+function loadPay(){const m=ui.payM||(ui.payM=monthAdd(todayStr().slice(0,7),-1));if(ui.pay&&ui.pay.month===m)return;if(ui.payBusy===m)return;ui.payBusy=m;api('payroll_export',{month:m}).then(r=>{ui.pay={...r,month:m};ui.payBusy=null;render()}).catch(e=>{ui.pay={month:m,error:e.message};ui.payBusy=null;render()})}
 const PDEF={cell:'sigla',work:'P',rest:'R',ferie:'FE',permesso:'PE',malattia:'MA',corso:'FO',totals:true,codes:false,sep:'.'};
 V.paghe=()=>{if(!canDir())return'<h2>Export per il consulente</h2><div class="card empty">Riservato alla direzione.</div>';loadPay();const P=ui.pay&&ui.pay.month===ui.payM?ui.pay:null,cur=todayStr().slice(0,7),S={...PDEF,...((P&&P.settings)||rules().payroll||{})};
   const head=`<h2>Export per il consulente</h2><div class="toolbar"><select data-paym>${[1,0,-1,-2,-3,-4,-5,-6].map(k=>monthAdd(cur,k)).map(m=>`<option value="${m}" ${m===ui.payM?'selected':''}>${monthLabel(m)}</option>`).join('')}</select><button class="primary sm" data-act="paydl" ${P&&!P.error?'':'disabled'}>Scarica Excel</button><button class="ghost sm" data-act="paycsv" ${P&&!P.error?'':'disabled'}>CSV</button></div>`;
@@ -2767,7 +2767,7 @@ Object.assign(A,{
     const blob=new Blob(['﻿'+[T.head,...T.rows].map(r=>r.map(q).join(sep)).join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`presenze-${P.month}.csv`;a.click()},
 });
 /* --- tutte le strutture --- */
-function loadGroup(){const m=ui.grM||(ui.grM=todayStr().slice(0,7));if(ui.gr&&ui.gr.month===m)return;if(ui.grBusy===m)return;ui.grBusy=m;api('group_overview',{month:m}).then(r=>{ui.gr=r;ui.grBusy=null;render()}).catch(e=>{ui.gr={month:m,error:e.message};ui.grBusy=null;render()})}
+function loadGroup(){const m=ui.grM||(ui.grM=todayStr().slice(0,7));if(ui.gr&&ui.gr.month===m)return;if(ui.grBusy===m)return;ui.grBusy=m;api('group_overview',{month:m}).then(r=>{ui.gr={...r,month:m};ui.grBusy=null;render()}).catch(e=>{ui.gr={month:m,error:e.message};ui.grBusy=null;render()})}
 V.gruppo=()=>{loadGroup();const G=ui.gr&&ui.gr.month===ui.grM?ui.gr:null,cur=todayStr().slice(0,7);
   const head=`<h2>Tutte le strutture</h2><div class="toolbar"><select data-grm>${[1,0,-1,-2,-3].map(k=>monthAdd(cur,k)).map(m=>`<option value="${m}" ${m===ui.grM?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div>`;
   if(!G)return head+'<div class="card empty">Caricamento…</div>';if(G.error)return head+`<div class="card empty">${h(G.error)}</div>`;

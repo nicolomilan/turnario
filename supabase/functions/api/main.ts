@@ -1325,6 +1325,7 @@ const CODE_AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(12)); const c = [...r].map((x) => CODE_AB[x % CODE_AB.length]).join(''); return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`; };
 const normCode = (c: string) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 async function sha256(t: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+H.ping = async () => ({ ok: true, at: new Date().toISOString() });
 H.code_create = async (me, p) => {
   needMember(me);
   const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).eq('active', true)) as Member[])[0]; if (!m) fail(404, 'Persona non trovata.');
