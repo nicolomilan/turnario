@@ -963,6 +963,152 @@ H.unlock_keep = async (me, p) => {
   return { ok: true };
 };
 
+/* ---------- Presenze: timbrature importate e anomalie, per la direzione ---------- */
+const hm = (t: string | null) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const attCfg = (rules: any) => ({ tolIn: 5, tolOut: 5, grave: 30, extra: 30, retentionMonths: 12, viewers: [] as string[], askEmployee: true, ...(rules?.attendance || {}) });
+async function needAttendance(me: Me) {
+  needMember(me);
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
+  const cfg = attCfg(biz.rules);
+  if (!(me.role === 'manager' || (cfg.viewers || []).includes(me.id))) fail(403, 'Le presenze le vede solo la direzione.');
+  return cfg;
+}
+H.att_settings = async (me, p) => {
+  const cfg = await needAttendance(me);
+  if (!p.save) return { settings: cfg };
+  needManager(me);
+  const n = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+  const ms = await q(db.from('members').select('id').eq('business_id', me.business_id)) as any[], ok = new Set(ms.map((m: any) => m.id));
+  const next = { tolIn: n(p.tolIn, 0, 60, 5), tolOut: n(p.tolOut, 0, 60, 5), grave: n(p.grave, 5, 240, 30), extra: n(p.extra, 5, 480, 30), retentionMonths: n(p.retentionMonths, 1, 60, 12),
+    viewers: (Array.isArray(p.viewers) ? p.viewers : []).filter((x: string) => ok.has(x)).slice(0, 10), askEmployee: p.askEmployee !== false, template: p.template ?? cfg.template ?? null };
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
+  await q(db.from('businesses').update({ rules: { ...biz.rules, attendance: next } }).eq('id', me.business_id));
+  return { ok: true, settings: next };
+};
+// importa: righe { key, day, times[], dirs[] } già lette dal file nel browser; alias = abbinamenti scelti a mano
+H.att_import = async (me, p) => {
+  await needAttendance(me);
+  const b = me.business_id, norm = (x: any) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const ms = await q(db.from('members').select('id,name,email').eq('business_id', b)) as any[];
+  for (const [alias, id] of Object.entries(p.aliases || {}) as any) if (ms.some((m: any) => m.id === id)) await q(db.from('punch_aliases').upsert({ business_id: b, alias: norm(alias), member_id: id }));
+  const al = await q(db.from('punch_aliases').select('alias,member_id').eq('business_id', b)) as any[];
+  const by = new Map<string, string>(al.map((x: any) => [x.alias, x.member_id]));
+  for (const m of ms) { if (m.email) by.set(norm(m.email), m.id); by.set(norm(m.name), m.id); const pr = norm(m.name).split(' '); if (pr.length === 2) by.set(pr[1] + ' ' + pr[0], m.id); }
+  const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 20000), miss = new Map<string, number>(), agg = new Map<string, any>();
+  for (const r of rows) {
+    const id = by.get(norm(r.key)); if (!id) { miss.set(String(r.key).slice(0, 60), (miss.get(String(r.key).slice(0, 60)) || 0) + 1); continue; }
+    if (!isDate(r.day)) continue;
+    const k = id + '|' + r.day, a = agg.get(k) || { member_id: id, day: r.day, items: [] as [string, string | null][] };
+    (r.times || []).forEach((t: string, i: number) => { if (hm(t) != null) a.items.push([String(t).slice(0, 5).padStart(5, '0'), r.dirs?.[i] || null]); });
+    agg.set(k, a);
+  }
+  if (!agg.size) return { ok: true, imported: 0, unmatched: [...miss.entries()].map(([k, n]) => ({ key: k, rows: n })), members: ms.map((m: any) => ({ id: m.id, name: m.name })) };
+  const days = [...agg.values()].map((x) => x.day).sort();
+  const imp = await q(db.from('attendance_imports').insert({ business_id: b, filename: String(p.filename || '').slice(0, 120), days: agg.size, people: new Set([...agg.values()].map((x) => x.member_id)).size, date_from: days[0], date_to: days[days.length - 1], created_by: me.id }).select('id').single()) as any;
+  const out = [...agg.values()].map((x) => { const it = x.items.sort((a: any, c: any) => a[0].localeCompare(c[0])).filter((v: any, i: number, arr: any[]) => i === 0 || v[0] !== arr[i - 1][0]);
+    return { business_id: b, member_id: x.member_id, day: x.day, times: it.map((v: any) => v[0]), dirs: it.some((v: any) => v[1]) ? it.map((v: any) => v[1] || '') : null, import_id: imp.id, updated_at: new Date().toISOString() }; });
+  for (let i = 0; i < out.length; i += 500) await q(db.from('punches').upsert(out.slice(i, i + 500)));
+  await log(b, `${me.name} ha importato le timbrature (${out.length} giornate, ${days[0]} → ${days[days.length - 1]}).`);
+  return { ok: true, imported: out.length, from: days[0], to: days[days.length - 1], unmatched: [...miss.entries()].map(([k, n]) => ({ key: k, rows: n })), members: ms.map((m: any) => ({ id: m.id, name: m.name })) };
+};
+H.att_imports = async (me) => { await needAttendance(me); return { imports: await q(db.from('attendance_imports').select('*').eq('business_id', me.business_id).order('created_at', { ascending: false }).limit(20)) }; };
+H.att_undo_import = async (me, p) => { await needAttendance(me); await q(db.from('punches').delete().eq('business_id', me.business_id).eq('import_id', p.id)); await q(db.from('attendance_imports').delete().eq('id', p.id).eq('business_id', me.business_id)); return { ok: true }; };
+// confronto timbrature ↔ turni pianificati
+H.att_report = async (me, p) => {
+  const cfg = await needAttendance(me);
+  if (!isDate(p.from) || !isDate(p.to) || p.to < p.from) fail(400, 'Periodo non valido.');
+  const b = me.business_id, from = p.from, to = p.to, today = new Date().toISOString().slice(0, 10);
+  const [ms, shifts, depts] = await Promise.all([
+    q(db.from('members').select('id,name,department_id').eq('business_id', b).eq('active', true)),
+    q(db.from('shift_types').select('*').eq('business_id', b)),
+    q(db.from('departments').select('id,name').eq('business_id', b)),
+  ]) as any[];
+  const people = ms.filter((m: any) => m.department_id && (!p.department_id || m.department_id === p.department_id));
+  const ids = people.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
+  const [asg, pun, lv, notes] = await Promise.all([
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').in('member_id', ids).gte('day', addDays(from, -1)).lte('day', to)),
+    q(db.from('punches').select('member_id,day,times,dirs').in('member_id', ids).gte('day', from).lte('day', addDays(to, 1))),
+    q(db.from('leaves').select('member_id,kind,date_from,date_to').in('member_id', ids).eq('status', 'approved').lte('date_from', to).gte('date_to', from)),
+    q(db.from('attendance_notes').select('*').in('member_id', ids).gte('day', from).lte('day', to)),
+  ]) as any[];
+  // giorni coperti dal file: solo lì si cercano le anomalie
+  const covered = new Set(pun.map((x: any) => x.day));
+  const D0 = Date.parse(from + 'T00:00:00Z') / 864e5, dayN = (d: string) => Date.parse(d + 'T00:00:00Z') / 864e5 - D0;
+  const anomalies: any[] = [], stats = new Map<string, any>();
+  for (const m of people) {
+    const st = { id: m.id, name: m.name, department_id: m.department_id, planned: 0, checked: 0, onTime: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, missing: 0, incomplete: 0, unplanned: 0, extraMin: 0 };
+    stats.set(m.id, st);
+    // timeline assoluta delle timbrature (minuti dall'inizio del periodo)
+    const pts: { t: number; dir: string | null; used: boolean; day: string }[] = [];
+    for (const x of pun.filter((z: any) => z.member_id === m.id)) (x.times || []).forEach((t: string, i: number) => pts.push({ t: dayN(x.day) * 1440 + hm(t)!, dir: x.dirs?.[i] || null, used: false, day: x.day }));
+    pts.sort((a, c) => a.t - c.t);
+    const onLeave = (d: string) => lv.find((l: any) => l.member_id === m.id && l.date_from <= d && l.date_to >= d);
+    const mine = asg.filter((a: any) => a.member_id === m.id && a.day >= from && a.day <= to).sort((a: any, c: any) => a.day.localeCompare(c.day));
+    for (const a of mine) {
+      if (a.day > today || !covered.has(a.day)) continue;
+      const s = shifts.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) continue;
+      st.planned++;
+      if (onLeave(a.day)) continue;
+      st.checked++;
+      const parts: [string, string][] = a.custom_start && a.custom_end ? [[a.custom_start, a.custom_end]] : [[s.start_time, s.end_time], ...(s.start2 && s.end2 ? [[s.start2, s.end2] as [string, string]] : [])];
+      let dayOk = true;
+      for (const [ps, pe] of parts) {
+        const S = dayN(a.day) * 1440 + hm(ps)!; let E = dayN(a.day) * 1440 + hm(pe)!; if (E <= S) E += 1440;
+        const win = pts.filter((x) => !x.used && x.t >= S - 180 && x.t <= E + 300);
+        const ins = win.filter((x) => x.dir !== 'U' && x.t <= (S + E) / 2), outs = win.filter((x) => x.dir !== 'E' && x.t >= (S + E) / 2);
+        const inP = ins[0], outP = outs[outs.length - 1];
+        win.forEach((x) => (x.used = true));
+        const base = { member_id: m.id, name: m.name, department_id: m.department_id, day: a.day, shift: `${s.name} ${ps}–${pe}` };
+        if (!inP && !outP) { anomalies.push({ ...base, kind: 'missing', detail: 'Nessuna timbratura' }); st.missing++; dayOk = false; continue; }
+        if (!inP || !outP) { anomalies.push({ ...base, kind: 'incomplete', detail: inP ? `Entrata ${fmtHM(inP.t)}, uscita mancante` : `Uscita ${fmtHM(outP!.t)}, entrata mancante` }); st.incomplete++; dayOk = false; }
+        if (inP && inP.t - S > cfg.tolIn) { const mn = inP.t - S; anomalies.push({ ...base, kind: 'late', minutes: mn, grave: mn >= cfg.grave, detail: `Entrata ${fmtHM(inP.t)} (+${mn}′)` }); st.late++; st.lateMin += mn; dayOk = false; }
+        if (outP && E - outP.t > cfg.tolOut) { const mn = E - outP.t; anomalies.push({ ...base, kind: 'early', minutes: mn, grave: mn >= cfg.grave, detail: `Uscita ${fmtHM(outP.t)} (−${mn}′)` }); st.early++; st.earlyMin += mn; dayOk = false; }
+        if (outP && outP.t - E >= cfg.extra) st.extraMin += outP.t - E;
+      }
+      if (dayOk) st.onTime++;
+    }
+    // timbrature non legate a nessun turno: lavoro non previsto (o turno cambiato senza aggiornare Turnario)
+    const loose = new Map<string, number[]>();
+    pts.filter((x) => !x.used && x.day >= from && x.day <= to).forEach((x) => { const arr = loose.get(x.day) || []; arr.push(x.t); loose.set(x.day, arr); });
+    for (const [d, ts] of loose) { anomalies.push({ member_id: m.id, name: m.name, department_id: m.department_id, day: d, kind: 'unplanned', detail: `Timbrature ${ts.map(fmtHM).join(', ')} in un giorno senza turno` }); st.unplanned++; }
+  }
+  // stato delle anomalie (giustificata, chiesta, risposta)
+  for (const x of anomalies) { const n = notes.find((z: any) => z.member_id === x.member_id && z.day === x.day && z.kind === x.kind); if (n) x.note = { id: n.id, status: n.status, note: n.note, answer: n.answer }; }
+  const rows = [...stats.values()].map((r) => ({ ...r, open: anomalies.filter((x) => x.member_id === r.id && (!x.note || x.note.status === 'asked' || x.note.status === 'answered')).length,
+    punctuality: r.checked ? Math.round((r.onTime / r.checked) * 100) : null }));
+  return { from, to, covered: [...covered].filter((d) => d >= from && d <= to).sort(), settings: cfg, rows, anomalies: anomalies.sort((a, c) => c.day.localeCompare(a.day) || a.name.localeCompare(c.name)), depts };
+};
+function fmtHM(t: number) { const x = ((t % 1440) + 1440) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; }
+const AK: Record<string, string> = { late: 'ritardo', early: 'uscita anticipata', missing: 'timbratura mancante', unplanned: 'timbratura in un giorno senza turno', incomplete: 'timbratura incompleta' };
+H.att_note = async (me, p) => {
+  const cfg = await needAttendance(me);
+  if (!isDate(p.day) || !AK[p.kind]) fail(400, 'Dati non validi.');
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
+  const note = String(p.note || '').trim().slice(0, 500) || null;
+  if (p.op === 'reopen') { await q(db.from('attendance_notes').delete().eq('member_id', m.id).eq('day', p.day).eq('kind', p.kind)); return { ok: true }; }
+  const status = p.op === 'ask' ? 'asked' : p.op === 'close' ? 'closed' : 'justified';
+  if (status === 'asked' && !cfg.askEmployee) fail(400, 'Le richieste di spiegazione sono disattivate.');
+  await q(db.from('attendance_notes').upsert({ business_id: me.business_id, member_id: m.id, day: p.day, kind: p.kind, status, note, created_by: me.id }, { onConflict: 'member_id,day,kind' }));
+  if (status === 'asked') await notify(m, `La direzione ti chiede una spiegazione: ${AK[p.kind]} del ${fmt(p.day)}.${note ? ` "${note}"` : ''} Rispondi da Il mio mese.`, `Turnario: richiesta di spiegazione (${fmt(p.day)})`);
+  return { ok: true };
+};
+// la persona vede solo le domande rivolte a lei
+H.att_my = async (me) => {
+  needMember(me);
+  return { items: await q(db.from('attendance_notes').select('id,day,kind,status,note,answer').eq('member_id', me.id).in('status', ['asked', 'answered']).order('day', { ascending: false }).limit(20)) };
+};
+H.att_answer = async (me, p) => {
+  needMember(me);
+  const n = (await q(db.from('attendance_notes').select('*').eq('id', p.id).eq('member_id', me.id)) as any[])[0];
+  if (!n || !['asked', 'answered'].includes(n.status)) fail(404, 'Richiesta non trovata.');
+  const answer = String(p.answer || '').trim().slice(0, 500); if (!answer) fail(400, 'Scrivi la risposta.');
+  await q(db.from('attendance_notes').update({ status: 'answered', answer, answered_at: new Date().toISOString() }).eq('id', n.id));
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any, cfg = attCfg(biz.rules);
+  const ds = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('active', true)) as Member[];
+  for (const d of ds.filter((x: any) => x.role === 'manager' || cfg.viewers.includes(x.id))) await notify(d, `${me.name} ha risposto sulla ${AK[n.kind]} del ${fmt(n.day)}: "${answer.slice(0, 120)}"`);
+  return { ok: true };
+};
+
 /* ---------- Squadra: coppie, nuovi assunti, lingue ---------- */
 H.team_setup = async (me, p) => {
   const dp = await needTeamEditor(me, p.department_id);

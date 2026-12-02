@@ -1991,6 +1991,134 @@ Object.assign(A,{
        <p class="muted" style="font-size:13px">${s.uncovered>b.uncovered?`Mancherebbero ${s.uncovered-b.uncovered} turni: servono persone in più o un aiuto da altri team.`:'La copertura regge.'}</p>`}catch(e){out.innerHTML=`<div class="muted">${h(e.message)}</div>`}},
 });
 </script>
+<script>
+/* ===== Presenze: timbrature reali (Excel/CSV del portale) confrontate con i turni — per la direzione ===== */
+(function(){const st=document.createElement('style');st.textContent=`
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:0 0 12px}
+.kpis div{background:var(--card,rgba(255,255,255,.6));border:1px solid var(--line,rgba(0,0,0,.08));border-radius:16px;padding:10px;font-size:12px;color:var(--muted)}
+.kpis div b{display:block;font-size:22px;color:var(--text,inherit)}.kpis div.bad b{color:var(--bad)}
+.an{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}.an:last-child{border:0}
+.an small{color:var(--muted)}.an .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.kind{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--warn-soft)}.kind.missing,.kind.grave{background:var(--bad-soft,rgba(185,28,28,.14));color:var(--bad)}
+.map{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;align-items:center;margin:8px 0}.map select{width:100%}
+.tcols{display:flex;flex-wrap:wrap;gap:6px}.tcols label{display:flex;gap:4px;align-items:center;font-weight:500;font-size:13px}.tcols input{width:auto}
+.prev{font:12px ui-monospace,Menlo,monospace;background:var(--accent-soft);border-radius:12px;padding:8px;overflow-x:auto;white-space:pre}
+`;document.head.appendChild(st)})();
+const AKL={late:'Ritardo',early:'Uscita anticipata',missing:'Timbratura mancante',incomplete:'Timbratura incompleta',unplanned:'Senza turno'};
+const ASL={justified:'Giustificata',asked:'Spiegazione chiesta',answered:'Ha risposto',closed:'Chiusa'};
+const canAtt=()=>!!D&&!ui.asMemberEmp&&(isMgr()||((rules().attendance||{}).viewers||[]).includes(D.me.id));
+const _navAtt=navItems;
+navItems=function(){const it=_navAtt();if(!it.some(x=>x.id==='presenze')){const i=it.findIndex(x=>x.id==='report');it.splice(i>=0?i+1:it.length,0,{id:'presenze',mod:'Report',label:'Presenze e timbrature',key:'Z',show:canAtt()})}return it};
+function attPeriod(){const m=ui.attMonth||todayStr().slice(0,7),n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();return{m,from:`${m}-01`,to:`${m}-${String(n).padStart(2,'0')}`}}
+async function loadAtt(force){const P=attPeriod(),key=P.m+'|'+(ui.attDept||'');if(ui.att&&ui.att.key===key&&!force)return;ui.att={key,loading:true};
+  try{const r=await api('att_report',{from:P.from,to:P.to,department_id:ui.attDept||undefined});ui.att={key,...r};render()}catch(e){ui.att={key,error:e.message};render()}}
+V.presenze=()=>{
+  if(!canAtt())return`<h2>Presenze</h2><div class="card empty">Le presenze le vede solo la direzione.</div>`;
+  loadAtt();const R=ui.att||{},P=attPeriod(),cur=todayStr().slice(0,7),months=[0,1,2,3,4,5].map(k=>monthAdd(cur,-k));
+  const head=`<h2>Presenze e timbrature</h2><div class="toolbar"><select id="att-m" style="width:auto">${months.map(m=>`<option value="${m}" ${m===P.m?'selected':''}>${monthLabel(m)}</option>`).join('')}</select>
+   <select id="att-d" style="width:auto"><option value="">Tutti i team</option>${D.departments.map(d=>`<option value="${d.id}" ${ui.attDept===d.id?'selected':''}>${h(d.name)}</option>`).join('')}</select>
+   <button class="primary sm" data-act="attimp">Importa timbrature</button><button class="ghost sm" data-act="attimps">Importazioni</button><button class="ghost sm" data-act="attset">Impostazioni</button></div>`;
+  if(R.loading)return head+`<div class="card empty">Carico…</div>`;if(R.error)return head+`<div class="card empty">${h(R.error)}</div>`;
+  if(!R.covered||!R.covered.length)return head+`<div class="card"><h3>Nessuna timbratura per ${monthLabel(P.m).toLowerCase()}</h3><p class="muted">Esporta dal portale presenze (Zucchetti, Fluida, Solari, Jibble…) il file Excel o CSV delle timbrature del mese e importalo: Turnario lo confronta con i turni pianificati e trova ritardi, uscite anticipate, timbrature mancanti o incomplete e presenze in giorni senza turno.</p><button class="primary" data-act="attimp">Importa timbrature</button></div>${attPrivacy(R)}`;
+  const rows=R.rows.filter(r=>r.checked||r.unplanned),sum=k=>rows.reduce((a,r)=>a+(r[k]||0),0),chk=sum('checked'),ok=sum('onTime');
+  const open=R.anomalies.filter(a=>!a.note||['asked','answered'].includes(a.note.status));
+  const flt=ui.attF||'open',kf=ui.attK||'',pf=ui.attP||'';
+  const list=R.anomalies.filter(a=>(flt==='all'||!a.note||['asked','answered'].includes(a.note.status))&&(!kf||a.kind===kf)&&(!pf||a.member_id===pf));
+  const kpi=(l,v,bad)=>`<div class="${bad?'bad':''}"><b>${v}</b>${l}</div>`;
+  return head+`<p class="muted" style="margin-top:-6px;font-size:13px">Timbrature dal ${fmtS(R.covered[0])} al ${fmtS(R.covered[R.covered.length-1])} · tolleranza ${R.settings.tolIn}′ in entrata e ${R.settings.tolOut}′ in uscita</p>
+   <div class="kpis">${kpi('puntualità',chk?Math.round(ok/chk*100)+'%':'—')}${kpi('ritardi',sum('late'),sum('late')>0)}${kpi('minuti di ritardo',sum('lateMin'))}${kpi('uscite anticipate',sum('early'),sum('early')>0)}${kpi('mancanti',sum('missing'),sum('missing')>0)}${kpi('incomplete',sum('incomplete'))}${kpi('senza turno',sum('unplanned'))}${kpi('da gestire',open.length,open.length>0)}</div>
+   <div class="card" style="overflow-x:auto"><h3>Per persona</h3><table class="rep"><thead><tr><th>Persona</th><th>Turni</th><th>Puntualità</th><th>Ritardi</th><th>Uscite ant.</th><th>Mancanti</th><th>Incompl.</th><th>Senza turno</th><th>Oltre turno</th><th>Da gestire</th></tr></thead><tbody>
+   ${rows.sort((a,b)=>b.open-a.open||b.lateMin-a.lateMin).map(r=>`<tr style="cursor:pointer" data-act="attp" data-v="${r.id}"><td>${h(r.name)}</td><td>${r.checked}</td><td class="${r.punctuality!=null&&r.punctuality<80?'bad':''}">${r.punctuality==null?'—':r.punctuality+'%'}</td><td>${r.late}${r.lateMin?` <small>(${r.lateMin}′)</small>`:''}</td><td>${r.early}</td><td class="${r.missing?'bad':''}">${r.missing}</td><td>${r.incomplete}</td><td>${r.unplanned}</td><td>${r.extraMin?Math.round(r.extraMin/6)/10+'h':'—'}</td><td class="${r.open?'bad':''}">${r.open}</td></tr>`).join('')}</tbody></table>
+   <div class="row" style="margin-top:8px"><button class="ghost sm" data-act="attcsv">CSV</button><button class="ghost sm" data-act="attprint">Stampa / PDF</button></div></div>
+   <div class="card"><h3>Anomalie</h3><div class="toolbar" style="margin:0 0 6px"><select id="att-f" style="width:auto"><option value="open" ${flt==='open'?'selected':''}>Da gestire</option><option value="all" ${flt==='all'?'selected':''}>Tutte</option></select>
+    <select id="att-k" style="width:auto"><option value="">Tutti i tipi</option>${Object.entries(AKL).map(([k,l])=>`<option value="${k}" ${kf===k?'selected':''}>${l}</option>`).join('')}</select>
+    ${pf?`<button class="ghost sm" data-act="attp" data-v="">${h(name(pf))} ✕</button>`:''}</div>
+   ${list.slice(0,150).map(a=>`<div class="an"><div><span class="kind ${a.kind} ${a.grave?'grave':''}">${AKL[a.kind]}${a.grave?' grave':''}</span> <b>${h(a.name)}</b><br><small>${fmtS(a.day)} · ${h(a.shift||'')} · ${h(a.detail)}</small>${a.note?`<br><small><b>${ASL[a.note.status]}</b>${a.note.note?` · ${h(a.note.note)}`:''}${a.note.answer?`<br>Risposta: “${h(a.note.answer)}”`:''}</small>`:''}</div>
+     <div class="acts">${!a.note||a.note.status==='answered'?`<button class="ghost sm" data-act="attn" data-v="justify|${a.member_id}|${a.day}|${a.kind}">Giustifica</button>`:''}${!a.note&&R.settings.askEmployee?`<button class="ghost sm" data-act="attn" data-v="ask|${a.member_id}|${a.day}|${a.kind}">Chiedi</button>`:''}${a.note&&a.note.status!=='closed'?`<button class="ghost sm" data-act="attn" data-v="close|${a.member_id}|${a.day}|${a.kind}">Chiudi</button>`:''}${a.note?`<button class="link" data-act="attn" data-v="reopen|${a.member_id}|${a.day}|${a.kind}">Riapri</button>`:''}</div></div>`).join('')||'<div class="empty">Nessuna anomalia</div>'}</div>${attPrivacy(R)}`;
+};
+const attPrivacy=R=>`<p class="muted" style="font-size:12px">Le timbrature servono a verificare il rispetto dei turni pianificati. Le vede solo la direzione${(R.settings&&R.settings.viewers||[]).length?' e le persone autorizzate':''}; si cancellano da sole dopo ${(R.settings||{}).retentionMonths||12} mesi. Il personale va informato con l'informativa privacy.</p>`;
+document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id==='att-m'){ui.attMonth=e.target.value;ui.att=null;render()}if(id==='att-d'){ui.attDept=e.target.value;ui.att=null;render()}if(id==='att-f'){ui.attF=e.target.value;render()}if(id==='att-k'){ui.attK=e.target.value;render()}});
+/* --- lettura del file: Excel (.xlsx/.xls) o CSV, con riconoscimento delle colonne --- */
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('Non riesco a caricare il lettore Excel'));document.head.appendChild(sc)})}
+const p2=x=>String(x).padStart(2,'0');
+function cellDate(v){if(v instanceof Date&&!isNaN(v))return`${v.getFullYear()}-${p2(v.getMonth()+1)}-${p2(v.getDate())}`;if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`}
+  const s=String(v||'').trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return`${m[1]}-${p2(m[2])}-${p2(m[3])}`;m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${p2(m[2])}-${p2(m[1])}`}return null}
+function cellTime(v){if(v instanceof Date&&!isNaN(v))return`${p2(v.getHours())}:${p2(v.getMinutes())}`;if(typeof v==='number'){const f=v%1;if(v>=0&&(v<1||f>0)){const mm=Math.round(f*1440);return`${p2(Math.floor(mm/60)%24)}:${p2(mm%60)}`}return null}
+  const m=String(v||'').match(/(\d{1,2})[:.](\d{2})/);return m&&+m[1]<24?`${p2(m[1])}:${m[2]}`:null}
+const HRE={name:/dipendent|nominativ|cognome e nome|^nome$|^nome |collaborator|persona|employee|^name/,sur:/^cognome$/,first:/^nome$/,code:/matricol|badge|codice|id dip|employee id/,email:/mail/,date:/^data|^giorno|^date|data timbratura/,time:/^ora$|^orario$|ora timbratura|^time|clock record time/,dir:/verso|direzione|direction|tipo timbratura|e\/u|in\/out/,dt:/data e ora|data\/ora|datetime|timestamp/,tin:/entrat|ingress|^in$|^in \d|^e\d|^entrata/,tout:/uscit|^out$|^out \d|^u\d|^uscita/};
+function detectCols(rows){let hi=-1,best=0;for(let i=0;i<Math.min(15,rows.length);i++){const sc=rows[i].filter(c=>Object.values(HRE).some(re=>re.test(String(c).trim().toLowerCase()))).length;if(sc>best){best=sc;hi=i}}
+  if(hi<0||best<2)return null;const H=rows[hi].map(c=>String(c).trim().toLowerCase()),f=re=>H.findIndex(x=>re.test(x));
+  const sur=f(HRE.sur),first=f(HRE.first);
+  return{hi,H:rows[hi].map(String),person:sur>=0&&first>=0&&sur!==first?[sur,first]:[f(HRE.name)>=0?f(HRE.name):f(HRE.code)>=0?f(HRE.code):f(HRE.email)],date:f(HRE.date)>=0?f(HRE.date):f(HRE.dt),time:f(HRE.time),dir:f(HRE.dir),
+    times:H.map((x,i)=>HRE.tin.test(x)||HRE.tout.test(x)?i:-1).filter(i=>i>=0),dt:f(HRE.dt)}}
+function buildRows(rows,C){const out=new Map();
+  for(const r of rows.slice(C.hi+1)){const key=C.person.map(i=>String(r[i]??'').trim()).filter(Boolean).join(' ');const day=cellDate(r[C.date]);if(!key||!day)continue;
+    const k=key+'|'+day,a=out.get(k)||{key,day,times:[],dirs:[]};
+    if(C.times.length){C.times.forEach(i=>{const t=cellTime(r[i]);if(t){a.times.push(t);a.dirs.push(HRE.tout.test(String(C.H[i]).toLowerCase())?'U':'E')}})}
+    else{const t=C.time>=0?cellTime(r[C.time]):cellTime(r[C.dt]);if(t){a.times.push(t);const dv=C.dir>=0?String(r[C.dir]).trim().toLowerCase():'';a.dirs.push(/^(u|out|usc|o)/.test(dv)?'U':/^(e|in|entr|i|p)/.test(dv)?'E':'')}}
+    out.set(k,a)}
+  return[...out.values()].map(a=>({...a,dirs:a.dirs.some(Boolean)?a.dirs:null}))}
+async function readAttFile(file){const name=file.name.toLowerCase();let rows;
+  if(/\.(xlsx|xlsm|xls|ods)$/.test(name)){await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})}
+  else{const t=await file.text();const first=t.split(/\r?\n/)[0]||'',sep=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':(first.includes('\t')?'\t':',');rows=t.split(/\r?\n/).filter(Boolean).map(l=>l.split(sep).map(x=>x.replace(/^"|"$/g,'').trim()))}
+  return rows}
+function mapUI(){const F=ui.attFile,C=F.C,opt=(sel,none)=>`${none?'<option value="-1">—</option>':''}${C.H.map((x,i)=>`<option value="${i}" ${i===sel?'selected':''}>${h(x||'colonna '+(i+1))}</option>`).join('')}`;
+  const sample=buildRows(F.rows,C).slice(0,4).map(r=>`${r.key.padEnd(18).slice(0,18)} ${r.day}  ${r.times.map((t,i)=>(r.dirs?r.dirs[i]:'')+t).join(' ')}`).join('\n');
+  modal(`<h3>Colonne del file</h3><p class="muted" style="margin-top:0">${h(F.name)} · le ho riconosciute da sole: controlla e correggi se serve.</p>
+   <div class="map"><span>Persona</span><select id="mp-p">${opt(C.person[0])}</select>${C.person.length>1?`<span>e poi</span><select id="mp-p2">${opt(C.person[1],true)}</select>`:''}<span>Data</span><select id="mp-d">${opt(C.date)}</select>
+   <span>Ora (una per riga)</span><select id="mp-t">${opt(C.time,true)}</select><span>Verso E/U</span><select id="mp-v">${opt(C.dir,true)}</select></div>
+   <p class="muted" style="font-size:13px;margin:4px 0">Oppure colonne di entrata/uscita sulla stessa riga:</p><div class="tcols">${C.H.map((x,i)=>`<label><input type="checkbox" class="mp-c" value="${i}" ${C.times.includes(i)?'checked':''}>${h(x||'col '+(i+1))}</label>`).join('')}</div>
+   <p class="muted" style="font-size:13px;margin:10px 0 4px">Anteprima:</p><div class="prev">${h(sample||'Nessuna riga riconosciuta: controlla le colonne')}</div>`,
+   `<button class="ghost" data-act="mclose">Annulla</button><button class="ghost" data-act="attremap">Aggiorna anteprima</button><button class="primary" data-act="attsend">Importa</button>`)}
+function readMap(){const C=ui.attFile.C,g=id=>{const e=document.getElementById(id);return e?+e.value:-1};C.person=[g('mp-p'),g('mp-p2')].filter(i=>i>=0);C.date=g('mp-d');C.time=g('mp-t');C.dir=g('mp-v');C.times=[...document.querySelectorAll('.mp-c:checked')].map(x=>+x.value)}
+Object.assign(A,{
+  attp(v){ui.attP=v;render()},
+  attimp(){modal(`<h3>Importa timbrature</h3><p class="muted" style="margin-top:0">Dal portale presenze scarica l'export del mese (Excel o CSV): va bene sia una riga per ogni timbratura (con verso Entrata/Uscita) sia una riga per giorno con le colonne di entrata e uscita. Le notti si abbinano da sole al turno giusto.</p>
+    <label class="primary" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;padding:10px 16px;border-radius:999px">📄 Scegli il file<input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv,text/csv" id="ai-file" style="display:none"></label><div id="ai-st" class="muted" style="font-size:13px;margin-top:10px"></div>`,`<button class="ghost" data-act="mclose">Chiudi</button>`);
+    setTimeout(()=>{const f=document.getElementById('ai-file');if(f)f.onchange=async()=>{const st=document.getElementById('ai-st');try{st.textContent='Leggo il file…';const file=f.files[0],rows=await readAttFile(file);
+      let C=detectCols(rows);const T=(rules().attendance||{}).template;if(T&&C&&JSON.stringify(T.H)===JSON.stringify(C.H))C={...C,...T,hi:C.hi};
+      if(!C){st.textContent='Non trovo la riga con le intestazioni (nome, data, ora…). Controlla il file.';return}
+      ui.attFile={name:file.name,rows,C};mapUI()}catch(e){st.textContent=e.message}}},30)},
+  attremap(){readMap();mapUI()},
+  async attsend(aliases){readMap();const F=ui.attFile,rows=buildRows(F.rows,F.C);if(!rows.length)return toast('Nessuna riga valida');closeModal();
+    try{busy(true);const r=await api('att_import',{filename:F.name,rows,aliases:aliases&&typeof aliases==='object'?aliases:undefined});busy(false);
+      try{const cur=rules().attendance||{};await api('att_settings',{save:true,...cur,template:{H:F.C.H,person:F.C.person,date:F.C.date,time:F.C.time,dir:F.C.dir,times:F.C.times}})}catch(_){}
+      if(r.unmatched.length){ui.attUn={r,rows};modal(`<h3>Chi è chi?</h3><p class="muted" style="margin-top:0">Importate ${r.imported} giornate. Questi nomi del file non li riconosco: abbinali una volta e me li ricordo.</p>
+        ${r.unmatched.map((u,i)=>`<div class="map"><span>${h(u.key)} <small>(${u.rows})</small></span><select class="un" data-k="${h(u.key)}"><option value="">— ignora —</option>${r.members.map(m=>`<option value="${m.id}">${h(m.name)}</option>`).join('')}</select></div>`).join('')}`,
+        `<button class="ghost" data-act="mclose">Più tardi</button><button class="primary" data-act="attalias">Abbina e importa</button>`)}
+      else toast(`Importate ${r.imported} giornate`);ui.att=null;if(r.from)ui.attMonth=r.from.slice(0,7);render()}catch(e){busy(false);toast(e.message)}},
+  async attalias(){const al={};document.querySelectorAll('.un').forEach(s=>{if(s.value)al[s.dataset.k]=s.value});closeModal();if(!Object.keys(al).length)return;
+    try{busy(true);const r=await api('att_import',{filename:ui.attFile.name,rows:buildRows(ui.attFile.rows,ui.attFile.C),aliases:al});busy(false);toast(`Abbinati: ${r.imported} giornate importate`);ui.att=null;render()}catch(e){busy(false);toast(e.message)}},
+  async attimps(){try{const r=await api('att_imports');modal(`<h3>Importazioni</h3>${r.imports.map(x=>`<div class="lvrow"><div><b>${h(x.filename||'File')}</b><br><small>${fmtS(x.date_from)} → ${fmtS(x.date_to)} · ${x.people} persone · ${x.days} giornate · ${ago(x.created_at)}</small></div><button class="link danger" data-act="attundo" data-v="${x.id}">Annulla</button></div>`).join('')||'<div class="empty">Nessuna importazione</div>'}`,`<button class="primary" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
+  attundo(v){confirmBox('Annullare questa importazione? Le sue timbrature vengono cancellate.','Annulla importazione',async()=>{closeModal();await run(()=>api('att_undo_import',{id:v}),'Importazione annullata');ui.att=null;render()},true)},
+  attn(v){const[action,mid,day,kind]=v.split('|');if(action==='reopen'||action==='close')return run(()=>api('att_note',{op:action,member_id:mid,day,kind}),action==='close'?'Chiusa':'Riaperta').then(()=>{ui.att=null;render()});
+    modal(`<h3>${action==='ask'?'Chiedi una spiegazione':'Giustifica'}</h3><p class="muted" style="margin-top:0">${h(name(mid))} · ${AKL[kind]} del ${fmtS(day)}</p><label class="f">${action==='ask'?'Messaggio (lo riceve la persona)':'Motivo (es. cambio turno a voce, permesso)'}<textarea id="an-t" rows="3" maxlength="500"></textarea></label>`,
+     `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="attnok" data-v="${v}">${action==='ask'?'Invia':'Giustifica'}</button>`)},
+  async attnok(v){const[action,member_id,day,kind]=v.split('|'),note=document.getElementById('an-t').value;closeModal();await run(()=>api('att_note',{op:action,member_id,day,kind,note}),action==='ask'?'Richiesta inviata':'Giustificata');ui.att=null;render()},
+  async attset(){try{const{settings:S}=await api('att_settings',{});const pp=D.members.filter(m=>m.active&&m.role!=='manager');
+    modal(`<h3>Impostazioni presenze</h3><div class="two"><label class="f">Tolleranza entrata (min)<input type="number" id="as-i" min="0" max="60" value="${S.tolIn}"></label><label class="f">Tolleranza uscita (min)<input type="number" id="as-o" min="0" max="60" value="${S.tolOut}"></label></div>
+     <div class="two"><label class="f">Ritardo grave da (min)<input type="number" id="as-g" min="5" max="240" value="${S.grave}"></label><label class="f">Segna "oltre turno" da (min)<input type="number" id="as-x" min="5" max="480" value="${S.extra}"></label></div>
+     <label class="f">Conserva le timbrature per (mesi)<input type="number" id="as-r" min="1" max="60" value="${S.retentionMonths}"></label>
+     <div class="toggle"><input type="checkbox" id="as-a" ${S.askEmployee?'checked':''}><label for="as-a">Permetti di chiedere una spiegazione alla persona</label></div>
+     <p class="muted" style="margin:12px 0 4px">Chi altro vede le presenze (oltre alla direzione), es. il vice direttore:</p><div class="plist">${pp.map(m=>`<label><input type="checkbox" class="as-v" value="${m.id}" ${S.viewers.includes(m.id)?'checked':''}>${h(m.name)}</label>`).join('')}</div>`,
+     `<button class="ghost" data-act="mclose">Annulla</button>${isMgr()?'<button class="primary" data-act="attsetok">Salva</button>':''}`)}catch(e){toast(e.message)}},
+  async attsetok(){const g=id=>document.getElementById(id);const body={save:true,tolIn:g('as-i').value,tolOut:g('as-o').value,grave:g('as-g').value,extra:g('as-x').value,retentionMonths:g('as-r').value,askEmployee:g('as-a').checked,viewers:[...document.querySelectorAll('.as-v:checked')].map(x=>x.value)};
+    closeModal();await run(()=>api('att_settings',body),'Impostazioni salvate');ui.att=null;render()},
+  attcsv(){const R=ui.att;if(!R||!R.rows)return;const rows=[['Persona','Turni','Puntualità %','Ritardi','Minuti di ritardo','Uscite anticipate','Mancanti','Incomplete','Senza turno','Minuti oltre turno']].concat(R.rows.filter(r=>r.checked||r.unplanned).map(r=>[r.name,r.checked,r.punctuality??'',r.late,r.lateMin,r.early,r.missing,r.incomplete,r.unplanned,r.extraMin]))
+    .concat([[],['Anomalie'],['Data','Persona','Tipo','Dettaglio','Stato','Nota','Risposta']]).concat(R.anomalies.map(a=>[a.day,a.name,AKL[a.kind],a.detail,a.note?ASL[a.note.status]:'Da gestire',a.note&&a.note.note||'',a.note&&a.note.answer||'']));
+    download(`presenze-${attPeriod().m}.csv`,'﻿'+rows.map(z=>z.map(c=>/[;"\n]/.test(String(c))?`"${String(c).replace(/"/g,'""')}"`:c).join(';')).join('\n'),'text/csv')},
+  attprint(){const R=ui.att;if(!R||!R.rows)return;document.getElementById('print').innerHTML=`<h1>${h(D.business.name)} · Presenze ${monthLabel(attPeriod().m)}</h1><table><thead><tr><th class="n">Persona</th><th>Turni</th><th>Puntualità</th><th>Ritardi</th><th>Min.</th><th>Uscite ant.</th><th>Mancanti</th><th>Incompl.</th><th>Senza turno</th></tr></thead><tbody>${R.rows.filter(r=>r.checked||r.unplanned).map(r=>`<tr><td class="n">${h(r.name)}</td><td>${r.checked}</td><td>${r.punctuality??'—'}%</td><td>${r.late}</td><td>${r.lateMin}</td><td>${r.early}</td><td>${r.missing}</td><td>${r.incomplete}</td><td>${r.unplanned}</td></tr>`).join('')}</tbody></table>
+   <h2>Anomalie</h2><table><tbody>${R.anomalies.map(a=>`<tr><td class="n">${fmtS(a.day)}</td><td class="n">${h(a.name)}</td><td>${AKL[a.kind]}</td><td class="n" style="width:auto">${h(a.detail)}</td><td>${a.note?ASL[a.note.status]:'Da gestire'}</td></tr>`).join('')}</tbody></table><div style="margin-top:6px">Generato il ${new Date().toLocaleString('it-IT')} · tolleranza ${R.settings.tolIn}′/${R.settings.tolOut}′</div>`;setTimeout(()=>window.print(),50)},
+});
+/* --- dipendente: risponde alle richieste di spiegazione --- */
+const _meseAtt=V.mese;
+V.mese=()=>{const html=_meseAtt();if(isMgr()||ui.asMember)return html;
+  if(ui.attMy===undefined){ui.attMy=null;api('att_my').then(r=>{ui.attMy=r.items;if(r.items.length)render()}).catch(()=>{ui.attMy=[]})}
+  const it=(ui.attMy||[]).filter(x=>x.status==='asked');if(!it.length)return html;
+  const card=`<div class="card" style="background:var(--warn-soft)"><h3>La direzione ti chiede una spiegazione</h3>${it.map(x=>`<div style="margin:8px 0"><b>${AKL[x.kind]}</b> del ${fmtS(x.day)}${x.note?`<br><small>${h(x.note)}</small>`:''}<textarea id="aa-${x.id}" rows="2" maxlength="500" placeholder="Es. ho scambiato a voce con Marco"></textarea><button class="primary sm" style="margin-top:6px" data-act="attans" data-v="${x.id}">Invia risposta</button></div>`).join('')}</div>`;
+  const i=html.indexOf('</h2>');return i<0?card+html:html.slice(0,i+5)+card+html.slice(i+5)};
+A.attans=async function(v){const t=document.getElementById('aa-'+v).value.trim();if(!t)return toast('Scrivi la risposta');await run(()=>api('att_answer',{id:v,answer:t}),'Risposta inviata');ui.attMy=undefined;render()};
+</script>
 
 
 
