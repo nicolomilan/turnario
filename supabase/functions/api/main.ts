@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -1107,6 +1107,155 @@ H.att_answer = async (me, p) => {
   const ds = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('active', true)) as Member[];
   for (const d of ds.filter((x: any) => x.role === 'manager' || cfg.viewers.includes(x.id))) await notify(d, `${me.name} ha risposto sulla ${AK[n.kind]} del ${fmt(n.day)}: "${answer.slice(0, 120)}"`);
   return { ok: true };
+};
+
+/* ---------- Report della direzione: le 20 voci del mese ---------- */
+const DR_FIELDS = ['Giorni lavorati per team', 'Costo del personale stimato', 'Personale per camera occupata', 'Giorni sopra o sotto organico', 'Turni scoperti e chi li ha coperti', 'Ferie non godute per team', 'Ferie estive', 'Malattie del mese', 'Permessi ROL', 'Notti, weekend e festivi per persona', 'Weekend liberi e riposi garantiti', 'Sesti giorni e giorni isolati', 'Scambi e coperture', 'Richieste rifiutate o scadute', 'Presa visione dei turni', 'Modifiche dopo la pubblicazione', 'Puntualità dei responsabili nel pubblicare', 'Qualità dei piani', 'Eventi e stagioni: previsto contro effettivo', 'Copertura dei responsabili'];
+async function needDirection(me: Me) {
+  needMember(me);
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
+  const v = [...(biz.rules?.directorReport?.viewers || []), ...(biz.rules?.attendance?.viewers || [])];
+  if (!(me.role === 'manager' || v.includes(me.id))) fail(403, 'Il report è riservato alla direzione.');
+  return biz.rules || {};
+}
+H.director_settings = async (me, p) => {
+  const rules = await needDirection(me); needManager(me);
+  const cur = rules.directorReport || {};
+  const ms = await q(db.from('members').select('id').eq('business_id', me.business_id)) as any[], ok = new Set(ms.map((m: any) => m.id));
+  const next = { ...cur, fields: (Array.isArray(p.fields) ? p.fields : cur.fields || []).filter((x: string) => DR_FIELDS.includes(x)), notify: p.notify ?? cur.notify ?? true,
+    hourlyCost: Math.max(0, Math.min(200, Number(p.hourlyCost ?? cur.hourlyCost ?? 20) || 20)), viewers: (Array.isArray(p.viewers) ? p.viewers : cur.viewers || []).filter((x: string) => ok.has(x)).slice(0, 10) };
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
+  await q(db.from('businesses').update({ rules: { ...biz.rules, directorReport: next } }).eq('id', me.business_id));
+  return { ok: true, settings: next };
+};
+H.director_report = async (me, p) => {
+  const rules = await needDirection(me);
+  if (!isMonth(p.month)) fail(400, 'Mese non valido.');
+  const b = me.business_id, month = p.month, n = daysIn(month), from = dateOf(month, 0), to = dateOf(month, n - 1);
+  const [y, mo] = month.split('-').map(Number), prevM = `${mo === 1 ? y - 1 : y}-${pad(mo === 1 ? 12 : mo - 1)}`, lastY = `${y - 1}-${pad(mo)}`;
+  const dow = (d: number) => new Date(Date.UTC(y, mo - 1, d + 1)).getUTCDay();
+  const today = new Date().toISOString().slice(0, 10);
+  const [depts, ms, shifts, needsRows, asg, asgPrev, asgLY, evRows, occRows, seasons, lv, rds, reqs, cl, pubs, snaps, acks] = await Promise.all([
+    q(db.from('departments').select('*').eq('business_id', b).order('position')),
+    q(db.from('members').select('*').eq('business_id', b).eq('active', true)),
+    q(db.from('shift_types').select('*').eq('business_id', b)),
+    q(db.from('shift_needs').select('*').eq('business_id', b)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', b).gte('day', from).lte('day', to)),
+    q(db.from('assignments').select('member_id').eq('business_id', b).gte('day', `${prevM}-01`).lte('day', dateOf(prevM, daysIn(prevM) - 1))),
+    q(db.from('assignments').select('member_id').eq('business_id', b).gte('day', `${lastY}-01`).lte('day', dateOf(lastY, daysIn(lastY) - 1))),
+    q(db.from('events').select('*').eq('business_id', b).lte('date_from', to).gte('date_to', from)),
+    q(db.from('occupancy').select('day,rooms').eq('business_id', b).gte('day', from).lte('day', to)),
+    q(db.from('seasons').select('*').eq('business_id', b)),
+    q(db.from('leaves').select('*').eq('business_id', b).eq('status', 'approved').lte('date_from', `${y}-12-31`).gte('date_to', addDays(from, -95))),
+    q(db.from('request_days').select('id,member_id,day,status,covered_by').eq('business_id', b).gte('day', from).lte('day', to)),
+    q(db.from('requests').select('id,member_id,kind,created_at').eq('business_id', b).gte('created_at', from)),
+    q(db.from('change_log').select('member_id,actor,source,batch,day,created_at').eq('business_id', b).gte('day', from).lte('day', to)),
+    q(db.from('publications').select('department_id,published_at').eq('business_id', b).eq('month', from)),
+    q(db.from('schedule_snapshots').select('id,department_id,version,created_at').eq('business_id', b).eq('month', from).order('version', { ascending: false })),
+    q(db.from('acknowledgements').select('member_id,snapshot_id').eq('business_id', b)),
+  ]) as any[];
+  const byId = new Map(ms.map((m: any) => [m.id, m])), nm = (id: string) => (byId.get(id) as any)?.name || '—';
+  const teamOf = (id: string) => (byId.get(id) as any)?.department_id;
+  const dur = (s: any, a?: any) => { const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)); const one = (x: string, z: string) => { let d = t(z) - t(x); if (d <= 0) d += 1440; return d; };
+    if (a && a.custom_start && a.custom_end) return one(a.custom_start, a.custom_end) / 60; return (one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0)) / 60; };
+  const shOf = (dep: string, code: string) => shifts.find((x: any) => x.department_id === dep && x.code === code);
+  const seq: Record<string, string[]> = {};
+  ms.forEach((m: any) => (seq[m.id] = Array(n).fill('R')));
+  asg.forEach((a: any) => { if (seq[a.member_id]) seq[a.member_id][idxOf(a.day)] = a.code; });
+  const S: any = {}, total = rules.totalRooms || 0, occ = new Map(occRows.map((r: any) => [r.day, r.rooms]));
+  const teamRows = depts.map((d: any) => ({ id: d.id, name: d.name }));
+  // 0. giorni lavorati per team
+  const cnt = (rows: any[], dep: string) => rows.filter((a: any) => teamOf(a.member_id) === dep).length;
+  S.worked = teamRows.map((d: any) => ({ team: d.name, days: cnt(asg, d.id), prev: cnt(asgPrev, d.id), lastYear: cnt(asgLY, d.id) }));
+  // 1. costo stimato (ore dei turni × costo orario)
+  const cost = Number(rules.directorReport?.hourlyCost ?? 20);
+  S.cost = { hourly: cost, teams: teamRows.map((d: any) => { const h = asg.filter((a: any) => teamOf(a.member_id) === d.id).reduce((t: number, a: any) => { const s = shOf(d.id, a.code); return t + (s ? dur(s, a) : 0); }, 0); return { team: d.name, hours: Math.round(h), cost: Math.round(h * cost) }; }) };
+  S.cost.total = S.cost.teams.reduce((t: number, x: any) => t + x.cost, 0);
+  // 2. personale per camera occupata
+  const perDay = [...Array(n).keys()].map((d) => ({ day: dateOf(month, d), staff: asg.filter((a: any) => idxOf(a.day) === d).length, rooms: occ.get(dateOf(month, d)) as number | undefined }));
+  const withOcc = perDay.filter((x) => x.rooms);
+  S.perRoom = { hasOcc: withOcc.length > 0, totalRooms: total, avg: withOcc.length ? Math.round((withOcc.reduce((t, x) => t + x.staff / (x.rooms || 1), 0) / withOcc.length) * 100) / 100 : null,
+    peaks: withOcc.sort((a, c) => c.staff / (c.rooms || 1) - a.staff / (a.rooms || 1)).slice(0, 3).map((x) => ({ day: x.day, staff: x.staff, rooms: x.rooms })) };
+  // 3, 4, 18. organico: necessario contro assegnato, giorno per giorno
+  const seasonOn = (day: string) => { const md = day.slice(5); return seasons.filter((x: any) => x.from_md <= x.to_md ? md >= x.from_md && md <= x.to_md : md >= x.from_md || md <= x.to_md); };
+  let under = 0, over = 0, uncovered = 0; const underDays: any[] = [], evStats: any[] = [];
+  for (const d of depts) {
+    const sh = shifts.filter((x: any) => x.department_id === d.id); if (!sh.length) continue;
+    const needs = needsRows.filter((x: any) => sh.some((s: any) => s.id === x.shift_type_id)).map((x: any) => ({ ...x, shift_code: sh.find((s: any) => s.id === x.shift_type_id).code }));
+    for (let i = 0; i < n; i++) {
+      const day = dateOf(month, i);
+      const ev = evRows.filter((e: any) => e.date_from <= day && e.date_to >= day);
+      const adj = ev.flatMap((e: any) => (e.adjustments || []).filter((a: any) => a.department_id === d.id))
+        .concat(seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ shift_code: s.code, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === d.id)));
+      const slots = applyAdjust(slotsFor(sh, needs, dow(i)), adj);
+      let need = 0, have = 0;
+      for (const s of sh) { const nd = slots.filter((x: any) => x.code === s.code).reduce((t: number, x: any) => t + x.need, 0), hv = asg.filter((a: any) => a.day === day && a.code === s.code && teamOf(a.member_id) === d.id).length; need += nd; have += hv; if (hv < nd) uncovered += nd - hv; }
+      if (have < need) { under++; underDays.push({ day, team: d.name, missing: need - have }); } else if (have > need) over++;
+      if (ev.length) evStats.push({ day, team: d.name, event: ev.map((e: any) => e.name).join(', '), need, have });
+    }
+  }
+  S.staffing = { under, over, days: underDays.slice(0, 10) };
+  const covers: Record<string, number> = {};
+  rds.filter((r: any) => r.status === 'approved' && r.covered_by).forEach((r: any) => (covers[r.covered_by] = (covers[r.covered_by] || 0) + 1));
+  S.uncovered = { slots: uncovered, coveredByColleagues: Object.entries(covers).sort((a, c) => c[1] - a[1]).slice(0, 5).map(([id, k]) => ({ name: nm(id), count: k })) };
+  S.events = evStats.slice(0, 15);
+  // 5, 6, 8. ferie e permessi (dal riepilogo ferie dell'anno)
+  const ov = await H.leaves_overview(me, { year: y }) as any;
+  const pp = (ov.people || []).filter((x: any) => x.department_id);
+  S.leaveLeft = { teams: teamRows.map((d: any) => { const xs = pp.filter((x: any) => x.department_id === d.id); return { team: d.name, left: Math.round(xs.reduce((t: number, x: any) => t + Number(x.left || 0), 0) * 10) / 10 }; }),
+    top: pp.sort((a: any, c: any) => Number(c.leftYearEnd) - Number(a.leftYearEnd)).slice(0, 5).map((x: any) => ({ name: x.name, left: x.left, yearEnd: x.leftYearEnd })) };
+  const summer = lv.filter((l: any) => l.kind === 'ferie' && l.date_from >= `${y}-06-01` && l.date_from <= `${y}-09-30`);
+  const pend = await q(db.from('leaves').select('id,date_from').eq('business_id', b).eq('status', 'pending').eq('kind', 'ferie').gte('date_from', `${y}-06-01`).lte('date_from', `${y}-09-30`)) as any[];
+  S.summer = { approved: summer.length, days: summer.reduce((t: number, l: any) => t + Number(l.days || 0), 0), pending: pend.length };
+  S.rol = { teams: teamRows.map((d: any) => { const xs = pp.filter((x: any) => x.department_id === d.id); return { team: d.name, left: Math.round(xs.reduce((t: number, x: any) => t + Number(x.rolLeft || 0), 0)) }; }),
+    usedMonth: Math.round(lv.filter((l: any) => l.kind === 'permesso' && l.date_from <= to && l.date_to >= from).reduce((t: number, l: any) => t + (l.hours != null ? Number(l.hours) : Number(l.days) * 8), 0) * 10) / 10 };
+  // 7. malattie (solo giorni)
+  const sickIn = (a: string, z: string) => lv.filter((l: any) => l.kind === 'malattia' && l.date_from <= z && l.date_to >= a).reduce((t: number, l: any) => { const s1 = l.date_from < a ? a : l.date_from, e1 = l.date_to > z ? z : l.date_to; return t + (Date.parse(e1) - Date.parse(s1)) / 864e5 + 1; }, 0);
+  S.sick = { days: sickIn(from, to), people: new Set(lv.filter((l: any) => l.kind === 'malattia' && l.date_from <= to && l.date_to >= from).map((l: any) => l.member_id)).size, prev: sickIn(`${prevM}-01`, dateOf(prevM, daysIn(prevM) - 1)) };
+  // 9. equità 12 mesi
+  const hist = await historyFor(b, month, ms.filter((m: any) => m.department_id), shifts);
+  const hs = Object.entries(hist).map(([id, h]: any) => ({ name: nm(id), team: depts.find((d: any) => d.id === teamOf(id))?.name, ...h }));
+  const avg = (k: string) => hs.reduce((t, x: any) => t + x[k], 0) / (hs.length || 1);
+  S.fairness = { avg: { nights: Math.round(avg('nights')), weekends: Math.round(avg('weekends')), holidays: Math.round(avg('holidays') * 10) / 10 },
+    above: hs.filter((x: any) => x.nights > avg('nights') * 1.4 + 2 || x.weekends > avg('weekends') * 1.3 + 2).slice(0, 6) };
+  // 10, 11. comodità
+  const comfort = ms.filter((m: any) => m.department_id && seq[m.id].some((c) => c !== 'R')).map((m: any) => {
+    const sq = seq[m.id], st = comfortStats(sq, dow); let six = 0, run = 0; sq.forEach((c) => { run = c === 'R' ? 0 : run + 1; if (run >= 6) six++; });
+    return { name: m.name, freeWeekends: st.freeWeekends, maxRest: st.maxRest, isolated: st.isolated, six, weekendsTot: weekendsOf(n, dow).length };
+  });
+  S.comfort = { noWeekend: comfort.filter((x: any) => x.freeWeekends < 1 && x.weekendsTot > 0).map((x: any) => x.name), noBlock: comfort.filter((x: any) => x.maxRest < 3).map((x: any) => x.name) };
+  S.sixIso = { six: comfort.reduce((t: number, x: any) => t + x.six, 0), isolated: comfort.reduce((t: number, x: any) => t + x.isolated, 0), who: comfort.filter((x: any) => x.six || x.isolated > 1).map((x: any) => ({ name: x.name, six: x.six, isolated: x.isolated })).slice(0, 8) };
+  // 12, 13. scambi, coperture, richieste
+  const sw = new Map<string, any>(); cl.filter((c: any) => ['scambio', 'copertura'].includes(c.source)).forEach((c: any) => sw.set(c.batch, c));
+  const helpers: Record<string, number> = {}; [...sw.values()].forEach((c: any) => { if (c.actor) helpers[c.actor] = (helpers[c.actor] || 0) + 1; });
+  const askers: Record<string, number> = {}; reqs.filter((r: any) => r.created_at.slice(0, 7) === month).forEach((r: any) => (askers[r.member_id] = (askers[r.member_id] || 0) + 1));
+  S.swaps = { total: sw.size, helpers: Object.entries(helpers).sort((a, c) => c[1] - a[1]).slice(0, 5).map(([id, k]) => ({ name: nm(id), count: k })), askers: Object.entries(askers).sort((a, c) => c[1] - a[1]).slice(0, 5).map(([id, k]) => ({ name: nm(id), count: k })) };
+  S.refused = { failed: rds.filter((r: any) => r.status === 'failed').length, rejected: rds.filter((r: any) => r.status === 'rejected').length, approved: rds.filter((r: any) => r.status === 'approved').length };
+  // 14, 15, 16. pubblicazione, presa visione, modifiche dopo
+  S.ack = teamRows.map((d: any) => { const sn = snaps.find((x: any) => x.department_id === d.id); const team = ms.filter((m: any) => m.department_id === d.id);
+    return { team: d.name, version: sn?.version || null, seen: sn ? team.filter((m: any) => acks.some((a: any) => a.member_id === m.id && a.snapshot_id === sn.id)).length : 0, total: team.length,
+      missing: sn ? team.filter((m: any) => !acks.some((a: any) => a.member_id === m.id && a.snapshot_id === sn.id)).map((m: any) => m.name).slice(0, 6) : [] }; });
+  S.changes = teamRows.map((d: any) => { const pb = pubs.find((x: any) => x.department_id === d.id); const after = pb ? cl.filter((c: any) => teamOf(c.member_id) === d.id && c.created_at > pb.published_at) : [];
+    const by: Record<string, number> = {}; after.forEach((c: any) => { const k = c.source === 'manuale' ? nm(c.actor) : c.source; by[k] = (by[k] || 0) + 1; });
+    return { team: d.name, published: !!pb, cells: after.length, by }; });
+  S.punctual = teamRows.map((d: any) => { const pb = pubs.find((x: any) => x.department_id === d.id); return { team: d.name, scheduler: nm(depts.find((x: any) => x.id === d.id)?.scheduler_id), publishedAt: pb?.published_at || null,
+    daysBefore: pb ? Math.round((Date.parse(from) - Date.parse(pb.published_at)) / 864e5) : null }; });
+  // 17. qualità per team (stessa formula delle versioni del piano)
+  S.quality = teamRows.map((d: any) => { const team = comfort.filter((x: any) => ms.find((m: any) => m.name === x.name)?.department_id === d.id);
+    const und = underDays.filter((x: any) => x.team === d.name).reduce((t: number, x: any) => t + x.missing, 0);
+    const nights = ms.filter((m: any) => m.department_id === d.id).map((m: any) => seq[m.id].filter((c) => { const s = shOf(d.id, c); return s && Number(s.end_time.slice(0, 2)) * 60 + Number(s.end_time.slice(3)) <= Number(s.start_time.slice(0, 2)) * 60 + Number(s.start_time.slice(3)); }).length);
+    const spread = nights.length ? Math.max(...nights) - Math.min(...nights) : 0;
+    let qv = 100; const why: string[] = [];
+    const pen = (x: number, k: number, t: string) => { if (x > 0) { qv -= x * k; why.push(t); } };
+    pen(und, 12, `${und} turni scoperti`); pen(team.filter((x: any) => x.freeWeekends < 1).length, 5, 'persone senza weekend libero'); pen(team.reduce((t: number, x: any) => t + x.isolated, 0), 1.5, 'giorni isolati');
+    pen(team.reduce((t: number, x: any) => t + x.six, 0), 2, 'sesti giorni di fila'); pen(Math.max(0, spread - 3), 2, 'notti poco equilibrate');
+    return { team: d.name, score: Math.max(0, Math.round(qv)), why: why.slice(0, 3) }; });
+  // 19. copertura dei responsabili
+  const leaders = new Set<string>(); depts.forEach((d: any) => [d.scheduler_id, d.deputy_id].forEach((x: any) => x && leaders.add(x))); ms.filter((m: any) => m.role === 'manager').forEach((m: any) => leaders.add(m.id));
+  const noLeader: string[] = []; for (let i = 0; i < n; i++) if (![...leaders].some((id) => seq[id] && seq[id][i] !== 'R')) noLeader.push(dateOf(month, i));
+  const wk = weekendsOf(n, dow);
+  S.leaders = { noLeaderDays: noLeader, weekends: [...leaders].filter((id) => seq[id]).map((id) => ({ name: nm(id), weekends: wk.filter(([a, c]) => seq[id][a] !== 'R' || seq[id][c] !== 'R').length })) };
+  return { month, generatedAt: new Date().toISOString(), settings: rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true, hourlyCost: 20 }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
 };
 
 /* ---------- Squadra: coppie, nuovi assunti, lingue ---------- */

@@ -2261,6 +2261,65 @@ Object.assign(A,{
   wzcreds(){const C=ui.wzCreds;if(!C)return;document.getElementById('print').innerHTML=C.list.map(x=>`<div style="page-break-after:always;padding:30px;font-size:14px"><h1>${h(C.name)} · Turnario</h1><p>Ciao <b>${h(x.name)}</b>, ecco il tuo accesso ai turni.</p><p>Sito: <b>nicolomilan.github.io/turnario</b><br>Email: <b>${h(x.email)}</b><br>Password temporanea: <b>${h(x.password)}</b></p><p>Al primo accesso ti chiederà di sceglierne una tua. Poi puoi attivare il Face ID dal profilo e aggiungere i turni al calendario del telefono.</p></div>`).join('');closeModal();setTimeout(()=>window.print(),50)},
 });
 </script>
+<script>
+/* ===== Report della direzione: le voci scelte, mese per mese ===== */
+(function(){const st=document.createElement('style');st.textContent=`
+.drg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.drc h3{font-size:15px;margin:0 0 8px}.drc .big{font-size:28px;font-weight:800;line-height:1}.drc .sub{color:var(--muted);font-size:13px;margin:4px 0 8px}
+.drc table{width:100%;font-size:13px;border-collapse:collapse}.drc td{padding:4px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}.drc td:last-child{text-align:right}
+.drc .up{color:var(--bad)}.drc .ok{color:var(--ok)}.drc .tagl{display:flex;flex-wrap:wrap;gap:4px}.drc .tagl span{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--accent-soft)}
+`;document.head.appendChild(st)})();
+const canDir=()=>!!D&&(isMgr()||[...((rules().directorReport||{}).viewers||[]),...((rules().attendance||{}).viewers||[])].includes(D.me.id));
+const _navDR=navItems;
+navItems=function(){const it=_navDR();if(!it.some(x=>x.id==='direzione')){const i=it.findIndex(x=>x.id==='report');it.splice(i>=0?i:it.length,0,{id:'direzione',mod:'Report',label:'Report direzione',key:'Y',show:canDir()})}return it};
+async function loadDR(force){const m=ui.drMonth||prevOrCur();if(ui.dr&&ui.dr.month===m&&!force)return;ui.dr={month:m,loading:true};try{const r=await api('director_report',{month:m});ui.dr=r;render()}catch(e){ui.dr={month:m,error:e.message};render()}}
+function prevOrCur(){const d=new Date();return d.getDate()<8?(()=>{d.setDate(1);d.setMonth(d.getMonth()-1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})():`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+const eur=x=>'€ '+Math.round(x).toLocaleString('it-IT');
+const tr=(a,b2,cls='')=>`<tr><td>${a}</td><td class="${cls}">${b2}</td></tr>`;
+const delta=(a,b2)=>b2?`${a>=b2?'+':''}${Math.round((a-b2)/b2*100)}%`:'—';
+function drCard(f,S){const c=(t,body)=>`<div class="card drc"><h3>${h(t)}</h3>${body}</div>`;switch(f){
+ case 'Giorni lavorati per team':return c(f,`<table>${S.worked.map(x=>tr(h(x.team),`<b>${x.days}</b> <small class="muted">mese prima ${delta(x.days,x.prev)} · anno prima ${delta(x.days,x.lastYear)}</small>`)).join('')}</table>`);
+ case 'Costo del personale stimato':return c(f,`<div class="big">${eur(S.cost.total)}</div><div class="sub">Ore dei turni × ${eur(S.cost.hourly)}/ora (stima, impostabile)</div><table>${S.cost.teams.map(x=>tr(h(x.team),`${x.hours} h · ${eur(x.cost)}`)).join('')}</table>`);
+ case 'Personale per camera occupata':return c(f,S.perRoom.hasOcc?`<div class="big">${String(S.perRoom.avg).replace('.',',')}</div><div class="sub">persone in turno per camera occupata (media)</div><table>${S.perRoom.peaks.map(x=>tr(fmtS(x.day),`${x.staff} persone · ${x.rooms} camere`)).join('')}</table>`:`<div class="sub">Serve l'occupazione prevista: in Planning → Occupazione incolla i dati del PMS.</div>`);
+ case 'Giorni sopra o sotto organico':return c(f,`<table>${tr('Giorni sotto organico',`<b class="${S.staffing.under?'up':'ok'}">${S.staffing.under}</b>`)}${tr('Giorni sopra organico',S.staffing.over)}</table>${S.staffing.days.length?`<div class="sub">${S.staffing.days.slice(0,5).map(x=>`${fmtS(x.day)} ${h(x.team)} −${x.missing}`).join(' · ')}</div>`:''}`);
+ case 'Turni scoperti e chi li ha coperti':return c(f,`<div class="big ${S.uncovered.slots?'up':'ok'}">${S.uncovered.slots}</div><div class="sub">posti scoperti nel mese</div>${S.uncovered.coveredByColleagues.length?`<table>${S.uncovered.coveredByColleagues.map(x=>tr(h(x.name),`${x.count} coperture`)).join('')}</table>`:'<div class="sub">Nessuna copertura tra colleghi</div>'}`);
+ case 'Ferie non godute per team':return c(f,`<table>${S.leaveLeft.teams.map(x=>tr(h(x.team),`${fmtN(x.left)} gg`)).join('')}</table><div class="sub">Chi rischia di arrivare a fine anno con più giorni:</div><table>${S.leaveLeft.top.map(x=>tr(h(x.name),`${fmtN(x.yearEnd)} gg a fine anno`)).join('')}</table>`);
+ case 'Ferie estive':return c(f,`<table>${tr('Periodi approvati',S.summer.approved)}${tr('Giorni approvati',S.summer.days)}${tr('Richieste in attesa',`<b class="${S.summer.pending?'up':''}">${S.summer.pending}</b>`)}</table>`);
+ case 'Malattie del mese':return c(f,`<div class="big">${S.sick.days}</div><div class="sub">giorni di malattia · ${S.sick.people} persone · mese prima ${S.sick.prev}</div><div class="sub">Solo i giorni: nessuna informazione sanitaria.</div>`);
+ case 'Permessi ROL':return c(f,`<div class="sub">Ore usate nel mese: <b>${fmtN(S.rol.usedMonth)}</b></div><table>${S.rol.teams.map(x=>tr(h(x.team),`${x.left} h residue`)).join('')}</table>`);
+ case 'Notti, weekend e festivi per persona':return c(f,`<div class="sub">Media ultimi 12 mesi: ${S.fairness.avg.nights} notti · ${S.fairness.avg.weekends} giorni di weekend · ${String(S.fairness.avg.holidays).replace('.',',')} festivi</div>${S.fairness.above.length?`<table>${S.fairness.above.map(x=>tr(h(x.name),`${x.nights} notti · ${x.weekends} weekend`,'up')).join('')}</table>`:'<div class="sub ok">Nessuno molto sopra la media</div>'}`);
+ case 'Weekend liberi e riposi garantiti':return c(f,`<table>${tr('Senza weekend libero',`<b class="${S.comfort.noWeekend.length?'up':'ok'}">${S.comfort.noWeekend.length}</b>`)}${tr('Senza 3 riposi di fila',`<b class="${S.comfort.noBlock.length?'up':'ok'}">${S.comfort.noBlock.length}</b>`)}</table>${[...S.comfort.noWeekend,...S.comfort.noBlock].length?`<div class="tagl" style="margin-top:6px">${[...new Set([...S.comfort.noWeekend,...S.comfort.noBlock])].map(x=>`<span>${h(x)}</span>`).join('')}</div>`:''}`);
+ case 'Sesti giorni e giorni isolati':return c(f,`<table>${tr('Sesti giorni di fila',S.sixIso.six)}${tr('Giorni isolati',S.sixIso.isolated)}${S.sixIso.who.map(x=>tr(h(x.name),`${x.six} sesti · ${x.isolated} isolati`)).join('')}</table>`);
+ case 'Scambi e coperture':return c(f,`<div class="big">${S.swaps.total}</div><div class="sub">scambi e coperture nel mese</div><div class="sub">Chi aiuta di più</div><table>${S.swaps.helpers.map(x=>tr(h(x.name),x.count)).join('')||tr('—','')}</table><div class="sub">Chi chiede di più</div><table>${S.swaps.askers.map(x=>tr(h(x.name),x.count)).join('')||tr('—','')}</table>`);
+ case 'Richieste rifiutate o scadute':return c(f,`<table>${tr('Scadute senza risposta',`<b class="${S.refused.failed?'up':''}">${S.refused.failed}</b>`)}${tr('Rifiutate',S.refused.rejected)}${tr('Approvate',S.refused.approved)}</table>`);
+ case 'Presa visione dei turni':return c(f,`<table>${S.ack.map(x=>tr(h(x.team),x.version?`${x.seen}/${x.total}${x.missing.length?` <small class="muted">· ${h(x.missing.join(', '))}</small>`:''}`:'<small class="muted">non pubblicato</small>')).join('')}</table>`);
+ case 'Modifiche dopo la pubblicazione':return c(f,`<table>${S.changes.map(x=>tr(h(x.team),x.published?`${x.cells} celle${Object.keys(x.by).length?` <small class="muted">· ${Object.entries(x.by).map(([k,v])=>`${h(k)} ${v}`).join(', ')}</small>`:''}`:'<small class="muted">non pubblicato</small>')).join('')}</table>`);
+ case 'Puntualità dei responsabili nel pubblicare':return c(f,`<table>${S.punctual.map(x=>tr(`${h(x.team)} <small class="muted">${h(x.scheduler)}</small>`,x.publishedAt?(x.daysBefore>=0?`${x.daysBefore} giorni prima`:`<span class="up">${-x.daysBefore} giorni dopo l'inizio</span>`):'<span class="up">non pubblicato</span>')).join('')}</table>`);
+ case 'Qualità dei piani':return c(f,`<table>${S.quality.map(x=>tr(`${h(x.team)}${x.why.length?`<br><small class="muted">${h(x.why.join(', '))}</small>`:''}`,`<b class="${x.score<60?'up':x.score>=80?'ok':''}">${x.score}/100</b>`)).join('')}</table>`);
+ case 'Eventi e stagioni: previsto contro effettivo':return c(f,S.events.length?`<table>${S.events.map(x=>tr(`${fmtS(x.day)} ${h(x.team)}<br><small class="muted">${h(x.event)}</small>`,`${x.have}/${x.need}`,x.have<x.need?'up':'')).join('')}</table>`:'<div class="sub">Nessun evento nel mese</div>');
+ case 'Copertura dei responsabili':return c(f,`<table>${tr('Giorni senza un responsabile',`<b class="${S.leaders.noLeaderDays.length?'up':'ok'}">${S.leaders.noLeaderDays.length}</b>`)}</table>${S.leaders.noLeaderDays.length?`<div class="sub">${S.leaders.noLeaderDays.slice(0,8).map(fmtS).join(', ')}</div>`:''}<div class="sub">Weekend lavorati</div><table>${S.leaders.weekends.map(x=>tr(h(x.name),x.weekends)).join('')}</table>`);
+ default:return''}}
+V.direzione=()=>{if(!canDir())return`<h2>Report direzione</h2><div class="card empty">Riservato alla direzione.</div>`;loadDR();const R=ui.dr||{},cur=todayStr().slice(0,7),months=[1,0,-1,-2,-3,-4,-5].map(k=>monthAdd(cur,k));
+  const head=`<h2>Report direzione</h2><div class="toolbar"><select id="dr-m" style="width:auto">${months.map(m=>`<option value="${m}" ${m===(ui.drMonth||prevOrCur())?'selected':''}>${monthLabel(m)}</option>`).join('')}</select>${isMgr()?'<button class="ghost sm" data-act="drset">Voci e impostazioni</button>':''}<button class="ghost sm" data-act="drprint">Stampa / PDF</button><button class="ghost sm" data-act="drcsv">CSV</button></div>`;
+  if(R.loading)return head+'<div class="card empty">Calcolo…</div>';if(R.error)return head+`<div class="card empty">${h(R.error)}</div>`;
+  if(!R.generated)return head+`<div class="card empty">${monthLabel(R.month)}: ancora nessun turno.</div>`;
+  const F=(R.settings.fields&&R.settings.fields.length?R.settings.fields:R.allFields.slice(0,8));
+  return head+`<p class="muted" style="margin-top:-6px;font-size:13px">${R.future?'Mese non ancora iniziato: valori sui turni pianificati. ':''}Aggiornato ${new Date(R.generatedAt).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</p><div class="drg" id="drg">${F.map(f=>drCard(f,R.data)).join('')}</div>`};
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='dr-m'){ui.drMonth=e.target.value;ui.dr=null;render()}});
+Object.assign(A,{
+  drset(){const R=ui.dr||{},S=R.settings||{},F=S.fields&&S.fields.length?S.fields:(R.allFields||[]).slice(0,8),pp=D.members.filter(m=>m.active&&m.role!=='manager');
+    modal(`<h3>Report direzione</h3><p class="muted" style="margin-top:0">Scegli le voci da mostrare.</p><div class="plist" style="max-height:280px">${(R.allFields||[]).map(f=>`<label><input type="checkbox" class="dr-f" value="${h(f)}" ${F.includes(f)?'checked':''}>${h(f)}</label>`).join('')}</div>
+     <label class="f">Costo orario medio per la stima (€)<input type="number" id="dr-c" min="0" max="200" step="0.5" value="${S.hourlyCost??20}"></label>
+     <div class="toggle"><input type="checkbox" id="dr-n" ${S.notify!==false?'checked':''}><label for="dr-n">Avviso il 1° di ogni mese</label></div>
+     <p class="muted" style="margin:10px 0 4px">Chi altro può vederlo (es. il vice):</p><div class="plist">${pp.map(m=>`<label><input type="checkbox" class="dr-v" value="${m.id}" ${(S.viewers||[]).includes(m.id)?'checked':''}>${h(m.name)}</label>`).join('')}</div>`,
+     `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="drsetok">Salva</button>`)},
+  async drsetok(){const body={fields:[...document.querySelectorAll('.dr-f:checked')].map(x=>x.value),hourlyCost:+document.getElementById('dr-c').value,notify:document.getElementById('dr-n').checked,viewers:[...document.querySelectorAll('.dr-v:checked')].map(x=>x.value)};
+    closeModal();await run(()=>api('director_settings',body),'Report aggiornato');ui.dr=null;render()},
+  drprint(){const g=document.getElementById('drg');if(!g)return;document.getElementById('print').innerHTML=`<h1>${h(D.business.name)} · Report direzione ${monthLabel(ui.dr.month)}</h1><div style="columns:2;column-gap:14px">${[...g.querySelectorAll('.drc')].map(c=>`<div style="break-inside:avoid;margin-bottom:10px">${c.innerHTML}</div>`).join('')}</div><div>Generato il ${new Date().toLocaleString('it-IT')}</div>`;setTimeout(()=>window.print(),50)},
+  drcsv(){const g=document.getElementById('drg');if(!g)return;const rows=[['Voce','Dato','Valore']];g.querySelectorAll('.drc').forEach(c=>{const t=c.querySelector('h3').textContent;const big=c.querySelector('.big');if(big)rows.push([t,'Totale',big.textContent]);c.querySelectorAll('tr').forEach(r=>{const td=r.querySelectorAll('td');rows.push([t,td[0].textContent.trim(),td[1]?td[1].textContent.trim():''])})});
+    download(`report-direzione-${ui.dr.month}.csv`,'﻿'+rows.map(z=>z.map(x=>/[;"\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x).join(';')).join('\n'),'text/csv')},
+});
+</script>
 
 
 
