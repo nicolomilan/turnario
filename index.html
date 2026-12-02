@@ -446,7 +446,7 @@ async function loadAll(){
     if(ui.dev===undefined){try{const r=await api('dev_status');ui.dev=!!r.dev;ui.devNotes=r.dev_reads_notes}catch(e){ui.dev=false}}
     let me=null;
     if(ui.dev&&ui.asMember){me=(await sel(sb.from('members').select('*').eq('id',ui.asMember).eq('active',true)))[0]||null;if(!me)ui.asMember=null}
-    if(!me&&!(ui.dev&&ui.devHome))me=(await sel(sb.from('members').select('*').eq('user_id',uid).eq('active',true)))[0]||null;
+    if(!me&&!(ui.dev&&ui.devHome)){const rows=await sel(sb.from('members').select('*').eq('user_id',uid).eq('active',true));let bk=null;try{bk=localStorage.getItem('turnario:biz')}catch(_){}me=rows.find(r=>r.business_id===bk)||rows[0]||null}
     BOOT.step='profilo';
     if(!me){if(ui.dev){BOOT.step='hotel sviluppatore';await loadDev();ui.view='dev';return}D=null;ui.view='nobiz';return}
     BOOT.step='dati del mese';
@@ -2639,6 +2639,145 @@ V.mese=()=>{const html=_meseCr();if(!D.me.department_id||ui.preview)return html;
     ${!c.mandatory?`<div class="seg" style="margin-top:6px"><button class="${c.status==='confirmed'?'on':''}" data-act="crresp" data-v="${c.course_id}|confirmed">Partecipo</button><button class="${c.status==='declined'?'on':''}" data-act="crresp" data-v="${c.course_id}|declined">Non posso</button></div>`:''}</div>`).join('')}</div>`;
   const i=html.indexOf('</h2>');return i<0?card+html:html.slice(0,i+5)+card+html.slice(i+5)};
 (function(){const st=document.createElement('style');st.textContent=`.crc{cursor:pointer}.crc.off{opacity:.55}.crtag{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(94,92,230,.14);color:#5E5CE6;white-space:nowrap}.crh{margin:16px 0 6px}.crses{border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:8px}.crrow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}.crpeople{max-height:260px;overflow:auto;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:6px 10px}.crteam+.crteam{border-top:1px solid var(--line,#eee);margin-top:4px;padding-top:4px}.crmode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:6px;cursor:pointer}.crmode.on{border-color:var(--accent,#0a84ff);background:rgba(10,132,255,.06)}.crmode small{opacity:.75}`;document.head.appendChild(st)})();
+</script>
+
+<script>
+/* ===== Comunicazione e integrazioni: push, annunci, OPERA, calendario team, consulente, più strutture ===== */
+/* --- più strutture --- */
+const BIZK='turnario:biz';
+const _apiMS=api;
+api=function(action,payload={}){let b=null;try{b=localStorage.getItem(BIZK)}catch(_){}return _apiMS(action,b&&!payload.business_id?{...payload,business_id:b}:payload)};
+function loadMyBiz(){if(ui.myBiz!==undefined||!D)return;ui.myBiz=null;sel(sb.from('members').select('business_id,role').eq('user_id',session.user.id).eq('active',true)).then(async rows=>{
+  if(rows.length<2){ui.myBiz=[];return}const bs=await sel(sb.from('businesses').select('id,name').in('id',rows.map(r=>r.business_id)));ui.myBiz=rows.map(r=>({id:r.business_id,role:r.role,name:(bs.find(b=>b.id===r.business_id)||{}).name||'—'}));render()}).catch(()=>{ui.myBiz=[]})}
+const multiMgr=()=>(ui.myBiz||[]).filter(b=>b.role==='manager').length>=2;
+A.bizswitch=async function(v){try{localStorage.setItem(BIZK,v)}catch(_){}closeModal();Object.keys(ui).filter(k=>!['tab','month'].includes(k)&&typeof ui[k]==='object').forEach(k=>{if(['myBiz','crF','F'].includes(k))return;ui[k]=undefined});ui.tab='dashboard';ui.dept=null;await loadAll();render();toast('Ora sei in '+D.business.name)};
+const _navCI=navItems;
+navItems=function(){loadMyBiz();const it=_navCI();const add=(after,x)=>{if(it.some(y=>y.id===x.id))return;const i=it.findIndex(y=>y.id===after);it.splice(i>=0?i+1:it.length,0,x)};
+  add('costi',{id:'paghe',mod:'Report',label:'Export per il consulente',key:'X',show:canDir()});
+  add('costi',{id:'gruppo',mod:'Report',label:'Tutte le strutture',key:'H',show:multiMgr()});
+  add('dashboard',{id:'annunci',mod:'Planning',label:'Annunci',key:'A',show:!!D});return it};
+/* --- annunci --- */
+function loadAnn(force){if(ui.annBusy||(ui.ann&&!force))return;ui.annBusy=true;api('ann_list').then(r=>{ui.ann=r;ui.annBusy=false;render()}).catch(()=>{ui.ann={mine:[],sent:[]};ui.annBusy=false})}
+const annUnread=()=>((ui.ann||{}).mine||[]).filter(a=>a.need_ack&&!a.read);
+function annBanner(){loadAnn();const u=annUnread();if(!u.length)return'';
+  return`<div class="card" style="background:var(--warn-soft)">${u.slice(0,3).map(a=>`<div style="margin:4px 0 10px"><b>📢 ${h(a.title)}</b>${a.body?`<div style="white-space:pre-wrap;margin-top:4px">${h(a.body)}</div>`:''}<small class="muted">${h(a.author)} · ${new Date(a.created_at).toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</small><div><button class="primary sm" style="margin-top:6px" data-act="annok" data-v="${a.id}">Ho letto</button></div></div>`).join('')}</div>`}
+V.annunci=()=>{loadAnn();const R=ui.ann,ed=editableTeams().length>0;
+  const head=`<h2>Annunci</h2>${ed?'<div class="toolbar"><button class="primary sm" data-act="annnew">Nuovo annuncio</button></div>':''}`;if(!R)return head+'<div class="card empty">Caricamento…</div>';
+  const mine=R.mine.map(a=>`<div class="card"><b>${h(a.title)}</b>${a.body?`<div style="white-space:pre-wrap;margin-top:6px">${h(a.body)}</div>`:''}<small class="muted">${h(a.author)} · ${new Date(a.created_at).toLocaleDateString('it-IT',{day:'numeric',month:'long'})}</small>
+    ${a.need_ack?(a.read?'<div><small>✓ Letto</small></div>':`<div><button class="primary sm" style="margin-top:6px" data-act="annok" data-v="${a.id}">Ho letto</button></div>`):''}</div>`).join('');
+  const sent=R.sent.map(a=>`<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><b>${h(a.title)}</b><small class="muted">${a.department_id?h((dept(a.department_id)||{}).name||''):'Tutta la struttura'}</small></div>${a.body?`<div style="white-space:pre-wrap;margin-top:6px;font-size:14px">${h(a.body)}</div>`:''}
+    <div style="margin-top:8px"><b>${a.read}/${a.total}</b> <small class="muted">hanno letto</small>${a.missing.length?`<br><small class="muted">Mancano: ${a.missing.map(h).join(', ')}</small>`:''}</div>
+    <div class="row" style="gap:6px;margin-top:8px">${a.missing.length&&a.need_ack?`<button class="ghost sm" data-act="annrem" data-v="${a.id}">Ricorda a chi manca</button>`:''}<button class="ghost sm danger" data-act="anndel" data-v="${a.id}">Togli</button></div></div>`).join('');
+  return head+(mine?`<h3>Per te</h3>${mine}`:'')+(ed?`<h3 style="margin-top:16px">Inviati</h3>${sent||'<div class="card empty">Nessun annuncio inviato.</div>'}`:'')+(!mine&&!ed?'<div class="card empty">Nessun annuncio.</div>':'')};
+const _dashCI=V.dashboard;V.dashboard=()=>{const h0=_dashCI();const b=annBanner();if(!b)return h0;const i=h0.indexOf('</h2>');return i<0?b+h0:h0.slice(0,i+5)+b+h0.slice(i+5)};
+const _meseCI=V.mese;V.mese=()=>{const h0=_meseCI();if(isMgr())return h0;const b=annBanner();if(!b)return h0;const i=h0.indexOf('</h2>');return i<0?b+h0:h0.slice(0,i+5)+b+h0.slice(i+5)};
+/* --- calendario del team (responsabili) --- */
+const _calCI=A.calendar;
+A.calendar=async function(v){await _calCI.call(this,v);if(!editableTeams().length)return;const c=document.getElementById('cred');if(!c)return;const https=c.textContent.trim()+'&team=1',web=https.replace(/^https:/,'webcal:');
+  const el=document.createElement('div');el.innerHTML=`<div class="info" style="margin:12px 0"><b>Calendario del team</b> <small class="muted">(per chi fa i turni)</small><br><small>Tutti i turni dei tuoi team con i nomi, anche le bozze. Per Google Calendar, Outlook o il calendario del Mac.</small>
+  <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><a class="ghost sm" style="text-decoration:none" href="${h(web)}">iPhone / Mac / Outlook</a><a class="ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(web)}">Google Calendar</a><button class="ghost sm" data-act="copyteam" data-v="${h(https)}">Copia link</button></div></div>`;c.parentNode.insertBefore(el,c)};
+A.copyteam=function(v){navigator.clipboard&&navigator.clipboard.writeText(v).then(()=>toast('Link copiato: in Outlook usa "Aggiungi calendario › Da Internet"'),()=>toast(v))};
+/* --- notifiche push --- */
+const isStandalone=()=>window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent);
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))};
+async function pushState(){if(!('serviceWorker' in navigator)||!('PushManager' in window))return'nosupport';const r=await navigator.serviceWorker.getRegistration();if(!r)return'nosw';const s=await r.pushManager.getSubscription();return s?'on':'off'}
+const _profCI=A.profile;
+A.profile=function(){_profCI.apply(this,arguments);const box=document.querySelector('#modal .box');if(!box)return;const el=document.createElement('div');el.id='push-box';el.className='info';el.style.margin='4px 0 14px';
+  el.innerHTML='<b>Notifiche sul telefono</b><div id="push-st" class="muted" style="font-size:13px">Controllo…</div>';const lab=box.querySelector('label.f');if(lab)lab.before(el);else box.appendChild(el);
+  pushState().then(st=>{const t=document.getElementById('push-st');if(!t)return;
+    if(st==='nosupport'||(isIOS()&&!isStandalone()))t.innerHTML=isIOS()?'Su iPhone le notifiche arrivano solo se Turnario è sulla schermata Home: in Safari tocca Condividi › <b>Aggiungi alla schermata Home</b>, apri l\'app da lì e torna qui.':'Questo browser non supporta le notifiche.';
+    else t.innerHTML=st==='on'?'Attive su questo telefono.<div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="pushtest">Prova</button><button class="ghost sm danger" data-act="pushoff">Disattiva</button></div>':'Turni pubblicati, cambi, richieste e annunci ti arrivano subito.<div class="row" style="margin-top:8px"><button class="primary sm" data-act="pushon">Attiva le notifiche</button></div>'}).catch(()=>{})};
+Object.assign(A,{
+  async pushon(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: puoi riattivarlo dalle impostazioni del telefono');
+    const reg=await navigator.serviceWorker.ready;const{key}=await api('push_key');if(!key)return toast('Notifiche non configurate sul server');
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});await api('push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche attive');A.profile()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
+  async pushoff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s){await api('push_subscribe',{sub:s.toJSON(),off:true});await s.unsubscribe()}toast('Notifiche disattivate');A.profile()}catch(e){toast(e.message)}},
+  async pushtest(){try{await api('push_test');toast('Inviata: arriva tra pochi secondi')}catch(e){toast(e.message)}},
+  annnew(){const ts=editableTeams();modal(`<h3>Nuovo annuncio</h3><label class="f">A chi<select id="an-d">${isMgr()?'<option value="">Tutta la struttura</option>':''}${ts.map(d=>`<option value="${d.id}">${h(d.name)}</option>`).join('')}</select></label>
+    <label class="f">Titolo<input id="an-t" maxlength="100" placeholder="Es. Riunione martedì alle 15 in sala Riviera"></label><label class="f">Testo (facoltativo)<textarea id="an-b" rows="4" maxlength="2000"></textarea></label>
+    <label class="f">Visibile fino al (facoltativo)<input type="date" id="an-e" min="${todayStr()}"></label><label class="crrow"><input type="checkbox" id="an-ack" checked>Chiedi la conferma di lettura</label>`,
+    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="annsend">Invia</button>`)},
+  async annsend(){const g=i=>document.getElementById(i);if(!g('an-t').value.trim())return toast('Scrivi il titolo');const body={department_id:g('an-d').value||null,title:g('an-t').value,body:g('an-b').value,expires_on:g('an-e').value||null,need_ack:g('an-ack').checked};closeModal();
+    try{const r=await api('ann_create',body);toast(r.message);loadAnn(true)}catch(e){toast(e.message)}},
+  async annok(v){try{await api('ann_read',{id:v});(ui.ann.mine.find(a=>a.id===v)||{}).read=true;render()}catch(e){toast(e.message)}},
+  async annrem(v){try{const r=await api('ann_remind',{id:v});toast(r.message)}catch(e){toast(e.message)}},
+  anndel(v){confirmBox('Togliere questo annuncio?','Togli',async()=>{try{await api('ann_delete',{id:v});loadAnn(true)}catch(e){toast(e.message)}},true)},
+});
+/* --- import da OPERA (Forecast in CSV o Excel) --- */
+const MON={jan:1,gen:1,feb:2,mar:3,apr:4,may:5,mag:5,jun:6,giu:6,jul:7,lug:7,aug:8,ago:8,sep:9,set:9,oct:10,ott:10,nov:11,dec:12,dic:12};
+function operaDate(v){if(v==null||v==='')return null;if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}
+  const s=String(v).trim();let m;
+  if((m=s.match(/^(\d{4})-(\d\d)-(\d\d)/)))return`${m[1]}-${m[2]}-${m[3]}`;
+  if((m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/))){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${pad(+m[2])}-${pad(+m[1])}`}
+  if((m=s.match(/^(\d{1,2})[\s\-]([A-Za-z]{3})[a-z]*[\s\-](\d{2,4})/))){const mo=MON[m[2].toLowerCase()];if(!mo)return null;const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${pad(mo)}-${pad(+m[1])}`}
+  return null}
+function operaParse(rows,total){let hi=-1,dc=-1,rc=-1,pc=-1;
+  for(let i=0;i<Math.min(rows.length,30)&&hi<0;i++){const r=rows[i].map(x=>String(x??'').toLowerCase());
+    const d=r.findIndex(x=>/(^|\b)(date|data|giorno|business date|day)\b/.test(x)),o=r.findIndex(x=>/(occ(upied)?\.? ?rooms?|rooms? sold|room ?nights|camere (occ|vend)|occupate|^occ$|rms ?sold|sold)/.test(x)&&!/%|pct|perc/.test(x)),p=r.findIndex(x=>/(occ.*(%|pct|perc)|%\s*occ|occupancy)/.test(x));
+    if(d>=0&&(o>=0||p>=0)){hi=i;dc=d;rc=o;pc=p}}
+  const out=[];
+  const num=v=>{if(typeof v==='number')return v;const s=String(v??'').replace(/[^\d,.\-]/g,'');if(!s)return NaN;return Number(s.includes(',')&&!s.includes('.')?s.replace(',','.'):s.replace(/,/g,''))};
+  for(let i=hi+1;i<rows.length;i++){const r=rows[i];if(hi<0){const d0=operaDate(r[0]),n0=num(r[1]);if(d0&&isFinite(n0))out.push({day:d0,rooms:Math.round(n0)});continue}
+    const d=operaDate(r[dc]);if(!d)continue;let n=rc>=0?num(r[rc]):NaN;if(!isFinite(n)&&pc>=0&&total){const pv=num(r[pc]);if(isFinite(pv))n=pv<=1?pv*total:pv*total/100}
+    if(isFinite(n))out.push({day:d,rooms:Math.max(0,Math.round(n))})}
+  return{rows:out,found:hi>=0?{date:rows[hi][dc],rooms:rc>=0?rows[hi][rc]:null,pct:pc>=0?rows[hi][pc]:null}:null}}
+const _occCI=A.occ;
+A.occ=function(){_occCI.apply(this,arguments);const ta=document.getElementById('oc-txt');if(!ta)return;const el=document.createElement('div');
+  el.innerHTML=`<label class="ghost sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15));margin:0 0 10px">📄 Importa da OPERA (CSV o Excel)<input type="file" accept=".csv,.txt,.xls,.xlsx" id="oc-file" style="display:none"></label><div id="oc-st" class="muted" style="font-size:12px;margin-bottom:8px">In OPERA: Reports › Forecast (es. "Rooms Forecast" o "History & Forecast") › esporta in CSV o Excel. Riconosco data e camere occupate (o la % di occupazione).</div>`;
+  ta.closest('label').before(el);document.getElementById('oc-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const st=document.getElementById('oc-st');st.textContent='Leggo il file…';
+    try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      const tot=+document.getElementById('oc-tot').value||rules().totalRooms||0;const R=operaParse(rows,tot);if(!R.rows.length){st.textContent='Non trovo le colonne con data e camere occupate: controlla il file o incolla i dati a mano.';return}
+      const inM=R.rows.filter(r=>r.day.startsWith(ui.month)),other=R.rows.filter(r=>!r.day.startsWith(ui.month));
+      ta.value=inM.map(r=>`${+r.day.slice(8)};${r.rooms}`).join('\n');
+      if(other.length){await api('save_occupancy',{rows:other});}
+      st.innerHTML=`Letti <b>${R.rows.length}</b> giorni${R.found?` (colonne "${h(String(R.found.date))}" e "${h(String(R.found.rooms??R.found.pct))}")`:''}: ${inM.length} di ${monthLabel(ui.month)} qui sotto${other.length?`, ${other.length} degli altri mesi già salvati`:''}. Premi Salva.`}catch(err){st.textContent='Errore: '+err.message}}};
+/* --- export per il consulente del lavoro --- */
+function loadPay(){const m=ui.payM||(ui.payM=monthAdd(todayStr().slice(0,7),-1));if(ui.pay&&ui.pay.month===m)return;if(ui.payBusy===m)return;ui.payBusy=m;api('payroll_export',{month:m}).then(r=>{ui.pay=r;ui.payBusy=null;render()}).catch(e=>{ui.pay={month:m,error:e.message};ui.payBusy=null;render()})}
+const PDEF={cell:'sigla',work:'P',rest:'R',ferie:'FE',permesso:'PE',malattia:'MA',corso:'FO',totals:true,codes:false,sep:'.'};
+V.paghe=()=>{if(!canDir())return'<h2>Export per il consulente</h2><div class="card empty">Riservato alla direzione.</div>';loadPay();const P=ui.pay&&ui.pay.month===ui.payM?ui.pay:null,cur=todayStr().slice(0,7),S={...PDEF,...((P&&P.settings)||rules().payroll||{})};
+  const head=`<h2>Export per il consulente</h2><div class="toolbar"><select data-paym>${[1,0,-1,-2,-3,-4,-5,-6].map(k=>monthAdd(cur,k)).map(m=>`<option value="${m}" ${m===ui.payM?'selected':''}>${monthLabel(m)}</option>`).join('')}</select><button class="primary sm" data-act="paydl" ${P&&!P.error?'':'disabled'}>Scarica Excel</button><button class="ghost sm" data-act="paycsv" ${P&&!P.error?'':'disabled'}>CSV</button></div>`;
+  const cfg=`<div class="card"><h3>Formato del consulente</h3><p class="muted" style="font-size:13px;margin-top:0">Foglio presenze: una riga per persona, una colonna per giorno. Scegli cosa mettere nelle celle e le sigle che usa il tuo consulente.</p>
+    <label class="f">Nelle celle<select id="py-cell" ${isMgr()?'':'disabled'}>${[['sigla','Sigla presenza (P, R, FE…)'],['hours','Ore lavorate'],['code','Codice del turno (M, P, N…)'],['times','Orario (07:00-15:00)']].map(([k,l])=>`<option value="${k}" ${S.cell===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="two">${[['work','Presente'],['rest','Riposo'],['ferie','Ferie'],['permesso','Permesso'],['malattia','Malattia'],['corso','Corso / formazione']].map(([k,l])=>`<label class="f">${l}<input id="py-${k}" maxlength="12" value="${h(S[k])}" ${isMgr()?'':'disabled'}></label>`).join('')}</div>
+    <label class="crrow"><input type="checkbox" id="py-tot" ${S.totals?'checked':''} ${isMgr()?'':'disabled'}>Colonne dei totali (ore, giorni lavorati, ferie, permessi, malattia)</label>
+    <label class="crrow"><input type="checkbox" id="py-codes" ${S.codes?'checked':''} ${isMgr()?'':'disabled'}>Colonna con la matricola</label>
+    <label class="f">Separatore decimali<select id="py-sep" ${isMgr()?'':'disabled'}><option value="." ${S.sep==='.'?'selected':''}>Punto (7.5)</option><option value="," ${S.sep===','?'selected':''}>Virgola (7,5)</option></select></label>
+    ${isMgr()&&P&&P.people?`<details style="margin-top:8px"><summary>Matricole</summary>${P.people.map(p=>`<div class="crrow"><span style="flex:1">${h(p.name)}</span><input data-pyc="${p.id}" value="${h(p.code)}" maxlength="20" style="max-width:110px"></div>`).join('')}</details>`:''}
+    ${isMgr()?'<button class="ghost sm" style="margin-top:10px" data-act="paysave">Salva il formato</button>':''}</div>`;
+  if(!P)return head+'<div class="card empty">Caricamento…</div>'+cfg;if(P.error)return head+`<div class="card empty">${h(P.error)}</div>`;
+  const T=payTable(P,S);return head+`<div class="card" style="overflow-x:auto"><table class="wk" style="min-width:${120+T.head.length*24}px"><tr>${T.head.map(x=>`<th>${h(x)}</th>`).join('')}</tr>${T.rows.slice(0,40).map(r=>`<tr>${r.map((x,i)=>`<td class="${i===0?'wn':''}">${h(String(x))}</td>`).join('')}</tr>`).join('')}</table>
+  <p class="muted" style="font-size:12px">${P.people.length} persone · i dati sono quelli dei turni pianificati e delle assenze approvate: controlla le timbrature prima di inviare.</p></div>`+cfg};
+function payTable(P,S){const n=P.people[0]?P.people[0].days.length:0,fmtN=x=>{const s=String(Math.round(x*100)/100);return S.sep===','?s.replace('.',','):s};
+  const head=[...(S.codes?['Matricola']:[]),'Nome','Team',...[...Array(n).keys()].map(i=>String(i+1)),...(S.totals?['Ore','Giorni lav.','Ferie gg','Permessi h','Malattia gg']:[])];
+  const rows=P.people.map(p=>{let ore=0,gl=0,fe=0,pe=0,ma=0;const cells=p.days.map(d=>{ore+=d.hours||0;pe+=d.permesso||0;if(d.kind==='lavoro'||d.kind==='corso')gl++;if(d.kind==='ferie')fe++;if(d.kind==='malattia')ma++;
+      const sig={lavoro:S.work,riposo:S.rest,ferie:S.ferie,malattia:S.malattia,corso:S.corso}[d.kind]||'';
+      if(S.cell==='hours')return d.kind==='lavoro'||d.kind==='corso'?fmtN(d.hours):sig===S.work?'':sig;
+      if(S.cell==='code')return d.code||sig;if(S.cell==='times')return d.start?`${d.start}-${d.end}`:sig;return sig+(d.permesso?` ${S.permesso}${fmtN(d.permesso)}`:'')});
+    return[...(S.codes?[p.code]:[]),p.name,p.team,...cells,...(S.totals?[fmtN(ore),gl,fe,fmtN(pe),ma]:[])]});
+  return{head,rows}}
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-paym]')){ui.payM=t.value;render()}});
+Object.assign(A,{
+  async paysave(){const g=i=>document.getElementById(i);const settings={cell:g('py-cell').value,totals:g('py-tot').checked,codes:g('py-codes').checked,sep:g('py-sep').value};['work','rest','ferie','permesso','malattia','corso'].forEach(k=>settings[k]=g('py-'+k).value);
+    const codes=[...document.querySelectorAll('[data-pyc]')].map(i=>({id:i.dataset.pyc,code:i.value.trim()}));
+    try{await api('payroll_settings',{settings,codes});ui.pay=null;await loadAll();render();toast('Formato salvato')}catch(e){toast(e.message)}},
+  async paydl(){const P=ui.pay,S={...PDEF,...(P.settings||{})},T=payTable(P,S);try{await loadXLSX();const ws=XLSX.utils.aoa_to_sheet([[`${P.business} · Presenze ${monthLabel(P.month)}`],[],T.head,...T.rows]);ws['!cols']=T.head.map((x,i)=>({wch:i<(S.codes?3:2)?18:Math.max(4,String(x).length+1)}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Presenze');XLSX.writeFile(wb,`presenze-${P.month}.xlsx`)}catch(e){toast(e.message)}},
+  paycsv(){const P=ui.pay,S={...PDEF,...(P.settings||{})},T=payTable(P,S),sep=S.sep===','?';':',';const q=x=>{const s=String(x??'');return/[",;\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+    const blob=new Blob(['﻿'+[T.head,...T.rows].map(r=>r.map(q).join(sep)).join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`presenze-${P.month}.csv`;a.click()},
+});
+/* --- tutte le strutture --- */
+function loadGroup(){const m=ui.grM||(ui.grM=todayStr().slice(0,7));if(ui.gr&&ui.gr.month===m)return;if(ui.grBusy===m)return;ui.grBusy=m;api('group_overview',{month:m}).then(r=>{ui.gr=r;ui.grBusy=null;render()}).catch(e=>{ui.gr={month:m,error:e.message};ui.grBusy=null;render()})}
+V.gruppo=()=>{loadGroup();const G=ui.gr&&ui.gr.month===ui.grM?ui.gr:null,cur=todayStr().slice(0,7);
+  const head=`<h2>Tutte le strutture</h2><div class="toolbar"><select data-grm>${[1,0,-1,-2,-3].map(k=>monthAdd(cur,k)).map(m=>`<option value="${m}" ${m===ui.grM?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div>`;
+  if(!G)return head+'<div class="card empty">Caricamento…</div>';if(G.error)return head+`<div class="card empty">${h(G.error)}</div>`;
+  return head+G.items.map(b=>`<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${h(b.name)}</h3>${b.business_id!==D.business.id?`<button class="ghost sm" data-act="bizswitch" data-v="${b.business_id}">Apri</button>`:'<small class="muted">sei qui</small>'}</div>
+    <div class="tiles" style="margin-top:8px"><div class="tile"><small>Persone</small><b>${b.people}</b></div><div class="tile"><small>Team pubblicati</small><b>${b.published}/${b.teams}</b></div><div class="tile"><small>Ore</small><b>${b.hours??'—'}</b></div><div class="tile"><small>Costo</small><b>${b.cost?'€ '+Math.round(b.cost).toLocaleString('it-IT'):'—'}</b></div><div class="tile"><small>Turni/camera</small><b>${b.staffPerRoom!=null?String(b.staffPerRoom).replace('.',','):'—'}</b></div><div class="tile"><small>Ferie da decidere</small><b>${b.pendingLeaves}</b></div></div></div>`).join('')};
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-grm]')){ui.grM=t.value;render()}});
+/* selettore della struttura nel profilo */
+const _profBiz=A.profile;
+A.profile=function(){_profBiz.apply(this,arguments);const L=ui.myBiz||[];if(L.length<2)return;const box=document.querySelector('#modal .box h3');if(!box)return;const el=document.createElement('div');
+  el.innerHTML=`<label class="f">Struttura</label><div class="seg" style="margin-bottom:12px">${L.map(b=>`<button class="${b.id===D.business.id?'on':''}" data-act="bizswitch" data-v="${b.id}">${h(b.name)}</button>`).join('')}</div>`;box.after(el)};
 </script>
 
 </body>

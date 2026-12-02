@@ -17,6 +17,36 @@ const toMin = (t: string) => { const [a, b] = t.split(':').map(Number); return a
 // righe ICS max 75 caratteri
 const fold = (line: string) => { const out: string[] = []; let s = line; while (s.length > 74) { out.push(s.slice(0, 74)); s = ' ' + s.slice(74); } out.push(s); return out.join('\r\n'); };
 
+// calendario del team per i responsabili (Google Calendar, Outlook): un evento per turno con i nomi
+async function teamFeed(m: any, today: string) {
+  const { data: ds } = await db.from('departments').select('*').eq('business_id', m.business_id).order('position');
+  const on = (d: any) => d.delegate_id === m.id && (!d.delegate_from || d.delegate_from <= today) && (!d.delegate_to || d.delegate_to >= today);
+  const teams = (ds || []).filter((d: any) => m.role === 'manager' || d.scheduler_id === m.id || d.deputy_id === m.id || on(d));
+  if (!teams.length) return new Response('Riservato a chi fa i turni', { status: 403 });
+  const from = addDays(today, -14), to = addDays(today, 75), tids = teams.map((d: any) => d.id);
+  const [{ data: biz }, { data: shifts }, { data: ms }, { data: pubs }] = await Promise.all([
+    db.from('businesses').select('name').eq('id', m.business_id).single(),
+    db.from('shift_types').select('*').in('department_id', tids),
+    db.from('members').select('id,name,department_id').in('department_id', tids).eq('active', true),
+    db.from('publications').select('department_id,month').in('department_id', tids)]);
+  const ids = (ms || []).map((x: any) => x.id);
+  const asg: any[] = []; for (let i = 0; i < ids.length; i += 150) { const { data } = await db.from('assignments').select('member_id,day,code,custom_start,custom_end').in('member_id', ids.slice(i, i + 150)).gte('day', from).lte('day', to); asg.push(...(data || [])); }
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turnario//Team//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    `X-WR-CALNAME:${esc(`Team · ${biz?.name || 'Turnario'}`)}`, 'X-WR-TIMEZONE:Europe/Rome', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H', ...VTIMEZONE];
+  const first = (n: string) => n.split(' ')[0];
+  for (const d of teams) for (let k = 0; k <= 89; k++) { const day = addDays(from, k); const pub = (pubs || []).some((p: any) => p.department_id === d.id && String(p.month).slice(0, 7) === day.slice(0, 7));
+    for (const s of (shifts || []).filter((x: any) => x.department_id === d.id)) {
+      const who = asg.filter((a: any) => a.day === day && a.code === s.code && (ms || []).some((x: any) => x.id === a.member_id && x.department_id === d.id));
+      if (!who.length) continue;
+      const names = who.map((a: any) => first((ms || []).find((x: any) => x.id === a.member_id).name)).sort();
+      const st = s.start_time, en = s.end2 || s.end_time, endDay = toMin(en) <= toMin(st) ? addDays(day, 1) : day;
+      lines.push('BEGIN:VEVENT', `UID:team-${d.id}-${s.code}-${day}@turnario`, `DTSTAMP:${stamp}`, `DTSTART;TZID=Europe/Rome:${local(day, st)}`, `DTEND;TZID=Europe/Rome:${local(endDay, en)}`,
+        `SUMMARY:${esc(`${d.name} · ${s.code}: ${names.join(', ')}${pub ? '' : ' (bozza)'}`)}`, `DESCRIPTION:${esc(`${s.name} ${st}–${en} · ${names.length} persone`)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT'); } }
+  lines.push('END:VCALENDAR');
+  return new Response(lines.map(fold).join('\r\n') + '\r\n', { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   const token = url.searchParams.get('t') || '';
@@ -32,6 +62,7 @@ Deno.serve(async (req) => {
   if (!m) return new Response('Account non attivo', { status: 404 });
 
   const today = new Date().toISOString().slice(0, 10);
+  if (url.searchParams.get('team') === '1') return teamFeed(m, today);
   const [{ data: biz }, { data: shifts }, { data: asg0 }, { data: pubs }] = await Promise.all([
     db.from('businesses').select('name').eq('id', m.business_id).single(),
     db.from('shift_types').select('*').eq('department_id', m.department_id),
