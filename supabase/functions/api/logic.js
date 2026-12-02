@@ -83,6 +83,7 @@ export function ruleViolations(seq, mrules = [], dow = () => -1) {
     if (c === 'R') return;
     cnt[c] = (cnt[c] || 0) + 1;
     if (mrules.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(d))) v++;
+    const dc = mrules.find((r) => r.kind === 'day_codes' && r.day === d); if (dc && !dc.codes.includes(c)) v++;
     if (only && !(only.shift_codes || []).includes(c) && !maxes.some((r) => r.shift_code === c)) v++;
   });
   maxes.forEach((r) => { if ((cnt[r.shift_code] || 0) > r.value) v += cnt[r.shift_code] - r.value; });
@@ -215,6 +216,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     if (prot[e].has(md) && !eventDay(md) && !useProt) return false;
     const mr = memberRules[e]; if (!mr || !mr.length) return true;
     if (mr.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(md))) return false;
+    const dc = mr.find((r) => r.kind === 'day_codes' && r.day === md); // corsi: turni compatibili con l'orario del corso
+    if (dc && !dc.codes.includes(code)) return false;
     const mx = mr.find((r) => r.kind === 'max_per_month' && r.shift_code === code);
     if (mx && cnt[e][code] >= mx.value) return false;
     const only = mr.find((r) => r.kind === 'only_shifts');

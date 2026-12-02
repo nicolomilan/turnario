@@ -479,6 +479,8 @@ H.generate = async (me, p) => {
   // ferie e malattie approvate: riposo fisso e monte giorni ridotto in proporzione
   const lv = await leaveDays(b, first0, last0), leaveBy: Record<string, number> = {};
   // disponibilità: "non posso" = riposo fisso, "preferirei libero" = preferenza
+  const crs = await courseCells(b, first0, last0), courseWarnAll: string[] = [];
+  const onlyDays: Set<number> | null = Array.isArray(p.only_days) && p.only_days.length ? new Set(p.only_days.filter(isDate).filter((x: string) => x.startsWith(month)).map(idxOf)) : null;
   const avail = await q(db.from('availability').select('member_id,day,kind').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[];
   for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
@@ -503,16 +505,28 @@ H.generate = async (me, p) => {
     if (!ids.length || !sh.length) continue;
     const needs = needsRows.filter((x: any) => sh.some((s: any) => s.id === x.shift_type_id)).map((x: any) => ({ ...x, shift_code: sh.find((s: any) => s.id === x.shift_type_id).code }));
     const skills = Object.fromEntries(members.map((m: any) => [m.id, m.skills || []]));
+    // corsi: chi partecipa ha turni compatibili con l'orario (o il corso al posto del turno)
+    const coShift = sh.find((s: any) => s.is_course), courseFixed = new Map<string, any>(), courseAdj: Record<number, any[]> = {};
+    for (const c of crs) { if (!ids.includes(c.member_id)) continue; const d = idxOf(c.day); if (d < fromIdx) continue;
+      const rr = courseRules(sh.filter((s: any) => !s.is_course), c, biz.rules);
+      if (rr.fixed) courseFixed.set(`${c.member_id}|${d}`, rr.fixed === 'CO' ? (coShift ? coShift.code : 'R') : 'R');
+      const add = (dd: number, codes: string[]) => { if (dd < 0 || dd >= n) return; const list = (memberRules[c.member_id] ||= []); const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === dd);
+        if (ex) ex.codes = ex.codes.filter((x: string) => codes.includes(x)); else list.push({ kind: 'day_codes', day: dd, codes }); };
+      if (rr.codes) add(d, rr.codes); if (rr.prev) add(d - 1, rr.prev); if (rr.next) add(d + 1, rr.next);
+      if (rr.warn && !courseWarnAll.includes(rr.warn)) courseWarnAll.push(rr.warn);
+      if (c.mode === 'within' && c.cover_gap && rr.codes && rr.codes.length) (courseAdj[d] ||= []).push({ department_id: dp.id, shift_code: rr.codes[0], skill: null, delta: 1 }); }
     const dayAdjust = (d: number) => { const day = dateOf(month, d);
       const ev = evRows.filter((e: any) => e.date_from <= day && e.date_to >= day).flatMap((e: any) => (e.adjustments || []).filter((a: any) => a.department_id === dp.id));
       const ss = seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ department_id: dp.id, shift_code: s.code, skill: null, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === dp.id));
-      return ev.concat(occAdjust(dp, occ.get(day), totalRooms), ss); };
+      return ev.concat(occAdjust(dp, occ.get(day), totalRooms), ss, courseAdj[d] || []); };
     // celle fisse: bloccate, prima del giorno scelto, persone escluse
     const fixed: Record<string, Record<number, any>> = {};
     for (const id of ids) {
       fixed[id] = {};
       for (let d = 0; d < n; d++) {
+        if (onlyDays && !onlyDays.has(d) && d >= fromIdx) { fixed[id][d] = { code: cur[id][d], skill: curSk[id][d] }; continue; }
         if (lv.has(`${id}|${dateOf(month, d)}`) && d >= fromIdx) { fixed[id][d] = { code: 'R', skill: null }; continue; }
+        if (courseFixed.has(`${id}|${d}`) && !lockSet.has(`${id}|${d}`)) { fixed[id][d] = { code: courseFixed.get(`${id}|${d}`), skill: null }; continue; }
         if (d >= fromIdx && !lockSet.has(`${id}|${d}`) && avail.some((a: any) => a.member_id === id && a.kind === 'no' && idxOf(a.day) === d)) { fixed[id][d] = { code: 'R', skill: null }; continue; }
         const ct: any = ctBy.get(id);
         if (ct && ct.part_days && ct.part_days.length && !ct.part_days.includes(dow(d)) && d >= fromIdx && !lockSet.has(`${id}|${d}`)) { fixed[id][d] = { code: 'R', skill: null }; continue; }
@@ -545,7 +559,7 @@ H.generate = async (me, p) => {
   await db.from('plan_drafts').delete().eq('business_id', b).eq('created_by', me.id);
   const draft = await q(db.from('plan_drafts').insert({ business_id: b, month: first0, scope, variants, created_by: me.id }).select('id').single()) as any;
   const pubs = await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', scope.depts)) as any[];
-  return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
+  return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), courseWarnings: courseWarnAll, locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
     variants: variants.map((v) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows })) };
 };
 
@@ -585,6 +599,7 @@ H.apply_plan = async (me, p) => {
   for (const [id, days] of Object.entries(dels)) await q(db.from('assignments').delete().eq('member_id', id).in('day', days));
   for (let i = 0; i < ups.length; i += 500) await q(db.from('assignments').upsert(ups.slice(i, i + 500)));
   for (let i = 0; i < logs.length; i += 500) await q(db.from('change_log').insert(logs.slice(i, i + 500)));
+  await syncCourseTimes(b, ids, fromDay, last0);
   await q(db.from('months').upsert({ business_id: b, month: dateOf(month, 0), generated_at: new Date().toISOString() }));
   await db.from('plan_drafts').delete().eq('id', dr.id);
   // la raccolta dei giorni da tenere è servita: si chiude
@@ -1276,6 +1291,192 @@ H.director_report = async (me, p) => {
   return { month, generatedAt: new Date().toISOString(), settings: rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true, hourlyCost: 20 }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
 };
 
+/* ---------- Corsi e formazione ---------- */
+const tmin = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+function shiftParts(s: any) { const out: [number, number][] = []; const one = (a: string, z: string) => { let e = tmin(z); const st = tmin(a); if (e <= st) e += 1440; out.push([st, e]); };
+  one(s.start_time, s.end_time); if (s.start2 && s.end2) one(s.start2, s.end2); return out; }
+// regole per una persona in un giorno di corso, secondo il modo scelto
+function courseRules(shifts: any[], c: any, rules: any) {
+  const minRest = (rules?.minRest ?? 11) * 60, tr = c.location_type === 'other_site' ? c.travel_min || 0 : 0;
+  const a = tmin(c.start) - tr, z = tmin(c.end) + tr, A = a - 30, Z = z + 30;
+  const prevOk = (s: any) => shiftParts(s).every(([, e]) => e - 1440 <= A && (c.mode === 'replace' ? a - (e - 1440) >= minRest : true));
+  const nextOk = (s: any) => c.mode !== 'replace' || shiftParts(s).every(([st]) => st + 1440 - z >= minRest);
+  const prev = shifts.filter(prevOk).map((s: any) => s.code), next = shifts.filter(nextOk).map((s: any) => s.code);
+  if (c.mode === 'replace') return { fixed: 'CO', prev, next };
+  if (c.mode === 'dayoff') return { fixed: 'R', prev: shifts.filter((s: any) => shiftParts(s).every(([, e]) => e - 1440 <= A)).map((s: any) => s.code) };
+  if (c.mode === 'within') { const codes = shifts.filter((s: any) => shiftParts(s).some(([st, e]) => st <= tmin(c.start) && e >= tmin(c.end))).map((s: any) => s.code);
+    if (!codes.length) return { fixed: 'CO', prev, next, warn: `Nessun turno contiene l'orario ${c.start}–${c.end}: per ${c.title} il corso prende il posto del turno.` };
+    return { codes, prev: shifts.filter((s: any) => shiftParts(s).every(([, e]) => e - 1440 <= tmin(c.start))).map((s: any) => s.code) }; }
+  // fuori dal turno: niente sovrapposizioni (viaggio e mezz'ora di margine compresi)
+  return { codes: shifts.filter((s: any) => shiftParts(s).every(([st, e]) => e <= A || st >= Z)).map((s: any) => s.code), prev: shifts.filter((s: any) => shiftParts(s).every(([, e]) => e - 1440 <= A)).map((s: any) => s.code) };
+}
+// chi partecipa a quale corso, giorno per giorno
+async function courseCells(b: string, from: string, to: string, memberId?: string) {
+  const ss = await q(db.from('course_sessions').select('*').eq('business_id', b)) as any[];
+  const inR = ss.filter((x: any) => (x.days || []).some((d: string) => d >= from && d <= to)); if (!inR.length) return [];
+  const cs = await q(db.from('courses').select('*').in('id', [...new Set(inR.map((x: any) => x.course_id))]).eq('status', 'active')) as any[];
+  let pq = db.from('course_people').select('*').in('session_id', inR.map((x: any) => x.id)); if (memberId) pq = pq.eq('member_id', memberId);
+  const ps = await q(pq) as any[], out: any[] = [];
+  for (const pp of ps) { const c = cs.find((x: any) => x.id === pp.course_id), s = inR.find((x: any) => x.id === pp.session_id); if (!c || !s) continue;
+    if (pp.status === 'declined' || pp.status === 'absent' || (!c.mandatory && pp.status === 'invited')) continue;
+    for (const d of s.days) if (d >= from && d <= to) out.push({ member_id: pp.member_id, day: d, start: s.start_time, end: s.end_time, mode: c.mode, location_type: c.location_type, location: c.location, travel_min: c.travel_min, cover_gap: c.cover_gap, counts_hours: c.counts_hours, course_id: c.id, title: c.title, status: pp.status }); }
+  return out;
+}
+async function syncCourseTimes(b: string, ids: string[], from: string, to: string) {
+  const cells = (await courseCells(b, from, to)).filter((c: any) => ids.includes(c.member_id)); if (!cells.length) return;
+  const cos = new Set((await q(db.from('shift_types').select('code').eq('business_id', b).eq('is_course', true)) as any[]).map((x: any) => x.code));
+  const asg = await q(db.from('assignments').select('member_id,day,code').eq('business_id', b).in('member_id', [...new Set(cells.map((c: any) => c.member_id))]).gte('day', from).lte('day', to)) as any[];
+  for (const a of asg) { if (!cos.has(a.code)) continue; const c = cells.find((x: any) => x.member_id === a.member_id && x.day === a.day); if (c) await db.from('assignments').update({ custom_start: c.start, custom_end: c.end }).eq('member_id', a.member_id).eq('day', a.day); }
+}
+async function ensureCourseShift(me: Me, depId: string, s0: any) {
+  const sh = await q(db.from('shift_types').select('code,is_course').eq('department_id', depId)) as any[];
+  if (sh.some((x: any) => x.is_course)) return;
+  const code = ['CO', 'FO', 'CR', 'KK'].find((c) => !sh.some((x: any) => x.code === c)) || 'CX';
+  await q(db.from('shift_types').insert({ business_id: me.business_id, department_id: depId, code, name: 'Corso', start_time: s0.start_time, end_time: s0.end_time, need: 0, color: '#5E5CE6', position: 99, is_course: true }));
+}
+const CAT = ['formazione', 'sicurezza', 'haccp', 'lingue', 'riunione', 'visita', 'altro'];
+H.course_save = async (me, p) => {
+  needMember(me);
+  const title = String(p.title || '').trim().slice(0, 80); if (!title) fail(400, 'Dai un nome al corso.');
+  const t = /^\d\d:\d\d$/;
+  const sessions = (Array.isArray(p.sessions) ? p.sessions : []).map((x: any) => ({ id: x.id || null, days: [...new Set((x.days || []).filter(isDate))].sort() as string[], start_time: x.start_time, end_time: x.end_time, capacity: Number(x.capacity) > 0 ? Math.round(Number(x.capacity)) : null }))
+    .filter((x: any) => x.days.length && t.test(x.start_time) && t.test(x.end_time));
+  if (!sessions.length) fail(400, 'Aggiungi almeno un\'edizione con giorni e orario.');
+  if (sessions.some((x: any) => x.days.length > 31)) fail(400, 'Un\'edizione può avere al massimo 31 giorni.');
+  const ids = [...new Set((p.people || []).map((x: any) => x.member_id))] as string[];
+  if (!ids.length) fail(400, 'Scegli chi partecipa.');
+  const ms = await q(db.from('members').select('*').eq('business_id', me.business_id).in('id', ids).eq('active', true)) as Member[];
+  for (const m of ms) await needMemberEditor(me, m);
+  const row = { business_id: me.business_id, title, category: CAT.includes(p.category) ? p.category : 'formazione',
+    location_type: ['onsite', 'other_site', 'online'].includes(p.location_type) ? p.location_type : 'onsite', location: String(p.location || '').trim().slice(0, 160) || null,
+    travel_min: p.location_type === 'other_site' ? Math.max(0, Math.min(600, Math.round(Number(p.travel_min) || 0))) : 0,
+    mode: ['replace', 'within', 'extra', 'dayoff'].includes(p.mode) ? p.mode : 'replace', counts_hours: p.counts_hours !== false, mandatory: p.mandatory !== false, cover_gap: !!p.cover_gap,
+    valid_months: Number(p.valid_months) > 0 ? Math.min(120, Math.round(Number(p.valid_months))) : null, notes: String(p.notes || '').trim().slice(0, 600) || null };
+  let id = p.id, old: any[] = [];
+  if (id) { const ex = (await q(db.from('courses').select('*').eq('id', id).eq('business_id', me.business_id)) as any[])[0]; if (!ex) fail(404, 'Corso non trovato.');
+    old = await q(db.from('course_people').select('*').eq('course_id', id)) as any[];
+    for (const o of old) { const m = await q(db.from('members').select('*').eq('id', o.member_id).single()) as Member; await needMemberEditor(me, m); }
+    await q(db.from('courses').update(row).eq('id', id)); await q(db.from('course_sessions').delete().eq('course_id', id)); }
+  else id = (await q(db.from('courses').insert({ ...row, created_by: me.id }).select('id').single()) as any).id;
+  const sess = await q(db.from('course_sessions').insert(sessions.map((x: any) => ({ course_id: id, business_id: me.business_id, days: x.days, start_time: x.start_time, end_time: x.end_time, capacity: x.capacity }))).select('*')) as any[];
+  const ordered = sessions.map((x: any) => sess.find((y: any) => y.days.join() === x.days.join() && y.start_time === x.start_time && y.end_time === x.end_time && !(y as any)._u && ((y as any)._u = 1)));
+  // partecipanti: edizione scelta, oppure distribuiti per non svuotare un team nello stesso giorno
+  const load = ordered.map(() => 0), perTeam: Record<string, number[]> = {}, people: any[] = [];
+  const list = [...ms].sort((a: any, z: any) => String(a.department_id).localeCompare(String(z.department_id)) || a.name.localeCompare(z.name));
+  for (const m of list) { const want = (p.people || []).find((x: any) => x.member_id === m.id) || {};
+    let si = Number.isInteger(want.session) && want.session >= 0 && want.session < ordered.length ? want.session : -1;
+    if (si < 0 && p.distribute && ordered.length > 1) { const pt = (perTeam[m.department_id || '-'] ||= ordered.map(() => 0));
+      const cand = ordered.map((s: any, i: number) => i).filter((i: number) => !ordered[i].capacity || load[i] < ordered[i].capacity);
+      si = (cand.length ? cand : ordered.map((_: any, i: number) => i)).sort((x: number, y: number) => pt[x] - pt[y] || load[x] - load[y])[0]; pt[si]++; }
+    if (si < 0) { si = ordered.findIndex((s: any, i: number) => !s.capacity || load[i] < s.capacity); if (si < 0) si = 0; }
+    load[si]++;
+    const prev = old.find((o: any) => o.member_id === m.id);
+    people.push({ course_id: id, session_id: ordered[si].id, member_id: m.id, business_id: me.business_id, status: prev && prev.status !== 'invited' ? prev.status : (row.mandatory ? 'confirmed' : 'invited') }); }
+  const full = ordered.map((s: any, i: number) => s.capacity && load[i] > s.capacity ? i + 1 : 0).filter(Boolean);
+  await q(db.from('course_people').delete().eq('course_id', id));
+  await q(db.from('course_people').insert(people));
+  for (const dep of [...new Set(ms.map((m: any) => m.department_id).filter(Boolean))]) await ensureCourseShift(me, dep as string, ordered[0]);
+  const where = row.location_type === 'onsite' ? `in sede${row.location ? ' (' + row.location + ')' : ''}` : row.location_type === 'online' ? 'online' : `${row.location || 'altra sede'}`;
+  for (const pp of people) { const s = ordered.find((x: any) => x.id === pp.session_id), m = ms.find((x: any) => x.id === pp.member_id);
+    await notify(m, `${p.id ? 'Corso aggiornato' : 'Nuovo corso'}: ${title} · ${s.days.map(fmt).join(', ')} ${s.start_time}–${s.end_time} · ${where}.${row.mandatory ? '' : ' Conferma la partecipazione da Il mio planning.'}`); }
+  await log(me.business_id, `${me.name} ha ${p.id ? 'modificato' : 'creato'} il corso "${title}" (${people.length} persone).`);
+  return { ok: true, id, message: `Corso salvato: ${people.length} partecipanti${full.length ? ` · attenzione, edizione ${full.join(', ')} oltre i posti` : ''}.` };
+};
+H.courses = async (me, p) => {
+  needMember(me);
+  const teams = await myEditTeams(me); if (!teams.length && me.role !== 'manager') fail(403, 'Riservato a chi fa i turni.');
+  const [cs, ss, ps, ms] = await Promise.all([
+    q(db.from('courses').select('*').eq('business_id', me.business_id).order('created_at', { ascending: false }).limit(300)),
+    q(db.from('course_sessions').select('*').eq('business_id', me.business_id)),
+    q(db.from('course_people').select('*').eq('business_id', me.business_id)),
+    q(db.from('members').select('id,name,department_id,active').eq('business_id', me.business_id)),
+  ]) as any[];
+  const tids = new Set(teams.map((d: any) => d.id)), mine = (m: any) => me.role === 'manager' || (m && tids.has(m.department_id));
+  const mOf = new Map(ms.map((m: any) => [m.id, m]));
+  const items = cs.map((c: any) => { const sess = ss.filter((s: any) => s.course_id === c.id).sort((a: any, z: any) => a.days[0] < z.days[0] ? -1 : 1);
+    const people = ps.filter((x: any) => x.course_id === c.id).map((x: any) => ({ ...x, name: (mOf.get(x.member_id) as any)?.name || '—', department_id: (mOf.get(x.member_id) as any)?.department_id || null, session: sess.findIndex((s: any) => s.id === x.session_id) }));
+    return { ...c, sessions: sess, people, first: sess[0]?.days[0] || null, last: sess.reduce((z: string, s: any) => s.days[s.days.length - 1] > z ? s.days[s.days.length - 1] : z, '') }; })
+    .filter((c: any) => c.people.some((x: any) => mine(mOf.get(x.member_id))) || c.created_by === me.id);
+  // scadenze della formazione obbligatoria (HACCP, sicurezza…): ultima presenza + validità
+  const exp: Record<string, any> = {};
+  for (const c of items) if (c.valid_months && c.status === 'active') for (const x of c.people) if (x.status === 'attended') { const s = c.sessions[x.session]; if (!s) continue;
+    const done = s.days[s.days.length - 1], dt = new Date(done + 'T12:00:00Z'); dt.setUTCMonth(dt.getUTCMonth() + c.valid_months); const until = dt.toISOString().slice(0, 10);
+    const k = `${x.member_id}|${c.title.toLowerCase()}`; if (!exp[k] || exp[k].until < until) exp[k] = { member_id: x.member_id, name: x.name, title: c.title, done, until }; }
+  const lim = addDays(todayRome(), 60);
+  return { items, expiring: Object.values(exp).filter((e: any) => e.until <= lim && (mine(mOf.get(e.member_id)))).sort((a: any, z: any) => a.until < z.until ? -1 : 1) };
+};
+// conflitti con i turni attuali e giorni da rifare, team per team
+H.course_check = async (me, p) => {
+  needMember(me);
+  const c = (await q(db.from('courses').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!c) fail(404, 'Corso non trovato.');
+  const ss = await q(db.from('course_sessions').select('*').eq('course_id', c.id)) as any[], ps = await q(db.from('course_people').select('*').eq('course_id', c.id)) as any[];
+  const ms = await q(db.from('members').select('id,name,department_id').in('id', ps.map((x: any) => x.member_id).concat(['00000000-0000-0000-0000-000000000000']))) as any[];
+  const days = [...new Set(ss.flatMap((s: any) => s.days))].sort() as string[]; if (!days.length) return { conflicts: [], teams: [] };
+  const [asg, shifts, biz, ds] = await Promise.all([
+    q(db.from('assignments').select('member_id,day,code').eq('business_id', me.business_id).gte('day', addDays(days[0], -1)).lte('day', addDays(days[days.length - 1], 1))),
+    q(db.from('shift_types').select('*').eq('business_id', me.business_id)),
+    q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
+    q(db.from('departments').select('id,name').eq('business_id', me.business_id)),
+  ]) as any[];
+  const codeOf = (id: string, d: string) => (asg.find((a: any) => a.member_id === id && a.day === d) || {}).code || 'R';
+  const out: any[] = [], teamDays: Record<string, Set<string>> = {};
+  for (const pp of ps) { if (pp.status === 'declined' || (!c.mandatory && pp.status === 'invited')) continue; const m = ms.find((x: any) => x.id === pp.member_id); if (!m) continue; const s = ss.find((x: any) => x.id === pp.session_id); if (!s) continue;
+    const sh = shifts.filter((x: any) => x.department_id === m.department_id && !x.is_course), coC = shifts.find((x: any) => x.department_id === m.department_id && x.is_course)?.code;
+    for (const d of s.days) { const rr = courseRules(sh, { ...c, start: s.start_time, end: s.end_time, title: c.title }, biz.rules), now = codeOf(m.id, d), pv = codeOf(m.id, addDays(d, -1)), nx = codeOf(m.id, addDays(d, 1));
+      const why: string[] = [];
+      if (rr.fixed === 'CO' && now !== coC) why.push(now === 'R' ? 'il corso non è segnato nei turni' : `ha il turno ${now}`);
+      if (rr.fixed === 'R' && now !== 'R') why.push(`ha il turno ${now} nel giorno libero del corso`);
+      if (rr.codes && now !== 'R' && !rr.codes.includes(now)) why.push(`il turno ${now} non è compatibile con l'orario`);
+      if (rr.prev && pv !== 'R' && sh.some((x: any) => x.code === pv) && !rr.prev.includes(pv)) why.push(`il giorno prima fa ${pv}: riposo troppo corto`);
+      if (rr.next && nx !== 'R' && sh.some((x: any) => x.code === nx) && !rr.next.includes(nx)) why.push(`il giorno dopo fa ${nx}: riposo troppo corto`);
+      if (rr.warn) why.push(rr.warn);
+      if (why.length) { out.push({ member_id: m.id, name: m.name, department_id: m.department_id, day: d, now, why }); (teamDays[m.department_id] ||= new Set()).add(d); }
+      else (teamDays[m.department_id] ||= new Set()); } }
+  const tids = new Set((await myEditTeams(me)).map((d: any) => d.id));
+  return { conflicts: out, days, teams: Object.entries(teamDays).map(([id, s]) => ({ id, name: ds.find((d: any) => d.id === id)?.name || '—', conflictDays: [...s].sort(), canEdit: me.role === 'manager' || tids.has(id),
+    months: [...new Set(days.map((d) => d.slice(0, 7)))] })) };
+};
+H.course_respond = async (me, p) => {
+  needMember(me);
+  const st = p.status === 'declined' ? 'declined' : 'confirmed';
+  const r = await q(db.from('course_people').update({ status: st, note: String(p.note || '').slice(0, 200) || null }).eq('course_id', p.course_id).eq('member_id', me.id).select()) as any[];
+  if (!r.length) fail(404, 'Non sei tra i partecipanti.');
+  const c = await q(db.from('courses').select('*').eq('id', p.course_id).single()) as any;
+  if (st === 'declined' && c.mandatory) fail(400, 'Il corso è obbligatorio: se non puoi, parlane con il tuo responsabile.');
+  if (c.created_by) { const cr = (await q(db.from('members').select('*').eq('id', c.created_by)) as any[])[0]; await notify(cr, `${me.name} ${st === 'confirmed' ? 'partecipa' : 'non partecipa'} a "${c.title}".`); }
+  return { ok: true };
+};
+H.course_attendance = async (me, p) => {
+  needMember(me);
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needMemberEditor(me, m);
+  await q(db.from('course_people').update({ status: p.status === 'absent' ? 'absent' : 'attended' }).eq('course_id', p.course_id).eq('member_id', m.id));
+  return { ok: true };
+};
+H.course_cancel = async (me, p) => {
+  needMember(me);
+  const c = (await q(db.from('courses').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!c) fail(404, 'Corso non trovato.');
+  const ps = await q(db.from('course_people').select('*').eq('course_id', c.id)) as any[], ss = await q(db.from('course_sessions').select('*').eq('course_id', c.id)) as any[];
+  for (const pp of ps) { const m = await q(db.from('members').select('*').eq('id', pp.member_id).single()) as Member; await needMemberEditor(me, m); }
+  await q(db.from('courses').update({ status: 'cancelled' }).eq('id', c.id));
+  const cos = new Set((await q(db.from('shift_types').select('code').eq('business_id', me.business_id).eq('is_course', true)) as any[]).map((x: any) => x.code));
+  let freed = 0;
+  for (const pp of ps) { const s = ss.find((x: any) => x.id === pp.session_id); if (!s) continue;
+    const a = await q(db.from('assignments').select('day,code').eq('member_id', pp.member_id).in('day', s.days)) as any[];
+    const rm = a.filter((x: any) => cos.has(x.code)).map((x: any) => x.day); if (rm.length) { await q(db.from('assignments').delete().eq('member_id', pp.member_id).in('day', rm)); freed += rm.length; }
+    const m = await q(db.from('members').select('*').eq('id', pp.member_id).single()) as Member; if (pp.status !== 'declined') await notify(m, `Il corso "${c.title}" è stato annullato.`); }
+  return { ok: true, message: freed ? `Corso annullato: ${freed} giorni di corso tolti dai turni, rigenera quei giorni per coprirli.` : 'Corso annullato.' };
+};
+H.course_my = async (me) => {
+  needMember(me);
+  const cells = await courseCells(me.business_id, addDays(todayRome(), -1), addDays(todayRome(), 180), me.id);
+  const pp = await q(db.from('course_people').select('*').eq('member_id', me.id)) as any[];
+  const cs = pp.length ? await q(db.from('courses').select('*').in('id', pp.map((x: any) => x.course_id)).eq('status', 'active')) as any[] : [];
+  const ss = cs.length ? await q(db.from('course_sessions').select('*').in('course_id', cs.map((c: any) => c.id))) as any[] : [];
+  const items = pp.map((x: any) => { const c = cs.find((y: any) => y.id === x.course_id), s = ss.find((y: any) => y.id === x.session_id); if (!c || !s) return null;
+    if (s.days[s.days.length - 1] < addDays(todayRome(), -1)) return null; return { course_id: c.id, title: c.title, category: c.category, mode: c.mode, mandatory: c.mandatory, location_type: c.location_type, location: c.location, travel_min: c.travel_min, notes: c.notes, days: s.days, start: s.start_time, end: s.end_time, status: x.status }; }).filter(Boolean);
+  return { items: items.sort((a: any, z: any) => a.days[0] < z.days[0] ? -1 : 1), cells: cells.length };
+};
+
 /* ---------- Responsabili e direzione: settimana, costi, avvisi, modelli, delega, commenti ---------- */
 async function myEditTeams(me: Me) {
   const ds = await q(db.from('departments').select('*').eq('business_id', me.business_id).order('position')) as any[];
@@ -1491,6 +1692,7 @@ H.hours_balance = async (me, p) => {
     q(db.from('leaves').select('*').in('member_id', ids).eq('status', 'approved').lte('date_from', `${year}-12-31`).gte('date_to', `${year}-01-01`)),
   ]) as any[];
   const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), one = (a: string, z: string) => { let d = t(z) - t(a); if (d <= 0) d += 1440; return d; };
+  const courseH = (await courseCells(b, `${year}-01-01`, `${year}-12-31`)).filter((x: any) => x.counts_hours && (x.mode === 'extra' || x.mode === 'dayoff') && ids.includes(x.member_id));
   const curM = new Date().getFullYear() === year ? new Date().getMonth() + 1 : year < new Date().getFullYear() ? 12 : 0;
   const out = ms.map((m: any) => {
     const c = cts.find((x: any) => x.member_id === m.id) || { weekly_hours: 40, days_per_week: 5 }, hpd = Number(c.weekly_hours) / Number(c.days_per_week);
@@ -1500,8 +1702,10 @@ H.hours_balance = async (me, p) => {
         return tt + (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0)) / 60; }, 0);
       const off = lv.filter((l: any) => l.member_id === m.id && l.date_from <= z0 && l.date_to >= a0).reduce((tt: number, l: any) => { const s1 = l.date_from < a0 ? a0 : l.date_from, e1 = l.date_to > z0 ? z0 : l.date_to;
         return tt + (l.kind === 'permesso' && l.hours != null ? Number(l.hours) : leaveCount(s1, e1) * hpd); }, 0);
+      const extra = courseH.filter((x: any) => x.member_id === m.id && x.day.startsWith(mo)).reduce((tt: number, x: any) => tt + one(x.start, x.end) / 60, 0);
+      const planned2 = planned + extra;
       const expected = (Number(c.weekly_hours) * n) / 7 - off;
-      return { month: mo, planned: Math.round(planned * 10) / 10, expected: Math.round(expected * 10) / 10, balance: planned ? Math.round((planned - expected) * 10) / 10 : null };
+      return { month: mo, planned: Math.round(planned2 * 10) / 10, expected: Math.round(expected * 10) / 10, balance: planned2 ? Math.round((planned2 - expected) * 10) / 10 : null, course: Math.round(extra * 10) / 10 };
     });
     const tot = months.slice(0, Math.max(curM, 0)).filter((x) => x.balance != null).reduce((tt, x) => tt + (x.balance || 0), 0);
     return { id: m.id, name: m.name, months, total: Math.round(tot * 10) / 10 };

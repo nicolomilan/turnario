@@ -2526,5 +2526,120 @@ A.ctsave=async function(v){const c=document.getElementById('c-cost');if(c){const
 (function(){const st=document.createElement('style');st.textContent=`.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.6;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.75}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
 </script>
 
+<script>
+/* ===== Corsi e formazione ===== */
+const CRC={formazione:'Formazione',sicurezza:'Sicurezza',haccp:'HACCP',lingue:'Lingue',riunione:'Riunione',visita:'Visita medica',altro:'Altro'};
+const CRL={onsite:'In sede',other_site:'Altra sede',online:'Online'};
+const CRM={replace:['Al posto del turno','Quel giorno fa solo il corso: conta come giorno lavorato, i colleghi coprono i turni.'],
+  within:['Durante il turno','Gli viene dato un turno che contiene l\'orario del corso. Puoi chiedere un rinforzo per coprire le ore in cui è in aula.'],
+  extra:['Fuori dal turno','Lavora normalmente, ma con un turno che non si sovrappone al corso (viaggio e mezz\'ora di margine compresi).'],
+  dayoff:['Nel giorno libero','Quel giorno non ha turni: le ore del corso si aggiungono al suo saldo ore.']};
+const _navCr=navItems;
+navItems=function(){const it=_navCr();if(!it.some(x=>x.id==='corsi')){const i=it.findIndex(x=>x.id==='settimana'||x.id==='turni');it.splice(i>=0?i+1:it.length,0,{id:'corsi',mod:'Planning',label:'Corsi e formazione',key:'U',show:!!D&&(isMgr()||myTeams().length>0)})}return it};
+function loadCr(force){if(ui.crBusy||(ui.cr&&!force))return;ui.crBusy=true;api('courses',{}).then(r=>{ui.cr=r;ui.crBusy=false;render()}).catch(e=>{ui.cr={items:[],expiring:[],error:e.message};ui.crBusy=false;render()})}
+const crWhen=c=>c.sessions.map(s=>`${s.days.length>1?`${fmtS(s.days[0])} → ${fmtS(s.days[s.days.length-1])} (${s.days.length} gg)`:fmtS(s.days[0])} · ${s.start_time}–${s.end_time}`).join('<br>');
+const crWhere=c=>c.location_type==='onsite'?`In sede${c.location?' · '+h(c.location):''}`:c.location_type==='online'?'Online':`${h(c.location||'Altra sede')}${c.travel_min?` · ${c.travel_min}′ di viaggio`:''}`;
+V.corsi=()=>{loadCr();const R=ui.cr,F=ui.crF||(ui.crF={loc:'',when:'next',cat:''}),today=todayStr();
+  const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${F[k]===v?'on':''}" data-act="crf" data-v="${k}|${v}">${l}</button>`).join('')}</div>`;
+  const head=`<h2>Corsi e formazione</h2><div class="toolbar"><button class="primary sm" data-act="crnew">Nuovo corso</button></div>
+  <div class="card" style="display:grid;gap:8px">${seg('when',[['next','In arrivo'],['past','Passati'],['all','Tutti']])}${seg('loc',[['','Ovunque'],['onsite','In sede'],['other_site','Altra sede'],['online','Online']])}
+  <select data-crcat><option value="">Tutte le categorie</option>${Object.entries(CRC).map(([k,l])=>`<option value="${k}" ${F.cat===k?'selected':''}>${l}</option>`).join('')}</select></div>`;
+  if(!R)return head+'<div class="card empty">Caricamento…</div>';if(R.error)return head+`<div class="card empty">${h(R.error)}</div>`;
+  const list=R.items.filter(c=>(!F.loc||c.location_type===F.loc)&&(!F.cat||c.category===F.cat)&&(F.when==='all'||(F.when==='next'?(c.last>=today&&c.status==='active'):(c.last<today||c.status==='cancelled'))))
+    .sort((a,b)=>F.when==='past'?(a.first<b.first?1:-1):(a.first<b.first?-1:1));
+  const exp=(R.expiring||[]).length?`<div class="card" style="background:var(--warn-soft)"><h3>Formazione in scadenza</h3>${R.expiring.map(e=>`<div class="bprow"><div style="flex:1"><b>${h(e.name)}</b> · ${h(e.title)}<br><small class="muted">fatto il ${fmtS(e.done)} · ${e.until<today?'<b>scaduto</b> il':'scade il'} ${fmtS(e.until)}</small></div></div>`).join('')}</div>`:'';
+  return head+exp+(list.map(c=>{const n=c.people.filter(p=>p.status!=='declined').length,conf=c.people.filter(p=>p.status==='confirmed'||p.status==='attended').length;
+    return`<div class="card crc ${c.status==='cancelled'?'off':''}" data-act="crdet" data-v="${c.id}"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div><b>${h(c.title)}</b>${c.status==='cancelled'?' <small class="muted">· annullato</small>':''}<br><small class="muted">${CRC[c.category]} · ${crWhere(c)}</small></div><span class="crtag">${CRM[c.mode][0]}</span></div>
+    <div style="font-size:13px;margin-top:6px">${crWhen(c)}</div><small class="muted">${n} partecipanti${c.mandatory?' · obbligatorio':` · ${conf} confermati`}</small></div>`}).join('')||'<div class="card empty">Nessun corso qui.</div>')};
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-crcat]')){ui.crF.cat=t.value;render()}});
+/* editor */
+let CRD=null;
+function crPeopleHtml(){const sel=new Set(CRD.people.map(p=>p.member_id)),q=(CRD.q||'').toLowerCase();
+  const teams=isMgr()?D.departments:myTeams();const ms=D.members.filter(m=>m.active&&teams.some(t=>t.id===m.department_id));
+  return teams.map(t=>{const tm=ms.filter(m=>m.department_id===t.id&&(!q||m.name.toLowerCase().includes(q)));if(!tm.length)return'';const all=tm.every(m=>sel.has(m.id));
+    return`<div class="crteam"><label class="crrow"><input type="checkbox" data-crteam="${t.id}" ${all?'checked':''}><b>${h(t.name)}</b> <small class="muted">tutto il team</small></label>${tm.map(m=>{const p=CRD.people.find(x=>x.member_id===m.id);
+      return`<label class="crrow"><input type="checkbox" data-crm="${m.id}" ${sel.has(m.id)?'checked':''}>${h(m.name)}${m.trainee_until&&m.trainee_until>=todayStr()?' <small class="muted">· nuovo</small>':''}${m.job?` <small class="muted">· ${h(m.job)}</small>`:''}
+      ${p&&CRD.sessions.length>1?`<select data-crps="${m.id}" style="margin-left:auto;max-width:120px"><option value="-1">Auto</option>${CRD.sessions.map((s,i)=>`<option value="${i}" ${p.session===i?'selected':''}>Ed. ${i+1}</option>`).join('')}</select>`:''}</label>`}).join('')}</div>`}).join('')}
+function crForm(){const c=CRD,ss=c.sessions;
+  return`<h3>${c.id?'Modifica corso':'Nuovo corso'}</h3>
+  <label class="f">Titolo<input id="cr-t" maxlength="80" value="${h(c.title||'')}" placeholder="Es. Aggiornamento antincendio"></label>
+  <div class="two"><label class="f">Categoria<select id="cr-cat">${Object.entries(CRC).map(([k,l])=>`<option value="${k}" ${c.category===k?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label class="f">Validità (mesi, per HACCP o sicurezza)<input type="number" id="cr-val" min="1" max="120" value="${c.valid_months||''}" placeholder="—"></label></div>
+  <h4 class="crh">Dove</h4><div class="seg">${Object.entries(CRL).map(([k,l])=>`<button class="${c.location_type===k?'on':''}" data-act="crset" data-v="location_type|${k}">${l}</button>`).join('')}</div>
+  ${c.location_type!=='online'?`<label class="f">${c.location_type==='onsite'?'Sala (facoltativa)':'Indirizzo o sede'}<input id="cr-loc" maxlength="160" value="${h(c.location||'')}" placeholder="${c.location_type==='onsite'?'Es. Sala Riviera':'Es. Hotel Mare, via Roma 1, Rimini'}"></label>`:''}
+  ${c.location_type==='other_site'?`<label class="f">Minuti di viaggio (andata)<input type="number" id="cr-tr" min="0" max="600" value="${c.travel_min||0}"></label>`:''}
+  <h4 class="crh">Quando</h4><p class="muted" style="font-size:12px;margin:0 0 6px">Più edizioni = stesso corso ripetuto, così non manca mezzo team lo stesso giorno.</p>
+  ${ss.map((s,i)=>`<div class="crses"><b>Edizione ${i+1}</b>${ss.length>1?`<button class="link danger" data-act="crsdel" data-v="${i}" style="float:right">Togli</button>`:''}
+    <div class="two"><label class="f">Dal<input type="date" data-crs="${i}|from" value="${s.from||''}"></label><label class="f">Al (facoltativo)<input type="date" data-crs="${i}|to" value="${s.to||''}"></label></div>
+    <div class="two"><label class="f">Inizio<input type="time" data-crs="${i}|start_time" value="${s.start_time||'09:00'}"></label><label class="f">Fine<input type="time" data-crs="${i}|end_time" value="${s.end_time||'13:00'}"></label></div>
+    <div class="two"><label class="f">Posti (vuoto = senza limite)<input type="number" min="1" data-crs="${i}|capacity" value="${s.capacity||''}"></label><label class="crrow" style="margin-top:22px"><input type="checkbox" data-crs="${i}|weekdays" ${s.weekdays?'checked':''}>Solo lun–ven</label></div></div>`).join('')}
+  <button class="link" data-act="crsadd">+ Aggiungi un'edizione</button>
+  <h4 class="crh">Come si combina con i turni</h4>${Object.entries(CRM).map(([k,[l,d]])=>`<label class="crmode ${c.mode===k?'on':''}"><input type="radio" name="cr-mode" value="${k}" ${c.mode===k?'checked':''} data-crmode><div><b>${l}</b><br><small>${d}</small></div></label>`).join('')}
+  ${c.mode==='within'?`<label class="crrow"><input type="checkbox" id="cr-cov" ${c.cover_gap?'checked':''}>Aggiungi un rinforzo nel turno per ogni partecipante</label>`:''}
+  <label class="crrow"><input type="checkbox" id="cr-h" ${c.counts_hours!==false?'checked':''}>Le ore del corso contano come ore di lavoro</label>
+  <label class="crrow"><input type="checkbox" id="cr-man" ${c.mandatory!==false?'checked':''}>Obbligatorio (se no, ognuno conferma o rifiuta da Il mio planning)</label>
+  <h4 class="crh">Chi partecipa</h4><input id="cr-q" placeholder="Cerca una persona" value="${h(CRD.q||'')}" style="width:100%;margin-bottom:6px">
+  <div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><button class="ghost sm" data-act="crpick" data-v="new">Nuovi assunti</button><button class="ghost sm" data-act="crpick" data-v="none">Nessuno</button></div>
+  <div id="cr-people" class="crpeople">${crPeopleHtml()}</div>
+  ${ss.length>1?`<label class="crrow"><input type="checkbox" id="cr-dist" ${c.distribute!==false?'checked':''}>Distribuisci da solo chi è su "Auto" tra le edizioni (pochi per team ogni volta)</label>`:''}
+  <label class="f">Note per i partecipanti<textarea id="cr-notes" rows="2" maxlength="600" placeholder="Es. portare documento e scarpe antinfortunistiche">${h(c.notes||'')}</textarea></label>
+  <h4 class="crh">Dopo il salvataggio</h4>${[['check','Controlla solo i conflitti','Ti mostro chi ha turni incompatibili; decidi tu.'],['adapt','Adatta i giorni del corso','Rifaccio solo quei giorni, ricalcolando i colleghi rimasti.'],['regen','Ricalcola dal giorno del corso','Rifaccio i turni del team da quel giorno a fine mese.']].map(([k,l,d])=>`<label class="crmode ${(c.after||'check')===k?'on':''}"><input type="radio" name="cr-after" value="${k}" ${(c.after||'check')===k?'checked':''} data-crafter><div><b>${l}</b><br><small>${d}</small></div></label>`).join('')}`}
+function crRead(){const g=i=>{const e=document.getElementById(i);return e?(e.type==='checkbox'?e.checked:e.value):undefined};if(!document.getElementById('cr-t'))return;
+  Object.assign(CRD,{title:g('cr-t'),category:g('cr-cat'),valid_months:g('cr-val'),location:g('cr-loc')??CRD.location,travel_min:g('cr-tr')??CRD.travel_min,cover_gap:g('cr-cov')??CRD.cover_gap,counts_hours:g('cr-h'),mandatory:g('cr-man'),distribute:g('cr-dist')??CRD.distribute,notes:g('cr-notes'),q:g('cr-q')});
+  document.querySelectorAll('[data-crs]').forEach(e=>{const[i,k]=e.dataset.crs.split('|');CRD.sessions[+i][k]=e.type==='checkbox'?e.checked:e.value});
+  const m=document.querySelector('[name=cr-mode]:checked');if(m)CRD.mode=m.value;const a=document.querySelector('[name=cr-after]:checked');if(a)CRD.after=a.value}
+function crShow(){const box=document.querySelector('#modal .box');const st=box?box.scrollTop:0;modal(crForm(),`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="crsave">Salva</button>`);const b2=document.querySelector('#modal .box');if(b2)b2.scrollTop=st}
+document.addEventListener('change',e=>{const t=e.target;if(!CRD||!t.closest||!t.closest('#modal'))return;
+  if(t.dataset.crm!==undefined){crRead();if(t.checked)CRD.people.push({member_id:t.dataset.crm,session:-1});else CRD.people=CRD.people.filter(p=>p.member_id!==t.dataset.crm);crShow()}
+  else if(t.dataset.crteam!==undefined){crRead();const ms=D.members.filter(m=>m.active&&m.department_id===t.dataset.crteam);if(t.checked)ms.forEach(m=>{if(!CRD.people.some(p=>p.member_id===m.id))CRD.people.push({member_id:m.id,session:-1})});else CRD.people=CRD.people.filter(p=>!ms.some(m=>m.id===p.member_id));crShow()}
+  else if(t.dataset.crps!==undefined){const p=CRD.people.find(x=>x.member_id===t.dataset.crps);if(p)p.session=+t.value}
+  else if(t.dataset.crmode!==undefined||t.dataset.crafter!==undefined){crRead();crShow()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='cr-q'&&CRD){CRD.q=t.value;const el=document.getElementById('cr-people');if(el)el.innerHTML=crPeopleHtml()}});
+const daysBetween=(a,z,wk)=>{const out=[];if(!a)return out;let d=a;const end=z&&z>=a?z:a;for(let i=0;i<62&&d<=end;i++){const w=new Date(d+'T12:00:00').getDay();if(!wk||(w>0&&w<6))out.push(d);const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);d=`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`}return out};
+Object.assign(A,{
+  crf(v){const[k,x]=v.split('|');ui.crF[k]=x;render()},
+  crnew(){CRD={title:'',category:'formazione',location_type:'onsite',mode:'replace',mandatory:true,counts_hours:true,sessions:[{from:'',to:'',start_time:'09:00',end_time:'13:00'}],people:[],after:'adapt',distribute:true};crShow()},
+  credit(v){const c=ui.cr.items.find(x=>x.id===v);CRD={...c,sessions:c.sessions.map(s=>({from:s.days[0],to:s.days[s.days.length-1],start_time:s.start_time,end_time:s.end_time,capacity:s.capacity,days:s.days})),people:c.people.map(p=>({member_id:p.member_id,session:p.session})),after:'check',distribute:false};crShow()},
+  crset(v){crRead();const[k,x]=v.split('|');CRD[k]=x;crShow()},
+  crsadd(){crRead();const l=CRD.sessions[CRD.sessions.length-1]||{};CRD.sessions.push({from:'',to:'',start_time:l.start_time||'09:00',end_time:l.end_time||'13:00',capacity:l.capacity});crShow()},
+  crsdel(v){crRead();CRD.sessions.splice(+v,1);CRD.people.forEach(p=>{if(p.session>=CRD.sessions.length)p.session=-1});crShow()},
+  crpick(v){crRead();if(v==='none')CRD.people=[];else{const teams=isMgr()?D.departments:myTeams();D.members.filter(m=>m.active&&m.trainee_until&&m.trainee_until>=todayStr()&&teams.some(t=>t.id===m.department_id)).forEach(m=>{if(!CRD.people.some(p=>p.member_id===m.id))CRD.people.push({member_id:m.id,session:-1})})}crShow()},
+  async crsave(){crRead();const c=CRD;if(!c.title.trim())return toast('Dai un nome al corso');
+    const sessions=c.sessions.map(s=>({days:s.from?(s.days&&s.from===s.days[0]&&(s.to||s.from)===s.days[s.days.length-1]&&!s.weekdays?s.days:daysBetween(s.from,s.to,s.weekdays)):[],start_time:s.start_time,end_time:s.end_time,capacity:s.capacity}));
+    if(sessions.some(s=>!s.days.length))return toast('Indica i giorni di ogni edizione');if(sessions.some(s=>s.start_time>=s.end_time))return toast('L\'orario di fine deve essere dopo l\'inizio');if(!c.people.length)return toast('Scegli chi partecipa');
+    try{const r=await api('course_save',{id:c.id,title:c.title,category:c.category,location_type:c.location_type,location:c.location,travel_min:c.travel_min,mode:c.mode,counts_hours:c.counts_hours,mandatory:c.mandatory,cover_gap:c.cover_gap,valid_months:c.valid_months,notes:c.notes,sessions,people:c.people.map(p=>({member_id:p.member_id,session:p.session>=0?p.session:null})),distribute:c.distribute!==false});
+      const after=c.after;CRD=null;closeModal();toast(r.message);await loadAll();ui.cr=null;loadCr(true);A.crdet(r.id,after)}catch(e){toast(e.message)}},
+  async crdet(v,after){let c=(ui.cr&&ui.cr.items||[]).find(x=>x.id===v);if(!c){try{ui.cr=await api('courses',{});c=ui.cr.items.find(x=>x.id===v)}catch(e){return toast(e.message)}}if(!c)return;
+    let chk=null;try{chk=await api('course_check',{id:v})}catch(e){}
+    const past=c.first&&c.first<=todayStr(),ST={invited:'invitato',confirmed:'confermato',declined:'non partecipa',attended:'presente',absent:'assente'};
+    const teamBtns=chk&&c.status==='active'?chk.teams.filter(t=>t.canEdit).map(t=>`<div class="crses"><b>${h(t.name)}</b> <small class="muted">${t.conflictDays.length?`${t.conflictDays.length} giorni con conflitti`:'nessun conflitto'}</small>
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${t.months.map(m=>`<button class="primary sm" data-act="crapply" data-v="${v}|${t.id}|${m}|adapt">Adatta i giorni${t.months.length>1?' di '+MESI[+m.slice(5)-1].toLowerCase():''}</button><button class="ghost sm" data-act="crapply" data-v="${v}|${t.id}|${m}|regen">Ricalcola dal corso${t.months.length>1?' ('+MESI[+m.slice(5)-1].slice(0,3).toLowerCase()+')':''}</button>`).join('')}</div></div>`).join(''):'';
+    modal(`<h3>${h(c.title)}</h3><p class="muted" style="margin-top:0">${CRC[c.category]} · ${crWhere(c)} · ${CRM[c.mode][0]}${c.mandatory?' · obbligatorio':''}${c.valid_months?` · valido ${c.valid_months} mesi`:''}${c.status==='cancelled'?' · <b>annullato</b>':''}</p>
+      ${c.notes?`<div class="info" style="margin-bottom:10px">${h(c.notes)}</div>`:''}
+      ${c.sessions.map((s,i)=>`<div class="crses"><b>${c.sessions.length>1?`Edizione ${i+1} · `:''}</b>${crWhen({sessions:[s]})}${s.capacity?` · ${s.capacity} posti`:''}
+        ${c.people.filter(p=>p.session===i).map(p=>`<div class="crrow" style="justify-content:space-between"><span>${h(p.name)} <small class="muted">· ${ST[p.status]}</small></span>${past&&c.status==='active'?`<span class="seg" style="flex:0 0 auto"><button class="${p.status==='attended'?'on':''}" data-act="cratt" data-v="${v}|${p.member_id}|attended">Presente</button><button class="${p.status==='absent'?'on':''}" data-act="cratt" data-v="${v}|${p.member_id}|absent">Assente</button></span>`:''}</div>`).join('')}</div>`).join('')}
+      ${chk&&chk.conflicts.length?`<h4 class="crh">Conflitti con i turni di adesso</h4>${chk.conflicts.slice(0,30).map(x=>`<div class="bprow"><div><b>${h(x.name)}</b> · ${fmtS(x.day)}<br><small class="muted">${h(x.why.join(' · '))}</small></div></div>`).join('')}`:chk?'<p class="muted">Nessun conflitto con i turni di adesso.</p>':''}
+      ${teamBtns?`<h4 class="crh">Applica ai turni</h4><p class="muted" style="font-size:12px;margin:0 0 6px">Ti mostro le versioni come quando generi: scegli e applica.</p>${teamBtns}`:''}`,
+      `${c.status==='active'?`<button class="ghost danger" data-act="crcancel" data-v="${v}">Annulla corso</button><button class="ghost" data-act="credit" data-v="${v}">Modifica</button>`:''}<button class="primary" data-act="mclose">Chiudi</button>`);
+    if((after==='adapt'||after==='regen')&&chk){const t=chk.teams.find(x=>x.canEdit&&(after==='regen'||x.conflictDays.length));if(t)setTimeout(()=>A.crapply(`${v}|${t.id}|${t.months[0]}|${after}`),400)}},
+  async crapply(v){const[id,dep,m,how]=v.split('|');const chk=await api('course_check',{id}).catch(()=>null);if(!chk)return;
+    const days=chk.days.filter(d=>d.startsWith(m));closeModal();ui.tab='turni';ui.dept=dep;if(ui.month!==m){ui.month=m;await loadAll()}render();
+    toast(how==='adapt'?'Rifaccio i giorni del corso…':'Ricalcolo dal giorno del corso…');
+    await computePlan(how==='adapt'?{only_days:[...new Set(days.flatMap(d=>[d]))]}:{from:days[0]})},
+  async cratt(v){const[c,m,s]=v.split('|');try{await api('course_attendance',{course_id:c,member_id:m,status:s});ui.cr=await api('courses',{});A.crdet(c)}catch(e){toast(e.message)}},
+  crcancel(v){confirmBox('Annullare il corso? I partecipanti vengono avvisati e i giorni di corso tolti dai turni.','Annulla corso',async()=>{const r=await run(()=>api('course_cancel',{id:v}));ui.cr=null;render()},true)},
+  async crresp(v){const[c,s]=v.split('|');try{await api('course_respond',{course_id:c,status:s});ui.crMy=undefined;render();toast(s==='confirmed'?'Partecipazione confermata':'Hai detto che non partecipi')}catch(e){toast(e.message)}},
+});
+/* dipendente: i miei corsi */
+const _meseCr=V.mese;
+V.mese=()=>{const html=_meseCr();if(!D.me.department_id||ui.preview)return html;
+  if(ui.crMy===undefined){ui.crMy=null;api('course_my').then(r=>{ui.crMy=r.items;if(r.items.length)render()}).catch(()=>{ui.crMy=[]})}
+  const it=ui.crMy||[];if(!it.length)return html;
+  const card=`<div class="card"><h3>I tuoi corsi</h3>${it.map(c=>`<div style="margin:8px 0"><b>${h(c.title)}</b><br><small>${c.days.length>1?`${fmtS(c.days[0])} → ${fmtS(c.days[c.days.length-1])}`:fmtS(c.days[0])} · ${c.start}–${c.end} · ${crWhere(c)}</small><br><small class="muted">${CRM[c.mode][0]}${c.notes?' · '+h(c.notes):''}</small>
+    ${!c.mandatory?`<div class="seg" style="margin-top:6px"><button class="${c.status==='confirmed'?'on':''}" data-act="crresp" data-v="${c.course_id}|confirmed">Partecipo</button><button class="${c.status==='declined'?'on':''}" data-act="crresp" data-v="${c.course_id}|declined">Non posso</button></div>`:''}</div>`).join('')}</div>`;
+  const i=html.indexOf('</h2>');return i<0?card+html:html.slice(0,i+5)+card+html.slice(i+5)};
+(function(){const st=document.createElement('style');st.textContent=`.crc{cursor:pointer}.crc.off{opacity:.55}.crtag{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(94,92,230,.14);color:#5E5CE6;white-space:nowrap}.crh{margin:16px 0 6px}.crses{border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:8px}.crrow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}.crpeople{max-height:260px;overflow:auto;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:6px 10px}.crteam+.crteam{border-top:1px solid var(--line,#eee);margin-top:4px;padding-top:4px}.crmode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:6px;cursor:pointer}.crmode.on{border-color:var(--accent,#0a84ff);background:rgba(10,132,255,.06)}.crmode small{opacity:.75}`;document.head.appendChild(st)})();
+</script>
+
 </body>
 </html>

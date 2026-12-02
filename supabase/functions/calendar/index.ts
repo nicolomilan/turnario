@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
         `DTSTAMP:${stamp}`,
         `DTSTART;TZID=Europe/Rome:${local(a.day, st)}`,
         `DTEND;TZID=Europe/Rome:${local(endDay, en)}`,
-        `SUMMARY:${esc(`${s.name} (${s.code})${parts.length > 1 ? (i ? ' · 2ª parte' : ' · 1ª parte') : ''}`)}`,
+        `SUMMARY:${esc(`${s.is_course ? 'Corso' : s.name} (${s.code})${parts.length > 1 ? (i ? ' · 2ª parte' : ' · 1ª parte') : ''}`)}`,
         `DESCRIPTION:${esc(`Turno ${all} · ${biz?.name || ''}`)}`,
         'TRANSP:OPAQUE',
         ...(i || tok.reminder === 'none' ? [] : tok.reminder === 'evening'
@@ -73,6 +73,20 @@ Deno.serve(async (req) => {
       );
     });
   }
+  // corsi fuori dal turno, durante il turno o nel giorno libero: evento a parte (quelli "al posto del turno" sono già nei turni)
+  const { data: cp } = await db.from('course_people').select('course_id,session_id,status').eq('member_id', m.id);
+  if (cp && cp.length) {
+    const { data: cs } = await db.from('courses').select('*').in('id', cp.map((x: any) => x.course_id)).eq('status', 'active');
+    const { data: ss } = await db.from('course_sessions').select('*').in('id', cp.map((x: any) => x.session_id));
+    for (const x of cp) { const c = (cs || []).find((y: any) => y.id === x.course_id), s = (ss || []).find((y: any) => y.id === x.session_id);
+      if (!c || !s || c.mode === 'replace' || x.status === 'declined' || (!c.mandatory && x.status === 'invited')) continue;
+      for (const d of s.days) { if (d < addDays(today, -45) || d > addDays(today, 120)) continue;
+        const where = c.location_type === 'online' ? 'Online' : c.location_type === 'other_site' ? (c.location || 'Altra sede') : (c.location || 'In sede');
+        lines.push('BEGIN:VEVENT', `UID:course-${c.id}-${m.id}-${d}@turnario`, `DTSTAMP:${stamp}`,
+          `DTSTART;TZID=Europe/Rome:${local(d, s.start_time)}`, `DTEND;TZID=Europe/Rome:${local(d, s.end_time)}`,
+          `SUMMARY:${esc(`Corso: ${c.title}`)}`, `LOCATION:${esc(where)}`, `DESCRIPTION:${esc(c.notes || 'Corso · ' + (biz?.name || ''))}`, 'TRANSP:OPAQUE',
+          ...(tok.reminder === 'none' ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`Corso: ${c.title}`)}`, `TRIGGER:-PT${60 + (c.travel_min || 0)}M`, 'END:VALARM']),
+          'END:VEVENT'); } } }
   lines.push('END:VCALENDAR');
   return new Response(lines.map(fold).join('\r\n') + '\r\n', {
     headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-cache, max-age=0', 'Content-Disposition': 'inline; filename="turni.ics"' },
