@@ -1378,7 +1378,7 @@ async function prepublishChecks(me: Me, month: string, dp: any) {
   const lastOk = new Date(`${z0}T12:00:00Z`).getUTCDate() === n && new Date(`${addDays(z0, 1)}T12:00:00Z`).getUTCDate() === 1;
   if (real !== n || !lastOk) add('error', `Calendario del mese sbagliato (${n} giorni invece di ${real})`); else add('ok', `Calendario corretto: ${n} giorni`);
   const [ms, sh, asg, lv, biz] = await Promise.all([
-    q(db.from('members').select('id,name').eq('department_id', dp.id).eq('active', true)),
+    q(db.from('members').select('id,name,role').eq('department_id', dp.id).eq('active', true)),
     q(db.from('shift_types').select('*').eq('department_id', dp.id)),
     q(db.from('assignments').select('member_id,day,code').eq('business_id', me.business_id).gte('day', a0).lte('day', z0)),
     leaveDays(me.business_id, a0, z0),
@@ -1401,7 +1401,7 @@ async function prepublishChecks(me: Me, month: string, dp: any) {
   // copertura minima giorno per giorno
   let holes = 0; for (let d = 0; d < n; d++) for (const s of work) { if (!s.need) continue; const have = Object.values(byM).filter((q2) => q2[d] === s.code).length; if (have < s.need) holes++; }
   holes ? add('warn', `${holes} turni sotto il minimo di persone`) : add('ok', 'Tutti i turni hanno il minimo di persone');
-  const none = ms.filter((m: any) => byM[m.id].every((c) => c === 'R') && ![...Array(n).keys()].some((d) => lv.has(`${m.id}|${dateOf(month, d)}`)));
+  const none = ms.filter((m: any) => m.role !== 'manager' && byM[m.id].every((c) => c === 'R') && ![...Array(n).keys()].some((d) => lv.has(`${m.id}|${dateOf(month, d)}`)));
   none.length ? add('warn', `Senza turni nel mese: ${none.map((m: any) => m.name).join(', ')}`) : add('ok', 'Tutti hanno i loro turni');
   return out;
 }
