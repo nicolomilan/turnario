@@ -1,0 +1,65 @@
+// Preme tutti i pulsanti di ogni pagina, per ogni ruolo, e cerca errori.
+// Le azioni che cambierebbero dati vengono intercettate: il server risponde "ok" finto e non cambia niente.
+const { test, expect } = require('@playwright/test');
+const PW = process.env.COLLAUDO_PASSWORD || '';
+const ROLES = [['direzione', 'collaudo.direzione@turnario.test'], ['responsabile', 'collaudo.responsabile@turnario.test'], ['dipendente', 'collaudo.dipendente@turnario.test']];
+// azioni del server che leggono soltanto: passano davvero
+const READ = new Set(['alerts', 'ann_list', 'att_imports', 'att_my', 'att_report', 'calendar_link', 'code_status', 'course_check', 'course_my', 'courses', 'director_report', 'director_settings',
+  'fairness', 'group_overview', 'history', 'hours_balance', 'leaves_overview', 'my_businesses', 'my_prefs', 'payroll_export', 'ping', 'prepublish_check', 'push_key', 'staff_kpi', 'swap_options',
+  'team_personal', 'team_setup', 'templates', 'week_view', 'preview_request', 'dev_status']);
+// pulsanti da non premere: uscire, permessi del telefono, stampa
+const SKIP = new Set(['logout', 'hardlogout', 'sesothers', 'pushon', 'pushoff', 'pushtest', 'passkeylogin', 'passkeyadd', 'print', 'printmonth', 'codeprint', 'wzcreds', 'impexit', 'devhome', 'impchoose', 'impset', 'bizswitch', 'go']);
+const BAD = /Qualcosa non è partito|undefined|NaN|\[object Object\]/;
+
+for (const [role, email] of ROLES) {
+  test(`${role}: tutti i pulsanti`, async ({ page }) => {
+    test.skip(!PW, 'Manca il segreto COLLAUDO_PASSWORD');
+    test.setTimeout(12 * 60_000);
+    const problems = [];
+    let where = 'accesso';
+    page.on('pageerror', (e) => problems.push(`${where}: errore JavaScript «${e.message}»`));
+    page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await page.addInitScript(() => { ['emp', 'lead', 'dir'].forEach((k) => localStorage.setItem('turnario:tour:' + k, '1')); window.__COLLAUDO = true; window.print = () => {}; window.open = () => null; });
+    await page.route('**/functions/v1/api', async (route) => {
+      let a = ''; try { a = JSON.parse(route.request().postData() || '{}').action; } catch (_) {}
+      if (READ.has(a)) return route.continue();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, message: '(collaudo: niente cambiato)', items: [], variants: [], people: [] }) });
+    });
+    await page.goto('./');
+    await page.locator('#f-login input[name=email]').fill(email);
+    await page.locator('#f-login input[name=password]').fill(PW);
+    await page.locator('#f-login .primary').first().click();
+    await page.waitForFunction(() => typeof D !== 'undefined' && D && D.me, null, { timeout: 45_000 });
+    const tabs = await page.evaluate(() => navItems().filter((x) => x.show).map((x) => x.id));
+    let pressed = 0;
+    for (const t of tabs) {
+      where = `pagina ${t}`;
+      await page.evaluate((id) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, t);
+      await page.waitForTimeout(900);
+      const acts = await page.evaluate((skip) => [...document.querySelectorAll('#app main [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act))
+        .map((b) => [b.dataset.act, b.dataset.v ?? null]).filter((x, i, arr) => arr.findIndex((y) => y[0] === x[0]) === i).slice(0, 30), [...SKIP]);
+      for (const [act, v] of acts) {
+        where = `pagina ${t} › pulsante ${act}`;
+        await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
+        const el = page.locator(v == null ? `#app main [data-act="${act}"]` : `#app main [data-act="${act}"][data-v="${String(v).replace(/"/g, '\\"')}"]`).first();
+        if (!(await el.isVisible().catch(() => false))) continue;
+        await el.click({ timeout: 4000 }).catch((e) => problems.push(`${where}: non si riesce a premere (${e.message.split('\n')[0]})`));
+        pressed++;
+        await page.waitForTimeout(500);
+        const txt = (await page.locator('#modal').innerText().catch(() => '')) + ' ' + (await page.locator('#app main').innerText().catch(() => ''));
+        const m = txt.match(BAD); if (m) problems.push(`${where}: compare «${txt.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}»`);
+        // dentro la finestra che si è aperta, prova anche i suoi pulsanti (uno per tipo, senza salvare davvero)
+        const inner = await page.evaluate((skip) => [...document.querySelectorAll('#modal [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act) && b.dataset.act !== 'mclose')
+          .map((b) => b.dataset.act).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6), [...SKIP]);
+        for (const ia of inner) {
+          where = `pagina ${t} › ${act} › ${ia}`;
+          const b = page.locator(`#modal [data-act="${ia}"]`).first();
+          if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 3000 }).catch(() => {}); pressed++; await page.waitForTimeout(350); }
+        }
+        await page.evaluate(() => { closeModal(); const w = document.getElementById('wz'); if (w) w.remove(); });
+      }
+    }
+    console.log(`${role}: premuti ${pressed} pulsanti in ${tabs.length} pagine`);
+    expect(problems, 'Problemi trovati premendo i pulsanti').toEqual([]);
+  });
+}
