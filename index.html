@@ -208,6 +208,11 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12px}
 .code{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;color:#fff;font-size:11px;font-weight:700;margin-right:6px;vertical-align:-1px}
 /* iOS switch */
 .toggle{display:flex;align-items:center;gap:12px;font-weight:500;font-size:15px;margin:6px 0 16px;min-height:44px}
+:where(input[type=checkbox],input[type=radio]){width:22px;height:22px;min-height:22px;flex:0 0 22px;padding:0;margin:0;border:2px solid var(--hair);border-radius:7px;background:transparent;display:inline-grid;place-content:center;cursor:pointer}
+:where(input[type=radio]){border-radius:50%}
+:where(input[type=checkbox],input[type=radio]):checked{background:var(--accent);border-color:var(--accent)}
+:where(input[type=checkbox]):checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+:where(input[type=radio]):checked::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
 .toggle input{position:relative;width:51px;height:31px;min-height:31px;flex:0 0 51px;padding:0;border:0;border-radius:999px;background:rgba(120,120,128,.24);transition:background .25s var(--ease);cursor:pointer}
 .toggle input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.08);transition:transform .25s var(--ease)}
 .toggle input:checked{background:#34C759}
@@ -521,7 +526,7 @@ const ST={pending:['In attesa di un collega','warn'],claiming:['In aggiornamento
 const OST={pending:'in attesa',accepted:'ha accettato ✓',declined:'ha rifiutato',superseded:'non più necessaria',invalid:'non più valida',withdrawn:'ritirata',expired:'non ha risposto in tempo'};
 
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('on'),3200)}
-function modal(html,actions){document.getElementById('modal').innerHTML=`<div class="back"><div class="box">${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div></div></div>`}
+function modal(html,actions,keep){const M=document.getElementById('modal'),box=keep&&M.querySelector('.box');if(box){const y=box.scrollTop;box.innerHTML=`${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div>`;box.scrollTop=y;return}M.innerHTML=`<div class="back"><div class="box">${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div></div></div>`}
 function confirmBox(text,ok,fn,danger){modal(`<p>${text}</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mok" ${danger?'style="background:#B91C1C"':''}>${h(ok)}</button>`);confirmBox._fn=fn}
 const closeModal=()=>document.getElementById('modal').innerHTML='';
 
@@ -804,7 +809,7 @@ const A={
   async copycred(){try{await navigator.clipboard.writeText(document.getElementById('cred').textContent);toast('Copiato')}catch(e){toast('Copia non riuscita: seleziona il testo')}},
   saverules(){const shifts=D.shifts.map(s=>({id:s.id,name:s.name,start_time:s.start_time,end_time:s.end_time,start2:s.start2||null,end2:s.end2||null,need:s.need,break_min:s.break_min||0}));
     document.querySelectorAll('[data-sh]').forEach(inp=>{const[id,f]=inp.dataset.sh.split('|');const s=shifts.find(x=>x.id===id);if(s)s[f]=f==='need'||f==='break_min'?+inp.value:inp.value});
-    const r={...rules(),minRest:+document.getElementById('r-rest').value,maxConsec:+document.getElementById('r-consec').value,maxConsecEx:+document.getElementById('r-consecx').value,restPerWeek:+document.getElementById('r-rpw').value,restAfterNight:+document.getElementById('r-night').value,restBlock:+((document.getElementById('r-block')||{}).value??3),freeWeekends:+((document.getElementById('r-wkfree')||{}).value??1),noSingleDays:(document.getElementById('r-single')||{checked:true}).checked,sendTo:+document.getElementById('r-send').value,offerExpiryMode:(document.getElementById('r-exp')||{}).value==='auto'?'auto':'fixed',offerExpiryH:(document.getElementById('r-exp')||{}).value==='auto'?12:+((document.getElementById('r-exp')||{}).value??12),availabilityDeadline:+((document.getElementById('r-avdl')||{}).value??20),availabilityMaxNo:+((document.getElementById('r-avmax')||{}).value??4)};
+    const r={...rules(),minRest:+document.getElementById('r-rest').value,maxConsec:+document.getElementById('r-consec').value,maxConsecEx:+document.getElementById('r-consecx').value,restPerWeek:+document.getElementById('r-rpw').value,restAfterNight:+document.getElementById('r-night').value,restBlock:+((document.getElementById('r-block')||{}).value??3),freeWeekends:+((document.getElementById('r-wkfree')||{}).value??1),noSingleDays:(document.getElementById('r-single')||{checked:true}).checked,sendTo:+document.getElementById('r-send').value,offerExpiryMode:(document.getElementById('r-exp')||{}).value==='auto'?'auto':'fixed',offerExpiryH:(document.getElementById('r-exp')||{}).value==='auto'?12:+((document.getElementById('r-exp')||{}).value??12),availabilityDeadline:+((document.getElementById('r-avdl')||{}).value??20),availabilityMaxNo:+((document.getElementById('r-avmax')||{}).value??4),availabilityOverflow:(document.getElementById('r-avov')||{}).value||'block'};
     run(()=>api('save_settings',{rules:r,shifts}),'Regole salvate')},
   addshift(v){modal(`<h3>Nuovo turno · ${h(dept(v).name)}</h3><div class="two"><label class="f">Sigla (1-2 lettere)<input id="s-code" maxlength="2" placeholder="Es. S"></label><label class="f">Nome<input id="s-name" placeholder="Es. Spezzato"></label>
     <label class="f">Inizio<input type="time" id="s-start" value="09:00"></label><label class="f">Fine<input type="time" id="s-end" value="17:00"></label><label class="f">Persone necessarie<input type="number" id="s-need" value="1" min="0"></label><label class="f">Pausa (minuti)<input type="number" id="s-break" value="30" min="0" max="180" step="5"></label></div>
@@ -1079,6 +1084,7 @@ V.regole=()=>{const M=isMgr(),teams=editableTeams();
   <h4 style="margin:14px 0 2px">Disponibilità dei dipendenti</h4><p class="muted" style="font-size:13px;margin:0 0 6px">Prima di creare i turni ognuno indica i giorni in cui non può lavorare o preferirebbe essere libero.</p>
   <label class="f">Raccolta aperta fino al giorno (del mese prima)<input type="number" id="r-avdl" min="1" max="28" value="${rules().availabilityDeadline??20}"></label>
   <label class="f">Massimo giorni "non posso" al mese (0 = solo preferenze)<input type="number" id="r-avmax" min="0" max="15" value="${rules().availabilityMaxNo??4}"></label>
+  <label class="f">Oltre il limite<select id="r-avov"><option value="block">Si possono segnare solo come "preferirei libero"</option><option value="leave" ${rules().availabilityOverflow==='leave'?'selected':''}>Diventano richieste di ferie</option></select></label>
   <button class="primary" data-act="saverules">Salva le regole</button><p class="muted">Le nuove regole valgono per i prossimi turni generati e per i prossimi scambi.</p></div>
   <div class="card"><h3>Nuovo team</h3><div class="row"><input id="n-dep" class="grow" style="width:auto" placeholder="Es. Housekeeping"><button class="ghost" data-act="adddept">Aggiungi</button></div></div>`:''}`};
 
@@ -2214,6 +2220,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
   if(wzPeopleList().length)S.push({id:'dirwe',q:'E la direzione nel weekend?',hint:'Diventano regole del generatore.',type:'single',options:[['a','Direttore mai nel weekend, vice al massimo 1 al mese','',1],['b','Direttore mai nel weekend',''],['c','Nessuna regola particolare','']],extra:'dirwe'});
   S.push({id:'swap',q:'Come funzionano i cambi turno tra colleghi?',hint:'Turnario propone i cambi ai colleghi compatibili.',type:'single',options:[['auto','Vince il primo collega che accetta','Il cambio si applica subito',1],['ok','Serve sempre l\'ok del responsabile','Più controllo, un passaggio in più']]});
   S.push({id:'expiry',q:'Quanto tempo hanno i colleghi per rispondere?',hint:'Poi la richiesta passa al responsabile con le opzioni migliori.',type:'single',options:[['auto','In base a quanto manca al turno','Entro 2 giorni: 4 ore · entro una settimana: 12 ore · entro due settimane: 48 ore · entro un mese: 3 giorni · oltre: 5 giorni',1],['6','6 ore',''],['12','12 ore',''],['24','24 ore',''],['48','48 ore',''],['72','3 giorni','']]});
+  S.push({id:'avail',q:'Giorni "non posso" prima dei turni',hint:'Prima di ogni mese i dipendenti segnano i giorni in cui non possono lavorare (riposo fisso) o preferirebbero essere liberi.',type:'single',options:[['2','Massimo 2 al mese',''],['4','Massimo 4 al mese','',1],['6','Massimo 6 al mese',''],['0','Solo preferenze, nessun "non posso"','']],extra:'avail'});
   S.push({id:'contract',q:'Che contratto applicate?',hint:'Serve per ferie, permessi e monte giorni.',type:'single',options:[['t5','CCNL Turismo, 40 ore su 5 giorni','26 giorni di ferie, 104 ore di permessi',1],['t6','CCNL Turismo, 40 ore su 6 giorni','26 giorni di ferie, 104 ore di permessi'],['pe','CCNL Pubblici esercizi, 40 ore su 6 giorni','']],otherPh:'Es. 38 ore su 5 giorni, 28 giorni di ferie'});
   S.push({id:'season',q:'La struttura è aperta tutto l\'anno?',hint:'Le stagioni si ripetono ogni anno da sole.',type:'single',options:[['open','Sì, tutto l\'anno','',wzA('kind').choice!=='season'],['closed','No, chiude per un periodo','',wzA('kind').choice==='season'],['high','Sì, ma in alta stagione serve più personale','']],extra:'season'});
   S.push({id:'punch',q:'Usate un sistema di timbrature?',hint:'Se sì, la direzione potrà importare il file e vedere ritardi, uscite anticipate e timbrature mancanti.',type:'single',options:[['Zucchetti','Zucchetti',''],['Fluida','Fluida',''],['Solari','Solari',''],['Jibble','Jibble',''],['no','Non usiamo timbrature','']],otherPh:'Nome di un altro portale',extra:'punch'});
@@ -2232,6 +2239,8 @@ function wzRender(){const W=wzState(),S=wzSteps();if(W.i>=S.length)W.i=S.length-
     if(s.extra==='season'&&['closed','high'].includes(A.choice))body+=`<div class="two"><label class="f">Dal<input type="date" id="wz-sf" value="${A.sf||'2027-11-01'}"></label><label class="f">Al<input type="date" id="wz-st" value="${A.st||'2028-03-31'}"></label></div>${A.choice==='high'?`<label class="f">Persone in più per turno<input type="number" id="wz-sd" min="1" max="5" value="${A.sd||1}"></label>`:''}`;
     if(s.extra==='punch'&&A.choice!=='no'&&(A.choice||A.other))body+=`<div class="two"><label class="f">Tolleranza ritardi (minuti)<input type="number" id="wz-pt" min="0" max="30" value="${A.pt??5}"></label><label class="f">Chi vede le presenze<select id="wz-pv"><option value="dir">Solo il direttore</option><option value="vice" ${A.pv==='vice'?'selected':''}>Direttore e vice</option></select></label></div>`;
     if(s.extra==='depts'){const L=wzRawDepts();body+=`<div class="wzprev" id="wz-dprev"><b>Reparti che creo</b><div>${L.map(d=>h(d.name)+(d.custom?' <span class="muted">(ti chiedo il tipo)</span>':'')).join(', ')||'—'}</div></div>`}
+    if(s.extra==='avail')body+=`<label class="f" style="margin-top:8px">Raccolta aperta fino al<select id="wz-avdl">${[15,20,25].map(n=>`<option value="${n}" ${String(A.dl||20)==String(n)?'selected':''}>${n} del mese prima</option>`).join('')}</select></label>
+      <label class="f">Se ne chiedono di più<select id="wz-avov"><option value="block">Restano solo come "preferirei libero"</option><option value="leave" ${A.ov==='leave'?'selected':''}>Diventano richieste di ferie (le approva il responsabile)</option></select></label>`;
     if(s.extra==='dirwe')body+=`<div class="toggle"><input type="checkbox" id="wz-ev" ${A.ev!==false?'checked':''}><label for="wz-ev">La direzione può essere messa in turno nei giorni con eventi (matrimoni, congressi, gruppi), anche nel weekend</label></div>`;
     if(s.extra==='report')body+=`<div class="toggle"><input type="checkbox" id="wz-rn" ${A.rn!==false?'checked':''}><label for="wz-rn">Avviso alla direzione all'inizio di ogni mese</label></div>`;}
   if(s.type==='form')body=s.fields.map(([k,l,t])=>`<label class="f">${l}<input id="wz-${k}" type="${t}" value="${h((A.form||{})[k]??'')}"></label>`).join('')+(s.id==='name'?`<div class="row" style="gap:6px;flex-wrap:wrap">${[30,60,100,150,250].map(n=>`<button class="ghost sm" data-act="wzrooms" data-v="${n}">${n} camere</button>`).join('')}</div>`:'');
@@ -2260,6 +2269,7 @@ function wzSave(){const W=wzState(),s=wzSteps()[W.i],A=wzA(s.id),g=id=>{const e=
   if(s.type==='form'){A.form={};s.fields.forEach(([k])=>A.form[k]=g('wz-'+k))}
   if(s.type==='needs'){A.form={};wzDepts().find(x=>x.key===s.dept).shifts.forEach((x,i)=>{A.form['n'+i]=g('wz-n'+i);A.form['w'+i]=g('wz-w'+i);if(g('wz-c'+i)!==undefined){A.form['c'+i]=g('wz-c'+i);A.form['cw'+i]=g('wz-cw'+i)}})}
   if(s.extra==='dirwe'){const c=document.getElementById('wz-ev');if(c)A.ev=c.checked}
+  if(s.extra==='avail'){if(g('wz-avdl'))A.dl=g('wz-avdl');if(g('wz-avov'))A.ov=g('wz-avov')}
   if(s.type==='org'){const dp=wzDepts();A.form={director:g('wz-dir'),vice:g('wz-vice')};dp.forEach(d=>{A.form['s_'+d.key]=g('wz-s-'+d.key);A.form['d_'+d.key]=g('wz-d-'+d.key)})}
   if(s.extra==='season'){if(g('wz-sf'))A.sf=g('wz-sf');if(g('wz-st'))A.st=g('wz-st');if(g('wz-sd'))A.sd=g('wz-sd')}
   if(s.extra==='punch'){if(g('wz-pt')!==undefined)A.pt=g('wz-pt');if(g('wz-pv'))A.pv=g('wz-pv')}
@@ -2275,6 +2285,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
     rules:{minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
+      availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',
       offerExpiryMode:(wzA('expiry').choice??'auto')==='auto'?'auto':'fixed',offerExpiryH:(wzA('expiry').choice??'auto')==='auto'?12:+wzA('expiry').choice},
     direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null,events:wzA('dirwe').ev!==false},
     departmentsOrg:O,contract,seasons,attendance:portal?{portal,tolIn:+(pu.pt??5),tolOut:+(pu.pt??5),viewers:pu.pv==='vice'&&O.vice?[O.vice]:[]}:null,
@@ -2303,13 +2314,13 @@ Object.assign(A,{
   wzback(){wzSave();wzState().i--;wzRender()},
   wzgo(v){const S=wzSteps(),i=S.findIndex(x=>x.id===v||x.id.startsWith(v));if(i>=0){wzState().i=i;wzRender()}},
   wzclose(){const W=wzState();const any=Object.keys(W.ans).some(k=>k!=='name'||Object.values((W.ans.name||{}).form||{}).some(Boolean));if(!any){A.wzquit();return}W.closing=true;wzSave();wzRender();document.getElementById('wz').scrollTop=0},
-  async wzinstall(){const C=wzConfig();if(!C.name)return toast('Manca il nome');const O=C.departmentsOrg;C.departments=C.departments.map(d=>({...d,scheduler:O['s_'+d.key]||null,deputy:O['d_'+d.key]||null}));
+  async wzinstall(){const W=wzState();if(W.installing)return;const C=wzConfig();if(!C.name)return toast('Manca il nome');W.installing=true;const ib=document.querySelector('[data-act=wzinstall]');if(ib){ib.disabled=true;ib.textContent='Installo…'}const O=C.departmentsOrg;C.departments=C.departments.map(d=>({...d,scheduler:O['s_'+d.key]||null,deputy:O['d_'+d.key]||null}));
     try{busy(true);const r=await api('dev_setup_apply',{config:C});busy(false);const el=document.getElementById('wz');if(el)el.remove();ui.wz=null;
       const cr=(r.credentials||[]).filter(x=>x.password);
       modal(`<h3>Installazione completata</h3><p class="muted">${h(C.name)}: ${C.departments.length} reparti, ${C.people.length} persone${cr.length?`, ${cr.length} accessi creati`:''}.</p>${(r.credentials||[]).filter(x=>x.error).map(x=>`<p class="muted" style="font-size:13px">${h(x.name)}: ${h(x.error)}</p>`).join('')}
        <p class="muted">Prossimo passo: entra con "Vedi come" il direttore, vai in Planning e genera il primo mese.</p>`,
        `${cr.length?`<button class="ghost" data-act="wzcreds">Stampa i fogli di accesso</button>`:''}<button class="primary" data-act="mclose">Fatto</button>`);ui.wzCreds={name:C.name,list:cr};
-      if(typeof vDevBoot==='function'){try{const x=await api('dev_status');ui.hotels=x.hotels||ui.hotels;renderDev()}catch(_){}}}catch(e){busy(false);toast(e.message)}},
+      if(typeof vDevBoot==='function'){try{const x=await api('dev_status');ui.hotels=x.hotels||ui.hotels;renderDev()}catch(_){}}}catch(e){busy(false);W.installing=false;if(ib&&ib.isConnected){ib.disabled=false;ib.textContent='Installa'}toast(e.message)}},
   wzcreds(){const C=ui.wzCreds;if(!C)return;document.getElementById('print').innerHTML=C.list.map(x=>`<div style="page-break-after:always;padding:30px;font-size:14px"><h1>${h(C.name)} · Turnario</h1><p>Ciao <b>${h(x.name)}</b>, ecco il tuo accesso ai turni.</p><p>Sito: <b>nicolomilan.github.io/turnario</b><br>Email: <b>${h(x.email)}</b><br>Password temporanea: <b>${h(x.password)}</b></p><p>Al primo accesso ti chiederà di sceglierne una tua. Poi puoi attivare il Face ID dal profilo e aggiungere i turni al calendario del telefono.</p></div>`).join('');closeModal();setTimeout(()=>window.print(),50)},
 });
 </script>
@@ -2422,8 +2433,13 @@ const _meseEmp=V.mese;
 V.mese=()=>{let html=_meseEmp();const me=D.me;if(!me.department_id||ui.preview)return html;if(!EMP.ok){loadEmp();return html}
   return html+pollsCard()+boardCard()+availCard()+hoursCard()};
 Object.assign(A,{
-  async avtap(v){const cur=(EMP.av.find(a=>a.member_id===D.me.id&&a.day===v)||{}).kind,nx=!cur?'no':cur==='no'?'pref':null;
+  async avtap(v){const cur=(EMP.av.find(a=>a.member_id===D.me.id&&a.day===v)||{}).kind,maxNo=Number(rules().availabilityMaxNo??4),nNo=EMP.av.filter(a=>a.member_id===D.me.id&&a.kind==='no'&&a.day.slice(0,7)===v.slice(0,7)).length;
+    if(!cur&&nNo>=maxNo){if(rules().availabilityOverflow==='leave')return modal(`<h3>Hai già ${maxNo} giorni "non posso"</h3><p>Per il ${fmtS(v)} puoi chiedere un giorno di ferie (lo approva il responsabile) oppure segnarlo come "preferirei libero".</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="ghost" data-act="avpref" data-v="${v}">Preferirei libero</button><button class="primary" data-act="avleave" data-v="${v}">Chiedi ferie</button>`);
+      try{await api('set_availability',{day:v,kind:'pref'});EMP.av.push({member_id:D.me.id,day:v,kind:'pref'});render();toast(`Hai già ${maxNo} "non posso": segnato come preferenza`)}catch(e){toast(e.message)}return}
+    const nx=!cur?'no':cur==='no'?'pref':null;
     try{await api('set_availability',{day:v,kind:nx});EMP.av=EMP.av.filter(a=>!(a.member_id===D.me.id&&a.day===v));if(nx)EMP.av.push({member_id:D.me.id,day:v,kind:nx});render()}catch(e){toast(e.message)}},
+  async avpref(v){closeModal();try{await api('set_availability',{day:v,kind:'pref'});EMP.av.push({member_id:D.me.id,day:v,kind:'pref'});render()}catch(e){toast(e.message)}},
+  async avleave(v){closeModal();try{const r=await api('set_availability',{day:v,kind:'no',as_leave:true});toast(r.message||'Richiesta di ferie inviata')}catch(e){toast(e.message)}},
   async bppost(){const d=document.getElementById('bp-day').value,n=document.getElementById('bp-note').value.trim();await run(()=>api('board_post',{day:d,note:n}))},
   async bptake(v){await run(()=>api('board_take',{id:v}))},
   async bpcancel(v){await run(()=>api('board_cancel',{id:v}),'Turno ritirato dalla bacheca')},
@@ -2587,7 +2603,7 @@ navItems=function(){const it=_navCr();if(!it.some(x=>x.id==='corsi')){const i=it
 function loadCr(force){if(ui.crBusy||(ui.cr&&!force))return;ui.crBusy=true;api('courses',{}).then(r=>{ui.cr=r;ui.crBusy=false;render()}).catch(e=>{ui.cr={items:[],expiring:[],error:e.message};ui.crBusy=false;render()})}
 const crWhen=c=>c.sessions.map(s=>`${s.days.length>1?`${fmtS(s.days[0])} → ${fmtS(s.days[s.days.length-1])} (${s.days.length} gg)`:fmtS(s.days[0])} · ${s.start_time}–${s.end_time}`).join('<br>');
 const crWhere=c=>c.location_type==='onsite'?`In sede${c.location?' · '+h(c.location):''}`:c.location_type==='online'?'Online':`${h(c.location||'Altra sede')}${c.travel_min?` · ${c.travel_min}′ di viaggio`:''}`;
-V.corsi=()=>{loadCr();const R=ui.cr,F=ui.crF||(ui.crF={loc:'',when:'next',cat:''}),today=todayStr();
+V.corsi=()=>{if(!(isMgr()||myTeams().length))return'<h2>Corsi e formazione</h2><div class="card empty">I corsi li organizzano la direzione e chi fa i turni. I tuoi corsi li trovi in Il mio planning.</div>';loadCr();const R=ui.cr,F=ui.crF||(ui.crF={loc:'',when:'next',cat:''}),today=todayStr();
   const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${F[k]===v?'on':''}" data-act="crf" data-v="${k}|${v}">${l}</button>`).join('')}</div>`;
   const head=`<h2>Corsi e formazione</h2><div class="toolbar"><button class="primary sm" data-act="crnew">Nuovo corso</button></div>
   <div class="card" style="display:grid;gap:8px">${seg('when',[['next','In arrivo'],['past','Passati'],['all','Tutti']])}${seg('loc',[['','Ovunque'],['onsite','In sede'],['other_site','Altra sede'],['online','Online']])}
@@ -2597,7 +2613,7 @@ V.corsi=()=>{loadCr();const R=ui.cr,F=ui.crF||(ui.crF={loc:'',when:'next',cat:''
     .sort((a,b)=>F.when==='past'?(a.first<b.first?1:-1):(a.first<b.first?-1:1));
   const exp=(R.expiring||[]).length?`<div class="card" style="background:var(--warn-soft)"><h3>Formazione in scadenza</h3>${R.expiring.map(e=>`<div class="bprow"><div style="flex:1"><b>${h(e.name)}</b> · ${h(e.title)}<br><small class="muted">fatto il ${fmtS(e.done)} · ${e.until<today?'<b>scaduto</b> il':'scade il'} ${fmtS(e.until)}</small></div></div>`).join('')}</div>`:'';
   return head+exp+(list.map(c=>{const n=c.people.filter(p=>p.status!=='declined').length,conf=c.people.filter(p=>p.status==='confirmed'||p.status==='attended').length;
-    return`<div class="card crc ${c.status==='cancelled'?'off':''}" data-act="crdet" data-v="${c.id}"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div><b>${h(c.title)}</b>${c.status==='cancelled'?' <small class="muted">· annullato</small>':''}<br><small class="muted">${CRC[c.category]} · ${crWhere(c)}</small></div><span class="crtag">${CRM[c.mode][0]}</span></div>
+    return`<div class="card crc ${c.status==='cancelled'?'off':''}" data-act="crdet" data-v="${c.id}"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div><b>${h(c.title)}</b>${c.status==='cancelled'?' <small class="muted">· annullato</small>':''}<br><small class="muted">${CRC[c.category]} · ${crWhere(c)}</small></div><span class="crtag">${c.priority?'Precedenza · ':''}${CRM[c.mode][0]}</span></div>
     <div style="font-size:13px;margin-top:6px">${crWhen(c)}</div><small class="muted">${n} partecipanti${c.mandatory?' · obbligatorio':` · ${conf} confermati`}</small></div>`}).join('')||'<div class="card empty">Nessun corso qui.</div>')};
 document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-crcat]')){ui.crF.cat=t.value;render()}});
 /* editor */
@@ -2624,6 +2640,7 @@ function crForm(){const c=CRD,ss=c.sessions;
   <button class="link" data-act="crsadd">+ Aggiungi un'edizione</button>
   <h4 class="crh">Come si combina con i turni</h4>${Object.entries(CRM).map(([k,[l,d]])=>`<label class="crmode ${c.mode===k?'on':''}"><input type="radio" name="cr-mode" value="${k}" ${c.mode===k?'checked':''} data-crmode><div><b>${l}</b><br><small>${d}</small></div></label>`).join('')}
   ${c.mode==='within'?`<label class="crrow"><input type="checkbox" id="cr-cov" ${c.cover_gap?'checked':''}>Aggiungi un rinforzo nel turno per ogni partecipante</label>`:''}
+  <label class="crrow" style="align-items:flex-start"><input type="checkbox" id="cr-pri" ${c.priority?'checked':''} style="margin-top:2px"><span><b>Il corso ha la precedenza</b><br><small class="muted">Si fa comunque, che la persona sia in turno o a riposo: il turno di quel giorno diventa il corso e i colleghi coprono come possono. Utile quando serve tutto il personale e gli altri modi rendono impossibile fare i turni.</small></span></label>
   <label class="crrow"><input type="checkbox" id="cr-h" ${c.counts_hours!==false?'checked':''}>Le ore del corso contano come ore di lavoro</label>
   <label class="crrow"><input type="checkbox" id="cr-man" ${c.mandatory!==false?'checked':''}>Obbligatorio (se no, ognuno conferma o rifiuta da Il mio planning)</label>
   <h4 class="crh">Chi partecipa</h4><input id="cr-q" placeholder="Cerca una persona" value="${h(CRD.q||'')}" style="width:100%;margin-bottom:6px">
@@ -2633,10 +2650,10 @@ function crForm(){const c=CRD,ss=c.sessions;
   <label class="f">Note per i partecipanti<textarea id="cr-notes" rows="2" maxlength="600" placeholder="Es. portare documento e scarpe antinfortunistiche">${h(c.notes||'')}</textarea></label>
   <h4 class="crh">Dopo il salvataggio</h4>${[['check','Controlla solo i conflitti','Ti mostro chi ha turni incompatibili; decidi tu.'],['adapt','Adatta i giorni del corso','Rifaccio solo quei giorni, ricalcolando i colleghi rimasti.'],['regen','Ricalcola dal giorno del corso','Rifaccio i turni del team da quel giorno a fine mese.']].map(([k,l,d])=>`<label class="crmode ${(c.after||'check')===k?'on':''}"><input type="radio" name="cr-after" value="${k}" ${(c.after||'check')===k?'checked':''} data-crafter><div><b>${l}</b><br><small>${d}</small></div></label>`).join('')}`}
 function crRead(){const g=i=>{const e=document.getElementById(i);return e?(e.type==='checkbox'?e.checked:e.value):undefined};if(!document.getElementById('cr-t'))return;
-  Object.assign(CRD,{title:g('cr-t'),category:g('cr-cat'),valid_months:g('cr-val'),location:g('cr-loc')??CRD.location,travel_min:g('cr-tr')??CRD.travel_min,cover_gap:g('cr-cov')??CRD.cover_gap,counts_hours:g('cr-h'),mandatory:g('cr-man'),distribute:g('cr-dist')??CRD.distribute,notes:g('cr-notes'),q:g('cr-q')});
+  Object.assign(CRD,{title:g('cr-t'),category:g('cr-cat'),valid_months:g('cr-val'),location:g('cr-loc')??CRD.location,travel_min:g('cr-tr')??CRD.travel_min,cover_gap:g('cr-cov')??CRD.cover_gap,priority:g('cr-pri'),counts_hours:g('cr-h'),mandatory:g('cr-man'),distribute:g('cr-dist')??CRD.distribute,notes:g('cr-notes'),q:g('cr-q')});
   document.querySelectorAll('[data-crs]').forEach(e=>{const[i,k]=e.dataset.crs.split('|');CRD.sessions[+i][k]=e.type==='checkbox'?e.checked:e.value});
   const m=document.querySelector('[name=cr-mode]:checked');if(m)CRD.mode=m.value;const a=document.querySelector('[name=cr-after]:checked');if(a)CRD.after=a.value}
-function crShow(){const box=document.querySelector('#modal .box');const st=box?box.scrollTop:0;modal(crForm(),`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="crsave">Salva</button>`);const b2=document.querySelector('#modal .box');if(b2)b2.scrollTop=st}
+function crShow(){modal(crForm(),`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="crsave">Salva</button>`,true)}
 document.addEventListener('change',e=>{const t=e.target;if(!CRD||!t.closest||!t.closest('#modal'))return;
   if(t.dataset.crm!==undefined){crRead();if(t.checked)CRD.people.push({member_id:t.dataset.crm,session:-1});else CRD.people=CRD.people.filter(p=>p.member_id!==t.dataset.crm);crShow()}
   else if(t.dataset.crteam!==undefined){crRead();const ms=D.members.filter(m=>m.active&&m.department_id===t.dataset.crteam);if(t.checked)ms.forEach(m=>{if(!CRD.people.some(p=>p.member_id===m.id))CRD.people.push({member_id:m.id,session:-1})});else CRD.people=CRD.people.filter(p=>!ms.some(m=>m.id===p.member_id));crShow()}
@@ -2655,7 +2672,7 @@ Object.assign(A,{
   async crsave(){crRead();const c=CRD;if(!c.title.trim())return toast('Dai un nome al corso');
     const sessions=c.sessions.map(s=>({days:s.from?(s.days&&s.from===s.days[0]&&(s.to||s.from)===s.days[s.days.length-1]&&!s.weekdays?s.days:daysBetween(s.from,s.to,s.weekdays)):[],start_time:s.start_time,end_time:s.end_time,capacity:s.capacity}));
     if(sessions.some(s=>!s.days.length))return toast('Indica i giorni di ogni edizione');if(sessions.some(s=>s.start_time>=s.end_time))return toast('L\'orario di fine deve essere dopo l\'inizio');if(!c.people.length)return toast('Scegli chi partecipa');
-    try{const r=await api('course_save',{id:c.id,title:c.title,category:c.category,location_type:c.location_type,location:c.location,travel_min:c.travel_min,mode:c.mode,counts_hours:c.counts_hours,mandatory:c.mandatory,cover_gap:c.cover_gap,valid_months:c.valid_months,notes:c.notes,sessions,people:c.people.map(p=>({member_id:p.member_id,session:p.session>=0?p.session:null})),distribute:c.distribute!==false});
+    try{const r=await api('course_save',{id:c.id,title:c.title,category:c.category,location_type:c.location_type,location:c.location,travel_min:c.travel_min,mode:c.mode,priority:!!c.priority,counts_hours:c.counts_hours,mandatory:c.mandatory,cover_gap:c.cover_gap,valid_months:c.valid_months,notes:c.notes,sessions,people:c.people.map(p=>({member_id:p.member_id,session:p.session>=0?p.session:null})),distribute:c.distribute!==false});
       const after=c.after;CRD=null;closeModal();toast(r.message);await loadAll();ui.cr=null;loadCr(true);A.crdet(r.id,after)}catch(e){toast(e.message)}},
   async crdet(v,after){let c=(ui.cr&&ui.cr.items||[]).find(x=>x.id===v);if(!c){try{ui.cr=await api('courses',{});c=ui.cr.items.find(x=>x.id===v)}catch(e){return toast(e.message)}}if(!c)return;
     let chk=null;try{chk=await api('course_check',{id:v})}catch(e){}
@@ -2883,7 +2900,9 @@ A.pubgo=function(){closeModal();run(()=>api('publish_month',{month:ui.month,depa
 /* --- 49 stato del servizio --- */
 function loadStatus(){if(ui.st!==undefined)return;ui.st=null;sb.from('app_status').select('*').eq('id',1).maybeSingle().then(({data})=>{ui.st=data||{level:'ok'};if(ui.st.level!=='ok')render()},()=>{ui.st={level:'ok'}})}
 const _operaHeaderS=operaHeader;
-operaHeader=function(b){loadStatus();const h0=_operaHeaderS(b);const S=ui.st;if(!S||S.level==='ok'||!S.message)return h0;return h0+`<div class="stbar ${S.level}">${S.level==='maintenance'?'🛠️':'ℹ️'} ${h(S.message)} <a href="status.html" target="_blank" rel="noopener">Stato</a></div>`};
+operaHeader=function(b){loadStatus();return _operaHeaderS(b)};
+const _renderSt=render;render=function(){_renderSt.apply(this,arguments);try{const S=ui.st,main=document.querySelector('#app main');if(!main||!S||S.level==='ok'||!S.message||main.querySelector('.stbar'))return;
+  main.insertAdjacentHTML('afterbegin',`<div class="stbar ${S.level}" style="border-radius:14px;margin:0 0 12px">${S.level==='maintenance'?'🛠️':'ℹ️'} ${h(S.message)} <a href="status.html" target="_blank" rel="noopener">Stato</a></div>`)}catch(_){}};
 const _renderDevS=renderDev;
 renderDev=function(){_renderDevS.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('st-card'))return;const S=ui.st||{level:'ok'};loadStatus();
   main.insertAdjacentHTML('beforeend',`<div class="card" id="st-card"><h3>Stato del servizio</h3><p class="muted" style="margin-top:0">Il messaggio compare in cima all'app per tutti e nella <a href="status.html" target="_blank">pagina di stato</a>.</p>
@@ -2918,6 +2937,92 @@ const _navS=navItems;
 navItems=function(){const it=_navS();if(!it.some(x=>x.id==='guida'))it.push({id:'guida',mod:'Report',label:'Guida e domande',key:'Q',show:!!D});return it};
 const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(this,arguments);try{if(D&&!ui.asMember&&!localStorage.getItem('turnario:tour:'+roleKey())&&!document.querySelector('#modal .box'))setTimeout(()=>{if(!document.querySelector('#modal .box'))tourShow(0)},900)}catch(_){}return r};
 (function(){const st=document.createElement('style');st.textContent=`.qrbox{display:flex;justify-content:center;margin:8px auto 10px;max-width:220px}.qrbox svg{width:100%;height:auto;background:#fff;border-radius:12px}.ckrow{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#eee);font-size:14px}.ckrow.error{color:#B91C1C;font-weight:600}.stbar{padding:8px 14px;font-size:13px;text-align:center}.stbar.info{background:rgba(10,132,255,.12)}.stbar.maintenance{background:rgba(255,159,10,.18)}.stbar a{margin-left:6px}.tourdots{display:flex;gap:6px;justify-content:center;margin-top:10px}.tourdots i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.18)}.tourdots i.on{background:var(--accent,#0a84ff)}.faq{border-bottom:1px solid var(--line,#eee);padding:8px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{margin:6px 0 0;font-size:14px}`;document.head.appendChild(st)})();
+</script>
+
+<script>
+/* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
+const APP_V='v27';
+const KB=[
+ ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
+ ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
+ ['Cosa sono le disponibilità?','disponibilita non posso preferirei libero mese prossimo','Prima che escano i turni, in Il mio planning tocchi i giorni del mese prossimo: rosso = non posso (riposo fisso), arancio = preferirei libero. C\'è un limite di "non posso" al mese e una data entro cui segnarli.','mese','emp'],
+ ['Perché non posso segnare altri "non posso"?','limite massimo non posso quattro disponibilita','Hai raggiunto il massimo di "non posso" del mese: gli altri giorni puoi segnarli come "preferirei libero" oppure, se la struttura lo prevede, diventano una richiesta di ferie.','mese','emp'],
+ ['Come metto i turni nel calendario del telefono?','calendario telefono iphone google outlook sincronizzare widget','Profilo › Collega il calendario: i turni compaiono nel calendario e si aggiornano da soli. Nella stessa finestra scegli il promemoria (1 ora prima o la sera prima) e trovi la guida per il widget.','','all'],
+ ['Le notifiche non arrivano','notifiche push iphone avvisi arrivano','Su iPhone Turnario deve essere nella schermata Home: Safari › Condividi › Aggiungi alla schermata Home, aprilo da lì e vai in Profilo › Notifiche › Attiva. Con "Prova" verifichi che funzionino.','','all'],
+ ['Come scambio un turno con la bacheca?','bacheca regalo lascio turno prende collega','In Il mio planning, nella Bacheca scambi, scegli il turno e "Metti in bacheca": i colleghi liberi vengono avvisati e il primo che lo prende lo fa suo, se rispetta riposi e regole.','mese','emp'],
+ ['Cos\'è il saldo ore?','saldo ore contratto straordinari meno piu','Confronta le ore dei tuoi turni con quelle del contratto, mese per mese, togliendo ferie, permessi e pause. Lo trovi in fondo a Il mio planning.','mese','emp'],
+ ['Perché ho questi turni?','perche turni spiegazione notti weekend','In Il mio planning tocca "Perché questi turni?": vedi come sono stati distribuiti notti, weekend e festivi rispetto ai colleghi.','mese','emp'],
+ ['Ho dimenticato la password','password dimenticata accesso entrare reset','Chiedi al responsabile: può darti una password temporanea oppure un codice o QR per entrare. Puoi anche usare "Password dimenticata?" nella pagina di accesso.','','all'],
+ ['Come entro senza email?','codice qr senza email accesso entrare','Il responsabile crea per te un codice o un QR (scheda della persona › Codice / QR). Inquadra il QR con la fotocamera o scrivi il codice in "Entra con il codice o il QR".','','all'],
+ ['Ho perso il telefono','perso telefono rubato disconnetti dispositivi sessioni','Dal Profilo, da un altro dispositivo, usa "Esci da tutti gli altri dispositivi"; oppure chiedi al responsabile di disconnetterti.','','all'],
+ ['Come cambio lingua?','lingua inglese english language','Profilo › Lingua · Language: scegli English per le schermate principali.','','emp'],
+ ['Come genero i turni del mese?','generare turni mese planning creare versioni','Planning turni › Genera: ti propongo tre versioni (equilibrata, più comoda, più equa), le confronti e applichi quella che preferisci. Puoi bloccare celle e rifare solo alcuni giorni.','turni','lead'],
+ ['Come pubblico i turni?','pubblicare turni pubblica controlli','In Planning turni premi Pubblica: prima controllo calendario, riposi, copertura e ferie. Gli errori bloccano, gli avvisi puoi superarli. Dopo la pubblicazione tutti vedono i turni e li hanno nel calendario.','turni','lead'],
+ ['Come cambio un singolo turno?','modificare cella turno singolo cambiare mano','In Planning turni tocca la cella e scegli il turno: la modifica resta bloccata anche se rigeneri e finisce nel registro.','turni','lead'],
+ ['Come approvo ferie e richieste?','approvare ferie richieste tutte insieme','In Ferie e permessi o in Richieste trovi quelle da approvare; con due o più compare "Approva tutte".','ferie','lead'],
+ ['Come inserisco un corso?','corso formazione aula orario 9 13 partecipanti','Planning › Corsi e formazione › Nuovo corso: luogo, edizioni con giorni e orari, partecipanti e come si combina con i turni. Con "Il corso ha la precedenza" si fa comunque, anche se la persona è a riposo o in turno.','corsi','lead'],
+ ['Come delego i turni a un collega?','delega sostituto ferie responsabile periodo','Planning turni › Delega: scegli la persona e le date. In quel periodo può generare, cambiare e pubblicare i turni del team; poi torna tutto come prima.','turni','lead'],
+ ['Come salvo un mese come modello?','modello mese tipo bassa stagione riusare','Planning turni › Modelli: salva il mese e riusalo in un altro mese; il generatore parte dal modello e lo adatta a ferie e regole.','turni','lead'],
+ ['Cos\'è la votazione sui festivi?','votazione festivi natale capodanno ferragosto sorteggio','Da Planning turni › Dai dipendenti › Votazione festivo: il team vota chi vuole lavorare, poi il sorteggio equo favorisce chi vuole lavorare e chi ha fatto meno festivi.','turni','lead'],
+ ['Come mando un annuncio al team?','annuncio comunicazione riunione team lettura','Annunci › Nuovo annuncio: scegli il team, scrivi e chiedi la conferma di lettura. Vedi chi l\'ha letto e puoi ricordarlo a chi manca.','annunci','lead'],
+ ['Cosa sono gli avvisi nel Planning?','avvisi weekend di fila giorni di fila riposo','Ogni mattina controllo chi lavora troppi giorni di fila, chi ha 4 weekend lavorati di seguito, i turni non pubblicati e le ferie in attesa: avviso solo chi fa i turni.','turni','lead'],
+ ['Come vedo la settimana di tutti i team?','settimana tutti team planning opera vista','Planning › Settimana di tutti i team: una pagina per la settimana, con camere occupate e commenti riservati ai responsabili.','settimana','lead'],
+ ['Come importo l\'occupazione da OPERA?','opera occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa da OPERA: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
+ ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
+ ['Come vedo i costi del personale?','costi personale costo orario camera occupata produttivita','Report › Costi e produttività: costo stimato, ore e turni per camera occupata, team per team. Il costo orario si imposta lì o nel contratto della persona.','costi','dir'],
+ ['Come esporto per il consulente del lavoro?','consulente paghe export excel presenze foglio','Report › Export per il consulente: foglio presenze del mese in Excel o CSV, con le sigle e il formato del tuo consulente.','paghe','dir'],
+ ['Come carico le timbrature?','timbrature presenze ritardi excel rilevatore','Report › Presenze: carica l\'Excel del rilevatore e vedi ritardi, timbrature mancate e uscite anticipate.','presenze','dir'],
+ ['Cos\'è il report della direzione?','report direzione mensile voci','Report › Direzione: ogni mese le voci scelte (giorni lavorati, ferie, malattie, scambi, qualità dei piani…), da stampare o esportare.','direzione','dir'],
+ ['Come aggiungo una persona?','aggiungere persona dipendente nuovo assunto personale','Menu › Personale: aggiungi nome, team e mansione. Se non ha email, spunta "Senza email" e le dai un codice o QR.','staff','dir'],
+ ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
+ ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
+ ['Come segnalo un problema?','bug problema errore segnalare non funziona','Qui accanto, nella scheda "Segnala un problema": scrivi cosa è successo e allo sviluppatore arriva anche la pagina e il dispositivo.','','all'],
+];
+const STOP=new Set('il lo la i gli le un una uno di a da in con su per tra fra e o ma che chi come cosa dove quando perche non mi ti si ci vi ne è e al del della dei delle dal nel nella sono ho hai ha posso voglio come'.split(' '));
+const asNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ');
+const toks=t=>asNorm(t).split(/\s+/).filter(w=>w.length>2&&!STOP.has(w));
+function askKB(q){const qt=toks(q);if(!qt.length)return[];const role=!D?'all':isMgr()?'dir':editableTeams().length?'lead':'emp';
+  return KB.map(e=>{const kw=toks(e[1]+' '+e[0]);let sc=0;qt.forEach(w=>{if(kw.some(k=>k===w))sc+=3;else if(kw.some(k=>k.slice(0,5)===w.slice(0,5)))sc+=2;else if(kw.some(k=>k.includes(w)||w.includes(k)))sc+=1});
+    if(e[4]!=='all'&&e[4]!==role&&!(role==='dir'&&e[4]==='lead'))sc*=.6;return{e,sc}}).filter(x=>x.sc>=2).sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.e)}
+const AS=window.AS={open:false,tab:'q',log:[]};
+function asPanel(){const role=!D?'all':isMgr()?'dir':editableTeams().length?'lead':'emp';
+  const sug=KB.filter(e=>e[4]===role||e[4]==='all').slice(0,4);
+  const q=AS.tab==='q'?`<div class="aslog" id="as-log">${AS.log.length?AS.log.map(m=>m.me?`<div class="asme">${h(m.t)}</div>`:`<div class="asit">${m.html}</div>`).join(''):`<div class="asit">Ciao! Chiedimi come si fa qualcosa in Turnario. Per esempio:<div class="aschips">${sug.map(e=>`<button class="chip" data-act="asq" data-v="${h(e[0])}">${h(e[0])}</button>`).join('')}</div></div>`}</div>
+    <div class="asin"><input id="as-q" placeholder="Scrivi una domanda…" enterkeyhint="send"><button class="primary sm" data-act="asask">Chiedi</button></div>`
+   :`<p class="muted" style="margin-top:0;font-size:14px">Scrivi cosa è successo e cosa ti aspettavi. Allo sviluppatore arrivano anche la pagina (${h(ui.tab||ui.view||'')}) e il tipo di telefono: niente altro.</p>
+    <textarea id="as-bug" rows="5" placeholder="Es. In Corsi, se tocco una casella la pagina torna in alto"></textarea><button class="primary" style="width:100%;margin-top:10px" data-act="asbug">Invia la segnalazione</button>`;
+  return`<div class="asbox"><div class="row" style="justify-content:space-between;align-items:center"><b>Assistente</b><button class="link" data-act="asclose">Chiudi</button></div>
+   <div class="seg" style="margin:10px 0"><button class="${AS.tab==='q'?'on':''}" data-act="astab" data-v="q">Domande</button><button class="${AS.tab==='b'?'on':''}" data-act="astab" data-v="b">Segnala un problema</button></div>${q}</div>`}
+function asRender(){let el=document.getElementById('assist');if(!el){el=document.createElement('div');el.id='assist';document.body.appendChild(el)}
+  const show=!document.getElementById('wz')&&(D||ui.view==='dev');
+  el.innerHTML=!show?'':AS.open?`<div class="asback" data-act="asclose"></div>${asPanel()}`:`<button class="asfab" data-act="asopen" aria-label="Assistente">?</button>`;
+  if(AS.open){const L=document.getElementById('as-log');if(L)L.scrollTop=L.scrollHeight}}
+const _renderAS=render;render=function(){_renderAS.apply(this,arguments);try{asRender()}catch(_){}};
+Object.assign(A,{
+  asopen(){AS.open=true;asRender();setTimeout(()=>{const i=document.getElementById('as-q');if(i)i.focus()},50)},
+  asclose(){AS.open=false;asRender()},
+  astab(v){AS.tab=v;asRender()},
+  asq(v){A.asask(v)},
+  asask(v){const i=document.getElementById('as-q'),q=typeof v==='string'&&v?v:(i?i.value:'');if(!q.trim())return;AS.log.push({me:true,t:q});const R=askKB(q);
+    AS.log.push({html:R.length?R.map((e,k)=>`<div style="${k?'margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)':''}"><b>${h(e[0])}</b><br>${h(e[2])}${e[3]&&navItems().some(x=>x.id===e[3]&&x.show)?`<br><button class="ghost sm" style="margin-top:6px" data-act="asgo" data-v="${e[3]}">Apri</button>`:''}</div>`).join('')
+      :'Non ho trovato una risposta. Prova con altre parole, guarda "Guida e domande" nel menu, oppure scrivi allo sviluppatore nella scheda "Segnala un problema".'});if(AS.log.length>30)AS.log=AS.log.slice(-30);asRender()},
+  asgo(v){AS.open=false;ui.tab=v;ui.preview=null;render();window.scrollTo(0,0)},
+  async asbug(){const t=(document.getElementById('as-bug')||{}).value||'';if(t.trim().length<5)return toast('Scrivi cosa è successo');
+    try{const r=await api('bug_report',{text:t,page:ui.tab||ui.view||'',role:!D?'':isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente',ua:navigator.userAgent,version:APP_V});AS.tab='q';AS.log.push({html:'✅ '+h(r.message)});asRender()}catch(e){toast(e.message)}},
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='as-q'){e.preventDefault();A.asask()}});
+/* sviluppatore: segnalazioni ricevute */
+const _renderDevB=renderDev;
+renderDev=function(){_renderDevB.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('bug-card'))return;
+  main.insertAdjacentHTML('beforeend',`<div class="card" id="bug-card"><h3>Segnalazioni</h3><div id="bug-list" class="muted">Carico…</div></div>`);
+  api('dev_bugs').then(r=>{const L=document.getElementById('bug-list');if(!L)return;const ST={new:'Nuova',seen:'Vista',fixed:'Risolta'};
+    L.classList.remove('muted');L.innerHTML=r.items.length?r.items.map(b=>`<div class="bprow" style="align-items:flex-start"><div style="flex:1"><b>${ST[b.status]}</b> · <small class="muted">${new Date(b.created_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${h(b.business||'—')} · ${h(b.member||'')} ${h(b.role||'')} · pagina ${h(b.page||'—')}</small><div style="white-space:pre-wrap;margin-top:4px">${h(b.text)}</div><small class="muted">${h((b.ua||'').slice(0,90))}</small></div>
+      <div style="display:flex;flex-direction:column;gap:4px">${b.status!=='seen'?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|seen">Vista</button>`:''}${b.status!=='fixed'?`<button class="primary sm" data-act="bugst" data-v="${b.id}|fixed">Risolta</button>`:''}</div></div>`).join(''):'Nessuna segnalazione.'}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
+A.bugst=async function(v){const[id,st]=v.split('|');try{await api('dev_bugs',{id,status:st});const c=document.getElementById('bug-card');if(c)c.remove();renderDev()}catch(e){toast(e.message)}};
+(function(){const st=document.createElement('style');st.textContent=`.asfab{position:fixed;right:0;top:46%;z-index:250;width:40px;height:56px;border:0;border-radius:16px 0 0 16px;background:var(--accent,#0a84ff);color:#fff;font:700 22px/1 inherit;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
+.asback{position:fixed;inset:0;z-index:260;background:rgba(0,0,0,.35)}.asbox{position:fixed;z-index:270;right:10px;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:460px;margin-left:auto;max-height:78vh;display:flex;flex-direction:column;padding:16px;border-radius:22px;background:var(--glass-strong,#fff);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.aslog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:120px;max-height:48vh;padding:2px}.asme{align-self:flex-end;max-width:85%;padding:8px 12px;border-radius:16px 16px 4px 16px;background:var(--accent,#0a84ff);color:#fff;font-size:14px}.asit{align-self:flex-start;max-width:92%;padding:10px 12px;border-radius:16px 16px 16px 4px;background:rgba(127,127,127,.14);font-size:14px;line-height:1.45}
+.aschips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aschips .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--hair);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left}.asin{display:flex;gap:8px;margin-top:10px;align-items:center}.asin input{flex:1}`;document.head.appendChild(st)})();
 </script>
 
 </body>

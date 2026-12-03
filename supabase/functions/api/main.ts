@@ -772,7 +772,7 @@ H.save_settings = async (me, p) => {
   const r = p.rules || {};
   const int = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
   const maxConsec = int(r.maxConsec, 1, 14, 5);
-  const rules = { maxConsec, maxConsecEx: int(r.maxConsecEx ?? maxConsec + 1, maxConsec, 14, maxConsec + 1), minRest: int(r.minRest, 0, 24, 11), restPerWeek: int(r.restPerWeek, 0, 4, 2), restAfterNight: int(r.restAfterNight ?? 2, 0, 4, 2), restBlock: int(r.restBlock ?? 3, 0, 7, 3), freeWeekends: int(r.freeWeekends ?? 1, 0, 2, 1), noSingleDays: r.noSingleDays !== false, sendTo: int(r.sendTo, 1, 10, 3), managerApproval: !!r.managerApproval, offerExpiryH: int(r.offerExpiryH ?? 12, 1, 72, 12), leaveDays: int(r.leaveDays ?? 26, 0, 60, 26), availabilityDeadline: int(r.availabilityDeadline ?? 20, 1, 28, 20), availabilityMaxNo: int(r.availabilityMaxNo ?? 4, 0, 15, 4) };
+  const rules = { maxConsec, maxConsecEx: int(r.maxConsecEx ?? maxConsec + 1, maxConsec, 14, maxConsec + 1), minRest: int(r.minRest, 0, 24, 11), restPerWeek: int(r.restPerWeek, 0, 4, 2), restAfterNight: int(r.restAfterNight ?? 2, 0, 4, 2), restBlock: int(r.restBlock ?? 3, 0, 7, 3), freeWeekends: int(r.freeWeekends ?? 1, 0, 2, 1), noSingleDays: r.noSingleDays !== false, sendTo: int(r.sendTo, 1, 10, 3), managerApproval: !!r.managerApproval, offerExpiryH: int(r.offerExpiryH ?? 12, 1, 72, 12), leaveDays: int(r.leaveDays ?? 26, 0, 60, 26), availabilityDeadline: int(r.availabilityDeadline ?? 20, 1, 28, 20), availabilityMaxNo: int(r.availabilityMaxNo ?? 4, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block' };
   (rules as any).offerExpiryMode = r.offerExpiryMode === 'auto' ? 'auto' : 'fixed'; (rules as any).offerExpiryH = int(r.offerExpiryH, 1, 168, 12);
   if (r.directionEvents != null) (rules as any).directionEvents = !!r.directionEvents;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
@@ -1331,6 +1331,12 @@ const CODE_AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(12)); const c = [...r].map((x) => CODE_AB[x % CODE_AB.length]).join(''); return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`; };
 const normCode = (c: string) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 async function sha256(t: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+H.bug_report = async (me, p) => {
+  const text = String(p.text || '').trim().slice(0, 3000); if (text.length < 5) fail(400, 'Scrivi cosa è successo.');
+  await q(db.from('bug_reports').insert({ business_id: me?.business_id || null, member_id: me?.id || null, user_id: me?.user_id || null, page: String(p.page || '').slice(0, 80), role: String(p.role || '').slice(0, 40),
+    text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }));
+  return { ok: true, message: 'Grazie! La segnalazione è arrivata allo sviluppatore.' };
+};
 H.ping = async () => ({ ok: true, at: new Date().toISOString() });
 H.code_create = async (me, p) => {
   needMember(me);
@@ -1549,6 +1555,8 @@ function courseRules(shifts: any[], c: any, rules: any) {
   const a = tmin(c.start) - tr, z = tmin(c.end) + tr, A = a - 30, Z = z + 30;
   const prevOk = (s: any) => shiftParts(s).every(([, e]) => e - 1440 <= A && (c.mode === 'replace' ? a - (e - 1440) >= minRest : true));
   const nextOk = (s: any) => c.mode !== 'replace' || shiftParts(s).every(([st]) => st + 1440 - z >= minRest);
+  // il corso ha la precedenza: si fa comunque, qualunque sia il turno o il riposo, senza vincoli sui giorni vicini
+  if (c.priority) return { fixed: 'CO' };
   const prev = shifts.filter(prevOk).map((s: any) => s.code), next = shifts.filter(nextOk).map((s: any) => s.code);
   if (c.mode === 'replace') return { fixed: 'CO', prev, next };
   if (c.mode === 'dayoff') return { fixed: 'R', prev: shifts.filter((s: any) => shiftParts(s).every(([, e]) => e - 1440 <= A)).map((s: any) => s.code) };
@@ -1567,7 +1575,7 @@ async function courseCells(b: string, from: string, to: string, memberId?: strin
   const ps = await q(pq) as any[], out: any[] = [];
   for (const pp of ps) { const c = cs.find((x: any) => x.id === pp.course_id), s = inR.find((x: any) => x.id === pp.session_id); if (!c || !s) continue;
     if (pp.status === 'declined' || pp.status === 'absent' || (!c.mandatory && pp.status === 'invited')) continue;
-    for (const d of s.days) if (d >= from && d <= to) out.push({ member_id: pp.member_id, day: d, start: s.start_time, end: s.end_time, mode: c.mode, location_type: c.location_type, location: c.location, travel_min: c.travel_min, cover_gap: c.cover_gap, counts_hours: c.counts_hours, course_id: c.id, title: c.title, status: pp.status }); }
+    for (const d of s.days) if (d >= from && d <= to) out.push({ member_id: pp.member_id, day: d, start: s.start_time, end: s.end_time, mode: c.mode, priority: !!c.priority, location_type: c.location_type, location: c.location, travel_min: c.travel_min, cover_gap: c.cover_gap, counts_hours: c.counts_hours, course_id: c.id, title: c.title, status: pp.status }); }
   return out;
 }
 async function syncCourseTimes(b: string, ids: string[], from: string, to: string) {
@@ -1598,7 +1606,7 @@ H.course_save = async (me, p) => {
   const row = { business_id: me.business_id, title, category: CAT.includes(p.category) ? p.category : 'formazione',
     location_type: ['onsite', 'other_site', 'online'].includes(p.location_type) ? p.location_type : 'onsite', location: String(p.location || '').trim().slice(0, 160) || null,
     travel_min: p.location_type === 'other_site' ? Math.max(0, Math.min(600, Math.round(Number(p.travel_min) || 0))) : 0,
-    mode: ['replace', 'within', 'extra', 'dayoff'].includes(p.mode) ? p.mode : 'replace', counts_hours: p.counts_hours !== false, mandatory: p.mandatory !== false, cover_gap: !!p.cover_gap,
+    mode: ['replace', 'within', 'extra', 'dayoff'].includes(p.mode) ? p.mode : 'replace', priority: !!p.priority, counts_hours: p.counts_hours !== false, mandatory: p.mandatory !== false, cover_gap: !!p.cover_gap,
     valid_months: Number(p.valid_months) > 0 ? Math.min(120, Math.round(Number(p.valid_months))) : null, notes: String(p.notes || '').trim().slice(0, 600) || null };
   let id = p.id, old: any[] = [];
   if (id) { const ex = (await q(db.from('courses').select('*').eq('id', id).eq('business_id', me.business_id)) as any[])[0]; if (!ex) fail(404, 'Corso non trovato.');
@@ -1863,7 +1871,9 @@ H.set_availability = async (me, p) => {
   const kind = p.kind === 'no' ? 'no' : 'pref';
   if (kind === 'no') {
     const k = (await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').gte('day', `${m}-01`).lte('day', dateOf(m, daysIn(m) - 1)).neq('day', p.day)) as any[]).length;
-    if (k >= maxNo) fail(409, maxNo ? `Massimo ${maxNo} giorni "non posso" al mese: per periodi più lunghi chiedi le ferie.` : 'In questa struttura si indicano solo le preferenze: per un giorno che non puoi chiedi le ferie o un permesso.');
+    if (k >= maxNo) {
+      if (biz.rules?.availabilityOverflow === 'leave' && p.as_leave) { const r = await H.request_leave(me, { kind: 'ferie', from: p.day, to: p.day, note: 'Dalle disponibilità (oltre il limite dei "non posso")' }); return { ok: true, leave: true, message: r.message }; }
+      fail(409, maxNo ? `Massimo ${maxNo} giorni "non posso" al mese: per periodi più lunghi chiedi le ferie.` : 'In questa struttura si indicano solo le preferenze: per un giorno che non puoi chiedi le ferie o un permesso.'); }
   }
   await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, note: String(p.note || '').slice(0, 200) || null }));
   return { ok: true };
@@ -2602,6 +2612,19 @@ async function needDev(user: any) {
 }
 const D: Record<string, (user: any, p: any) => Promise<any>> = {};
 D.dev_set_status = async (user, p) => { await needDev(user); return setStatus(p); };
+// segnalazioni: anche dallo sviluppatore o da chi non ha ancora un'attività
+D.bug_report = async (user, p) => {
+  if (!user) fail(401, 'Accedi per segnalare un problema.');
+  await limit('bug:' + user.id, 20, 3600);
+  const rows = await q(db.from('members').select('*').eq('user_id', user.id).eq('active', true)) as Member[];
+  const me = (p.business_id && rows.find((r) => r.business_id === p.business_id)) || rows[0] || null;
+  const r = await H.bug_report(me, p); if (!me) await db.from('bug_reports').update({ user_id: user.id }).is('member_id', null).eq('text', String(p.text || '').trim().slice(0, 3000));
+  return r; };
+D.dev_bugs = async (user, p) => { await needDev(user);
+  if (p.id && p.status) { await q(db.from('bug_reports').update({ status: ['new', 'seen', 'fixed'].includes(p.status) ? p.status : 'seen' }).eq('id', p.id)); return { ok: true }; }
+  const rows = await q(db.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(100)) as any[];
+  const bs = await q(db.from('businesses').select('id,name')) as any[], ms = rows.length ? await q(db.from('members').select('id,name').in('id', rows.map((r: any) => r.member_id).filter(Boolean).concat(['00000000-0000-0000-0000-000000000000']))) as any[] : [];
+  return { items: rows.map((r: any) => ({ ...r, business: bs.find((b: any) => b.id === r.business_id)?.name || '', member: ms.find((m: any) => m.id === r.member_id)?.name || '' })) }; };
 D.dev_bootstrap = async (_u, p) => {
   const n = await q(db.from('platform_admins').select('user_id')) as any[];
   if (n.length) fail(403, 'Lo sviluppatore esiste già.');
@@ -2661,13 +2684,16 @@ D.dev_setup_apply = async (u, p) => {
   const T = (x: any) => /^\d\d:\d\d$/.test(String(x || '')) ? x : null;
   const num = (x: any, lo: number, hi: number, d: number) => { const v = Number(x); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
   const name = str(c.name); if (!name) fail(400, 'Manca il nome della struttura.');
+  const dup = await q(db.from('businesses').select('id').eq('name', name).gte('created_at', new Date(Date.now() - 120e3).toISOString())) as any[];
+  if (dup.length) fail(409, `"${name}" è stata appena installata: la trovi nella lista dei tuoi hotel.`);
   const depts = (Array.isArray(c.departments) ? c.departments : []).slice(0, 12);
   if (!depts.length) fail(400, 'Serve almeno un reparto.');
   const r = c.rules || {};
   const rules = {
     minRest: num(r.minRest, 0, 24, 11), maxConsec: num(r.maxConsec, 1, 14, 5), maxConsecEx: num(r.maxConsecEx, 1, 14, 6), restPerWeek: 2, restAfterNight: num(r.restAfterNight, 0, 4, 2),
     restBlock: r.restBlock === false ? 0 : 3, freeWeekends: r.freeWeekends === false ? 0 : 1, noSingleDays: r.noSingleDays !== false,
-    managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3, totalRooms: num(c.totalRooms, 0, 5000, 0),
+    managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3,
+    availabilityDeadline: num(r.availabilityDeadline, 1, 28, 20), availabilityMaxNo: num(r.availabilityMaxNo, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block', totalRooms: num(c.totalRooms, 0, 5000, 0),
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
