@@ -12,6 +12,22 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Turnario — Turni per hotel e ristoranti</title>
+<script>
+/* Sentinella: registra in automatico gli errori dell'app (niente dati personali: messaggio, pagina, dispositivo) */
+(function(){var URL_='https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f',sent=0,seen={};
+  function tok(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k));return v&&v.access_token}}}catch(e){}return null}
+  function report(source,message,stack){try{message=String(message||'').slice(0,500);if(!message||sent>=8||seen[message])return;
+    if(/ResizeObserver loop|^Script error\.?$|Load failed|NetworkError|Failed to fetch|AbortError/i.test(message))return;seen[message]=1;sent++;
+    var U=typeof ui!=='undefined'&&ui||{},DD=typeof D!=='undefined'?D:null,role='';try{role=!DD?'':isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente'}catch(e){}
+    var t=tok(),h={'Content-Type':'application/json',apikey:KEY};if(t)h.Authorization='Bearer '+t;
+    (window.__origFetch||fetch)(URL_,{method:'POST',headers:h,keepalive:true,body:JSON.stringify({action:'error_report',source:source,message:message,stack:String(stack||'').slice(0,2000),page:(U.tab||U.view||location.hash||'').toString(),role:role,ua:navigator.userAgent,version:typeof APP_V!=='undefined'?APP_V:''})}).catch(function(){})}catch(e){}}
+  window.__sentinel=report;
+  window.addEventListener('error',function(e){if(e.filename&&e.filename.indexOf(location.origin)!==0&&!/turnario/.test(e.filename))return;report('js',e.message,e.error&&e.error.stack||((e.filename||'')+':'+e.lineno))});
+  window.addEventListener('unhandledrejection',function(e){var r=e.reason||{};report('promise',r.message||String(r),r.stack)});
+  // risposte del server con errore 5xx
+  var of=window.fetch;window.__origFetch=of;window.fetch=function(u,o){return of.apply(this,arguments).then(function(res){try{if(res.status>=500&&String(u).indexOf('/functions/v1/api')>=0){var a='';try{a=JSON.parse(o&&o.body||'{}').action}catch(e){}if(a!=='error_report')report('api','Errore '+res.status+' su '+a,'')}}catch(e){}return res})};
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -333,7 +349,7 @@ const SUPABASE_KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f';
 const BOOT={step:'avvio',t0:Date.now(),done:false};
 function showFatal(msg){
   const app=document.getElementById('app');if(!app)return;
-  if(BOOT.err)return;BOOT.err=msg;
+  if(BOOT.err)return;BOOT.err=msg;try{window.__sentinel&&__sentinel('avvio','Avvio fallito ('+BOOT.step+'): '+msg,'')}catch(_){}
   app.innerHTML=`<div class="auth"><div class="hero"><h1 style="font-size:30px">Qualcosa non è partito</h1><p>${String(msg||'Errore sconosciuto').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</p><p style="font-size:13px;opacity:.7">Passaggio: ${BOOT.step}</p></div>
   <div class="card" style="display:grid;gap:10px"><button class="primary" onclick="location.reload()">Riprova</button><button class="ghost" onclick="hardLogout()">Esci e rientra</button></div></div>`;
 }
@@ -2941,7 +2957,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v27';
+const APP_V='v28';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3016,7 +3032,7 @@ const _renderDevB=renderDev;
 renderDev=function(){_renderDevB.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('bug-card'))return;
   main.insertAdjacentHTML('beforeend',`<div class="card" id="bug-card"><h3>Segnalazioni</h3><div id="bug-list" class="muted">Carico…</div></div>`);
   api('dev_bugs').then(r=>{const L=document.getElementById('bug-list');if(!L)return;const ST={new:'Nuova',seen:'Vista',fixed:'Risolta'};
-    L.classList.remove('muted');L.innerHTML=r.items.length?r.items.map(b=>`<div class="bprow" style="align-items:flex-start"><div style="flex:1"><b>${ST[b.status]}</b> · <small class="muted">${new Date(b.created_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${h(b.business||'—')} · ${h(b.member||'')} ${h(b.role||'')} · pagina ${h(b.page||'—')}</small><div style="white-space:pre-wrap;margin-top:4px">${h(b.text)}</div><small class="muted">${h((b.ua||'').slice(0,90))}</small></div>
+    L.classList.remove('muted');L.innerHTML=r.items.length?r.items.map(b=>`<div class="bprow" style="align-items:flex-start"><div style="flex:1"><b>${ST[b.status]}</b> · ${b.kind==='auto'?'🚨 automatica'+(b.count>1?` ×${b.count}`:'')+' · ':b.kind==='test'?'🧪 collaudo · ':'💬 '}<small class="muted">${new Date(b.created_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${h(b.business||'—')} · ${h(b.member||'')} ${h(b.role||'')} · pagina ${h(b.page||'—')}</small><div style="white-space:pre-wrap;margin-top:4px">${h(b.text)}</div><small class="muted">${h((b.ua||'').slice(0,90))}</small></div>
       <div style="display:flex;flex-direction:column;gap:4px">${b.status!=='seen'?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|seen">Vista</button>`:''}${b.status!=='fixed'?`<button class="primary sm" data-act="bugst" data-v="${b.id}|fixed">Risolta</button>`:''}</div></div>`).join(''):'Nessuna segnalazione.'}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
 A.bugst=async function(v){const[id,st]=v.split('|');try{await api('dev_bugs',{id,status:st});const c=document.getElementById('bug-card');if(c)c.remove();renderDev()}catch(e){toast(e.message)}};
 (function(){const st=document.createElement('style');st.textContent=`.asfab{position:fixed;right:0;top:46%;z-index:250;width:40px;height:56px;border:0;border-radius:16px 0 0 16px;background:var(--accent,#0a84ff);color:#fff;font:700 22px/1 inherit;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}

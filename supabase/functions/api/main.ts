@@ -1337,6 +1337,18 @@ H.bug_report = async (me, p) => {
     text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }));
   return { ok: true, message: 'Grazie! La segnalazione è arrivata allo sviluppatore.' };
 };
+// Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
+H.error_report = async (ctx: any, p) => {
+  const msg = String(p.message || '').slice(0, 500).trim(); if (!msg) return { ok: true };
+  const stack = String(p.stack || '').slice(0, 2000), page = String(p.page || '').slice(0, 80), ver = String(p.version || '').slice(0, 20);
+  const sig = await sha256([p.source || 'js', msg.replace(/\d+/g, '#'), stack.split('\n').slice(0, 2).join('|').replace(/:\d+:\d+/g, ''), page].join('·'));
+  const ex = (await q(db.from('bug_reports').select('id,count,status').eq('signature', sig).neq('status', 'fixed').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).limit(1)) as any[])[0];
+  if (ex) { await db.from('bug_reports').update({ count: (ex.count || 1) + 1, last_at: new Date().toISOString() }).eq('id', ex.id); return { ok: true }; }
+  let m: any = null; if (ctx?._uid) m = (await q(db.from('members').select('id,business_id').eq('user_id', ctx._uid).limit(1)) as any[])[0] || null;
+  await q(db.from('bug_reports').insert({ kind: p.source === 'test' ? 'test' : 'auto', signature: sig, business_id: m?.business_id || null, member_id: m?.id || null, user_id: ctx?._uid || null,
+    page, role: String(p.role || '').slice(0, 40), text: `[${String(p.source || 'js')}] ${msg}${stack ? '\n' + stack : ''}`.slice(0, 3000), ua: String(p.ua || '').slice(0, 300), app_version: ver }));
+  return { ok: true };
+};
 H.ping = async () => ({ ok: true, at: new Date().toISOString() });
 H.code_create = async (me, p) => {
   needMember(me);
@@ -2814,6 +2826,10 @@ Deno.serve(async (req) => {
     const fn = H[body.action], dfn = D[body.action];
     if (!fn && !dfn) fail(400, 'Azione sconosciuta.');
     if (body.action === 'signup_business') { await limit('signup:ip:' + ip, 5, 3600); await limit('signup:all', 50, 86400); return json(await fn(null, body)); }
+    if (body.action === 'error_report') { await limit('err:ip:' + ip, 60, 3600); await limit('err:all', 3000, 86400);
+      let uid: string | null = null; const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      if (tk && tk.split('.').length === 3) { try { const { data } = await db.auth.getUser(tk); uid = data.user?.id || null; } catch (_) { /* anonimo */ } }
+      return json(await fn({ _uid: uid } as any, body)); }
     if (body.action === 'code_login') { await limit('code:ip:' + ip, 10, 600); await limit('code:all', 300, 3600); return json(await fn(null, body)); }
     if (body.action === 'ping') return json({ ok: true, at: new Date().toISOString() });
     if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600); return json(await dfn(null, body)); }
