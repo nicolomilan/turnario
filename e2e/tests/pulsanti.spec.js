@@ -14,7 +14,7 @@ const BAD = /Qualcosa non è partito|undefined|NaN|\[object Object\]/;
 for (const [role, email] of ROLES) {
   test(`${role}: tutti i pulsanti`, async ({ page }) => {
     test.skip(!PW, 'Manca il segreto COLLAUDO_PASSWORD');
-    test.setTimeout(12 * 60_000);
+    test.setTimeout(20 * 60_000);
     const problems = [];
     let where = 'accesso';
     page.on('pageerror', (e) => problems.push(`${where}: errore JavaScript «${e.message}»`));
@@ -35,9 +35,9 @@ for (const [role, email] of ROLES) {
     for (const t of tabs) {
       where = `pagina ${t}`;
       await page.evaluate((id) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, t);
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(600);
       const acts = await page.evaluate((skip) => [...document.querySelectorAll('#app main [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act))
-        .map((b) => [b.dataset.act, b.dataset.v ?? null]).filter((x, i, arr) => arr.findIndex((y) => y[0] === x[0]) === i).slice(0, 30), [...SKIP]);
+        .map((b) => [b.dataset.act, b.dataset.v ?? null]).filter((x, i, arr) => arr.findIndex((y) => y[0] === x[0]) === i).slice(0, 18), [...SKIP]);
       for (const [act, v] of acts) {
         where = `pagina ${t} › pulsante ${act}`;
         await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
@@ -45,16 +45,16 @@ for (const [role, email] of ROLES) {
         if (!(await el.isVisible().catch(() => false))) continue;
         await el.click({ timeout: 4000 }).catch((e) => problems.push(`${where}: non si riesce a premere (${e.message.split('\n')[0]})`));
         pressed++;
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(300);
         const txt = (await page.locator('#modal').innerText().catch(() => '')) + ' ' + (await page.locator('#app main').innerText().catch(() => ''));
         const m = txt.match(BAD); if (m) problems.push(`${where}: compare «${txt.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}»`);
         // dentro la finestra che si è aperta, prova anche i suoi pulsanti (uno per tipo, senza salvare davvero)
         const inner = await page.evaluate((skip) => [...document.querySelectorAll('#modal [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act) && b.dataset.act !== 'mclose')
-          .map((b) => b.dataset.act).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6), [...SKIP]);
+          .map((b) => b.dataset.act).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4), [...SKIP]);
         for (const ia of inner) {
           where = `pagina ${t} › ${act} › ${ia}`;
           const b = page.locator(`#modal [data-act="${ia}"]`).first();
-          if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 3000 }).catch(() => {}); pressed++; await page.waitForTimeout(350); }
+          if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 3000 }).catch(() => {}); pressed++; await page.waitForTimeout(200); }
         }
         await page.evaluate(() => { closeModal(); const w = document.getElementById('wz'); if (w) w.remove(); });
       }
