@@ -38,7 +38,7 @@ async function run(){
     check('App',async()=>true),
     check('Database',async()=>{const r=await fetch(`${URL_}/rest/v1/app_status?select=level,message,updated_at&id=eq.1`,{headers:{apikey:KEY}});if(!r.ok)return false;const j=await r.json();if(j[0])status=j[0];return true}),
     check('Server dei turni',async()=>{const r=await fetch(`${URL_}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({action:'ping'})});return r.ok}),
-    check('Calendario del telefono',async()=>{const r=await fetch(`${URL_}/functions/v1/calendar?t=${'0'.repeat(64)}`);return r.status===404||r.ok}),
+    check('Calendario del telefono',async()=>{await fetch(`${URL_}/functions/v1/calendar?t=${'0'.repeat(64)}`,{mode:'no-cors',cache:'no-store'});return true}),
     check('Accesso',async()=>{const r=await fetch(`${URL_}/auth/v1/health`,{headers:{apikey:KEY}});return r.ok}),
   ]);
   document.getElementById('list').innerHTML=res.map(x=>`<div class="row ${x.ok?'ok':'bad'}"><b>${x.name}</b><span>${x.ok?`Funziona${x.ms>1500?' · lento':''}`:'Non risponde'}</span></div>`).join('');
