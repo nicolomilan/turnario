@@ -16,7 +16,7 @@
 /* Sentinella: registra in automatico gli errori dell'app (niente dati personali: messaggio, pagina, dispositivo) */
 (function(){var URL_='https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f',sent=0,seen={};
   function tok(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k));return v&&v.access_token}}}catch(e){}return null}
-  function report(source,message,stack){try{message=String(message||'').slice(0,500);if(!message||sent>=8||seen[message])return;
+  function report(source,message,stack){try{if(window.__COLLAUDO)return;message=String(message||'').slice(0,500);if(!message||sent>=8||seen[message])return;
     if(/ResizeObserver loop|^Script error\.?$|Load failed|NetworkError|Failed to fetch|AbortError/i.test(message))return;seen[message]=1;sent++;
     var U=typeof ui!=='undefined'&&ui||{},DD=typeof D!=='undefined'?D:null,role='';try{role=!DD?'':isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente'}catch(e){}
     var t=tok(),h={'Content-Type':'application/json',apikey:KEY};if(t)h.Authorization='Bearer '+t;

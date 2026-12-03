@@ -1,0 +1,64 @@
+# Collaudo: un robot prova il sito vero dopo ogni pubblicazione e ogni 6 ore.
+name: Collaudo
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['e2e/**', '.github/**', '*.md']
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency: { group: collaudo, cancel-in-progress: false }
+jobs:
+  collaudo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: e2e } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Aspetta che il sito sia pubblicato
+        if: github.event_name == 'push'
+        run: |
+          V=$(grep -o "const APP_V='[^']*'" ../index.html | head -1)
+          for i in $(seq 1 30); do curl -s "https://nicolomilan.github.io/turnario/?t=$(date +%s)" | grep -q "$V" && exit 0; sleep 20; done; echo "Sito non aggiornato in tempo, provo comunque"
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Collaudo
+        id: test
+        env: { COLLAUDO_PASSWORD: '${{ secrets.COLLAUDO_PASSWORD }}' }
+        run: npx playwright test
+        continue-on-error: true
+      - name: Riassunto
+        if: always()
+        run: |
+          node -e '
+            const r=require("./results.json");const out=[];let ok=0,ko=0,sk=0;
+            const walk=s=>{(s.suites||[]).forEach(walk);(s.specs||[]).forEach(sp=>sp.tests.forEach(t=>{const st=t.results.at(-1)?.status;if(st==="passed")ok++;else if(st==="skipped")sk++;else{ko++;out.push("- **"+sp.title+"** ("+t.projectName+"): "+(t.results.at(-1)?.error?.message||"").replace(/\u001b\[[0-9;]*m/g,"").split("\n").slice(0,6).join(" ").slice(0,600))}}))};
+            walk(r);require("fs").writeFileSync("summary.md",`Collaudo del ${new Date().toLocaleString("it-IT",{timeZone:"Europe/Rome"})}: ${ok} ok, ${ko} falliti, ${sk} saltati.\n\n${out.join("\n")}\n`);
+            require("fs").writeFileSync("last.json",JSON.stringify({at:new Date().toISOString(),ok,ko,sk,failures:out,sha:process.env.GITHUB_SHA,run:process.env.GITHUB_SERVER_URL+"/"+process.env.GITHUB_REPOSITORY+"/actions/runs/"+process.env.GITHUB_RUN_ID},null,1));
+          '
+          cat summary.md >> $GITHUB_STEP_SUMMARY
+      - name: Salva l'esito (ramo collaudo)
+        if: always()
+        run: |
+          cp last.json /tmp/last.json; cd ..
+          git config user.name "Collaudo Turnario"; git config user.email "collaudo@users.noreply.github.com"
+          git fetch origin collaudo || true
+          git switch --orphan collaudo-tmp; git rm -rfq . || true
+          cp /tmp/last.json last.json; git add last.json; git commit -qm "Esito collaudo"; git push -f origin HEAD:collaudo
+      - name: Scheda se il collaudo fallisce
+        if: steps.test.outcome == 'failure'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          N=$(gh issue list --label collaudo --state open --json number --jq '.[0].number')
+          gh label create collaudo --color D93F0B --description "Collaudo automatico fallito" 2>/dev/null || true
+          if [ -n "$N" ]; then gh issue comment "$N" --body-file summary.md; else gh issue create --title "Collaudo fallito" --label collaudo,bug --body-file summary.md; fi
+      - name: Chiude la scheda se torna tutto ok
+        if: steps.test.outcome == 'success'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for N in $(gh issue list --label collaudo --state open --json number --jq '.[].number'); do gh issue close "$N" --comment "Collaudo di nuovo tutto ok ✅"; done
