@@ -511,7 +511,7 @@ H.generate = async (me, p) => {
   // disponibilità: "non posso" = riposo fisso, "preferirei libero" = preferenza
   const crs = await courseCells(b, first0, last0), courseWarnAll: string[] = [];
   const onlyDays: Set<number> | null = Array.isArray(p.only_days) && p.only_days.length ? new Set(p.only_days.filter(isDate).filter((x: string) => x.startsWith(month)).map(idxOf)) : null;
-  const avail = await q(db.from('availability').select('member_id,day,kind').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[];
+  const avail = (await q(db.from('availability').select('member_id,day,kind,status').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.status === 'ok' ? x : { ...x, kind: 'pref' });
   for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
   const T0 = targetDays(n, biz.rules), targetAdj: Record<string, number> = Object.fromEntries(Object.entries(leaveBy).map(([id, k]) => [id, Math.round((k * T0) / n)]));
@@ -638,6 +638,9 @@ H.apply_plan = async (me, p) => {
   await db.from('rework_windows').update({ closed_at: nowIso }).in('department_id', depts).eq('month', dateOf(month, 0)).is('closed_at', null);
   const [y, mo] = month.split('-').map(Number), label = `${MESI[mo - 1]} ${y}`;
   const pubs = new Set((await q(db.from('publications').select('department_id').eq('month', dateOf(month, 0)).in('department_id', depts)) as any[]).map((x) => x.department_id));
+  // bozza visibile al team in automatico, se la struttura lo ha scelto
+  const bzr = ((await q(db.from('businesses').select('rules').eq('id', b).single()) as any).rules) || {};
+  if (bzr.draftShare === 'auto') for (const d of depts) if (!pubs.has(d)) await db.from('draft_shares').upsert({ business_id: b, department_id: d, month: dateOf(month, 0), shared_by: me.id });
   for (const m of members) if (touched[m.id] && pubs.has(m.department_id)) await notify(m, `I tuoi turni di ${label} sono cambiati (${touched[m.id]} ${touched[m.id] === 1 ? 'giorno' : 'giorni'}).`, `Turnario: turni di ${label} aggiornati`);
   await snapshot(depts, month, me.id, `Piano "${v.label}" applicato`);
   await log(b, `${me.name} ha applicato il piano "${v.label}" per ${label} (${allDepts.map((d: any) => d.name).join(', ')}${from ? `, dal ${fmt(fromDay)}` : ''}): ${logs.length} celle cambiate.`);
@@ -772,7 +775,9 @@ H.save_settings = async (me, p) => {
   const r = p.rules || {};
   const int = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
   const maxConsec = int(r.maxConsec, 1, 14, 5);
-  const rules = { maxConsec, maxConsecEx: int(r.maxConsecEx ?? maxConsec + 1, maxConsec, 14, maxConsec + 1), minRest: int(r.minRest, 0, 24, 11), restPerWeek: int(r.restPerWeek, 0, 4, 2), restAfterNight: int(r.restAfterNight ?? 2, 0, 4, 2), restBlock: int(r.restBlock ?? 3, 0, 7, 3), freeWeekends: int(r.freeWeekends ?? 1, 0, 2, 1), noSingleDays: r.noSingleDays !== false, sendTo: int(r.sendTo, 1, 10, 3), managerApproval: !!r.managerApproval, offerExpiryH: int(r.offerExpiryH ?? 12, 1, 72, 12), leaveDays: int(r.leaveDays ?? 26, 0, 60, 26), availabilityDeadline: int(r.availabilityDeadline ?? 20, 1, 28, 20), availabilityMaxNo: int(r.availabilityMaxNo ?? 4, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block' };
+  const rules = { maxConsec, maxConsecEx: int(r.maxConsecEx ?? maxConsec + 1, maxConsec, 14, maxConsec + 1), minRest: int(r.minRest, 0, 24, 11), restPerWeek: int(r.restPerWeek, 0, 4, 2), restAfterNight: int(r.restAfterNight ?? 2, 0, 4, 2), restBlock: int(r.restBlock ?? 3, 0, 7, 3), freeWeekends: int(r.freeWeekends ?? 1, 0, 2, 1), noSingleDays: r.noSingleDays !== false, sendTo: int(r.sendTo, 1, 10, 3), managerApproval: !!r.managerApproval, offerExpiryH: int(r.offerExpiryH ?? 12, 1, 72, 12), leaveDays: int(r.leaveDays ?? 26, 0, 60, 26), availabilityDeadline: int(r.availabilityDeadline ?? 20, 1, 28, 20), availabilityMaxNo: int(r.availabilityMaxNo ?? 4, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block',
+    availabilityLate: ['no', 'pref', 'approve'].includes(r.availabilityLate) ? r.availabilityLate : 'pref', publishBy: int(r.publishBy ?? 25, 1, 28, 25), draftShare: r.draftShare === 'auto' ? 'auto' : 'manual',
+    availabilityWeekly: { full: int(r.availabilityWeekly?.full ?? 3, 0, 7, 3), partV: int(r.availabilityWeekly?.partV ?? 4, 0, 7, 4), partO: int(r.availabilityWeekly?.partO ?? 3, 0, 7, 3) } };
   (rules as any).offerExpiryMode = r.offerExpiryMode === 'auto' ? 'auto' : 'fixed'; (rules as any).offerExpiryH = int(r.offerExpiryH, 1, 168, 12);
   if (r.directionEvents != null) (rules as any).directionEvents = !!r.directionEvents;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
@@ -1869,26 +1874,71 @@ H.set_delegate = async (me, p) => {
 };
 
 /* ---------- Dipendenti: disponibilità, bacheca, saldo ore, promemoria, festivi, lingua ---------- */
+// limite settimanale dei "non posso" in base al contratto (a chiamata: nessun limite)
+function weeklyNoLimit(rules: any, ct: any) {
+  if (ct?.kind === 'call') return null;
+  const W = { full: 3, partV: 4, partO: 3, ...(rules?.availabilityWeekly || {}) };
+  if (ct?.kind === 'part') return (ct.part_days && ct.part_days.length) || Number(ct.days_per_week) < 5 ? W.partV : W.partO;
+  return W.full;
+}
 H.set_availability = async (me, p) => {
   needMember(me);
   if (!isDate(p.day)) fail(400, 'Data non valida.');
-  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
-  const dl = Number(biz.rules?.availabilityDeadline ?? 20), maxNo = Number(biz.rules?.availabilityMaxNo ?? 4);
-  const now = new Date(), cur = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`, next = monthOf(addDays(`${cur}-01`, 40));
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any, R = biz.rules || {};
+  const dl = Number(R.availabilityDeadline ?? 20), maxNo = Number(R.availabilityMaxNo ?? 4), lateMode = R.availabilityLate || 'pref';
+  const now = new Date(Date.now() + 3600e3), cur = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}`, next = monthOf(addDays(`${cur}-01`, 40));
   const m = monthOf(p.day);
   if (m <= cur) fail(400, 'Le disponibilità si danno per i mesi che devono ancora arrivare.');
-  if (m === next && now.getDate() > dl) fail(400, `Per ${m} la raccolta si è chiusa il ${dl} del mese.`);
   if (me.department_id && (await q(db.from('publications').select('month').eq('department_id', me.department_id).eq('month', `${m}-01`)) as any[]).length) fail(409, 'I turni di quel mese sono già pubblicati: chiedi un cambio.');
+  const late = m === next && now.getUTCDate() > dl;
+  if (late && lateMode === 'no') fail(400, `Per ${m} la raccolta si è chiusa il ${dl} del mese.`);
   if (!p.kind) { await q(db.from('availability').delete().eq('member_id', me.id).eq('day', p.day)); return { ok: true }; }
-  const kind = p.kind === 'no' ? 'no' : 'pref';
-  if (kind === 'no') {
-    const k = (await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').gte('day', `${m}-01`).lte('day', dateOf(m, daysIn(m) - 1)).neq('day', p.day)) as any[]).length;
-    if (k >= maxNo) {
-      if (biz.rules?.availabilityOverflow === 'leave' && p.as_leave) { const r = await H.request_leave(me, { kind: 'ferie', from: p.day, to: p.day, note: 'Dalle disponibilità (oltre il limite dei "non posso")' }); return { ok: true, leave: true, message: r.message }; }
-      fail(409, maxNo ? `Massimo ${maxNo} giorni "non posso" al mese: per periodi più lunghi chiedi le ferie.` : 'In questa struttura si indicano solo le preferenze: per un giorno che non puoi chiedi le ferie o un permesso.'); }
+  let kind = p.kind === 'no' ? 'no' : 'pref';
+  const ct = (await q(db.from('contracts').select('kind,part_days,days_per_week').eq('member_id', me.id)) as any[])[0];
+  const toLeave = async (why: string) => { const r = await H.request_leave(me, { kind: 'ferie', from: p.day, to: p.day, note: `Dalle disponibilità (${why})` }); return { ok: true, leave: true, message: r.message }; };
+  if (kind === 'no' && ct?.kind !== 'call') {
+    // limite del mese
+    const inMonth = await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').neq('status', 'rejected').gte('day', `${m}-01`).lte('day', dateOf(m, daysIn(m) - 1)).neq('day', p.day)) as any[];
+    if (inMonth.length >= maxNo) {
+      if (p.as_leave) return toLeave('oltre il limite del mese');
+      if (R.availabilityOverflow === 'leave') return { ok: false, need_leave: true, scope: 'month', limit: maxNo, message: `Hai già ${maxNo} giorni "non posso" in questo mese.` };
+      fail(409, maxNo ? `Massimo ${maxNo} giorni "non posso" al mese: per periodi più lunghi chiedi le ferie.` : 'In questa struttura si indicano solo le preferenze: per un giorno che non puoi chiedi le ferie o un permesso.');
+    }
+    // limite della settimana (lunedì-domenica) secondo il contratto
+    const lim = weeklyNoLimit(R, ct);
+    if (lim != null) {
+      const dw = (new Date(p.day + 'T12:00:00Z').getUTCDay() + 6) % 7, mon = addDays(p.day, -dw), sun = addDays(mon, 6);
+      const inWeek = await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').neq('status', 'rejected').gte('day', mon).lte('day', sun).neq('day', p.day)) as any[];
+      if (inWeek.length >= lim) {
+        if (p.as_leave) return toLeave('oltre il limite della settimana');
+        return { ok: false, need_leave: true, scope: 'week', limit: lim, message: `Per il tuo contratto puoi segnare al massimo ${lim} giorni "non posso" a settimana.` };
+      }
+    }
   }
-  await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, note: String(p.note || '').slice(0, 200) || null }));
+  // richieste in ritardo: valgono come preferenza, oppure aspettano l'ok del responsabile
+  let status = 'ok', msg: string | undefined;
+  if (late && kind === 'no') { if (lateMode === 'approve') { status = 'pending'; msg = 'Richiesta in ritardo: la vede il responsabile, che decide se accettarla.'; } else { kind = 'pref'; msg = 'Richiesta in ritardo: segnata come "preferirei libero".'; } }
+  await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, late, status, note: String(p.note || '').slice(0, 200) || null }));
+  if (status === 'pending') for (const a of await approversOf(me)) await notify(a, `${me.name} chiede in ritardo di non lavorare il ${fmt(p.day)}: decidi in Planning turni › Dai dipendenti.`);
+  return { ok: true, kind, status, late, message: msg };
+};
+H.decide_availability = async (me, p) => {
+  needMember(me);
+  const a = (await q(db.from('availability').select('*').eq('member_id', p.member_id).eq('day', p.day).eq('business_id', me.business_id)) as any[])[0]; if (!a) fail(404, 'Richiesta non trovata.');
+  const m = await q(db.from('members').select('*').eq('id', a.member_id).single()) as Member; await needMemberEditor(me, m);
+  await q(db.from('availability').update(p.approve ? { status: 'ok' } : { status: 'rejected', kind: 'pref' }).eq('member_id', a.member_id).eq('day', a.day));
+  await notify(m, p.approve ? `Ok: il ${fmt(a.day)} non lavori.` : `Il ${fmt(a.day)} potrebbe servire: lo segno come "preferirei libero".`);
   return { ok: true };
+};
+// bozza visibile al team prima della pubblicazione
+H.share_draft = async (me, p) => {
+  const dp = await needTeamEditor(me, p.department_id);
+  if (!/^\d{4}-\d\d$/.test(p.month || '')) fail(400, 'Mese non valido.');
+  if (!p.on) { await q(db.from('draft_shares').delete().eq('department_id', dp.id).eq('month', `${p.month}-01`)); return { ok: true, message: 'Bozza nascosta al team.' }; }
+  await q(db.from('draft_shares').upsert({ business_id: me.business_id, department_id: dp.id, month: `${p.month}-01`, shared_by: me.id, shared_at: new Date().toISOString() }));
+  const team = await q(db.from('members').select('*').eq('department_id', dp.id).eq('active', true).neq('id', me.id)) as Member[];
+  for (const t of team) await notify(t, `La bozza dei turni di ${p.month} è visibile: può ancora cambiare prima della pubblicazione.`);
+  return { ok: true, message: 'Bozza visibile al team.' };
 };
 H.board_post = async (me, p) => {
   needMember(me);
@@ -2275,7 +2325,7 @@ H.set_contract = async (me, p) => {
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
   await needMemberEditor(me, m);
   const n = (v: any, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x * 2) / 2)) : d; };
-  const kind = p.kind === 'part' ? 'part' : 'full';
+  const kind = ['part', 'call'].includes(p.kind) ? p.kind : 'full';
   const parts = Array.isArray(p.part_days) ? [...new Set(p.part_days.map(Number).filter((x: number) => x >= 0 && x <= 6))] : null;
   const row = { member_id: m.id, business_id: me.business_id, ccnl: 'turismo', kind,
     weekly_hours: n(p.weekly_hours, 1, 48, 40), days_per_week: n(p.days_per_week, 1, 6, 5),
@@ -2705,7 +2755,8 @@ D.dev_setup_apply = async (u, p) => {
     minRest: num(r.minRest, 0, 24, 11), maxConsec: num(r.maxConsec, 1, 14, 5), maxConsecEx: num(r.maxConsecEx, 1, 14, 6), restPerWeek: 2, restAfterNight: num(r.restAfterNight, 0, 4, 2),
     restBlock: r.restBlock === false ? 0 : 3, freeWeekends: r.freeWeekends === false ? 0 : 1, noSingleDays: r.noSingleDays !== false,
     managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3,
-    availabilityDeadline: num(r.availabilityDeadline, 1, 28, 20), availabilityMaxNo: num(r.availabilityMaxNo, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block', totalRooms: num(c.totalRooms, 0, 5000, 0),
+    availabilityDeadline: num(r.availabilityDeadline, 1, 28, 20), availabilityMaxNo: num(r.availabilityMaxNo, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block',
+    availabilityLate: ['no', 'pref', 'approve'].includes(r.availabilityLate) ? r.availabilityLate : 'pref', publishBy: num(r.publishBy, 1, 28, 25), draftShare: r.draftShare === 'auto' ? 'auto' : 'manual', availabilityWeekly: { full: 3, partV: 4, partO: 3 }, totalRooms: num(c.totalRooms, 0, 5000, 0),
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },

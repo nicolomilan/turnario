@@ -43,7 +43,11 @@ for (const [role, email] of ROLES) {
         await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
         const el = page.locator(v == null ? `#app main [data-act="${act}"]` : `#app main [data-act="${act}"][data-v="${String(v).replace(/"/g, '\\"')}"]`).first();
         if (!(await el.isVisible().catch(() => false))) continue;
-        await el.click({ timeout: 4000 }).catch((e) => problems.push(`${where}: non si riesce a premere (${e.message.split('\n')[0]})`));
+        // come una persona: porta il pulsante al centro dello schermo, poi lo preme
+        await el.evaluate((b) => b.scrollIntoView({ block: 'center' })).catch(() => {});
+        await page.waitForTimeout(150);
+        await el.click({ timeout: 4000 }).catch((e) => { const cover = (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0];
+          problems.push(`${where}: non si riesce a premere${cover ? ' — coperto da ' + cover.replace(/ intercepts pointer events/, '') : ' (' + e.message.split('\n')[0] + ')'}`); });
         pressed++;
         await page.waitForTimeout(300);
         const txt = (await page.locator('#modal').innerText().catch(() => '')) + ' ' + (await page.locator('#app main').innerText().catch(() => ''));

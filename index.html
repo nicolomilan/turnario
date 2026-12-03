@@ -825,7 +825,7 @@ const A={
   async copycred(){try{await navigator.clipboard.writeText(document.getElementById('cred').textContent);toast('Copiato')}catch(e){toast('Copia non riuscita: seleziona il testo')}},
   saverules(){const shifts=D.shifts.map(s=>({id:s.id,name:s.name,start_time:s.start_time,end_time:s.end_time,start2:s.start2||null,end2:s.end2||null,need:s.need,break_min:s.break_min||0}));
     document.querySelectorAll('[data-sh]').forEach(inp=>{const[id,f]=inp.dataset.sh.split('|');const s=shifts.find(x=>x.id===id);if(s)s[f]=f==='need'||f==='break_min'?+inp.value:inp.value});
-    const r={...rules(),minRest:+document.getElementById('r-rest').value,maxConsec:+document.getElementById('r-consec').value,maxConsecEx:+document.getElementById('r-consecx').value,restPerWeek:+document.getElementById('r-rpw').value,restAfterNight:+document.getElementById('r-night').value,restBlock:+((document.getElementById('r-block')||{}).value??3),freeWeekends:+((document.getElementById('r-wkfree')||{}).value??1),noSingleDays:(document.getElementById('r-single')||{checked:true}).checked,sendTo:+document.getElementById('r-send').value,offerExpiryMode:(document.getElementById('r-exp')||{}).value==='auto'?'auto':'fixed',offerExpiryH:(document.getElementById('r-exp')||{}).value==='auto'?12:+((document.getElementById('r-exp')||{}).value??12),availabilityDeadline:+((document.getElementById('r-avdl')||{}).value??20),availabilityMaxNo:+((document.getElementById('r-avmax')||{}).value??4),availabilityOverflow:(document.getElementById('r-avov')||{}).value||'block'};
+    const r={...rules(),minRest:+document.getElementById('r-rest').value,maxConsec:+document.getElementById('r-consec').value,maxConsecEx:+document.getElementById('r-consecx').value,restPerWeek:+document.getElementById('r-rpw').value,restAfterNight:+document.getElementById('r-night').value,restBlock:+((document.getElementById('r-block')||{}).value??3),freeWeekends:+((document.getElementById('r-wkfree')||{}).value??1),noSingleDays:(document.getElementById('r-single')||{checked:true}).checked,sendTo:+document.getElementById('r-send').value,offerExpiryMode:(document.getElementById('r-exp')||{}).value==='auto'?'auto':'fixed',offerExpiryH:(document.getElementById('r-exp')||{}).value==='auto'?12:+((document.getElementById('r-exp')||{}).value??12),availabilityDeadline:+((document.getElementById('r-avdl')||{}).value??20),availabilityMaxNo:+((document.getElementById('r-avmax')||{}).value??4),availabilityOverflow:(document.getElementById('r-avov')||{}).value||'block',availabilityLate:(document.getElementById('r-avlate')||{}).value||'pref',publishBy:+((document.getElementById('r-pub')||{}).value||25),draftShare:(document.getElementById('r-draft')||{}).value||'manual',availabilityWeekly:{full:+((document.getElementById('r-wkf')||{}).value??3),partV:+((document.getElementById('r-wkv')||{}).value??4),partO:+((document.getElementById('r-wko')||{}).value??3)}};
     run(()=>api('save_settings',{rules:r,shifts}),'Regole salvate')},
   addshift(v){modal(`<h3>Nuovo turno · ${h(dept(v).name)}</h3><div class="two"><label class="f">Sigla (1-2 lettere)<input id="s-code" maxlength="2" placeholder="Es. S"></label><label class="f">Nome<input id="s-name" placeholder="Es. Spezzato"></label>
     <label class="f">Inizio<input type="time" id="s-start" value="09:00"></label><label class="f">Fine<input type="time" id="s-end" value="17:00"></label><label class="f">Persone necessarie<input type="number" id="s-need" value="1" min="0"></label><label class="f">Pausa (minuti)<input type="number" id="s-break" value="30" min="0" max="180" step="5"></label></div>
@@ -1100,6 +1100,12 @@ V.regole=()=>{const M=isMgr(),teams=editableTeams();
   <h4 style="margin:14px 0 2px">Disponibilità dei dipendenti</h4><p class="muted" style="font-size:13px;margin:0 0 6px">Prima di creare i turni ognuno indica i giorni in cui non può lavorare o preferirebbe essere libero.</p>
   <label class="f">Raccolta aperta fino al giorno (del mese prima)<input type="number" id="r-avdl" min="1" max="28" value="${rules().availabilityDeadline??20}"></label>
   <label class="f">Massimo giorni "non posso" al mese (0 = solo preferenze)<input type="number" id="r-avmax" min="0" max="15" value="${rules().availabilityMaxNo??4}"></label>
+  <label class="f">Dopo la scadenza<select id="r-avlate"><option value="pref" ${(rules().availabilityLate||'pref')==='pref'?'selected':''}>Si possono ancora dare, valgono come "preferirei libero"</option><option value="approve" ${rules().availabilityLate==='approve'?'selected':''}>Si possono ancora dare, le approva il responsabile</option><option value="no" ${rules().availabilityLate==='no'?'selected':''}>Non si accettano più</option></select></label>
+  <label class="f">I turni escono entro il giorno<input type="number" id="r-pub" min="1" max="28" value="${rules().publishBy??25}"></label>
+  <label class="f">"Non posso" a settimana: full time<input type="number" id="r-wkf" min="0" max="7" value="${(rules().availabilityWeekly||{}).full??3}"></label>
+  <div class="two"><label class="f">Part time verticale<input type="number" id="r-wkv" min="0" max="7" value="${(rules().availabilityWeekly||{}).partV??4}"></label><label class="f">Part time orizzontale<input type="number" id="r-wko" min="0" max="7" value="${(rules().availabilityWeekly||{}).partO??3}"></label></div>
+  <p class="muted" style="font-size:12px;margin:-4px 0 8px">A chiamata: nessun limite. Oltre il limite della settimana si apre la richiesta di ferie già compilata.</p>
+  <label class="f">Bozza dei turni<select id="r-draft"><option value="manual">La mostra il responsabile quando vuole</option><option value="auto" ${rules().draftShare==='auto'?'selected':''}>Visibile al team appena applicata</option></select></label>
   <label class="f">Oltre il limite<select id="r-avov"><option value="block">Si possono segnare solo come "preferirei libero"</option><option value="leave" ${rules().availabilityOverflow==='leave'?'selected':''}>Diventano richieste di ferie</option></select></label>
   <button class="primary" data-act="saverules">Salva le regole</button><p class="muted">Le nuove regole valgono per i prossimi turni generati e per i prossimi scambi.</p></div>
   <div class="card"><h3>Nuovo team</h3><div class="row"><input id="n-dep" class="grow" style="width:auto" placeholder="Es. Housekeeping"><button class="ghost" data-act="adddept">Aggiungi</button></div></div>`:''}`};
@@ -1862,12 +1868,12 @@ Object.assign(A,{
 /* ===== Contratti (CCNL Turismo), maturazione ferie, part time, lettura della busta paga ===== */
 const fmtN=x=>{const n=Math.round((+x||0)*100)/100;return String(n).replace('.',',')};
 const GGS=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
-function ctLabel(c){if(!c)return'Full time 40h';return c.kind==='part'?`Part time ${fmtN(c.weekly_hours)}h${c.part_days&&c.part_days.length?' · '+c.part_days.map(d=>GGS[d]).join(' '):''}`:`Full time ${fmtN(c.weekly_hours)}h/${fmtN(c.days_per_week)}gg`}
+function ctLabel(c){if(!c)return'Full time 40h';if(c.kind==='call')return'A chiamata';return c.kind==='part'?`Part time ${fmtN(c.weekly_hours)}h${c.part_days&&c.part_days.length?' · '+c.part_days.map(d=>GGS[d]).join(' '):''}`:`Full time ${fmtN(c.weekly_hours)}h/${fmtN(c.days_per_week)}gg`}
 A.lvbal=function(v){const p=ui.lv.people.find(x=>x.id===v),c=p.contract||{},pd=new Set(c.part_days||[]);
   const prev=(()=>{const d=new Date();d.setMonth(d.getMonth()-1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();
   modal(`<h3>${h(p.name)}</h3>
    <h4 style="margin:6px 0">Contratto · CCNL Turismo</h4>
-   <div class="two"><label class="f">Tipo<select id="c-kind" onchange="document.getElementById('c-pd').style.display=this.value==='part'?'':'none'"><option value="full" ${c.kind!=='part'?'selected':''}>Full time</option><option value="part" ${c.kind==='part'?'selected':''}>Part time</option></select></label>
+   <div class="two"><label class="f">Tipo<select id="c-kind" onchange="document.getElementById('c-pd').style.display=this.value==='part'?'':'none'"><option value="full" ${c.kind!=='part'?'selected':''}>Full time</option><option value="part" ${c.kind==='part'?'selected':''}>Part time</option><option value="call" ${c.kind==='call'?'selected':''}>A chiamata</option></select></label>
    <label class="f">Ore a settimana<input type="number" id="c-h" min="1" max="48" step="0.5" value="${c.weekly_hours??40}"></label></div>
    <div class="two"><label class="f">Giorni di lavoro a settimana<input type="number" id="c-d" min="1" max="6" step="0.5" value="${c.days_per_week??5}"></label>
    <label class="f">Assunto il (facoltativo)<input type="date" id="c-start" value="${c.start_date||''}"></label></div>
@@ -2256,6 +2262,10 @@ function wzRender(){const W=wzState(),S=wzSteps();if(W.i>=S.length)W.i=S.length-
     if(s.extra==='punch'&&A.choice!=='no'&&(A.choice||A.other))body+=`<div class="two"><label class="f">Tolleranza ritardi (minuti)<input type="number" id="wz-pt" min="0" max="30" value="${A.pt??5}"></label><label class="f">Chi vede le presenze<select id="wz-pv"><option value="dir">Solo il direttore</option><option value="vice" ${A.pv==='vice'?'selected':''}>Direttore e vice</option></select></label></div>`;
     if(s.extra==='depts'){const L=wzRawDepts();body+=`<div class="wzprev" id="wz-dprev"><b>Reparti che creo</b><div>${L.map(d=>h(d.name)+(d.custom?' <span class="muted">(ti chiedo il tipo)</span>':'')).join(', ')||'—'}</div></div>`}
     if(s.extra==='avail')body+=`<label class="f" style="margin-top:8px">Raccolta aperta fino al<select id="wz-avdl">${[15,20,25].map(n=>`<option value="${n}" ${String(A.dl||20)==String(n)?'selected':''}>${n} del mese prima</option>`).join('')}</select></label>
+      <label class="f">I turni escono entro il<select id="wz-pub">${[20,22,25,28].map(n=>`<option value="${n}" ${String(A.pub||25)==String(n)?'selected':''}>${n} del mese prima</option>`).join('')}</select></label>
+      <label class="f">Dopo la scadenza<select id="wz-late"><option value="pref">Si possono ancora dare, valgono come preferenza</option><option value="approve" ${A.late==='approve'?'selected':''}>Si possono ancora dare, le approva il responsabile</option><option value="no" ${A.late==='no'?'selected':''}>Non si accettano più</option></select></label>
+      <label class="f">La bozza dei turni<select id="wz-draft"><option value="manual">La mostra il responsabile quando vuole</option><option value="auto" ${A.draft==='auto'?'selected':''}>Visibile al team appena fatta</option></select></label>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">Limite a settimana: full time 3, part time verticale 4, orizzontale 3, a chiamata nessuno (si cambia in Regole). Oltre, si apre la richiesta di ferie.</p>
       <label class="f">Se ne chiedono di più<select id="wz-avov"><option value="block">Restano solo come "preferirei libero"</option><option value="leave" ${A.ov==='leave'?'selected':''}>Diventano richieste di ferie (le approva il responsabile)</option></select></label>`;
     if(s.extra==='dirwe')body+=`<div class="toggle"><input type="checkbox" id="wz-ev" ${A.ev!==false?'checked':''}><label for="wz-ev">La direzione può essere messa in turno nei giorni con eventi (matrimoni, congressi, gruppi), anche nel weekend</label></div>`;
     if(s.extra==='report')body+=`<div class="toggle"><input type="checkbox" id="wz-rn" ${A.rn!==false?'checked':''}><label for="wz-rn">Avviso alla direzione all'inizio di ogni mese</label></div>`;}
@@ -2285,7 +2295,7 @@ function wzSave(){const W=wzState(),s=wzSteps()[W.i],A=wzA(s.id),g=id=>{const e=
   if(s.type==='form'){A.form={};s.fields.forEach(([k])=>A.form[k]=g('wz-'+k))}
   if(s.type==='needs'){A.form={};wzDepts().find(x=>x.key===s.dept).shifts.forEach((x,i)=>{A.form['n'+i]=g('wz-n'+i);A.form['w'+i]=g('wz-w'+i);if(g('wz-c'+i)!==undefined){A.form['c'+i]=g('wz-c'+i);A.form['cw'+i]=g('wz-cw'+i)}})}
   if(s.extra==='dirwe'){const c=document.getElementById('wz-ev');if(c)A.ev=c.checked}
-  if(s.extra==='avail'){if(g('wz-avdl'))A.dl=g('wz-avdl');if(g('wz-avov'))A.ov=g('wz-avov')}
+  if(s.extra==='avail'){if(g('wz-avdl'))A.dl=g('wz-avdl');if(g('wz-avov'))A.ov=g('wz-avov');if(g('wz-pub'))A.pub=g('wz-pub');if(g('wz-late'))A.late=g('wz-late');if(g('wz-draft'))A.draft=g('wz-draft')}
   if(s.type==='org'){const dp=wzDepts();A.form={director:g('wz-dir'),vice:g('wz-vice')};dp.forEach(d=>{A.form['s_'+d.key]=g('wz-s-'+d.key);A.form['d_'+d.key]=g('wz-d-'+d.key)})}
   if(s.extra==='season'){if(g('wz-sf'))A.sf=g('wz-sf');if(g('wz-st'))A.st=g('wz-st');if(g('wz-sd'))A.sd=g('wz-sd')}
   if(s.extra==='punch'){if(g('wz-pt')!==undefined)A.pt=g('wz-pt');if(g('wz-pv'))A.pv=g('wz-pv')}
@@ -2301,7 +2311,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
     rules:{minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
-      availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',
+      availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',availabilityLate:wzA('avail').late||'pref',publishBy:+(wzA('avail').pub||25),draftShare:wzA('avail').draft==='auto'?'auto':'manual',
       offerExpiryMode:(wzA('expiry').choice??'auto')==='auto'?'auto':'fixed',offerExpiryH:(wzA('expiry').choice??'auto')==='auto'?12:+wzA('expiry').choice},
     direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null,events:wzA('dirwe').ev!==false},
     departmentsOrg:O,contract,seasons,attendance:portal?{portal,tolIn:+(pu.pt??5),tolOut:+(pu.pt??5),viewers:pu.pv==='vice'&&O.vice?[O.vice]:[]}:null,
@@ -2409,7 +2419,7 @@ const EMP={};
 async function loadEmp(force){if(!D||(!D.me.department_id&&!editableTeams().length))return;if(EMP.busy||(EMP.ok&&!force))return;EMP.busy=true;
   try{const me=D.me,nx=monthAdd(todayStr().slice(0,7),1);
     const [av,bp,pl,vt]=await Promise.all([
-      sb.from('availability').select('day,kind,note,member_id').gte('day',todayStr()),
+      sb.from('availability').select('day,kind,note,member_id,status,late').gte('day',todayStr()),
       sb.from('board_posts').select('*').eq('business_id',D.business.id).in('status',['open','pending']).order('day'),
       sb.from('holiday_polls').select('*').eq('business_id',D.business.id).neq('status','cancelled').gte('day',todayStr()).order('day'),
       sb.from('holiday_votes').select('*').eq('business_id',D.business.id)]);
@@ -2418,7 +2428,7 @@ async function loadEmp(force){if(!D||(!D.me.department_id&&!editableTeams().leng
 const _loadAllEmp=loadAll;loadAll=async function(){const r=await _loadAllEmp.apply(this,arguments);EMP.ok=false;return r};
 const AVL={no:'Non posso',pref:'Preferirei libero'};
 function availCard(){const me=D.me,m=EMP.next,n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),dl=Number(rules().availabilityDeadline??20),maxNo=Number(rules().availabilityMaxNo??4);
-  const closed=new Date().getDate()>dl,mine=EMP.av.filter(a=>a.member_id===me.id&&a.day.startsWith(m)),k=d=>(mine.find(a=>a.day===d)||{}).kind;
+  const closed=new Date().getDate()>dl&&(rules().availabilityLate||'pref')==='no',mine=EMP.av.filter(a=>a.member_id===me.id&&a.day.startsWith(m)),k=d=>(mine.find(a=>a.day===d)||{}).kind;
   const first=(new Date(+m.slice(0,4),+m.slice(5,7)-1,1).getDay()+6)%7;
   let cells='<div class="avg">'+['L','M','M','G','V','S','D'].map(x=>`<b>${x}</b>`).join('')+'<i></i>'.repeat(first);
   for(let d=1;d<=n;d++){const day=`${m}-${pad(d)}`,kk=k(day);cells+=`<button class="avd ${kk||''}" ${closed?'disabled':''} data-act="avtap" data-v="${day}">${d}</button>`}
@@ -2880,7 +2890,7 @@ async function showCode(name,code,mid){const url=`${location.origin}${location.p
   <p class="muted" style="font-size:12px">Se lo perde o lo dà a qualcuno, crea un codice nuovo: il vecchio smette di funzionare.</p>`,
   `<button class="ghost danger" data-act="coderev" data-v="${mid}">Disattiva</button><button class="ghost" data-act="codeprint" data-v="${h(name)}">Stampa</button><button class="primary" data-act="mclose">Fatto</button>`)}
 Object.assign(A,{
-  async codenew(v){try{const r=await api('code_create',{member_id:v});showCode(r.name,r.code,v)}catch(e){toast(e.message)}},
+  async codenew(v){try{const r=await api('code_create',{member_id:v});if(!r||!r.code)return toast('Codice non creato, riprova');showCode(r.name||name(v)||'',r.code,v)}catch(e){toast(e.message)}},
   coderev(v){confirmBox('Disattivare il codice? La persona viene anche disconnessa dai suoi dispositivi.','Disattiva',()=>run(()=>api('code_revoke',{member_id:v})),true)},
   codeprint(v){const box=document.querySelector('#modal .box');const w2=window.open('','_blank');if(!w2)return toast('Consenti i popup per stampare');w2.document.write(`<html><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>Turnario · ${h(D.business.name)}</h2><h3>${h(v)}</h3>${(box.querySelector('.qrbox')||{}).innerHTML||''}<p style="font-size:26px;letter-spacing:4px">${h(box.querySelector('.cred').textContent)}</p><p>Inquadra il QR con la fotocamera o scrivi il codice in "Entra con il codice".</p></body></html>`);w2.document.close();setTimeout(()=>w2.print(),300)},
   async endmember(v){confirmBox(`Disconnettere ${h(name(v))} da tutti i dispositivi? Utile se ha perso il telefono.`,'Disconnetti',()=>run(()=>api('end_sessions',{member_id:v})),true)},
@@ -2957,11 +2967,14 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v28';
+const APP_V='v29';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
  ['Cosa sono le disponibilità?','disponibilita non posso preferirei libero mese prossimo','Prima che escano i turni, in Il mio planning tocchi i giorni del mese prossimo: rosso = non posso (riposo fisso), arancio = preferirei libero. C\'è un limite di "non posso" al mese e una data entro cui segnarli.','mese','emp'],
+ ['Cos\'è la bozza dei turni?','bozza turni prima pubblicazione vedere anteprima','Se il responsabile la mostra, vedi i turni del mese prima della pubblicazione con la scritta "Bozza": possono ancora cambiare. Quando escono davvero ti arriva un avviso.','mese','all'],
+ ['Posso dare le disponibilità dopo la scadenza?','ritardo tardi scadenza disponibilita dopo','Sì, finché i turni non sono pubblicati: a seconda della struttura valgono come "preferirei libero" oppure le approva il responsabile.','mese','emp'],
+ ['Quanti "non posso" posso dare a settimana?','settimana limite contratto part time chiamata non posso','Dipende dal contratto: full time 3, part time verticale 4, orizzontale 3, a chiamata nessun limite. Oltre il limite ti preparo la richiesta di ferie già compilata.','mese','emp'],
  ['Perché non posso segnare altri "non posso"?','limite massimo non posso quattro disponibilita','Hai raggiunto il massimo di "non posso" del mese: gli altri giorni puoi segnarli come "preferirei libero" oppure, se la struttura lo prevede, diventano una richiesta di ferie.','mese','emp'],
  ['Come metto i turni nel calendario del telefono?','calendario telefono iphone google outlook sincronizzare widget','Profilo › Collega il calendario: i turni compaiono nel calendario e si aggiornano da soli. Nella stessa finestra scegli il promemoria (1 ora prima o la sera prima) e trovi la guida per il widget.','','all'],
  ['Le notifiche non arrivano','notifiche push iphone avvisi arrivano','Su iPhone Turnario deve essere nella schermata Home: Safari › Condividi › Aggiungi alla schermata Home, aprilo da lì e vai in Profilo › Notifiche › Attiva. Con "Prova" verifichi che funzionino.','','all'],
@@ -3039,6 +3052,48 @@ A.bugst=async function(v){const[id,st]=v.split('|');try{await api('dev_bugs',{id
 .asback{position:fixed;inset:0;z-index:260;background:rgba(0,0,0,.35)}.asbox{position:fixed;z-index:270;right:10px;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:460px;margin-left:auto;max-height:78vh;display:flex;flex-direction:column;padding:16px;border-radius:22px;background:var(--glass-strong,#fff);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .aslog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:120px;max-height:48vh;padding:2px}.asme{align-self:flex-end;max-width:85%;padding:8px 12px;border-radius:16px 16px 4px 16px;background:var(--accent,#0a84ff);color:#fff;font-size:14px}.asit{align-self:flex-start;max-width:92%;padding:10px 12px;border-radius:16px 16px 16px 4px;background:rgba(127,127,127,.14);font-size:14px;line-height:1.45}
 .aschips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aschips .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--hair);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left}.asin{display:flex;gap:8px;margin-top:10px;align-items:center}.asin input{flex:1}`;document.head.appendChild(st)})();
+</script>
+
+<script>
+/* ===== Bozza visibile al team, richieste in ritardo, limite settimanale per contratto ===== */
+const _loadAllDS=loadAll;
+loadAll=async function(){const r=await _loadAllDS.apply(this,arguments);try{if(D&&D.business)D.shares=await sel(sb.from('draft_shares').select('department_id,month').eq('business_id',D.business.id))}catch(_){D&&(D.shares=[])}return r};
+const isShared=(dep,month=ui.month)=>!!D&&(D.shares||[]).some(s=>s.department_id===dep&&String(s.month).slice(0,7)===month);
+notGenerated=function(dep){dep=dep===undefined?D.me.department_id:dep;return!D.months.includes(ui.month)||(!!dep&&!canEditTeam(dep)&&!isPublished(dep)&&!isShared(dep))};
+// avviso "bozza" per chi riceve i turni
+const _renderDS=render;render=function(){_renderDS.apply(this,arguments);try{if(!D||ui.view!=='app')return;const dep=D.me.department_id,main=document.querySelector('#app main');
+  if(!main||!dep||canEditTeam(dep)||isPublished(dep)||!isShared(dep)||main.querySelector('.draftbar'))return;
+  main.insertAdjacentHTML('afterbegin',`<div class="draftbar">📝 <b>Bozza</b>: i turni di ${monthLabel(ui.month)} possono ancora cambiare. Ti avviso quando sono pubblicati.</div>`)}catch(_){}};
+// responsabile: mostra o nascondi la bozza
+const _turniDS=V.turni;
+V.turni=()=>{let h0=_turniDS();if(ui.preview||!ui.dept||!canEditTeam(ui.dept)||isPublished(ui.dept)||!D.months.includes(ui.month))return h0;
+  const on=isShared(ui.dept);return h0.replace('data-act="history">Storico</button>',`data-act="history">Storico</button><button class="ghost sm ${on?'on':''}" data-act="drshare" data-v="${on?0:1}">${on?'👁 Bozza visibile al team':'Mostra la bozza al team'}</button>`)};
+A.drshare=async function(v){const on=v==='1';if(on)return confirmBox(`Mostrare la bozza di ${monthLabel(ui.month)} a ${h(dept(ui.dept).name)}? I dipendenti la vedono con la scritta "Bozza" e vengono avvisati.`,'Mostra',async()=>{await run(()=>api('share_draft',{department_id:ui.dept,month:ui.month,on:true}));await loadAll();render()});
+  await run(()=>api('share_draft',{department_id:ui.dept,month:ui.month,on:false}));await loadAll();render()};
+// disponibilità: oltre il limite si prepara la richiesta di ferie
+const _avtapDS=A.avtap;
+A.avtap=async function(v){const cur=(EMP.av.find(a=>a.member_id===D.me.id&&a.day===v)||{}).kind;if(cur)return _avtapDS.call(this,v);
+  const maxNo=Number(rules().availabilityMaxNo??4),nNo=EMP.av.filter(a=>a.member_id===D.me.id&&a.kind==='no'&&a.day.slice(0,7)===v.slice(0,7)).length;
+  if(nNo>=maxNo&&rules().availabilityOverflow!=='leave')return _avtapDS.call(this,v);
+  try{const r=await api('set_availability',{day:v,kind:'no'});
+    if(r.need_leave)return modal(`<h3>${h(r.message)}</h3><p>Per il ${fmtS(v)} ti ho preparato la richiesta di ferie: la approva il responsabile. Se preferisci, segnalo come "preferirei libero".</p>`,
+      `<button class="ghost" data-act="avpref" data-v="${v}">Preferirei libero</button><button class="ghost" data-act="avform" data-v="${v}">Rivedi la richiesta</button><button class="primary" data-act="avleave" data-v="${v}">Invia richiesta ferie</button>`);
+    EMP.av=EMP.av.filter(a=>!(a.member_id===D.me.id&&a.day===v));EMP.av.push({member_id:D.me.id,day:v,kind:r.kind||'no',status:r.status||'ok',late:r.late});render();if(r.message)toast(r.message)}catch(e){toast(e.message)}};
+A.avform=function(v){closeModal();ui.tab='ferie';render();setTimeout(()=>{const g=id=>document.getElementById(id);if(!g('lv-from'))return;g('lv-kind').value='ferie';g('lv-from').value=v;g('lv-to').value=v;g('lv-note').value='Dalle disponibilità (oltre il limite dei "non posso")';
+  g('lv-from').scrollIntoView({block:'center',behavior:'smooth'});toast('Richiesta di ferie compilata: controlla e invia')},250)};
+// calendario disponibilità: in attesa e in ritardo
+const _availCardDS=availCard;
+availCard=function(){let h0=_availCardDS();const m=EMP.next,dl=Number(rules().availabilityDeadline??20),pb=Number(rules().publishBy??25),late=new Date().getDate()>dl,mode=rules().availabilityLate||'pref';
+  EMP.av.filter(a=>a.member_id===D.me.id&&a.status==='pending').forEach(a=>{h0=h0.replace(`data-v="${a.day}">${+a.day.slice(8)}</button>`,`data-v="${a.day}">${+a.day.slice(8)}<small style="display:block;font-size:9px;line-height:1">attesa</small></button>`)});
+  const info=late?(mode==='no'?`Raccolta chiusa il ${dl}.`:mode==='approve'?`Raccolta chiusa il ${dl}: i "non posso" che segni adesso li approva il responsabile.`:`Raccolta chiusa il ${dl}: quello che segni adesso vale come "preferirei libero".`):`I turni escono entro il ${pb}.`;
+  return h0.replace('Il responsabile le vede quando crea i turni.',`Il responsabile le vede quando crea i turni. ${info}`)};
+// richieste in ritardo da approvare (responsabili)
+const _mgrEmpDS=mgrEmpCard;
+mgrEmpCard=function(){let h0=_mgrEmpDS();if(!EMP.ok)return h0;const ts=editableTeams().map(d=>d.id),pend=EMP.av.filter(a=>a.status==='pending'&&ts.includes((mem(a.member_id)||{}).department_id));if(!pend.length)return h0;
+  const rows=pend.map(a=>`<div class="bprow"><div style="flex:1">In ritardo: <b>${h(name(a.member_id))}</b> non può il ${fmtS(a.day)}</div><button class="ghost sm" data-act="avdec" data-v="${a.member_id}|${a.day}|0">No</button><button class="primary sm" data-act="avdec" data-v="${a.member_id}|${a.day}|1">Ok</button></div>`).join('');
+  return h0.replace('<div class="card"><h3>Dai dipendenti</h3>',`<div class="card"><h3>Dai dipendenti</h3>${rows}`)};
+A.avdec=async function(v){const[mid,day,ok]=v.split('|');try{await api('decide_availability',{member_id:mid,day,approve:ok==='1'});EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}};
+(function(){const st=document.createElement('style');st.textContent=`.draftbar{padding:10px 14px;border-radius:14px;margin:0 0 12px;background:rgba(255,159,10,.16);font-size:14px}`;document.head.appendChild(st)})();
 </script>
 
 </body>
