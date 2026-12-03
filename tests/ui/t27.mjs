@@ -1,0 +1,20 @@
+import {boot} from './h.mjs';
+const o=(k,v)=>console.log(k,v);
+let {w,errs,click,calls,text}=await boot({role:'manager'});
+w.eval("ui.tab='corsi';render()");await new Promise(r=>setTimeout(r,250));let t=text();o('list',t.includes('Antincendio')&&t.includes('Formazione in scadenza')&&t.includes('30′ di viaggio'));
+await click('crf','loc|online');t=text();o('filter',!t.includes('Antincendio'));await click('crf','loc|');
+await click('crnew');const W=w.document;W.getElementById('cr-t').value='Corso vini';
+await click('crset','location_type|other_site');o('travel field',!!W.getElementById('cr-tr'));W.getElementById('cr-tr').value='45';
+const s0=W.querySelector('[data-crs="0|from"]');s0.value='2026-12-14';W.querySelector('[data-crs="0|to"]').value='2026-12-16';W.querySelector('[data-crs="0|weekdays"]').checked=true;
+await click('crsadd');W.querySelector('[data-crs="1|from"]').value='2026-12-21';
+const r=W.querySelector('[name=cr-mode][value=within]');r.checked=true;r.dispatchEvent(new w.Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,50));o('cover opt',!!W.getElementById('cr-cov'));
+const tb=W.querySelector('[data-crteam]');tb.checked=true;tb.dispatchEvent(new w.Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,50));
+o('people',W.querySelectorAll('[data-crm]:checked').length+' sel '+W.querySelectorAll('[data-crps]').length);
+o('title kept',W.getElementById('cr-t').value);
+await click('crsave');await new Promise(r=>setTimeout(r,500));const c=calls.find(x=>x.action==='course_save');o('save',JSON.stringify({sessions:c.sessions,mode:c.mode,loc:c.location_type,tr:c.travel_min,n:c.people.length,dist:c.distribute}));
+await new Promise(r=>setTimeout(r,900));o('apply',JSON.stringify(calls.filter(x=>x.action==='generate').at(-1)));
+w.eval("ui.preview=null;ui.tab='corsi';render()");await new Promise(r=>setTimeout(r,200));await click('crdet','c1');await new Promise(r=>setTimeout(r,300));o('detail',w.document.getElementById('modal').textContent.includes('Conflitti con i turni'));await click('crapply');await new Promise(r=>setTimeout(r,600));o('apply2',JSON.stringify(calls.filter(x=>x.action==='generate').at(-1)));
+o('errs',errs);
+({w,errs,click,calls,text}=await boot({role:'emp'}));
+w.eval("ui.tab='mese';render()");await new Promise(r=>setTimeout(r,300));t=text();o('emp card',t.includes('I tuoi corsi')&&t.includes('Inglese'));
+await click('crresp','c2|confirmed');o('resp',JSON.stringify(calls.at(-1)));o('errs',errs);process.exit(0)

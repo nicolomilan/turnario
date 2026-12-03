@@ -1,0 +1,1 @@
+{ "name": "turnario-test-interni", "private": true, "type": "module", "devDependencies": { "jsdom": "^24.1.0" } }
