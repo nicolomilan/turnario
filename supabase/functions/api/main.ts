@@ -492,6 +492,10 @@ H.generate = async (me, p) => {
   if (asg.length && monthOf(today) === month) fromIdx = Math.max(fromIdx, idxOf(today));
   if (asg.length && today > last0 && !p.allow_past) fail(400, 'Questo mese è già passato.');
   const memberRules = rulesByMember(ruleRows);
+  // la direzione può lavorare nei giorni con eventi anche se di solito non fa il weekend
+  if (biz.rules?.directionEvents) { const evDays: number[] = [];
+    for (const e of evRows as any[]) for (let d = 0; d < n; d++) { const day = dateOf(month, d); if (e.date_from <= day && e.date_to >= day) evDays.push(d); }
+    if (evDays.length) for (const list of Object.values(memberRules)) for (const r of list as any[]) if (r.kind === 'unavailable_weekday' || r.kind === 'max_weekends_per_month') r.except = evDays; }
   const dow = (d: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, d + 1)).getUTCDay();
   const holidays = holidaysOfMonth(month);
   const [y, mo] = month.split('-').map(Number);
@@ -769,6 +773,8 @@ H.save_settings = async (me, p) => {
   const int = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
   const maxConsec = int(r.maxConsec, 1, 14, 5);
   const rules = { maxConsec, maxConsecEx: int(r.maxConsecEx ?? maxConsec + 1, maxConsec, 14, maxConsec + 1), minRest: int(r.minRest, 0, 24, 11), restPerWeek: int(r.restPerWeek, 0, 4, 2), restAfterNight: int(r.restAfterNight ?? 2, 0, 4, 2), restBlock: int(r.restBlock ?? 3, 0, 7, 3), freeWeekends: int(r.freeWeekends ?? 1, 0, 2, 1), noSingleDays: r.noSingleDays !== false, sendTo: int(r.sendTo, 1, 10, 3), managerApproval: !!r.managerApproval, offerExpiryH: int(r.offerExpiryH ?? 12, 1, 72, 12), leaveDays: int(r.leaveDays ?? 26, 0, 60, 26), availabilityDeadline: int(r.availabilityDeadline ?? 20, 1, 28, 20), availabilityMaxNo: int(r.availabilityMaxNo ?? 4, 0, 15, 4) };
+  (rules as any).offerExpiryMode = r.offerExpiryMode === 'auto' ? 'auto' : 'fixed'; (rules as any).offerExpiryH = int(r.offerExpiryH, 1, 168, 12);
+  if (r.directionEvents != null) (rules as any).directionEvents = !!r.directionEvents;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
   await q(db.from('businesses').update({ rules: { ...old, ...rules }, ...(p.name ? { name: String(p.name).trim() } : {}) }).eq('id', me.business_id));
@@ -776,7 +782,7 @@ H.save_settings = async (me, p) => {
     const t = /^\d\d:\d\d$/;
     if (!t.test(s.start_time) || !t.test(s.end_time)) fail(400, 'Orari non validi.');
     const sp = t.test(s.start2 || '') && t.test(s.end2 || '');
-    await q(db.from('shift_types').update({ name: String(s.name).trim() || 'Turno', start_time: s.start_time, end_time: s.end_time, start2: sp ? s.start2 : null, end2: sp ? s.end2 : null, need: int(s.need, 0, 50, 1) }).eq('id', s.id).eq('business_id', me.business_id));
+    await q(db.from('shift_types').update({ name: String(s.name).trim() || 'Turno', start_time: s.start_time, end_time: s.end_time, start2: sp ? s.start2 : null, end2: sp ? s.end2 : null, need: int(s.need, 0, 50, 1), ...(s.break_min != null ? { break_min: int(s.break_min, 0, 180, 0) } : {}) }).eq('id', s.id).eq('business_id', me.business_id));
   }
   await log(me.business_id, `${me.name} ha aggiornato le regole.`);
   return { ok: true };
@@ -794,7 +800,7 @@ H.add_shift = async (me, p) => {
   if (!/^[A-Z]{1,2}$/.test(code) || code === 'R') fail(400, 'Sigla: 1-2 lettere, diversa da R.');
   if (!/^\d\d:\d\d$/.test(p.start_time) || !/^\d\d:\d\d$/.test(p.end_time)) fail(400, 'Orari non validi.');
   const colors = ['#D97706', '#2563EB', '#4C1D95', '#0F9F6E', '#BE123C', '#0E7490', '#A21CAF'];
-  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
+  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, break_min: Math.max(0, Math.min(180, Math.round(Number(p.break_min) || 0))), name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
   if (error) fail(400, /duplicate/.test(error.message) ? 'Sigla già usata in questo reparto.' : error.message);
   return { ok: true };
 };
@@ -1219,7 +1225,7 @@ H.director_report = async (me, p) => {
   const byId = new Map(ms.map((m: any) => [m.id, m])), nm = (id: string) => (byId.get(id) as any)?.name || '—';
   const teamOf = (id: string) => (byId.get(id) as any)?.department_id;
   const dur = (s: any, a?: any) => { const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)); const one = (x: string, z: string) => { let d = t(z) - t(x); if (d <= 0) d += 1440; return d; };
-    if (a && a.custom_start && a.custom_end) return one(a.custom_start, a.custom_end) / 60; return (one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0)) / 60; };
+    if (a && a.custom_start && a.custom_end) return one(a.custom_start, a.custom_end) / 60; return (one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0)) / 60; };
   const shOf = (dep: string, code: string) => shifts.find((x: any) => x.department_id === dep && x.code === code);
   const seq: Record<string, string[]> = {};
   ms.forEach((m: any) => (seq[m.id] = Array(n).fill('R')));
@@ -1485,7 +1491,7 @@ H.payroll_export = async (me, p) => {
       const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day);
       const a = asg.find((x: any) => x.member_id === m.id && x.day === day);
       const s = a && sh.find((x: any) => x.department_id === m.department_id && x.code === a.code);
-      const hours = a && s ? (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0)) : 0;
+      const hours = a && s ? (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0) / 60) : 0;
       const co = cells.filter((c: any) => c.member_id === m.id && c.day === day && c.counts_hours && (c.mode === 'extra' || c.mode === 'dayoff')).reduce((t: number, c: any) => t + one(c.start, c.end), 0);
       if (l && l.kind !== 'permesso') return { kind: l.kind === 'malattia' ? 'malattia' : 'ferie', code: '', hours: 0, leaveHours: l.kind === 'malattia' ? 0 : hpd };
       return { kind: a ? (s?.is_course ? 'corso' : 'lavoro') : (co ? 'corso' : 'riposo'), code: a?.code || '', start: a ? (a.custom_start || s?.start_time || '') : '', end: a ? (a.custom_end || s?.end2 || s?.end_time || '') : '',
@@ -1780,7 +1786,7 @@ H.staff_kpi = async (me, p) => {
   const teams = ds.map((d: any) => ({ id: d.id, name: d.name, hours: 0, shifts: 0, cost: 0, missingCost: 0 }));
   for (const a of asg) { const m: any = mOf.get(a.member_id); if (!m) continue; const tm = teams.find((x: any) => x.id === m.department_id); if (!tm) continue;
     const s = sh.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) continue;
-    const hrs = a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0);
+    const hrs = a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0) / 60;
     const c = cOf.get(a.member_id) != null ? Number(cOf.get(a.member_id)) : defCost; tm.hours += hrs; tm.shifts++; tm.cost += hrs * c; if (!c) tm.missingCost += hrs; }
   const r1 = (x: number) => Math.round(x * 10) / 10, r2 = (x: number) => Math.round(x * 100) / 100;
   const out = teams.filter((x: any) => x.shifts).map((x: any) => ({ ...x, hours: r1(x.hours), cost: Math.round(x.cost), missingCost: r1(x.missingCost),
@@ -1941,7 +1947,7 @@ H.hours_balance = async (me, p) => {
     const months = [...Array(12).keys()].map((i) => {
       const mo = `${year}-${pad(i + 1)}`, n = daysIn(mo), a0 = `${mo}-01`, z0 = dateOf(mo, n - 1);
       const planned = asg.filter((a: any) => a.member_id === m.id && a.day.startsWith(mo)).reduce((tt: number, a: any) => { const s = shifts.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) return tt;
-        return tt + (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0)) / 60; }, 0);
+        return tt + (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0)) / 60; }, 0);
       const off = lv.filter((l: any) => l.member_id === m.id && l.date_from <= z0 && l.date_to >= a0).reduce((tt: number, l: any) => { const s1 = l.date_from < a0 ? a0 : l.date_from, e1 = l.date_to > z0 ? z0 : l.date_to;
         return tt + (l.kind === 'permesso' && l.hours != null ? Number(l.hours) : leaveCount(s1, e1) * hpd); }, 0);
       const extra = courseH.filter((x: any) => x.member_id === m.id && x.day.startsWith(mo)).reduce((tt: number, x: any) => tt + one(x.start, x.end) / 60, 0);
@@ -2661,7 +2667,7 @@ D.dev_setup_apply = async (u, p) => {
   const rules = {
     minRest: num(r.minRest, 0, 24, 11), maxConsec: num(r.maxConsec, 1, 14, 5), maxConsecEx: num(r.maxConsecEx, 1, 14, 6), restPerWeek: 2, restAfterNight: num(r.restAfterNight, 0, 4, 2),
     restBlock: r.restBlock === false ? 0 : 3, freeWeekends: r.freeWeekends === false ? 0 : 1, noSingleDays: r.noSingleDays !== false,
-    managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 72, 12), sendTo: 3, totalRooms: num(c.totalRooms, 0, 5000, 0),
+    managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3, totalRooms: num(c.totalRooms, 0, 5000, 0),
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
@@ -2678,9 +2684,14 @@ D.dev_setup_apply = async (u, p) => {
       if (code === 'R' || used.has(code)) code = String.fromCharCode(65 + k) + (code === 'R' ? 'X' : ''); used.add(code);
       const st = T(sh.start_time), en = T(sh.end_time); if (!st || !en) continue;
       const row = await q(db.from('shift_types').insert({ business_id: b, department_id: dp.id, code: code.slice(0, 2), name: str(sh.name, 40) || code, start_time: st, end_time: en,
-        start2: T(sh.start2) && T(sh.end2) ? sh.start2 : null, end2: T(sh.start2) && T(sh.end2) ? sh.end2 : null, need: num(sh.need, 0, 50, 1), color: colors[(i * 3 + k) % colors.length], position: k }).select().single()) as any;
+        start2: T(sh.start2) && T(sh.end2) ? sh.start2 : null, end2: T(sh.start2) && T(sh.end2) ? sh.end2 : null, break_min: num(sh.break_min, 0, 180, 0), need: num(sh.need, 0, 50, 1), color: colors[(i * 3 + k) % colors.length], position: k }).select().single()) as any;
       // persone diverse nel weekend (es. direzione ridotta)
-      if (sh.needWeekend != null && Number(sh.needWeekend) !== Number(sh.need)) {
+      // ruoli nello stesso turno (es. sala e cucina): persone per ruolo
+      const roles = (Array.isArray(sh.roles) ? sh.roles : []).filter((x: any) => str(x.skill, 30));
+      if (roles.length) {
+        const rows = [0, 1, 2, 3, 4, 5, 6].flatMap((wd) => roles.map((ro: any) => ({ business_id: b, shift_type_id: row.id, weekday: wd, skill: str(ro.skill, 30), need: wd === 0 || wd === 6 ? num(ro.needWeekend ?? ro.need, 0, 50, 1) : num(ro.need, 0, 50, 1) })));
+        await db.from('shift_needs').insert(rows);
+      } else if (sh.needWeekend != null && Number(sh.needWeekend) !== Number(sh.need)) {
         const rows = [0, 1, 2, 3, 4, 5, 6].map((wd) => ({ business_id: b, shift_type_id: row.id, weekday: wd, skill: null, need: wd === 0 || wd === 6 ? num(sh.needWeekend, 0, 50, 1) : num(sh.need, 0, 50, 1) }));
         await db.from('shift_needs').insert(rows);
       }
@@ -2698,7 +2709,7 @@ D.dev_setup_apply = async (u, p) => {
       catch (e: any) { creds.push({ name: nm, email, error: e.message || 'Account non creato' }); }
     }
     const m = await q(db.from('members').insert({ business_id: b, user_id, name: nm, email: email || `${nm.toLowerCase().replace(/[^a-z]+/g, '.')}.${b.slice(0, 6)}@demo.turnario`, role: x.manager ? 'manager' : 'employee',
-      job: str(x.job, 60) || null, department_id: x.dept && depId[x.dept] ? depId[x.dept] : null, skills: [], languages: (x.languages || []).slice(0, 6) }).select().single()) as any;
+      job: str(x.job, 60) || null, department_id: x.dept && depId[x.dept] ? depId[x.dept] : null, skills: (Array.isArray(x.skills) ? x.skills : []).slice(0, 6).map((k: any) => str(k, 30)).filter(Boolean), languages: (x.languages || []).slice(0, 6) }).select().single()) as any;
     mid[x.key] = m.id;
     await db.from('contracts').insert({ member_id: m.id, business_id: b, kind: x.part ? 'part' : 'full', weekly_hours: num(x.weekly_hours ?? cd.weekly_hours, 1, 48, 40), days_per_week: num(x.days_per_week ?? cd.days_per_week, 1, 6, 5),
       leave_days_year: num(cd.leave_days_year, 0, 60, 26), rol_hours_year: num(cd.rol_hours_year, 0, 300, 104) });

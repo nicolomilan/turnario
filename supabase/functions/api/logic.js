@@ -82,7 +82,7 @@ export function ruleViolations(seq, mrules = [], dow = () => -1) {
   seq.forEach((c, d) => {
     if (c === 'R') return;
     cnt[c] = (cnt[c] || 0) + 1;
-    if (mrules.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(d))) v++;
+    if (mrules.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(d) && !(r.except || []).includes(d))) v++;
     const dc = mrules.find((r) => r.kind === 'day_codes' && r.day === d); if (dc && !dc.codes.includes(c)) v++;
     if (only && !(only.shift_codes || []).includes(c) && !maxes.some((r) => r.shift_code === c)) v++;
   });
@@ -215,7 +215,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const hardOk = (e, code, md, useProt = false) => {
     if (prot[e].has(md) && !eventDay(md) && !useProt) return false;
     const mr = memberRules[e]; if (!mr || !mr.length) return true;
-    if (mr.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(md))) return false;
+    if (mr.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(md) && !(r.except || []).includes(md))) return false;
     const dc = mr.find((r) => r.kind === 'day_codes' && r.day === md); // corsi: turni compatibili con l'orario del corso
     if (dc && !dc.codes.includes(code)) return false;
     const mx = mr.find((r) => r.kind === 'max_per_month' && r.shift_code === code);
@@ -223,7 +223,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     const only = mr.find((r) => r.kind === 'only_shifts');
     if (only && !(only.shift_codes || []).includes(code) && !mx) return false;
     const mw = mr.find((r) => r.kind === 'max_weekends_per_month');
-    if (mw && md in weekIdx && !wkw[e].has(weekIdx[md]) && wkw[e].size >= mw.value) return false;
+    if (mw && md in weekIdx && !wkw[e].has(weekIdx[md]) && wkw[e].size >= mw.value && !(mw.except || []).includes(md)) return false;
     return true;
   };
   let unc = 0;
