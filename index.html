@@ -47,7 +47,9 @@
   --blur:saturate(180%) blur(28px);
   --ease:cubic-bezier(.2,.8,.2,1);
 }
+:root{--card:rgba(255,255,255,.78);--line:rgba(0,0,0,.09);--text:var(--ink);--danger:var(--bad)}
 @media (prefers-color-scheme:dark){:root{
+  --card:rgba(46,46,54,.94);--line:rgba(255,255,255,.12);
   --bg:#06070A;--mesh1:#0B2B55;--mesh2:#3A2410;--mesh3:#24164A;--mesh4:#0B3A2C;
   --ink:#F5F5F7;--ink2:#D1D1D6;--muted:#98989F;--hair:rgba(255,255,255,.10);
   --glass:rgba(38,38,44,.55);--glass-strong:rgba(44,44,50,.82);--glass-soft:rgba(255,255,255,.06);
@@ -57,6 +59,7 @@
   --ok:#30D158;--ok-soft:rgba(48,209,88,.16);--warn:#FFB340;--warn-soft:rgba(255,159,10,.18);--bad:#FF6961;--bad-soft:rgba(255,69,58,.18);--info:#64D2FF;--info-soft:rgba(10,132,255,.2);
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+a{color:var(--accent)}a:visited{color:var(--accent)}
 html{background:var(--bg)}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.45 var(--font);letter-spacing:-.01em;-webkit-font-smoothing:antialiased;background:
   radial-gradient(60vw 60vw at 0% 0%,var(--mesh1),transparent 60%),
@@ -336,6 +339,11 @@ nav.bottom .rocket span{color:#fff}
 
 /* iPhone: nessuno zoom automatico quando si tocca un campo */
 @media (hover:none){input,select,textarea{font-size:16px!important}}
+
+/* tema scuro: niente testi chiari su sfondi chiari */
+@media (prefers-color-scheme:dark){.crtag{color:#A5A4FF}}
+/* la linguetta dell'assistente non copre le finestre aperte */
+body:has(#modal .back) .asfab,body:has(#wz) .asfab{display:none}
 </style>
 </head>
 <body>
@@ -1932,8 +1940,8 @@ async function readPayslip(file,hpd){const st=document.getElementById('ps-status
 /* ===== Generatore: orari su misura, squadra (coppie, nuovi, lingue), stagioni, punteggio, spiegazioni, simulatore ===== */
 (function(){const st=document.createElement('style');st.textContent=`
 .grid td.c i.cu{position:absolute;top:2px;left:2px;width:7px;height:7px;border-radius:2px;background:var(--info,#2563EB)}
-.qs{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:50%;font-weight:800;font-size:18px;color:#fff;background:var(--ok,#0F9F6E);flex:none}
-.qs.mid{background:var(--warn,#D97706)}.qs.low{background:var(--bad,#B91C1C)}
+.qs{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:50%;font-weight:800;font-size:18px;color:#fff;background:#0F8A5F;flex:none}
+.qs.mid{background:#C2620A}.qs.low{background:#B91C1C}
 .qrow{display:flex;gap:12px;align-items:center}.qrow ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
 .pairrow,.lrrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.pairrow select,.lrrow select,.lrrow input{width:auto;min-width:0}
 .tmrow{display:grid;grid-template-columns:1fr 150px 1fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
@@ -2529,7 +2537,7 @@ function translateEN(root){if(!D||D.me.lang!=='en'||isMgr()||!root)return;const 
   root.querySelectorAll('input[placeholder],textarea[placeholder]').forEach(i=>{if(EN[i.placeholder])i.placeholder=EN[i.placeholder]})}
 const _renderEmp=render;render=function(){_renderEmp.apply(this,arguments);try{translateEN(document.getElementById('app'))}catch(_){}}; 
 new MutationObserver(()=>{try{translateEN(document.getElementById('modal'))}catch(_){}}).observe(document.getElementById('modal')||document.body,{childList:true,subtree:true});
-(function(){const st=document.createElement('style');st.textContent=`.avg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.avg b{font-size:11px;text-align:center;opacity:.6}.avd{padding:8px 0;border-radius:10px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;color:inherit}.avd.no{background:#e5484d;color:#fff;border-color:#e5484d}.avd.pref{background:#f5a524;color:#fff;border-color:#f5a524}.avk{padding:1px 6px;border-radius:6px;color:#fff}.avk.no{background:#e5484d}.avk.pref{background:#f5a524}
+(function(){const st=document.createElement('style');st.textContent=`.avg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.avg b{font-size:11px;text-align:center;opacity:.6}.avd{padding:8px 0;border-radius:10px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;color:inherit}.avd.no{background:#e5484d;color:#fff;border-color:#e5484d}.avd.pref{background:#f5a524;color:#2b1a00;border-color:#f5a524}.avk{padding:1px 6px;border-radius:6px;color:#fff}.avk.pref{color:#2b1a00}.avk.no{background:#e5484d}.avk.pref{background:#f5a524}
 .bprow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,#eee)}.bprow:last-of-type{border-bottom:0}.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1;padding:7px 8px;border-radius:10px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;font-size:13px;color:inherit}.seg button.on{background:var(--accent,#0a84ff);color:#fff;border-color:transparent}.hb{width:100%;font-size:13px}.hb td,.hb th{padding:4px;text-align:right}.hb td:first-child,.hb th:first-child{text-align:left}`;document.head.appendChild(st)})();
 </script>
 
@@ -2618,7 +2626,7 @@ if(_ctOpenC)A.lvbal=function(v){const r=_ctOpenC.apply(this,arguments);setTimeou
   const el=document.createElement('label');el.className='f';el.innerHTML=`Costo orario aziendale (€, vuoto = quello generale)<input type="number" id="c-cost" min="0" max="500" step="0.5" value="${c.hourly_cost??''}">`;fe.closest('.two').after(el)},20);return r};
 const _ctSaveC=A.ctsave;
 A.ctsave=async function(v){const c=document.getElementById('c-cost');if(c){const val=c.value;const _api=api;api=async(a,b)=>{if(a==='set_contract')b={...b,hourly_cost:val};return _api(a,b)};try{return await _ctSaveC.call(this,v)}finally{api=_api}}return _ctSaveC.call(this,v)};
-(function(){const st=document.createElement('style');st.textContent=`table.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.6;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.75}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
+(function(){const st=document.createElement('style');st.textContent=`table.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.85;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.75}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
 </script>
 
 <script>
@@ -2734,7 +2742,7 @@ V.mese=()=>{const html=_meseCr();if(!D.me.department_id||ui.preview)return html;
   const card=`<div class="card"><h3>I tuoi corsi</h3>${it.map(c=>`<div style="margin:8px 0"><b>${h(c.title)}</b><br><small>${c.days.length>1?`${fmtS(c.days[0])} → ${fmtS(c.days[c.days.length-1])}`:fmtS(c.days[0])} · ${c.start}–${c.end} · ${crWhere(c)}</small><br><small class="muted">${CRM[c.mode][0]}${c.notes?' · '+h(c.notes):''}</small>
     ${!c.mandatory?`<div class="seg" style="margin-top:6px"><button class="${c.status==='confirmed'?'on':''}" data-act="crresp" data-v="${c.course_id}|confirmed">Partecipo</button><button class="${c.status==='declined'?'on':''}" data-act="crresp" data-v="${c.course_id}|declined">Non posso</button></div>`:''}</div>`).join('')}</div>`;
   const i=html.indexOf('</h2>');return i<0?card+html:html.slice(0,i+5)+card+html.slice(i+5)};
-(function(){const st=document.createElement('style');st.textContent=`.crc{cursor:pointer}.crc.off{opacity:.55}.crtag{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(94,92,230,.14);color:#5E5CE6;white-space:nowrap}.crh{margin:16px 0 6px}.crses{border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:8px}.crrow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}.crpeople{max-height:260px;overflow:auto;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:6px 10px}.crteam+.crteam{border-top:1px solid var(--line,#eee);margin-top:4px;padding-top:4px}.crmode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:6px;cursor:pointer}.crmode.on{border-color:var(--accent,#0a84ff);background:rgba(10,132,255,.06)}.crmode small{opacity:.75}`;document.head.appendChild(st)})();
+(function(){const st=document.createElement('style');st.textContent=`.crc{cursor:pointer}.crc.off{opacity:.55}.crtag{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(94,92,230,.14);color:#5E5CE6;white-space:nowrap}.crh{margin:16px 0 6px}.crses{border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:8px}.crrow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}.crpeople{max-height:260px;overflow:auto;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:6px 10px}.crteam+.crteam{border-top:1px solid var(--line,#eee);margin-top:4px;padding-top:4px}.crmode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:10px;margin-bottom:6px;cursor:pointer}.crmode.on{border-color:var(--accent,#0a84ff);background:rgba(10,132,255,.06)}.crmode small{opacity:1}`;document.head.appendChild(st)})();
 </script>
 
 <script>
@@ -2973,7 +2981,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v35';
+const APP_V='v36';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3305,6 +3313,30 @@ const _dash=V.dashboard;V.dashboard=()=>{const html=_dash().replace('<h2>Dashboa
   const box=t.content.querySelector('.tiles');if(box&&!box.querySelector('.tile'))box.innerHTML='<div class="card tile"><h4>Tutto tranquillo</h4><div class="muted">Nessuna richiesta, avviso o evento in arrivo.</div></div>';
   return t.innerHTML};
 const st=document.createElement('style');st.textContent='@media (hover:none){.menu-item kbd{display:none}}.backlink{padding:0;margin:0 0 8px;font:inherit;font-size:14px}';document.head.appendChild(st);
+})();
+</script>
+<script>
+/* ===== assistente più preciso: radici delle parole, sinonimi, parole rare contano di più, ruolo ===== */
+(function(){
+const SYN={crea:'genera',cre:'genera',fare:'genera',facc:'genera',prepar:'genera',organizz:'genera',programm:'genera',pianific:'genera',costru:'genera',gener:'genera',
+  orari:'turn',turnazion:'turn',planning:'turn',calendari:'calendari',vacanz:'feri',feri:'feri',assenz:'feri',
+  scamb:'scamb',sostitu:'deleg',deleg:'deleg',pubblic:'pubblic',
+  dipendent:'person',personal:'person',assunt:'person',nuov:'person',
+  pagh:'pagh',stipend:'pagh',bust:'pagh',consulent:'pagh',
+  paus:'paus',ripos:'ripos',liber:'liber',notific:'notific',avvis:'notific',
+  disponib:'disponib',nonposso:'disponib',cors:'cors',formazion:'cors',cost:'cost',spes:'cost',timbratur:'presenz',presenz:'presenz',
+  messagg:'annunc',annunc:'annunc',comunic:'annunc',avvert:'annunc'};
+const SUF=['azioni','azione','mente','ando','endo','iamo','are','ere','ire','ano','ono','ato','uto','ito','ata','ati','ate','ete','ite','iti','i','o','a','e'];
+const stem=w=>{let x=w;for(const f of SUF)if(x.length-f.length>=3&&x.endsWith(f)){x=x.slice(0,-f.length);break}x=x.slice(0,7);const keys=Object.keys(SYN).sort((a,b)=>b.length-a.length);for(const k of keys)if(x.startsWith(k))return SYN[k];return x};
+const ST=new Set([...STOP,'mio','mia','miei','mie','suo','sua','loro','questo','questa','questi','queste','ogni','tutti','tutte','tutto','anche','solo','devo','puoi','dove','quale','quali','quanto','quanti','voglio','vorrei','sempre','mai','gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre','file','fa']);
+const words=t=>asNorm(String(t).replace(/non posso/gi,'nonposso')).split(/\s+/).filter(w=>w.length>1&&!ST.has(w)).map(stem);
+let IDX=null;const build=()=>{const docs=KB.map(e=>({e,title:new Set(words(e[0])),kw:new Set(words(e[1])),body:new Set(words(e[2]))}));
+  const df={};docs.forEach(d=>new Set([...d.title,...d.kw]).forEach(w=>df[w]=(df[w]||0)+1));IDX={docs,df,N:docs.length};return IDX};
+askKB=function(q){const I=IDX&&IDX.N===KB.length?IDX:build();const qw=[...new Set(words(q))];if(!qw.length)return[];
+  const role=!D?'all':isMgr()?'dir':editableTeams().length?'lead':'emp';
+  const sc=I.docs.map(d=>{let s=0;qw.forEach(w=>{const idf=Math.log(1+I.N/(I.df[w]||.5));if(d.title.has(w))s+=1.6*idf;else if(d.kw.has(w))s+=1.2*idf;else if(d.body.has(w))s+=.35*idf;else if(w.length>=4&&[...d.kw,...d.title].some(k=>k.length>=4&&(k.startsWith(w)||w.startsWith(k))))s+=.6*idf});
+    const r=d.e[4];if(r!=='all'&&r!==role){if(role==='emp')s*=.25;else if(!(role==='dir'&&r==='lead'))s*=.55}return{e:d.e,s}}).filter(x=>x.s>1.2).sort((a,b)=>b.s-a.s);
+  if(!sc.length)return[];const top=sc[0].s;return sc.filter((x,i)=>i===0||x.s>=top*.6).slice(0,3).map(x=>x.e)};
 })();
 </script>
 

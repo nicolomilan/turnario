@@ -10,7 +10,7 @@ module.exports = defineConfig({
     // il service worker del sito nasconde le richieste al robot: va bloccato, altrimenti le finte risposte non funzionano
     serviceWorkers: 'block' },
   projects: [
-    { name: 'iPhone (Safari)', use: { ...devices['iPhone 13'] } },
+    { name: 'iPhone (Safari)', use: { ...devices['iPhone 13'], colorScheme: 'dark' } },
     { name: 'Computer (Chrome)', use: { ...devices['Desktop Chrome'] }, testIgnore: /pulsanti/ },
   ],
 });

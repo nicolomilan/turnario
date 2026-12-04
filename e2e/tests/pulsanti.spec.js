@@ -9,6 +9,21 @@ const READ = new Set(['alerts', 'ann_list', 'att_imports', 'att_my', 'att_report
   'team_personal', 'team_setup', 'templates', 'week_view', 'preview_request', 'dev_status']);
 // pulsanti da non premere: uscire, permessi del telefono, stampa
 const SKIP = new Set(['logout', 'hardlogout', 'sesothers', 'pushon', 'pushoff', 'pushtest', 'passkeylogin', 'passkeyadd', 'print', 'printmonth', 'codeprint', 'wzcreds', 'impexit', 'devhome', 'impchoose', 'impset', 'bizswitch', 'go']);
+// testi quasi invisibili (contrasto < 2.5 rispetto allo sfondo reale)
+const LOWC = () => { const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const mix = (t, b) => ({ r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1 });
+  const base = matchMedia('(prefers-color-scheme: dark)').matches ? { r: 6, g: 7, b: 10, a: 1 } : { r: 242, g: 242, b: 247, a: 1 };
+  const out = [];
+  for (const el of document.querySelectorAll('#app main *, #modal *')) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1)) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden') continue;
+    if (el.closest('[disabled],.past')) continue; let e = el, layers = [], op = 1, img = false;
+    while (e && e.nodeType === 1) { const s2 = getComputedStyle(e); op *= Number(s2.opacity); if (s2.backgroundImage !== 'none') img = true; const c = parse(s2.backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 0.99) break; } e = e.parentElement; }
+    if (img) continue; let bg = base; for (let i = layers.length - 1; i >= 0; i--) bg = mix(layers[i], bg);
+    const fg = parse(cs.color); if (!fg) continue; const f2 = mix({ ...fg, a: fg.a * op }, bg); const L1 = lum(f2), L2 = lum(bg); const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    if (ratio < 2.5) out.push(`«${el.textContent.trim().slice(0, 30)}» contrasto ${ratio.toFixed(1)}`);
+  } return [...new Set(out)].slice(0, 3); };
 const BAD = /Qualcosa non è partito|undefined|NaN|\[object Object\]/;
 
 for (const [role, email] of ROLES) {
@@ -77,6 +92,7 @@ for (const [role, email] of ROLES) {
         pressed++;
         await settle();
         const txt = (await page.locator('#modal').innerText().catch(() => '')) + ' ' + (await page.locator('#app main').innerText().catch(() => ''));
+        const lowc = await page.evaluate(LOWC).catch(() => []); if (lowc.length) problems.push(`${where}: testo poco leggibile ${lowc.join(' · ')}`);
         const m = txt.match(BAD); if (m) problems.push(`${where}: compare «${txt.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}»`);
         // dentro la finestra che si è aperta, prova anche i suoi pulsanti (uno per tipo, senza salvare davvero)
         const inner = await page.evaluate((skip) => [...document.querySelectorAll('#modal [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act) && b.dataset.act !== 'mclose')
