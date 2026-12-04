@@ -553,7 +553,7 @@ const ST={pending:['In attesa di un collega','warn'],claiming:['In aggiornamento
 const OST={pending:'in attesa',accepted:'ha accettato ✓',declined:'ha rifiutato',superseded:'non più necessaria',invalid:'non più valida',withdrawn:'ritirata',expired:'non ha risposto in tempo'};
 
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('on'),3200)}
-function modal(html,actions,keep){const M=document.getElementById('modal'),box=keep&&M.querySelector('.box');if(box){const y=box.scrollTop;box.innerHTML=`${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div>`;box.scrollTop=y;return}M.innerHTML=`<div class="back"><div class="box">${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div></div></div>`}
+function modal(html,actions,keep){const M=document.getElementById('modal'),box=keep&&M.querySelector('.box');if(box){const y=box.scrollTop;box.innerHTML=`<button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div>`;box.scrollTop=y;return}M.innerHTML=`<div class="back"><div class="box"><button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div></div></div>`}
 function confirmBox(text,ok,fn,danger){modal(`<p>${text}</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mok" ${danger?'style="background:#B91C1C"':''}>${h(ok)}</button>`);confirmBox._fn=fn}
 const closeModal=()=>document.getElementById('modal').innerHTML='';
 
@@ -722,7 +722,7 @@ function grid(depId,{editable=false,meId=null}={}){
       return`<td class="c ${c==='R'?'R':''} ${editable?'edit':''} ${vf[d]?'viol':sf[d]?'exc':''} ${c==='R'&&isWe(d)?'we':''}" ${s?`style="--c:${s.color}"`:''} ${editable?`data-act="cell" data-v="${e.id}|${d}"`:''}><span>${c==='R'?(leaveOn(e.id,d)?`<em class="lv">${LVL[leaveOn(e.id,d).kind][0]}</em>`:'·'):h(c)}</span>${editable&&isLocked(e.id,d)?'<i class="lk"></i>':''}${editable&&keepOf(e.id,d)?'<i class="kp"></i>':''}${(()=>{const a=c!=='R'&&D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));return a&&a.custom_start?`<i class="cu" title="${a.custom_start}–${a.custom_end}"></i>`:''})()}</td>`}).join('')}<td><b>${seq.filter(x=>x!=='R').length}</b></td></tr>`}).join('');
   const cov=covRows(depId,emps,days).map(r=>`<tr class="cov"><td class="sticky">${h(r.label)}</td>${r.cells.map(c=>c?`<td class="${c.k<c.need?'short':''}">${c.k}/${c.need}</td>`:'<td>–</td>').join('')}<td></td></tr>`).join('');
   return`<div class="gridwrap"><table class="grid"><thead>${head}</thead><tbody>${rows}${cov}</tbody></table></div>
-  <div class="legend">${sh.map(s=>`<span class="chip"><i style="background:${s.color}"></i><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span class="chip">· Riposo</span></div>`;
+  <div class="legend">${sh.map(s=>`<span class="chip"><i style="background:${s.color}"></i><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span class="chip"><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--warn)"></i>6° giorno di fila</span><span class="chip"><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--bad)"></i>regola non rispettata</span><span class="chip">· Riposo</span></div>`;
 }
 // fabbisogno del giorno per turno e mansione (stessa logica del server)
 const eventsOn=ds=>(D.events||[]).filter(e=>e.date_from<=ds&&e.date_to>=ds);
@@ -1376,7 +1376,7 @@ Object.assign(A,{
 .pubbar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:16px;margin:0 0 12px}
 .pubbar.draft{background:var(--warn-soft)}.pubbar.pub{background:var(--ok-soft)}
 .pubbar b{display:block}.pubbar small{color:var(--muted)}
-.prevbar{position:sticky;top:8px;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:16px;margin:0 0 12px;background:var(--accent-soft);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.prevbar{position:relative;z-index:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:16px;margin:0 0 12px;background:var(--accent-soft);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .prevbar .grow{flex:1;min-width:140px}
 .vcard{border-radius:18px;padding:14px;margin:0 0 10px;background:var(--card,rgba(255,255,255,.6));border:1px solid var(--line,rgba(0,0,0,.08))}
 .vcard.on{outline:2px solid var(--accent)}
@@ -1949,8 +1949,8 @@ async function readPayslip(file,hpd){const st=document.getElementById('ps-status
 `;document.head.appendChild(st)})();
 /* --- 20. punteggio di qualità 0–100 con i motivi --- */
 function quality(m){if(!m)return null;const why=[];let q=100;const pen=(x,k,t)=>{if(x>0){q-=x*k;why.push(t)}};
-  pen(m.uncovered,12,`${m.uncovered} turni scoperti`);pen(m.teamIssues||0,4,`${m.teamIssues} problemi di squadra (nuovi da soli, coppie, lingue)`);pen(m.comfortMisses,5,`${m.comfortMisses} persone senza weekend libero o 3 riposi di fila`);
-  pen(m.isolated,1.5,`${m.isolated} giorni di lavoro isolati`);pen(m.exceptions,2,`${m.exceptions} sesti giorni di fila`);
+  pen(m.uncovered,12,`${m.uncovered} turni scoperti`);pen(m.teamIssues||0,4,`${m.teamIssues} problemi di squadra (nuovi da soli, coppie, lingue)`);pen(m.comfortMisses,5,`${m.comfortMisses} ${m.comfortMisses===1?'riposo garantito mancante':'riposi garantiti mancanti'} (weekend libero o giorni di riposo di fila)`);
+  pen(m.isolated,1.5,`${m.isolated} ${m.isolated===1?'giorno di lavoro isolato':'giorni di lavoro isolati'} (da solo tra due riposi)`);pen(m.exceptions,2,`${m.exceptions} ${m.exceptions===1?'volta':'volte'} 6 giorni di lavoro di fila`);
   pen(Math.max(0,m.nightsSpread-3),2,`notti poco equilibrate (differenza ${m.nightsSpread})`);pen(Math.max(0,m.weekendSpread-3),2,`weekend poco equilibrati (differenza ${m.weekendSpread})`);
   return{score:Math.max(0,Math.round(q)),why}}
 const qBadge=Q=>`<span class="qs ${Q.score<60?'low':Q.score<80?'mid':''}">${Q.score}</span>`;
@@ -2981,7 +2981,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v40';
+const APP_V='v41';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3395,6 +3395,65 @@ api=function(){const el=lastTap&&Date.now()-lastAt<1500&&document.contains(lastT
   if(el)t=setTimeout(()=>{if(document.contains(el)){el.classList.add('is-busy');busy++}},180);
   const done=ok=>{clearTimeout(t);if(el&&el.classList.contains('is-busy')){el.classList.remove('is-busy');busy--;if(ok&&document.contains(el)){el.classList.add('is-done');setTimeout(()=>el.classList.remove('is-done'),520)}}};
   return Promise.resolve(_api.apply(this,arguments)).then(r=>{done(true);return r},e=>{done(false);throw e})};
+})();
+</script>
+<script>
+/* ===== finestre: si chiudono toccando fuori o con la X; versioni spiegate con i nomi e i giorni; bozza da mostrare al team ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`
+#modal .box{position:relative}
+.mx{position:absolute;top:12px;right:12px;z-index:3;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;line-height:1;color:var(--ink);background:var(--glass-soft,rgba(127,127,127,.15));border:1px solid var(--hair)}
+#modal .box>h3:first-of-type{padding-right:40px}
+.mets div[data-act=vexp]{cursor:pointer;position:relative}
+.mets div[data-act=vexp]::after{content:"i";position:absolute;top:7px;right:7px;width:15px;height:15px;border-radius:50%;font:700 10px/15px var(--font);text-align:center;color:var(--muted);border:1px solid var(--hair)}
+.mets div.open{outline:2px solid var(--accent)}
+.vexp{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--glass-soft,rgba(127,127,127,.12));font-size:14px;line-height:1.45}
+.vexp b{display:block;margin-bottom:2px}.vexp ul{margin:6px 0 0;padding-left:18px}.vexp .muted{margin:6px 0 0;font-size:13px}
+.drcard{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:16px;margin:0 0 12px;background:var(--warn-soft);border:1px solid var(--hair)}
+.drcard .grow{flex:1;min-width:180px;font-size:14px}`;document.head.appendChild(st);
+// tocco fuori dalla finestra = chiudi (come i fogli di iPhone)
+document.addEventListener('click',e=>{const M=document.getElementById('modal');if(!M)return;const back=e.target.closest&&e.target.classList&&e.target.classList.contains('back')&&M.contains(e.target);if(back)closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('#modal .back'))closeModal()});
+
+// --- spiegazione di ogni numero delle versioni, con i nomi e i giorni ---
+const LAB={'scoperti':'uncovered','giorni isolati':'isolated','riposi mancati':'comfortMisses','diff. notti':'nightsSpread','diff. weekend':'weekendSpread','diff. festivi':'holidaySpread','celle cambiate':'changes','6° di fila':'exceptions'};
+const DEF={uncovered:['Turni scoperti','Turni in cui manca almeno una persona rispetto al fabbisogno.'],
+  isolated:['Giorni di lavoro isolati','Un solo giorno di lavoro tra due giorni di riposo: è scomodo, si torna al lavoro per un giorno e si riposa di nuovo.'],
+  comfortMisses:['Riposi mancati','Le regole garantiscono a ognuno almeno un weekend libero (sabato e domenica) e un blocco di giorni di riposo di fila nel mese. Ogni regola non rispettata per una persona conta 1.'],
+  nightsSpread:['Differenza nelle notti','Quante notti in più fa chi ne fa di più rispetto a chi ne fa di meno. Più è basso, più le notti sono divise in modo giusto. Il numero tiene conto anche degli ultimi 12 mesi.'],
+  weekendSpread:['Differenza nei weekend','Quanti weekend lavorati in più ha chi ne lavora di più rispetto a chi ne lavora di meno (anche negli ultimi 12 mesi).'],
+  holidaySpread:['Differenza nei festivi','Quanti festivi lavorati in più ha chi ne lavora di più rispetto a chi ne lavora di meno (anche negli ultimi 12 mesi).'],
+  changes:['Celle cambiate','Quanti giorni cambiano rispetto ai turni che ci sono adesso.'],
+  exceptions:['6 giorni di fila','Volte in cui qualcuno lavora 6 giorni consecutivi: è consentito come eccezione, ma pesa. Nella griglia quel giorno ha il bordo arancione.']};
+const seqFor=(v,id)=>{const n=daysIn(),s=Array(n).fill('R');v.rows.forEach(([m,d,c])=>{if(m===id&&d>=0&&d<n)s[d]=c});return s};
+const isNightC=(id,c)=>{const sd=sdef((mem(id)||{}).department_id,c);return !!sd&&(sd.end_time<=sd.start_time||/notte/i.test(sd.name))};
+const nm=id=>name(id).split(' ').slice(0,2).join(' ');
+function details(P,v,k){const ids=P.memberIds||[],n=daysIn(),out=[];
+  const runs=(s)=>{const r=[];let st=-1;for(let d=0;d<=n;d++){const w=d<n&&s[d]!=='R';if(w&&st<0)st=d;if(!w&&st>=0){r.push([st,d-1]);st=-1}}return r};
+  if(k==='exceptions'){ids.forEach(id=>runs(seqFor(v,id)).forEach(([a,b])=>{if(b-a+1>=6)out.push(`${nm(id)}: dal ${fmt(a)} al ${fmt(b)} (${b-a+1} giorni)`)}))}
+  else if(k==='isolated'){ids.forEach(id=>{const s=seqFor(v,id),dd=[];for(let d=1;d<n-1;d++)if(s[d]!=='R'&&s[d-1]==='R'&&s[d+1]==='R')dd.push(d+1);if(dd.length)out.push(`${nm(id)}: ${dd.join(', ')}`)})}
+  else if(k==='comfortMisses'){const R=rules(),blk=R.restBlock||0,fw=R.freeWeekends||0;ids.forEach(id=>{const s=seqFor(v,id);let we=0;for(let d=0;d<n-1;d++)if(dow(d)===6&&s[d]==='R'&&s[d+1]==='R')we++;let mx=0,run=0;s.forEach(c=>{run=c==='R'?run+1:0;mx=Math.max(mx,run)});const why=[];if(fw>0&&we<fw)why.push(fw>1?`meno di ${fw} weekend liberi`:'nessun weekend libero');if(blk>1&&mx<blk)why.push(`nessun blocco di ${blk} giorni di riposo di fila (massimo ${mx})`);if(why.length)out.push(`${nm(id)}: ${why.join(' e ')}`)})}
+  else if(k==='nightsSpread'||k==='weekendSpread'||k==='holidaySpread'){const cnt=ids.map(id=>{const s=seqFor(v,id);let x=0;for(let d=0;d<n;d++){if(s[d]==='R')continue;if(k==='nightsSpread'&&isNightC(id,s[d]))x++;if(k==='weekendSpread'&&isWe(d))x++;if(k==='holidaySpread'&&isHol(d))x++}return[id,x]}).filter(x=>k!=='nightsSpread'||x[1]>0||true).sort((a,b)=>b[1]-a[1]);
+    if(cnt.length){const top=cnt.slice(0,2),low=cnt.slice(-2).reverse();out.push(`Di più questo mese: ${top.map(([i,x])=>`${nm(i)} (${x})`).join(', ')}`);out.push(`Di meno questo mese: ${low.map(([i,x])=>`${nm(i)} (${x})`).join(', ')}`)}}
+  else if(k==='uncovered'){const days=[];try{withPreview(()=>{(covRows(P.dept,employees(P.dept),[...Array(n).keys()])||[]).forEach(r=>r.cells.forEach((c,d)=>{if(c&&c.need>c.k)days.push(`${fmt(d)} · ${(r.sl&&(r.sl.code+(r.sl.skill?' '+r.sl.skill:'')))||''} (${c.k}/${c.need})`)}))})}catch(_){}days.slice(0,8).forEach(x=>out.push(x))}
+  return out}
+A.vexp=function(v,t){const[key,k]=v.split('|'),P=ui.preview;if(!P)return;const card=t.closest('.vcard');const old=card.querySelector('.vexp');const was=old&&old.dataset.k===k;if(old)old.remove();card.querySelectorAll('.mets div.open').forEach(x=>x.classList.remove('open'));if(was)return;
+  const vv=P.variants.find(x=>x.key===key),m=vv.metrics[k],D0=DEF[k]||[k,''],list=details(P,vv,k);t.classList.add('open');
+  card.querySelector('.mets').insertAdjacentHTML('afterend',`<div class="vexp" data-k="${k}"><b>${h(D0[0])}: ${m}</b>${h(D0[1])}${list.length?`<ul>${list.slice(0,10).map(x=>`<li>${h(x)}</li>`).join('')}</ul>${list.length>10?`<div class="muted">…e altri ${list.length-10}</div>`:''}`:m>0&&['exceptions','isolated','comfortMisses'].includes(k)?'<div class="muted">Dettagli disponibili in Anteprima: guarda i bordi colorati nella griglia.</div>':''}</div>`)};
+const _vs=versionsSheet;versionsSheet=function(){_vs.apply(this,arguments);const P=ui.preview;if(!P)return;
+  document.querySelectorAll('#modal .vcard').forEach(card=>{const b=card.querySelector('[data-act=vprev]');if(!b)return;const key=b.dataset.v;
+    card.querySelectorAll('.mets>div').forEach(div=>{const lab=[...div.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(' ').trim()||div.textContent.replace(/^\s*-?\d+/,'').trim();const k=LAB[lab];if(k){div.dataset.act='vexp';div.dataset.v=key+'|'+k}})});
+  const p=document.querySelector('#modal .box>p.muted');if(p&&!document.querySelector('#modal .vhint'))p.insertAdjacentHTML('afterend','<p class="muted vhint" style="margin-top:-6px">Tocca un numero per sapere cosa vuol dire e dove succede.</p>')};
+
+// --- bozza: dopo aver applicato una versione chiede se mostrarla al team; riquadro rapido nella pagina dei turni ---
+const shareAsk=dep=>{if(!dep||!canEditTeam(dep)||isPublished(dep)||isShared(dep)||rules().draftShare==='auto')return;
+  confirmBox(`Vuoi mostrare la bozza di <b>${h(monthLabel(ui.month))}</b> a chi riceve i turni di <b>${h(dept(dep).name)}</b>? La vedono con la scritta "Bozza" e ricevono un avviso. Puoi nasconderla quando vuoi.`,'Mostra la bozza',async()=>{await run(()=>api('share_draft',{department_id:dep,month:ui.month,on:true}),'Bozza visibile al team');await loadAll();render()})};
+const _vap=A.vapply;A.vapply=async function(v){const dep=ui.preview&&ui.preview.dept;await _vap.apply(this,arguments);if(!ui.preview&&dep)setTimeout(()=>shareAsk(dep),350)};
+const _vt=V.turni;V.turni=()=>{const h0=_vt();try{const dep=ui.dept;if(ui.preview||!dep||!canEditTeam(dep)||isPublished(dep)||!D.months.includes(ui.month)||typeof isShared!=='function')return h0;
+  const on=isShared(dep);const card=on?`<div class="drcard" style="background:var(--ok-soft)"><div class="grow">👁 La bozza di ${h(monthLabel(ui.month))} è <b>visibile al team</b>.</div><button class="ghost sm" data-act="drshare" data-v="0">Nascondi</button></div>`
+    :`<div class="drcard"><div class="grow">📝 La bozza di ${h(monthLabel(ui.month))} <b>non è visibile</b> a chi riceve i turni.</div><button class="primary sm" data-act="drask">Mostra la bozza…</button></div>`;
+  const i=h0.indexOf('<div class="gridwrap');return i>0?h0.slice(0,i)+card+h0.slice(i):card+h0}catch(_){return h0}};
+A.drask=()=>shareAsk(ui.dept);
 })();
 </script>
 
