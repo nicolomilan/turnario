@@ -816,7 +816,15 @@ H.delete_shift = async (me, p) => {
   const st = (await q(db.from('shift_types').select('*').eq('id', p.shift_id).eq('business_id', me.business_id)) as any[])[0];
   if (!st) fail(404, 'Turno non trovato.');
   await needTeamEditor(me, st.department_id);
+  // un codice ancora usato nei turni da oggi in poi non si cancella: le celle resterebbero senza orario
+  const today = new Date().toISOString().slice(0, 10);
+  const ids = ((await q(db.from('members').select('id').eq('department_id', st.department_id)) as any[]) || []).map((x: any) => x.id);
+  if (ids.length) {
+    const used = await q(db.from('assignments').select('day').in('member_id', ids).eq('code', st.code).gte('day', today).limit(1)) as any[];
+    if (used.length) fail(409, `Il turno ${st.code} (${st.name}) è ancora nei turni dal ${used[0].day.slice(8, 10)}/${used[0].day.slice(5, 7)} in poi. Cambia prima quelle celle o rigenera il mese, poi eliminalo.`);
+  }
   await q(db.from('shift_types').delete().eq('id', p.shift_id).eq('business_id', me.business_id));
+  await log(me.business_id, `${me.name} ha eliminato il turno ${st.code} (${st.name}).`);
   return { ok: true };
 };
 
