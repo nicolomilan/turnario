@@ -156,11 +156,19 @@ export function comfortStats(seq, dow, pre = []) {
 // scala di priorità scelta dal responsabile: cosa sacrificare per primo quando i turni non possono essere perfetti
 export const PRIORITY_KEYS = ['weekend', 'block', 'sixth', 'isolated', 'nights', 'wefair'];
 export function priorityWeights(rules = {}) {
-  const order = Array.isArray(rules.priority) ? rules.priority.filter((k) => PRIORITY_KEYS.includes(k)) : [];
-  if (order.length !== PRIORITY_KEYS.length || new Set(order).size !== order.length) return null; // nessuna scala: pesi di sempre
+  // la scala è una lista di livelli: ["weekend", ["sixth","isolated"], ...] = sixth e isolated contano uguale
+  const levels = priorityLevels(rules.priority);
+  if (!levels) return null; // nessuna scala: pesi di sempre
   const COST = [110, 75, 50, 32, 20, 12], FAIR = [3, 2.2, 1.6, 1, 0.7, 0.45];
-  const w = {}; order.forEach((k, i) => { w[k] = ['nights', 'wefair'].includes(k) ? FAIR[i] : COST[i]; });
+  const w = {}; levels.forEach((lv, i) => lv.forEach((k) => { w[k] = ['nights', 'wefair'].includes(k) ? FAIR[i] : COST[i]; }));
   return w;
+}
+export function priorityLevels(pr) {
+  if (!Array.isArray(pr) || !pr.length) return null;
+  const levels = pr.map((x) => (Array.isArray(x) ? x : [x]).map(String)).filter((l) => l.length);
+  const flat = levels.flat();
+  if (flat.length !== PRIORITY_KEYS.length || new Set(flat).size !== flat.length || flat.some((k) => !PRIORITY_KEYS.includes(k))) return null;
+  return levels;
 }
 // violazioni delle regole di comodità (usate anche per non accettare scambi che le rompono)
 export function comfortViolations(seq, rules, dow, pre = []) {

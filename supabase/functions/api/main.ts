@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -819,10 +819,10 @@ H.save_settings = async (me, p) => {
 H.save_priority = async (me, p) => {
   needManager(me);
   const KEYS = ['weekend', 'block', 'sixth', 'isolated', 'nights', 'wefair'];
-  const order = Array.isArray(p.priority) ? p.priority.map(String) : null;
+  const order = Array.isArray(p.priority) ? p.priority.map((x: any) => (Array.isArray(x) ? x.map(String) : String(x))) : null;
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
   if (!order) { const { priority, ...rest } = old; await q(db.from('businesses').update({ rules: rest }).eq('id', me.business_id)); await log(me.business_id, `${me.name} ha tolto la scala di priorità dei turni.`); return { ok: true }; }
-  if (order.length !== KEYS.length || new Set(order).size !== KEYS.length || order.some((k) => !KEYS.includes(k))) fail(400, 'Scala non valida.');
+  if (!priorityLevels(order)) fail(400, 'Scala non valida.');
   await q(db.from('businesses').update({ rules: { ...old, priority: order } }).eq('id', me.business_id));
   await log(me.business_id, `${me.name} ha cambiato la scala di priorità dei turni.`);
   return { ok: true, message: 'Scala salvata: vale dalla prossima generazione dei turni.' };
