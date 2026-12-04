@@ -20,10 +20,15 @@ for (const [role, email] of ROLES) {
     page.on('pageerror', (e) => problems.push(`${where}: errore JavaScript «${e.message}»`));
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     await page.addInitScript(() => { ['emp', 'lead', 'dir'].forEach((k) => localStorage.setItem('turnario:tour:' + k, '1')); window.__COLLAUDO = true; window.print = () => {}; window.open = () => null; });
+    // conta le chiamate al server ancora in corso (fino alla risposta)
     let pending = 0;
+    const isApi = (r) => r.url().includes('/functions/v1/');
+    page.on('request', (r) => { if (isApi(r)) pending++; });
+    page.on('requestfinished', (r) => { if (isApi(r)) pending = Math.max(0, pending - 1); });
+    page.on('requestfailed', (r) => { if (isApi(r)) pending = Math.max(0, pending - 1); });
     await page.route('**/functions/v1/api', async (route) => {
       let a = ''; try { a = JSON.parse(route.request().postData() || '{}').action; } catch (_) {}
-      if (READ.has(a)) { pending++; try { return await route.continue(); } finally { setTimeout(() => pending--, 400); } }
+      if (READ.has(a)) return route.continue();
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, message: '(collaudo: niente cambiato)', items: [], variants: [], people: [] }) });
     });
     await page.goto('./');
@@ -49,8 +54,11 @@ for (const [role, email] of ROLES) {
         where = `pagina ${t} › pulsante ${act}`;
         await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
         // una finestra aperta in ritardo dal pulsante precedente non deve coprire il prossimo
-        for (let k = 0; k < 30 && pending > 0; k++) await page.waitForTimeout(100);
-        await page.waitForTimeout(250); await page.evaluate(() => closeModal());
+        // aspetta che il pulsante precedente abbia finito (risposta del server e finestra aperta), poi chiude tutto
+        for (let k = 0; k < 60 && pending > 0; k++) await page.waitForTimeout(100);
+        await page.waitForTimeout(300);
+        await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
+        await page.waitForTimeout(150);
         const el = page.locator(v == null ? `#app main [data-act="${act}"]` : `#app main [data-act="${act}"][data-v="${String(v).replace(/"/g, '\\"')}"]`).first();
         if (!(await el.isVisible().catch(() => false))) continue;
         // come una persona: porta il pulsante al centro dello schermo, poi lo preme
