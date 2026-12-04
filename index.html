@@ -2970,7 +2970,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v31';
+const APP_V='v32';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3112,29 +3112,32 @@ function ofDayNum(v){if(typeof v==='number')return Number.isInteger(v)&&v>=1&&v<
 function ofWdTok(v){const t=ofNorm(v).replace(/[.\s]/g,'');if(!t||t.length>9)return null;for(let i=0;i<7;i++)if(OFWD[i].some(x=>ofNorm(x)===t))return i;return null}
 function ofFindHeader(rows){let best=null;for(let r=0;r<Math.min(rows.length,40);r++){const row=rows[r]||[];for(let c=0;c<row.length;c++){if(ofDayNum(row[c])!==1)continue;let n=1;while(c+n<row.length&&ofDayNum(row[c+n])===n+1)n++;if(n>=20&&(!best||n>best.n))best={r,c0:c,n}}}return best}
 const ofT=rows=>{const w=Math.max(0,...rows.map(r=>(r||[]).length)),o=[];for(let c=0;c<w;c++)o.push(rows.map(r=>(r||[])[c]??''));return o};
-function ofLearnOne(rows0,merges,cols){let rows=rows0.map(r=>(r||[]).map(ofTxt)),orient='rows',H=ofFindHeader(rows);
-  if(!H){const T=ofT(rows);H=ofFindHeader(T);if(!H)return null;orient='cols';rows=T}
+function ofLearnOne(rows0,merges,cols,fills0){let rows=rows0.map(r=>(r||[]).map(ofTxt)),fills=fills0||[],orient='rows',H=ofFindHeader(rows);
+  if(!H){const T=ofT(rows);H=ofFindHeader(T);if(!H)return null;orient='cols';rows=T;fills=ofT(fills)}
+  const F=(r,c)=>((fills[r]||[])[c])||null,cnt=(o,k)=>{if(k)o[k]=(o[k]||0)+1},top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
   const{r:hr,c0,n}=H,dayCols=[...Array(n).keys()].map(i=>c0+i),hd=rows[hr];
   const s1=hd[c0],pad=/^0\d/.test(ofTxt(s1).replace(/^\D*/,''));
-  let headerTpl=s1.replace(/\d{1,2}/,'{d}');const wIn=s1.match(/[a-zA-Zà-ú]{1,9}/);let wdStyle=null;if(wIn&&ofWdTok(wIn[0])!=null){headerTpl=headerTpl.replace(wIn[0],'{w}');wdStyle=wIn[0]}
-  let wd=null;for(const off of[-1,1]){const rr=rows[hr+off];if(!rr)continue;const k=dayCols.filter(c=>ofWdTok(rr[c])!=null).length;if(k>=n*.6){wd={off,style:rr[c0]};break}}
+  let headerTpl=s1.replace(/\d{1,2}/,'{d}');const dm=ofTxt(s1).match(/^(\D*)\d{1,2}([\/\-.])(\d{1,2})(.*)$/);if(dm)headerTpl=`${dm[1]}{d}${dm[2]}${/^0\d/.test(dm[3])?'{mm}':'{m}'}${dm[4]}`;const wIn=s1.match(/[a-zA-Zà-ú]{1,9}/);let wdStyle=null;if(wIn&&ofWdTok(wIn[0])!=null){headerTpl=headerTpl.replace(wIn[0],'{w}');wdStyle=wIn[0]}
+  let wd=null;for(const off of[-1,1]){const rr=rows[hr+off];if(!rr)continue;const k=dayCols.filter(c=>ofWdTok(rr[c])!=null).length;if(k>=n*.6){wd={off,style:rr[c0],left:rr.slice(0,c0).map(ofTxt)};break}}
   const ds=hr+1+(wd&&wd.off===1?1:0);
   const isName=t=>/[a-zA-Zà-ú]{2,}/.test(t)&&!/^tot/i.test(t);
   let nameCol=0,bestN=-1;for(let c=0;c<c0;c++){const k=rows.slice(ds,ds+150).filter(r=>isName(ofTxt((r||[])[c]))&&dayCols.some(d=>ofTxt((r||[])[d]))).length;if(k>bestN){bestN=k;nameCol=c}}
   const extras=[];for(let c=0;c<c0;c++){if(c===nameCol)continue;const filled=rows.slice(ds,ds+150).filter(r=>ofTxt((r||[])[c])).length;if(!filled)continue;const lab=ofTxt(hd[c])||ofTxt((rows[hr-1]||[])[c]);const k=ofNorm(lab);
     extras.push({col:c,label:lab,kind:/mans|qualif|ruolo|livell/.test(k)?'job':/repart|settore|team/.test(k)?'team':/matric|codice|cod\b/.test(k)?'code':/contr|ore set/.test(k)?'contract':'blank'})}
   const lastDay=c0+n-1,totals=[];for(let c=lastDay+1;c<=lastDay+8&&c<hd.length+3;c++){const lab=ofTxt(hd[c]);if(!lab)continue;const k=ofNorm(lab);totals.push({col:c,label:lab,kind:/ore|h\b/.test(k)?'hours':/rip/.test(k)?'rest':/fer/.test(k)?'ferie':/gg|giorn|pres|lav/.test(k)?'days':'blank'})}
+  const tFill={},eFill={},gFill={},hFill={},sunFill={};dayCols.forEach(c=>{const wdi=wd?ofWdTok((rows[hr+wd.off]||[])[c]):null;cnt(wdi===0?sunFill:hFill,F(hr,c))});
   const people=[],groups=[],vocab={};let grp=null,blank=0,emptyCells=0,last=ds,footer=[];
   for(let r=ds;r<rows.length&&r<ds+400;r++){const row=rows[r]||[],nm=ofTxt(row[nameCol]),dv=dayCols.map(c=>ofTxt(row[c])),any=dv.some(Boolean),first=row.find(x=>ofTxt(x))||'';
     if(!nm&&!any){blank++;if(blank>=3&&people.length)break;continue}blank=0;
     if(/^(tot|legenda|note)/i.test(ofTxt(first))){footer=rows.slice(r,r+12).map(x=>(x||[]).map(ofTxt));break}
-    if(nm&&!any){if(isName(nm)){grp=nm;if(!groups.includes(nm))groups.push(nm)}continue}
-    if(nm&&any){people.push({name:nm,group:grp,extras:Object.fromEntries(extras.map(e=>[e.col,ofTxt(row[e.col])]))});dv.forEach(t=>{if(t)vocab[t]=(vocab[t]||0)+1;else emptyCells++});last=r}}
+    if(nm&&!any){if(isName(nm)){grp=nm;if(!groups.includes(nm))groups.push(nm);cnt(gFill,F(r,nameCol)||F(r,c0))}continue}
+    if(nm&&any){people.push({name:nm,group:grp,extras:Object.fromEntries(extras.map(e=>[e.col,ofTxt(row[e.col])]))});dv.forEach((t,i)=>{const f=F(r,dayCols[i]);if(t){vocab[t]=(vocab[t]||0)+1;(tFill[t]||={});cnt(tFill[t],f)}else{emptyCells++;cnt(eFill,f)}});last=r}}
   if(!footer.length){const after=rows.slice(last+1,last+14).filter(x=>(x||[]).some(ofTxt));footer=after.length&&after.length<=12&&after.every(x=>!dayCols.some(c=>ofTxt(x[c])&&x.filter(ofTxt).length>6))?after.map(x=>x.map(ofTxt)):[]}
   const titleRows=rows.slice(0,hr+(wd&&wd.off===-1?-1:0)).map(x=>(x||[]).map(ofTxt));
   const tm=(merges||[]).filter(m=>orient==='rows'?m.e.r<titleRows.length:m.e.c<titleRows.length);
-  return{orient,hr,c0,n,pad,headerTpl,wdStyle,wd,nameCol,extras,totals,people,groups,vocab,emptyCells,titleRows,merges:tm,footer,header:hd.slice(0,c0).map(ofTxt),cols:orient==='rows'?(cols||null):null}}
-function ofLearn(list){const L=list.map(x=>ofLearnOne(x.rows,x.merges,x.cols)).filter(Boolean);if(!L.length)return null;const base={...L[L.length-1]};
+  const style={tok:Object.fromEntries(Object.entries(tFill).map(([k,o])=>[k,top(o)]).filter(x=>x[1])),empty:top(eFill),group:top(gFill),header:top(hFill),holiday:top(sunFill)};
+  return{orient,hr,c0,n,pad,headerTpl,wdStyle,wd,nameCol,extras,totals,people,groups,vocab,emptyCells,titleRows,merges:tm,footer,header:hd.slice(0,c0).map(ofTxt),cols:orient==='rows'?(cols||null):null,style}}
+function ofLearn(list){const L=list.map(x=>ofLearnOne(x.rows,x.merges,x.cols,x.fills)).filter(Boolean);if(!L.length)return null;const base={...L[L.length-1]};
   base.vocab={};L.forEach(l=>Object.entries(l.vocab).forEach(([k,v])=>base.vocab[k]=(base.vocab[k]||0)+v));
   base.emptyCells=L.reduce((t,l)=>t+l.emptyCells,0);
   const seen=new Set(base.people.map(p=>ofNorm(p.name)));L.slice(0,-1).reverse().forEach(l=>l.people.forEach(p=>{if(!seen.has(ofNorm(p.name))){seen.add(ofNorm(p.name));base.people.push(p)}}));
@@ -3152,6 +3155,7 @@ function ofFmtName(name,f){const p=ofTxt(name).split(/\s+/),first=p[0]||'',last=
 const OFK=[['R','Riposo'],['FE','Ferie'],['MA','Malattia'],['PE','Permesso'],['CO','Corso'],['X','Non usare']];
 function ofTime(t){const m=ofTxt(t).match(/^(\d{1,2})(?:[:.](\d{2}))?\s*[-\/–]\s*(\d{1,2})(?:[:.](\d{2}))?$/);if(!m)return null;const p=x=>String(x).padStart(2,'0');return{start:`${p(m[1])}:${m[2]||'00'}`,end:`${p(m[3])}:${m[4]||'00'}`,mins:!!(m[2]||m[4]),pad:/^0\d/.test(t),sep:(ofTxt(t).match(/[-\/–]/)||['-'])[0],sp:/\s[-\/–]\s/.test(t)}}
 function ofGuess(tok){const n=ofNorm(tok).replace(/[.\s]/g,'');const sh=D.shifts.filter(s=>!s.is_course);
+  {const c0=sh.find(s=>ofNorm(s.code)===n);if(c0&&n!=='r')return'S:'+c0.code;if(n==='ma'&&sh.some(s=>/^mat/i.test(s.name)))return'S:'+sh.find(s=>/^mat/i.test(s.name)).code;if(n==='se'&&sh.some(s=>/^ser/i.test(s.name)))return'S:'+sh.find(s=>/^ser/i.test(s.name)).code}
   if(['r','rip','riposo','/','-','x','off','lib','libero','rp'].includes(n))return'R';if(['fe','fer','ferie','f','v','vac'].includes(n))return'FE';if(['mal','malattia','ma'].includes(n))return'MA';if(['per','perm','permesso','rol','pe'].includes(n))return'PE';if(['co','corso','form','formazione'].includes(n))return'CO';
   const c=sh.find(s=>ofNorm(s.code)===n);if(c)return'S:'+c.code;const t=ofTime(tok);if(t){const s=sh.find(x=>x.start_time===t.start&&(x.end2||x.end_time)===t.end)||sh.find(x=>x.start_time===t.start);if(s)return'S:'+s.code}
   const byName=sh.find(s=>n.length>=3&&ofNorm(s.name).startsWith(n));if(byName)return'S:'+byName.code;if(/^mat/.test(n))return'S:'+((sh.find(s=>/^mat/i.test(s.name))||{}).code||'M');if(/^pom/.test(n))return'S:'+((sh.find(s=>/^pom/i.test(s.name))||{}).code||'P');if(/^not/.test(n))return'S:'+((sh.find(s=>/^not/i.test(s.name))||{}).code||'N');return''}
@@ -3173,9 +3177,9 @@ function ofBuild(T,month){const[y,mo]=month.split('-').map(Number),N=new Date(y,
   const keepCase=(w,n)=>w===w.toUpperCase()?n.toUpperCase():w[0]===w[0].toUpperCase()?n[0].toUpperCase()+n.slice(1):n;
   const aoa=T.titleRows.map(r=>r.map(replM));const width=T.c0+N+((T.totals.length?Math.max(...T.totals.map(t=>t.col))-(T.c0+T.n-1):0));
   const blankRow=()=>Array(width).fill('');
-  const mkHeader=()=>{const r=blankRow();T.header.forEach((v,i)=>r[i]=v);for(let d=1;d<=N;d++){const ds=T.pad?pad2(d):String(d);r[T.c0+d-1]=T.headerTpl.replace('{d}',ds).replace('{w}',T.wdStyle?styleW(T.wdStyle,wdOf(d)):'')}
+  const mkHeader=()=>{const r=blankRow();T.header.forEach((v,i)=>r[i]=v);for(let d=1;d<=N;d++){const ds=T.pad?pad2(d):String(d);r[T.c0+d-1]=T.headerTpl.replace('{d}',ds).replace('{mm}',pad2(mo)).replace('{m}',String(mo)).replace('{w}',T.wdStyle?styleW(T.wdStyle,wdOf(d)):'')}
     T.totals.forEach(t=>r[T.c0+N+(t.col-(T.c0+T.n))]=t.label);return r};
-  const mkWd=()=>{const r=blankRow();for(let d=1;d<=N;d++)r[T.c0+d-1]=styleW(T.wd.style,wdOf(d));return r};
+  const mkWd=()=>{const r=blankRow();(T.wd.left||[]).forEach((v,i)=>r[i]=v);for(let d=1;d<=N;d++)r[T.c0+d-1]=styleW(T.wd.style,wdOf(d));return r};
   if(T.wd&&T.wd.off===-1)aoa.push(mkWd());aoa.push(mkHeader());if(T.wd&&T.wd.off===1)aoa.push(mkWd());
   const totFor=(m,t)=>{let h=0,days=0,rest=0,fe=0;for(let d=1;d<=N;d++){const day=`${month}-${pad2(d)}`,l=leaveOn(m.id,day);if(l){if(l.kind==='ferie')fe++;continue}const a=D.assignments.find(x=>x.member_id===m.id&&x.day===day);
       if(!a||a.code==='R'){rest++;continue}days++;const s=sdef(m.department_id,a.code);h+=netMin(a.custom_start?{start_time:a.custom_start,end_time:a.custom_end,break_min:a.custom_break??(s||{}).break_min}:s)}
@@ -3187,9 +3191,25 @@ function ofBuild(T,month){const[y,mo]=month.split('-').map(Number),N=new Date(y,
   const used=new Set();const gmap=T.groupMap||{};
   if(T.groups.length){for(const g of T.groups){const dep=gmap[g];if(!dep)continue;const ps=sortP(pool.filter(m=>m.department_id===dep&&!used.has(m.id)));if(!ps.length)continue;const gr=blankRow();gr[T.nameCol]=g;aoa.push(gr);ps.forEach(m=>{used.add(m.id);aoa.push(personRow(m))})}
     const rest=pool.filter(m=>!used.has(m.id));const byDep={};rest.forEach(m=>(byDep[m.department_id]||=[]).push(m));Object.entries(byDep).forEach(([d,ps])=>{const gr=blankRow();gr[T.nameCol]=(T.nameFmt&&T.nameFmt.allUpper?(dept(d)||{}).name.toUpperCase():(dept(d)||{}).name)||'';aoa.push(gr);sortP(ps).forEach(m=>aoa.push(personRow(m)))})}
+  else if(T.deptHeadings){const order=D.departments.filter(d=>pool.some(m=>m.department_id===d.id));order.forEach(d=>{const gr=blankRow();gr[T.nameCol]=T.nameFmt&&T.nameFmt.allUpper?d.name.toUpperCase():d.name;aoa.push(gr);sortP(pool.filter(m=>m.department_id===d.id)).forEach(m=>aoa.push(personRow(m)))})}
   else sortP(pool).forEach(m=>aoa.push(personRow(m)));
-  if(T.footer&&T.footer.length){aoa.push(blankRow());T.footer.forEach(r=>aoa.push(r.map(replM)))}
-  return{aoa:T.orient==='cols'?ofT(aoa):aoa,merges:T.merges||[]}}
+  const tableEnd=aoa.length;if(T.footer&&T.footer.length){aoa.push(blankRow());T.footer.forEach(r=>aoa.push(r.map(replM)))}
+  // stili (colori imparati dal vecchio file o dello stile scelto)
+  const S=T.style||{},hol=new Set(typeof holidaysOfYear==='function'?Object.keys(holidaysOfYear(y)):[]);const isRed=d=>wdOf(d)===0||hol.has(`${pad2(mo)}-${pad2(d)}`);
+  const sty=aoa.map(()=>[]),tStart=T.titleRows.length,hdrRows=1+(T.wd?1:0),lastCol=width-1;
+  const dark=rgb=>{if(!rgb)return false;const n=parseInt(String(rgb).slice(-6),16),r=n>>16&255,g=n>>8&255,b=n&255;return(r*299+g*587+b*114)/1000<140};
+  for(let i=tStart;i<tableEnd;i++){const row=aoa[i];const isHdr=i<tStart+hdrRows,isGrp=!isHdr&&row.slice(T.c0,T.c0+N).every(x=>x===''||x==null)&&ofTxt(row[T.nameCol]);
+    for(let c=0;c<=lastCol;c++){const st={b:true};const d=c-T.c0+1,isDay=d>=1&&d<=N;
+      if(isHdr){st.bold=true;st.fill=isDay&&isRed(d)?(S.holiday||'FFEB3B'):(S.header||null);st.center=true}
+      else if(isGrp){st.fill=S.group||'1F4E9A';st.bold=true;st.font=dark(st.fill)?'FFFFFF':null}
+      else if(isDay){const t=row[c];st.fill=t===''?(S.empty||null):((S.tok||{})[t]||null);st.center=true;st.small=true}
+      else if(c===T.nameCol)st.bold=true;
+      if(st.fill&&!st.font&&dark(st.fill))st.font='FFFFFF';sty[i][c]=st}}
+  const out=T.orient==='cols'?{aoa:ofT(aoa),sty:ofT(sty)}:{aoa,sty};return{...out,merges:T.merges||[]}}
+// stile già pronto, come il foglio appeso in bacheca (DATA/NOMINATIVI, 1/12 e MAR sotto, reparti a fasce blu, riposi verdi, domeniche e festivi gialli)
+function ofPresetBoard(){return{orient:'rows',hr:0,c0:1,n:31,pad:false,headerTpl:'{d}/{m}',wdStyle:null,wd:{off:1,style:'MAR',left:['NOMINATIVI']},nameCol:0,extras:[],totals:[],people:[],groups:[],deptHeadings:true,vocab:{},emptyCells:0,
+  titleRows:[],merges:[],footer:[],header:['DATA'],cols:[{wch:24},...Array(31).fill({wch:6})],nameFmt:{order:'fs',allUpper:true,surnameUpper:false,initial:false},files:0,map:{},groupMap:{},
+  style:{tok:{R:'92D050'},empty:'595959',group:'2F5597',header:'FFFFFF',holiday:'FFFF00'}}}
 // pagina
 function loadOF(force){if(ui.ofBusy||(ui.of&&!force))return;ui.ofBusy=true;sel(sb.from('export_templates').select('*').eq('business_id',D.business.id).order('created_at',{ascending:false})).then(r=>{ui.of=r;ui.ofBusy=false;render()}).catch(()=>{ui.of=[];ui.ofBusy=false})}
 const OFKL={rows:'una riga per persona e i giorni in colonna',cols:'una colonna per persona e i giorni in riga'};
@@ -3204,25 +3224,34 @@ function ofMapUI(T){const opts=[['','— scegli —'],...D.shifts.filter(s=>!s.i
    ${toks.map(([t,c])=>`<div class="crrow"><b style="min-width:84px">${h(t)}</b><small class="muted" style="min-width:44px">×${c}</small><select data-ofmap="${h(t)}" style="flex:1">${opts.map(([v,l])=>`<option value="${v}" ${(T.map[t]||'')===v?'selected':''}>${h(l)}</option>`).join('')}</select></div>`).join('')}
    ${T.groups.length?`<h4 class="crh">Reparti del vecchio file</h4>${T.groups.map(g=>`<div class="crrow"><b style="min-width:110px">${h(g)}</b><select data-ofgrp="${h(g)}" style="flex:1"><option value="">Non usare</option>${D.departments.map(d=>`<option value="${d.id}" ${(T.groupMap[g]||'')===d.id?'selected':''}>${h(d.name)}</option>`).join('')}</select></div>`).join('')}`:''}`}
 V.formato=()=>{if(!(isMgr()||editableTeams().length))return'<h2>Esporta nel tuo formato</h2><div class="card empty">Riservato a direzione e responsabili.</div>';loadOF();const L=ui.of||[],N=ui.ofNew;
-  const list=L.map(t=>`<div class="bprow"><div style="flex:1"><b>${h(t.name)}</b><br><small class="muted">${OFKL[t.data.orient]} · da ${t.data.files||1} file</small></div><button class="ghost sm" data-act="ofprev" data-v="${t.id}">Anteprima</button><button class="primary sm" data-act="ofdl" data-v="${t.id}">Excel di ${MESI[+ui.month.slice(5)-1].toLowerCase()}</button></div>`).join('');
+  const list=L.map(t=>`<div class="bprow"><div style="flex:1"><b>${h(t.name)}</b><br><small class="muted">${OFKL[t.data.orient]} · da ${t.data.files||1} file</small></div><button class="ghost sm" data-act="ofprev" data-v="${t.id}">Anteprima</button><button class="ghost sm" data-act="ofprint" data-v="${t.id}">Stampa</button><button class="primary sm" data-act="ofdl" data-v="${t.id}">Excel di ${MESI[+ui.month.slice(5)-1].toLowerCase()}</button></div>`).join('');
   return`<h2>Esporta nel tuo formato</h2><div class="card"><p class="muted" style="margin-top:0">Carica 2, 3 o 4 file Excel dei vecchi turni: imparo come erano fatti (righe, colonne, nomi, sigle, totali, titolo) e da lì esporto ogni mese i turni nuovi nello stesso formato.</p>
    ${list||'<p class="muted">Nessun formato salvato.</p>'}
+   ${L.some(t=>t.name==='Stile bacheca')?'':`<div class="info" style="margin-top:10px"><b>Non hai i vecchi file?</b> Usa lo stile classico da bacheca: DATA e NOMINATIVI, date 1/12 con il giorno sotto, reparti a fasce blu, nomi in maiuscolo, riposi verdi, domeniche e festivi gialli.<div style="margin-top:8px"><button class="ghost sm" data-act="ofboard">Usa lo stile bacheca</button></div></div>`}
    <label class="ghost sm" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin-top:10px;padding:8px 14px;border-radius:999px;border:1px solid var(--hair)">📄 Carica i vecchi turni (Excel o CSV)<input type="file" id="of-files" accept=".xlsx,.xls,.csv,.ods" multiple style="display:none"></label></div>
    ${N?`<div class="card"><h3>Ho capito questo</h3>${ofDescribe(N)}${ofMapUI(N)}<label class="f" style="margin-top:10px">Nome del formato<input id="of-name" maxlength="60" value="${h(N.name||'Formato del direttore')}"></label>
      <div class="row" style="gap:8px"><button class="ghost" data-act="ofprev" data-v="new">Anteprima di ${monthLabel(ui.month)}</button><button class="primary" data-act="ofsave">Salva il formato</button></div></div>`:''}
-   ${ui.ofPrev?`<div class="card" style="overflow:auto"><h3>Anteprima · ${monthLabel(ui.month)}</h3><table class="oft">${ui.ofPrev.slice(0,40).map(r=>`<tr>${r.map(c=>`<td>${h(String(c))}</td>`).join('')}</tr>`).join('')}</table></div>`:''}`};
+   ${ui.ofPrev?`<div class="card" style="overflow:auto"><h3>Anteprima · ${monthLabel(ui.month)}</h3><table class="oft">${ui.ofPrev.slice(0,40).map((r,i)=>`<tr>${r.map((c,j)=>{const st=((ui.ofSty||[])[i]||[])[j];return`<td style="${st&&st.fill?`background:#${st.fill};`:''}${st&&st.font?`color:#${st.font};`:''}${st&&st.bold?'font-weight:700;':''}${st&&st.center?'text-align:center;':''}">${h(String(c))}</td>`}).join('')}</tr>`).join('')}</table></div>`:''}`};
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='of-files'){const fs=[...t.files].slice(0,4);if(!fs.length)return;toast('Leggo i file…');
-    try{await loadXLSX();const list=[];for(const f of fs){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});for(const sn of wb.SheetNames){const ws=wb.Sheets[sn];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});if(ofFindHeader(rows)||ofFindHeader(ofT(rows))){list.push({rows,merges:ws['!merges']||[],cols:ws['!cols']||null});break}}}
+    try{await loadXLSX();const list=[];for(const f of fs){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false,cellStyles:true});for(const sn of wb.SheetNames){const ws=wb.Sheets[sn];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});if(ofFindHeader(rows)||ofFindHeader(ofT(rows))){const R0=XLSX.utils.decode_range(ws['!ref']||'A1'),fills=rows.map((r,i)=>r.map((_,j)=>{const cell=ws[XLSX.utils.encode_cell({r:i+R0.s.r,c:j+R0.s.c})];const f=cell&&cell.s&&(cell.s.fgColor||{}).rgb;return f&&!/^(FFFFFF|000000)$/i.test(f)?String(f).slice(-6):null}));list.push({rows,merges:ws['!merges']||[],cols:ws['!cols']||null,fills});break}}}
       const T=ofLearn(list);if(!T)return toast('Non trovo una tabella con i giorni del mese: controlla i file');T.map={};Object.keys(T.vocab).forEach(k=>T.map[k]=ofGuess(k));T.groupMap={};T.groups.forEach(g=>T.groupMap[g]=ofGroupGuess(g));
       ui.ofNew=T;ui.ofPrev=null;render();toast(`Letti ${list.length} file`)}catch(err){toast('Errore: '+err.message)}}
   if(t.dataset&&t.dataset.ofmap!==undefined&&ui.ofNew){ui.ofNew.map[t.dataset.ofmap]=t.value}
   if(t.dataset&&t.dataset.ofgrp!==undefined&&ui.ofNew){ui.ofNew.groupMap[t.dataset.ofgrp]=t.value}});
 Object.assign(A,{
-  ofprev(v){const T=v==='new'?ui.ofNew:(ui.of.find(x=>x.id===v)||{}).data;if(!T)return;ui.ofPrev=ofBuild(T,ui.month).aoa;render();setTimeout(()=>{const el=document.querySelector('.oft');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},60)},
+  ofprev(v){const T=v==='new'?ui.ofNew:(ui.of.find(x=>x.id===v)||{}).data;if(!T)return;const B=ofBuild(T,ui.month);ui.ofPrev=B.aoa;ui.ofSty=B.sty;render();setTimeout(()=>{const el=document.querySelector('.oft');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},60)},
   async ofsave(){const T=ui.ofNew,n=(document.getElementById('of-name')||{}).value||'Formato';try{const r=await api('export_template_save',{name:n,data:T});toast(r.message||'Salvato');ui.ofNew=null;loadOF(true)}catch(e){toast(e.message)}},
-  async ofdl(v){const t=ui.of.find(x=>x.id===v);if(!t)return;try{await loadXLSX();const{aoa,merges}=ofBuild(t.data,ui.month);const ws=XLSX.utils.aoa_to_sheet(aoa);if(t.data.cols)ws['!cols']=t.data.cols;if(merges.length)ws['!merges']=merges;
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,MESI[+ui.month.slice(5)-1].slice(0,31));XLSX.writeFile(wb,`${t.name} ${ui.month}.xlsx`)}catch(e){toast(e.message)}},
+  async ofdl(v){const t=ui.of.find(x=>x.id===v);if(!t)return;try{const X=await loadXLSXS();const{aoa,sty,merges}=ofBuild(t.data,ui.month);const ws=X.utils.aoa_to_sheet(aoa);if(t.data.cols)ws['!cols']=t.data.cols;if(merges.length)ws['!merges']=merges;
+    const bd={style:'thin',color:{rgb:'000000'}};sty.forEach((row,r)=>row.forEach((st,c)=>{if(!st)return;const a=X.utils.encode_cell({r,c});if(!ws[a])ws[a]={t:'s',v:''};ws[a].s={border:st.b?{top:bd,bottom:bd,left:bd,right:bd}:undefined,fill:st.fill?{patternType:'solid',fgColor:{rgb:st.fill}}:undefined,
+      font:{bold:!!st.bold,sz:st.small?9:10,color:st.font?{rgb:st.font}:undefined},alignment:{horizontal:st.center?'center':'left',vertical:'center'}}}));
+    ws['!pageSetup']={orientation:'landscape',paperSize:8,fitToWidth:1};const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,MESI[+ui.month.slice(5)-1].slice(0,31));X.writeFile(wb,`${t.name} ${ui.month}.xlsx`)}catch(e){toast(e.message)}},
+  ofprint(v){const t=v==='new'?{name:'Anteprima',data:ui.ofNew}:ui.of.find(x=>x.id===v);if(!t||!t.data)return;const{aoa,sty}=ofBuild(t.data,ui.month);const w2=window.open('','_blank');if(!w2)return toast('Consenti le finestre per stampare');
+    const td=(c,st)=>`<td style="${st&&st.b?'border:1px solid #000;':''}${st&&st.fill?`background:#${st.fill};`:''}${st&&st.font?`color:#${st.font};`:''}${st&&st.bold?'font-weight:700;':''}${st&&st.center?'text-align:center;':''}">${h(String(c??''))}</td>`;
+    w2.document.write(`<html><head><title>${h(t.name)} ${ui.month}</title><style>@page{size:A3 landscape;margin:8mm}body{font:9px Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{border-collapse:collapse}td{padding:2px 4px;white-space:nowrap}</style></head><body><table>${aoa.map((r,i)=>`<tr>${r.map((c,j)=>td(c,(sty[i]||[])[j])).join('')}</tr>`).join('')}</table></body></html>`);w2.document.close();setTimeout(()=>w2.print(),400)},
+  async ofboard(){try{const r=await api('export_template_save',{name:'Stile bacheca',data:ofPresetBoard()});toast('Stile bacheca pronto');loadOF(true)}catch(e){toast(e.message)}},
 });
+function loadXLSXS(){if(window.XLSXS)return Promise.resolve(window.XLSXS);return new Promise((ok,ko)=>{const prev=window.XLSX;const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+  sc.onload=()=>{window.XLSXS=window.XLSX;if(prev)window.XLSX=prev;ok(window.XLSXS)};sc.onerror=()=>ko(new Error('Non riesco a caricare l\'Excel a colori'));document.head.appendChild(sc)})}
 const _navOF=navItems;navItems=function(){const it=_navOF();if(!it.some(x=>x.id==='formato')){const i=it.findIndex(x=>x.id==='paghe');it.splice(i>=0?i+1:it.length,0,{id:'formato',mod:'Report',label:'Esporta nel tuo formato',key:'O',show:!!D&&(isMgr()||editableTeams().length>0)})}return it};
 (function(){const st=document.createElement('style');st.textContent=`.ofl{margin:0;padding-left:18px;font-size:14px;line-height:1.6}.oft{border-collapse:collapse;font-size:11px}.oft td{border:1px solid var(--hair);padding:2px 5px;white-space:nowrap}`;document.head.appendChild(st)})();
 </script>

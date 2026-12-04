@@ -35,5 +35,18 @@ console.log('Formato girato (giorni in riga, persone in colonna)');
  const tr=[];const W2=Math.max(...f.rows.map(r=>r.length));for(let c=0;c<W2;c++)tr.push(f.rows.map(r=>r[c]??''));w.__of2=[{rows:tr,merges:[],cols:null}];
  const R=w.eval('(()=>{const T=ofLearn(window.__of2);T.map={};Object.keys(T.vocab).forEach(k=>T.map[k]=ofGuess(k));T.groupMap={};T.groups.forEach(g=>T.groupMap[g]=ofGroupGuess(g));const o=ofBuild(T,ui.month);return{orient:T.orient,people:T.people.length,first:o.aoa.slice(0,6).map(r=>r.slice(0,4))}})()');
  ok('riconosce le colonne = persone',R.orient==='cols',R.orient);ok('trova le persone',R.people>3,R.people);o('  inizio del foglio',JSON.stringify(R.first))}
+console.log('Foglio come la foto (DATA 1/12, MAR sotto, reparti a fasce, colori)');
+{const mem=w.eval('D.members.filter(m=>m.active&&m.department_id).slice(0,4).map(m=>m.name.toUpperCase())');const wd=['DOM','LUN','MAR','MER','GIO','VEN','SAB'];
+ const rows=[['DATA',...Array.from({length:30},(_,i)=>`${i+1}/11`)],['NOMINATIVI',...Array.from({length:30},(_,i)=>wd[new Date(2026,10,i+1).getDay()])],['RICEVIMENTO',...Array(30).fill('')]];
+ const fills=[[null,...Array.from({length:30},(_,i)=>new Date(2026,10,i+1).getDay()===0?'FFFF00':null)],[],['2F5597']];
+ mem.forEach((n,k)=>{const r=[n],f=[null];for(let d=1;d<=30;d++){const t=(d+k)%5===0?'R':(d+k)%2?'MA':'PO';r.push(t);f.push(t==='R'?'92D050':null)}rows.push(r);fills.push(f)});
+ w.__of3=[{rows,merges:[],cols:null,fills}];
+ const R=w.eval(`(()=>{const T=ofLearn(window.__of3);T.map={};Object.keys(T.vocab).forEach(k=>T.map[k]=ofGuess(k));T.groupMap={};T.groups.forEach(g=>T.groupMap[g]=ofGroupGuess(g));const o=ofBuild(T,ui.month);
+   const P=ofPresetBoard();const o2=ofBuild(P,ui.month);return{tpl:T.headerTpl,map:T.map,style:T.style,left:T.wd&&T.wd.left,h:o.aoa[0].slice(0,3),w:o.aoa[1].slice(0,3),sty:o.sty,aoa:o.aoa,b:o2.aoa.slice(0,4).map(r=>r.slice(0,3)),bs:o2.sty}})()`);
+ o('  modello data',R.tpl);ok('data con il mese (1/12)',R.h[1]===`1/${+mo.slice(5)}`,R.h);ok('NOMINATIVI sotto DATA',R.w[0]==='NOMINATIVI',R.w);
+ ok('MA = mattina, non malattia',String(R.map.MA||'').startsWith('S:'),R.map.MA);ok('riposo verde imparato',R.style.tok.R==='92D050',R.style.tok);ok('domenica gialla imparata',R.style.holiday==='FFFF00',R.style.holiday);ok('fascia reparto blu imparata',R.style.group==='2F5597',R.style.group);
+ const sun=Array.from({length:31},(_,i)=>i+1).find(d=>new Date(+mo.slice(0,4),+mo.slice(5)-1,d).getDay()===0);ok('domenica colorata nel nuovo mese',R.sty[0][sun].fill==='FFFF00',R.sty[0][sun]);
+ const ri=R.aoa.findIndex((r,i)=>i>1&&r.includes('R'));ok('R colorato di verde',ri>0&&R.sty[ri][R.aoa[ri].indexOf('R')].fill==='92D050');
+ ok('stile bacheca: DATA/NOMINATIVI',R.b[0][0]==='DATA'&&R.b[1][0]==='NOMINATIVI',JSON.stringify(R.b));ok('stile bacheca: reparto in fascia',R.bs[2][0].fill==='2F5597',R.bs[2][0]);o('  bacheca',JSON.stringify(R.b))}
 w.eval("ui.tab='formato';render()");await new Promise(r=>setTimeout(r,200));ok('pagina si apre',w.document.getElementById('app').textContent.includes('Esporta nel tuo formato'));
 ok('nessun errore',errs.length===0,errs);console.log(bad?`FORMATO: ${bad} PROBLEMI`:'FORMATO: TUTTO OK');process.exit(bad?1:0)
