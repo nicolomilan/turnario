@@ -104,6 +104,26 @@ async function sendPush(memberId: string, text: string) {
     catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint); else console.warn('push', e?.statusCode, e?.body); }
   }));
 }
+// avvisi allo sviluppatore (il titolare): report del Direttore e allarmi, come notifica sul telefono
+async function devPush(title: string, text: string) {
+  const subs = await q(db.from('dev_push').select('*')) as any[]; if (!subs.length) return 0;
+  const wp = await webpush(); if (!wp) return 0;
+  const payload = JSON.stringify({ title, body: text.slice(0, 240), url: './?dev=report' });
+  let n = 0;
+  await Promise.all(subs.map(async (s: any) => {
+    try { await wp.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, { TTL: 86400 }); n++; }
+    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from('dev_push').delete().eq('endpoint', s.endpoint); else console.warn('devpush', e?.statusCode); }
+  }));
+  return n;
+}
+async function devAlarm(title: string, body: string) {
+  // al massimo 12 allarmi l'ora: se l'app va in tilt non arriva una pioggia di notifiche
+  const recent = await q(db.from('dev_reports').select('id').eq('kind', 'alarm').gte('created_at', new Date(Date.now() - 3600e3).toISOString())) as any[];
+  if (recent.length >= 12) return;
+  const r = await q(db.from('dev_reports').insert({ kind: 'alarm', title: title.slice(0, 120), body: body.slice(0, 2000), sent_at: new Date().toISOString() }).select('id').single()) as any;
+  try { await devPush('⚠️ ' + title, body); } catch (e) { console.warn('devAlarm', e); }
+  return r;
+}
 const first = (m?: Member) => (m ? m.name.split(' ')[0] : '—');
 
 /* ---------- contesto del mese ---------- */
@@ -1350,6 +1370,7 @@ H.bug_report = async (me, p) => {
   const text = String(p.text || '').trim().slice(0, 3000); if (text.length < 5) fail(400, 'Scrivi cosa è successo.');
   await q(db.from('bug_reports').insert({ business_id: me?.business_id || null, member_id: me?.id || null, user_id: me?.user_id || null, page: String(p.page || '').slice(0, 80), role: String(p.role || '').slice(0, 40),
     text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }));
+  try { await devAlarm('Nuova segnalazione', `${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`); } catch (_) { /* non blocca */ }
   return { ok: true, message: 'Grazie! La segnalazione è arrivata allo sviluppatore.' };
 };
 // Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
@@ -1362,6 +1383,7 @@ H.error_report = async (ctx: any, p) => {
   let m: any = null; if (ctx?._uid) m = (await q(db.from('members').select('id,business_id').eq('user_id', ctx._uid).limit(1)) as any[])[0] || null;
   await q(db.from('bug_reports').insert({ kind: p.source === 'test' ? 'test' : 'auto', signature: sig, business_id: m?.business_id || null, member_id: m?.id || null, user_id: ctx?._uid || null,
     page, role: String(p.role || '').slice(0, 40), text: `[${String(p.source || 'js')}] ${msg}${stack ? '\n' + stack : ''}`.slice(0, 3000), ua: String(p.ua || '').slice(0, 300), app_version: ver }));
+  if (p.source !== 'test') { try { await devAlarm(p.source === 'collaudo' ? 'Il collaudo ha trovato problemi' : 'Errore nuovo nell\'app', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 200)}`); } catch (_) { /* non blocca */ } }
   return { ok: true };
 };
 // modelli di esportazione nel formato "vecchio" dell'hotel
@@ -2725,6 +2747,21 @@ D.bug_report = async (user, p) => {
   const me = (p.business_id && rows.find((r) => r.business_id === p.business_id)) || rows[0] || null;
   const r = await H.bug_report(me, p); if (!me) await db.from('bug_reports').update({ user_id: user.id }).is('member_id', null).eq('text', String(p.text || '').trim().slice(0, 3000));
   return r; };
+D.dev_push_subscribe = async (user, p) => {
+  await needDev(user);
+  const s = p.sub; if (!s?.endpoint || !s?.keys?.p256dh || !s?.keys?.auth) fail(400, 'Iscrizione non valida.');
+  if (p.off) { await db.from('dev_push').delete().eq('endpoint', s.endpoint); return { ok: true }; }
+  await q(db.from('dev_push').upsert({ endpoint: s.endpoint, user_id: user.id, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ua: String(p.ua || '').slice(0, 160) }));
+  return { ok: true };
+};
+D.dev_push_test = async (user) => { await needDev(user); const n = await devPush('Turnario · prova', 'Le notifiche del Direttore arrivano su questo telefono.'); return { ok: true, sent: n }; };
+D.dev_reports = async (user, p) => {
+  await needDev(user);
+  if (p.read) await q(db.from('dev_reports').update({ read_at: new Date().toISOString() }).is('read_at', null));
+  const items = await q(db.from('dev_reports').select('*').order('created_at', { ascending: false }).limit(40)) as any[];
+  const subs = await q(db.from('dev_push').select('endpoint').eq('user_id', user.id)) as any[];
+  return { items, push: subs.length };
+};
 D.dev_bugs = async (user, p) => { await needDev(user);
   if (p.id && p.status) { await q(db.from('bug_reports').update({ status: ['new', 'seen', 'fixed'].includes(p.status) ? p.status : 'seen' }).eq('id', p.id)); return { ok: true }; }
   const rows = await q(db.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(100)) as any[];
@@ -2918,7 +2955,7 @@ Deno.serve(async (req) => {
     let body: any = {}; try { body = JSON.parse(raw || '{}'); } catch { fail(400, 'Richiesta non valida.'); }
     const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'ip?';
     const fn = H[body.action], dfn = D[body.action];
-    if (!fn && !dfn) fail(400, 'Azione sconosciuta.');
+    if (!fn && !dfn && body.action !== 'dev_notify') fail(400, 'Azione sconosciuta.');
     if (body.action === 'signup_business') { await limit('signup:ip:' + ip, 5, 3600); await limit('signup:all', 50, 86400); return json(await fn(null, body)); }
     if (body.action === 'error_report') { await limit('err:ip:' + ip, 60, 3600); await limit('err:all', 3000, 86400);
       let uid: string | null = null; const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
@@ -2926,6 +2963,14 @@ Deno.serve(async (req) => {
       return json(await fn({ _uid: uid } as any, body)); }
     if (body.action === 'code_login') { await limit('code:ip:' + ip, 10, 600); await limit('code:all', 300, 3600); return json(await fn(null, body)); }
     if (body.action === 'ping') return json({ ok: true, at: new Date().toISOString() });
+    if (body.action === 'dev_notify') {
+      await limit('devnotify', 120, 3600);
+      const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
+      if (!k || body.key !== k) fail(403, 'No.');
+      const todo = await q(db.from('dev_reports').select('*').is('sent_at', null).order('created_at').limit(5)) as any[];
+      for (const r of todo) { await db.from('dev_reports').update({ sent_at: new Date().toISOString() }).eq('id', r.id); await devPush(r.kind === 'alarm' ? '⚠️ ' + r.title : r.title, r.body.split('\n')[0]); }
+      return json({ ok: true, sent: todo.length });
+    }
     if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600); return json(await dfn(null, body)); }
     await limit('ip:' + ip, 600, 60);
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');

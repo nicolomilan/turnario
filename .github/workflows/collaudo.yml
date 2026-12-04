@@ -41,6 +41,9 @@ jobs:
           if [ "$KO" != "0" ]; then
             node -e 'const r=require("/tmp/out/last.json");console.log(`Collaudo del ${new Date().toLocaleString("it-IT",{timeZone:"Europe/Rome"})}: ${r.ok} ok, ${r.ko} falliti, ${r.sk} saltati.\n\n${(r.failures||[]).join("\n")}\n\nRegistro completo: ramo collaudo, file log.txt.`)' > /tmp/body.md
             if [ -n "$N" ]; then gh issue comment "$N" --body-file /tmp/body.md; else gh issue create --title "Collaudo fallito" --label collaudo --body-file /tmp/body.md; fi
+            # allarme sul telefono del titolare (stesso problema = un solo avviso ogni 14 giorni)
+            MSG=$(node -e 'const r=require("/tmp/out/last.json");console.log(JSON.stringify({action:"error_report",source:"collaudo",page:"collaudo",message:`${r.ko} prove fallite: `+(r.failures||[]).map(f=>f.replace(/^- /,"").split(":")[0]).join(" · ").slice(0,300)}))')
+            curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -d "$MSG" || true
           else
             for N in $(gh issue list --label collaudo --state open --json number --jq '.[].number'); do gh issue close "$N" --comment "Collaudo di nuovo tutto ok ✅"; done
           fi

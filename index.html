@@ -2981,7 +2981,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v36';
+const APP_V='v37';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3337,6 +3337,35 @@ askKB=function(q){const I=IDX&&IDX.N===KB.length?IDX:build();const qw=[...new Se
   const sc=I.docs.map(d=>{let s=0;qw.forEach(w=>{const idf=Math.log(1+I.N/(I.df[w]||.5));if(d.title.has(w))s+=1.6*idf;else if(d.kw.has(w))s+=1.2*idf;else if(d.body.has(w))s+=.35*idf;else if(w.length>=4&&[...d.kw,...d.title].some(k=>k.length>=4&&(k.startsWith(w)||w.startsWith(k))))s+=.6*idf});
     const r=d.e[4];if(r!=='all'&&r!==role){if(role==='emp')s*=.25;else if(!(role==='dir'&&r==='lead'))s*=.55}return{e:d.e,s}}).filter(x=>x.s>1.2).sort((a,b)=>b.s-a.s);
   if(!sc.length)return[];const top=sc[0].s;return sc.filter((x,i)=>i===0||x.s>=top*.6).slice(0,3).map(x=>x.e)};
+})();
+</script>
+<script>
+/* ===== sviluppatore: report e allarmi del Direttore, con notifiche su questo telefono ===== */
+(function(){
+const fmtD=d=>new Date(d).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const KIND={daily:'📋 Report',weekly:'🗓️ Settimana',alarm:'⚠️ Allarme',info:'ℹ️ Avviso'};
+function dirCard(){const main=document.querySelector('#app main');if(!main||document.getElementById('dir-card'))return;
+  main.insertAdjacentHTML('afterbegin',`<div class="card" id="dir-card"><h3>Il Direttore</h3><div id="dir-push" class="muted" style="margin-top:0">…</div><div id="dir-list" class="muted">Carico…</div></div>`);
+  api('dev_reports',{read:true}).then(r=>{const P=document.getElementById('dir-push'),L=document.getElementById('dir-list');if(!L)return;
+    P.innerHTML=r.push?`Notifiche attive su ${r.push} ${r.push>1?'dispositivi':'dispositivo'}. <button class="link" data-act="dirtest">Prova</button> · <button class="link" data-act="diroff">Disattiva qui</button>`
+      :`Ricevi il report di ogni mattina e gli allarmi come notifica. <div style="margin-top:8px"><button class="primary sm" data-act="diron">Attiva le notifiche su questo telefono</button></div><small>Su iPhone funziona con Turnario aggiunto alla schermata Home (Condividi › Aggiungi a Home).</small>`;
+    L.classList.remove('muted');
+    L.innerHTML=r.items.length?r.items.map((x,i)=>`<details class="bprow" style="display:block" ${i===0?'open':''}><summary style="cursor:pointer"><b>${KIND[x.kind]||x.kind}</b> · ${h(x.title)} <small class="muted">${fmtD(x.created_at)}</small></summary><div style="white-space:pre-wrap;font-size:14px;margin-top:6px">${h(x.body)}</div></details>`).join('')
+      :'<span class="muted">Nessun report ancora: il primo arriva domani mattina.</span>'}).catch(e=>{const L=document.getElementById('dir-list');if(L)L.textContent=e.message})}
+const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);dirCard();if(ui.dirScroll){ui.dirScroll=false;setTimeout(()=>{const c=document.getElementById('dir-card');if(c)c.scrollIntoView({block:'start'})},50)}};
+Object.assign(A,{
+  async diron(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: riattivalo dalle impostazioni del telefono');
+    const reg=await navigator.serviceWorker.ready;const{key}=await api('push_key');if(!key)return toast('Notifiche non configurate sul server');
+    const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
+    await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
+  async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su questo telefono');const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}catch(e){toast(e.message)}},
+  async dirtest(){try{const r=await api('dev_push_test');toast(r.sent?'Inviata: arriva tra pochi secondi':'Nessun telefono iscritto')}catch(e){toast(e.message)}},
+  dirgo(){ui.dirScroll=true;closeModal();A.devhome()}});
+// voce nel menu dello sviluppatore
+const _sm=A.menu;A.menu=function(){_sm.apply(this,arguments);if(!ui.dev)return;const b=[...document.querySelectorAll('#modal .menu-item[data-act="devhome"]')][0];if(b&&!document.querySelector('#modal [data-act="dirgo"]'))b.insertAdjacentHTML('beforebegin','<button class="menu-item" data-act="dirgo">Report del Direttore</button>')};
+// la notifica apre direttamente i report
+if(/[?&]dev=report/.test(location.search))ui.dirScroll=true;
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go==='dirgo'&&ui.dev)A.dirgo()});
 })();
 </script>
 

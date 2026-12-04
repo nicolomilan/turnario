@@ -30,3 +30,14 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
    `import 'https://raw.githubusercontent.com/nicolomilan/turnario/<SHA>/supabase/functions/api/main.ts';` (verify_jwt false).
 7. Commit con le righe finali `Co-Authored-By` indicate dall'ambiente.
 8. Se un compito supera le tue regole o è rischioso, fermati: etichetta `serve-nicolo` e spiega in due righe.
+
+## Report e allarmi al titolare (tabella `dev_reports`)
+- Ogni riga inserita in `dev_reports` arriva come **notifica sul telefono** del titolare (il database chiama l'azione `dev_notify`). Si leggono nell'app: menu › Report del Direttore.
+- **Direttore, ogni mattina** (dopo il suo lavoro), inserisce UN report con `execute_sql`:
+  `insert into dev_reports(kind,title,body) values ('daily','<titolo breve>','<testo>');`
+  - titolo: max 60 caratteri, dice subito com'è andata (es. "Tutto ok · 2 correzioni pubblicate" oppure "1 problema serio da guardare").
+  - testo, in italiano semplice, righe brevi: ✅ cosa è stato sistemato e pubblicato · 🤖 esito del collaudo · 💬 segnalazioni nuove (senza nomi) · 🟡 cosa aspetta una decisione di Nicolò (`serve-nicolo`) · ➡️ cosa si fa domani.
+  - Se non è successo niente, una riga sola: "Nessuna novità, collaudo verde."
+- **Prodotto, il lunedì**: un report `kind 'weekly'` con le 5 proposte della settimana.
+- **Allarmi automatici** (`kind 'alarm'`, max 12 l'ora): errore nuovo dell'app (Sentinella), segnalazione di un utente, collaudo fallito. Gli agenti NON inseriscono allarmi a mano, salvo un problema `p1` (blocca l'uso) che va segnalato subito.
+- Mai nomi, email o dati di persone nei report (il titolo arriva sulla schermata bloccata del telefono).
