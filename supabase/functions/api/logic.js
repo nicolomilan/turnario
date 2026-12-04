@@ -153,6 +153,15 @@ export function comfortStats(seq, dow, pre = []) {
   const weekendsWorked = wk.filter(([a, b]) => seq[a] !== 'R' || seq[b] !== 'R').length;
   return { isolated, maxRest, freeWeekends, weekendsWorked };
 }
+// scala di priorità scelta dal responsabile: cosa sacrificare per primo quando i turni non possono essere perfetti
+export const PRIORITY_KEYS = ['weekend', 'block', 'sixth', 'isolated', 'nights', 'wefair'];
+export function priorityWeights(rules = {}) {
+  const order = Array.isArray(rules.priority) ? rules.priority.filter((k) => PRIORITY_KEYS.includes(k)) : [];
+  if (order.length !== PRIORITY_KEYS.length || new Set(order).size !== order.length) return null; // nessuna scala: pesi di sempre
+  const COST = [110, 75, 50, 32, 20, 12], FAIR = [3, 2.2, 1.6, 1, 0.7, 0.45];
+  const w = {}; order.forEach((k, i) => { w[k] = ['nights', 'wefair'].includes(k) ? FAIR[i] : COST[i]; });
+  return w;
+}
 // violazioni delle regole di comodità (usate anche per non accettare scambi che le rompono)
 export function comfortViolations(seq, rules, dow, pre = []) {
   if (!dow || dow(0) < 0) return 0;
@@ -160,6 +169,12 @@ export function comfortViolations(seq, rules, dow, pre = []) {
   if ((rules.restBlock || 0) > 1 && st.maxRest < rules.restBlock) v++;
   if ((rules.freeWeekends || 0) > 0 && weekendsOf(seq.length, dow).length >= rules.freeWeekends && st.freeWeekends < rules.freeWeekends) v++;
   return v;
+}
+export function comfortSplit(seq, rules, dow, pre = []) {
+  if (!dow || dow(0) < 0) return { weekend: 0, block: 0 };
+  const st = comfortStats(seq, dow, pre);
+  return { block: (rules.restBlock || 0) > 1 && st.maxRest < rules.restBlock ? 1 : 0,
+    weekend: (rules.freeWeekends || 0) > 0 && weekendsOf(seq.length, dow).length >= rules.freeWeekends && st.freeWeekends < rules.freeWeekends ? 1 : 0 };
 }
 
 // Genera i turni di un reparto per un mese. Ritorna { seq, skillSeq, score, uncovered, exceptions, isolated }
@@ -193,6 +208,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const nights = nightCodes(shifts), kN = restAfterNight(rules);
   const eventDay = (md) => dayAdjust(md).some((a) => a.delta > 0);
   const known = dow(0) >= 0;
+  const PW = priorityWeights(rules); // scala di priorità (null = comportamento di sempre)
   const hv = (e, k) => ((history[e] || {})[k] || 0);
   const havg = (k) => emps.reduce((a, e) => a + hv(e, k), 0) / (emps.length || 1);
   const HA = { nights: havg('nights'), weekends: havg('weekends'), holidays: havg('holidays') };
@@ -244,7 +260,11 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
         let best = null, bs = Infinity;
         // 1) limite normale  2) un giorno extra sul monte  3) eccezione: 6° giorno di fila solo se serve a coprire
         // 4) ultima risorsa: si usa un riposo protetto piuttosto che lasciare il turno scoperto
-        for (const [cap, extra, useProt] of [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [exCap(rules), 1, false], [exCap(rules), 1, true]]) {
+        // se il weekend libero conta meno del 6° giorno di fila, prima si usa un riposo protetto e solo dopo il 6° giorno
+        const tiers = PW && PW.weekend < PW.sixth
+          ? [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [rules.maxConsec, 1, true], [exCap(rules), 1, false], [exCap(rules), 1, true]]
+          : [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [exCap(rules), 1, false], [exCap(rules), 1, true]];
+        for (const [cap, extra, useProt] of tiers) {
           for (const e of emps) {
             if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] >= TT[e] + extra) continue;
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
@@ -256,6 +276,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
             if (rules.noSingleDays !== false && consec[e] === 1) s -= 6 * wc;
+            if (PW && consec[e] >= rules.maxConsec) s += PW.sixth / 12; // il 6° giorno di fila pesa secondo la scala
             // comodità: non richiamare chi domani è in riposo protetto per un giorno solo
             if (rules.noSingleDays !== false && prev === 'R' && prot[e].has(md + 1)) s += 8;
             if (sl.skill !== 'manager' && has(e, 'manager')) s += 3; // il manager resta libero per i posti da manager
@@ -266,7 +287,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (hol.has(md)) s += (hv(e, 'holidays') - HA.holidays) * 2 * wf + 1;
             // meno cambi: preferisco lasciare il turno a chi lo ha già
             if (ws && current && current[e]) s -= current[e][md] === sl.code ? 6 * ws : 0;
-            if (useProt && prot[e].has(md)) s += 50;
+            if (useProt && prot[e].has(md)) s += PW ? PW.weekend * 0.6 : 50;
             let banned = false;
             for (const x of pairs[e] || []) {
               if (seq[x.other] && seq[x.other][d] === sl.code && (!x.code || x.code === sl.code)) {
@@ -297,7 +318,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
         if (!(seq[f][d - 1] !== 'R' || (d + 1 < P + n && seq[f][d + 1] !== 'R'))) continue; // deve allungare una serie
         if (w[f] >= TT[f] + 1) continue;
         const save = [...seq[f]]; seq[f][d] = c;
-        const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && runLen(f, d) <= rules.maxConsec && hardOk(f, c, md)
+        const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && runLen(f, d) <= (PW && PW.isolated > PW.sixth ? exCap(rules) : rules.maxConsec) && hardOk(f, c, md)
           && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0;
         if (!ok) { seq[f] = save; continue; }
         seq[e][d] = 'R'; sk[f][md] = sk[e][md]; sk[e][md] = null; w[e]--; w[f]++; cnt[e][c]--; cnt[f][c]++;
@@ -305,21 +326,23 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       }
     }
   }
-  let exc = 0, soft = 0, iso = 0, comfort = 0;
+  let exc = 0, soft = 0, iso = 0, comfort = 0, cWe = 0, cBl = 0;
   emps.forEach((e) => {
     exc += softFlags(seq[e], rules).slice(P).filter(Boolean).length;
     const tail = seq[e].slice(0, P);
     seq[e] = seq[e].slice(P);
     soft += seqSoft(seq[e], memberRules[e] || [], dow);
-    if (known) { iso += comfortStats(seq[e], dow, tail).isolated; comfort += comfortViolations(seq[e], rules, dow, tail); }
+    if (known) { iso += comfortStats(seq[e], dow, tail).isolated; const cs = comfortSplit(seq[e], rules, dow, tail); cWe += cs.weekend; cBl += cs.block; comfort += cs.weekend + cs.block; }
   });
   let changes = 0;
   if (current) emps.forEach((e) => { if (current[e]) seq[e].forEach((c, d) => { if ((current[e][d] || 'R') !== c) changes++; }); });
   // equità: weekend e festivi lavorati, sommati allo storico; poi turni dello stesso tipo
   const variance = (a) => { const m = a.reduce((x, y) => x + y, 0) / (a.length || 1); return a.reduce((x, y) => x + (y - m) ** 2, 0); };
   const tot = (e, k, f) => hv(e, k) + seq[e].filter((c, d) => c !== 'R' && f(d)).length;
-  let fair = variance(emps.map((e) => tot(e, 'weekends', isWE))) * 3 + variance(emps.map((e) => tot(e, 'holidays', (d) => hol.has(d)))) * 6;
-  shifts.forEach((sh) => { fair += variance(emps.map((e) => cnt[e][sh.code] + (nights.has(sh.code) ? hv(e, 'nights') : 0))); });
+  const fairWE = variance(emps.map((e) => tot(e, 'weekends', isWE))) * 3 + variance(emps.map((e) => tot(e, 'holidays', (d) => hol.has(d)))) * 6;
+  let fairN = 0, fairO = 0;
+  shifts.forEach((sh) => { const v = variance(emps.map((e) => cnt[e][sh.code] + (nights.has(sh.code) ? hv(e, 'nights') : 0))); if (nights.has(sh.code)) fairN += v; else fairO += v; });
+  const fair = fairWE + fairN + fairO;
   let base = 0;
   emps.forEach((e) => {
     base += (w[e] - TT[e]) ** 2 * 5;
@@ -336,11 +359,18 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     }
     for (const e of emps) for (const x of pairs[e] || []) if (x.kind === 'not' && seq[e][d] !== 'R' && seq[x.other] && seq[x.other][d] === seq[e][d] && (!x.code || x.code === seq[e][d])) teamIssues++;
   }
-  const parts = { unc, exc, soft, iso, comfort, changes, fair, base, team: teamIssues };
+  const parts = { unc, exc, soft, iso, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules) };
   return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues };
 }
 export function scoreOf(p, weights = {}) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
+  const pw = p.pw;
+  if (pw && p.fairWE != null) {
+    // con la scala scelta: ogni problema costa in base al posto che occupa
+    return p.unc * 1000 + (p.team || 0) * 120 + p.soft + p.changes * 3 * ws + p.base
+      + (p.exc * pw.sixth + p.iso * pw.isolated + (p.cWe || 0) * pw.weekend + (p.cBl || 0) * pw.block) * wc
+      + (p.fairN * pw.nights + p.fairWE * pw.wefair + p.fairO) * wf;
+  }
   return p.unc * 1000 + (p.team || 0) * 120 + p.exc * 40 + p.soft + (p.iso * 25 + p.comfort * 60) * wc + p.changes * 3 * ws + p.fair * wf + p.base;
 }
 

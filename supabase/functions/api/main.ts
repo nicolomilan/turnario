@@ -815,6 +815,18 @@ H.save_settings = async (me, p) => {
   return { ok: true };
 };
 
+// scala di priorità: cosa sacrificare per primo quando i turni non possono essere perfetti
+H.save_priority = async (me, p) => {
+  needManager(me);
+  const KEYS = ['weekend', 'block', 'sixth', 'isolated', 'nights', 'wefair'];
+  const order = Array.isArray(p.priority) ? p.priority.map(String) : null;
+  const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
+  if (!order) { const { priority, ...rest } = old; await q(db.from('businesses').update({ rules: rest }).eq('id', me.business_id)); await log(me.business_id, `${me.name} ha tolto la scala di priorità dei turni.`); return { ok: true }; }
+  if (order.length !== KEYS.length || new Set(order).size !== KEYS.length || order.some((k) => !KEYS.includes(k))) fail(400, 'Scala non valida.');
+  await q(db.from('businesses').update({ rules: { ...old, priority: order } }).eq('id', me.business_id));
+  await log(me.business_id, `${me.name} ha cambiato la scala di priorità dei turni.`);
+  return { ok: true, message: 'Scala salvata: vale dalla prossima generazione dei turni.' };
+};
 H.add_department = async (me, p) => {
   needManager(me);
   const name = String(p.name || '').trim(); if (!name) fail(400, 'Nome reparto mancante.');
