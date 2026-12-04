@@ -2970,7 +2970,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v32';
+const APP_V='v33';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3254,6 +3254,55 @@ function loadXLSXS(){if(window.XLSXS)return Promise.resolve(window.XLSXS);return
   sc.onload=()=>{window.XLSXS=window.XLSX;if(prev)window.XLSX=prev;ok(window.XLSXS)};sc.onerror=()=>ko(new Error('Non riesco a caricare l\'Excel a colori'));document.head.appendChild(sc)})}
 const _navOF=navItems;navItems=function(){const it=_navOF();if(!it.some(x=>x.id==='formato')){const i=it.findIndex(x=>x.id==='paghe');it.splice(i>=0?i+1:it.length,0,{id:'formato',mod:'Report',label:'Esporta nel tuo formato',key:'O',show:!!D&&(isMgr()||editableTeams().length>0)})}return it};
 (function(){const st=document.createElement('style');st.textContent=`.ofl{margin:0;padding-left:18px;font-size:14px;line-height:1.6}.oft{border-collapse:collapse;font-size:11px}.oft td{border:1px solid var(--hair);padding:2px 5px;white-space:nowrap}`;document.head.appendChild(st)})();
+</script>
+<script>
+/* ===== interfaccia semplificata: menu corto, report in una pagina, home senza riquadri vuoti ===== */
+(function(){
+const GR={mese:'I miei turni',richiedi:'I miei turni',ferie:'I miei turni',prefs:'I miei turni',
+  turni:'Turni',reparto:'Turni',settimana:'Turni',corsi:'Turni',richieste:'Turni',
+  oggi:'Oggi in struttura',annunci:'Oggi in struttura',calendario:'Oggi in struttura',
+  staff:'Persone e regole',perso:'Persone e regole',regole:'Persone e regole',
+  report:'Report',direzione:'Report',costi:'Report',presenze:'Report',paghe:'Report',formato:'Report',guida:'Aiuto'};
+const ORD=['Home','I miei turni','Turni','Oggi in struttura','Persone e regole','Report','Aiuto'];
+const LB={dashboard:'Home',turni:'Crea e modifica i turni',reparto:'Turni del mio team',mese:'I miei turni',settimana:'Settimana di tutti i team',
+  richieste:'Richieste e scambi',oggi:'Chi lavora oggi',calendario:'Calendario ed eventi',staff:'Dipendenti e responsabili',perso:'Note e regole del team',
+  regole:'Regole e codici turno',report:'Comodità dei turni',direzione:'Riepilogo direzione',paghe:'Per il consulente paghe',formato:'Nel tuo vecchio formato',guida:'Guida e domande'};
+const DS={direzione:'Ore, straordinari e situazione di tutti i reparti',costi:'Quanto costano i turni del mese',report:'Giorni isolati, weekend liberi, turni da rivedere',
+  presenze:'Entrate e uscite timbrate',paghe:'File pronto per lo studio paghe',formato:'Lo stesso foglio di prima, con i turni nuovi'};
+const HUB=['direzione','costi','report','presenze','paghe','formato'];
+const _nav=navItems;
+navItems=function(){const it=_nav().filter(x=>x.show!==false&&!x.alias).map(x=>({...x,mod:x.id==='dashboard'?'Home':(GR[x.id]||x.mod),label:LB[x.id]||x.label}));
+  if(!it.some(x=>x.id==='mese'))it.forEach(x=>{if(x.id==='ferie')x.mod='Turni'});const inHub=it.filter(x=>HUB.includes(x.id));if(inHub.length>1){inHub.forEach(x=>x.hub=true);it.push({id:'reporthub',mod:'Report',label:'Report ed export',key:'K',show:true})}
+  const IO=['dashboard','mese','richiedi','ferie','prefs','turni','reparto','settimana','corsi','richieste','oggi','annunci','calendario','staff','perso','regole','reporthub','guida'],io=x=>{const i=IO.indexOf(x.id);return i<0?50:i};
+  return it.sort((a,b)=>ORD.indexOf(a.mod)-ORD.indexOf(b.mod)||io(a)-io(b))};
+V.reporthub=()=>{const it=navItems().filter(x=>x.hub);return`<h2>Report ed export</h2><p class="muted">Scegli cosa vuoi vedere o scaricare.</p>`+it.map(x=>`<div class="card tile" data-act="tab" data-v="${x.id}" style="cursor:pointer"><h4 style="margin:0">${h(x.label)}</h4><div class="muted" style="margin:4px 0 0">${h(DS[x.id]||'')}</div></div>`).join('')};
+// menu unico con ricerca (sostituisce il "lancio rapido")
+function simpleMenu(){const it=navItems().filter(x=>!x.hub),mods=[...new Set(it.map(x=>x.mod))];
+  modal(`<h3>Menu</h3><input id="ql-q" placeholder="Cerca… (es. ferie, export, oggi)" autocomplete="off" style="margin-bottom:6px">
+  <div id="ql-list">${mods.map(m=>`<div class="menu-mod">${h(m)}</div>${it.filter(x=>x.mod===m).map(x=>`<button class="menu-item ${ui.tab===x.id?'on':''}" data-act="go2" data-v="${x.id}" data-l="${h(norm(x.label+' '+x.mod+' '+(x.id==='reporthub'?navItems().filter(y=>y.hub).map(y=>y.label).join(' '):'')))}" data-k="${x.key||''}">${h(x.label)}${x.key?`<kbd>${x.key}</kbd>`:''}</button>`).join('')}`).join('')}</div>
+  ${ui.dev?`<div class="menu-mod">Toolbox</div><button class="menu-item" data-act="devhome">Strutture e mappa</button><button class="menu-item" data-act="impchoose">Vedi come…</button>`:''}`,`<button class="primary" data-act="mclose">Chiudi</button>`);
+  setTimeout(()=>{const q=document.getElementById('ql-q');if(!q)return;if(matchMedia('(hover:hover)').matches)q.focus();
+    q.addEventListener('input',()=>{const v=norm(q.value.trim());document.querySelectorAll('#ql-list .menu-item').forEach(b=>{b.style.display=!v||b.dataset.l.includes(v)||b.dataset.k.toLowerCase()===v?'':'none'});
+      document.querySelectorAll('#ql-list .menu-mod').forEach(m=>{let n=m.nextElementSibling,any=false;while(n&&n.classList.contains('menu-item')){if(n.style.display!=='none')any=true;n=n.nextElementSibling}m.style.display=any?'':'none'})});
+    q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=q.value.trim().toUpperCase();const L=[...document.querySelectorAll('#ql-list .menu-item')];const k=L.find(b=>b.dataset.k===v)||L.find(b=>b.style.display!=='none');if(k)k.click()})},50)}
+menuSheet=simpleMenu;quickLaunch=simpleMenu;A.menu=simpleMenu;A.ql=simpleMenu;
+// barra in alto: senza razzo (il menu ha già la ricerca)
+const _hd=operaHeader;operaHeader=function(b){return _hd(b).replace(/<button class="ghost icon" data-act="ql"[^>]*>[\s\S]*?<\/button>/,'')};
+// barra in basso: le 4 cose che servono davvero, diverse per chi fa i turni e chi li riceve
+operaBottom=function(b){const ids=navItems().map(x=>x.id),ed=ids.includes('turni');
+  const B=ed?[['dashboard','Home',I.home],['turni','Turni',I.cal],['oggi','Oggi',I.users],['richieste','Richieste',I.inbox],['__menu','Menu',I.menu]]
+    :[['dashboard','Home',I.home],['mese','I miei turni',I.cal],['richiedi','Chiedi libero',I.plus],['richieste','Richieste',I.inbox],['__menu','Menu',I.menu]];
+  return`<nav class="bottom">${B.filter(([id])=>id.startsWith('__')||ids.includes(id)).map(([id,l,ic])=>`<button class="${ui.tab===id?'on':''}" data-act="${id==='__menu'?'menu':'tab'}" data-v="${id}">${ic}<span>${l}</span>${id==='richieste'&&b?`<i class="badge">${b}</i>`:''}</button>`).join('')}</nav>`};
+// percorso in alto: per i report rimanda alla pagina dei report
+HUB.forEach(id=>{const f=V[id];if(typeof f==='function')V[id]=(...a)=>(navItems().some(x=>x.id==='reporthub')?`<button class="link backlink" data-act="tab" data-v="reporthub">‹ Report ed export</button>`:'')+f(...a)});
+// home: niente riquadri vuoti
+const _dash=V.dashboard;V.dashboard=()=>{const html=_dash().replace('<h2>Dashboard</h2>',`<h2>Ciao ${h(String((D.me||{}).name||'').split(' ')[0])}</h2>`);const t=document.createElement('template');t.innerHTML=html;
+  const tiles=[...t.content.querySelectorAll('.tile')],h4=x=>(x.querySelector('h4')||{}).textContent||'',hasWeek=[...t.content.querySelectorAll('h3')].some(x=>x.textContent==='La mia settimana');
+  tiles.forEach(x=>{const k=h4(x),tx=x.textContent;if((k==='Richieste in coda'&&(x.querySelector('.big')||{}).textContent==='0')||(k==='Calendario struttura'&&/Nessun evento/.test(tx))||(k==='Notifiche'&&/Nessuna notifica/.test(tx))||(k==='Il mio prossimo turno'&&hasWeek))x.remove()});
+  const box=t.content.querySelector('.tiles');if(box&&!box.querySelector('.tile'))box.innerHTML='<div class="card tile"><h4>Tutto tranquillo</h4><div class="muted">Nessuna richiesta, avviso o evento in arrivo.</div></div>';
+  return t.innerHTML};
+const st=document.createElement('style');st.textContent='@media (hover:none){.menu-item kbd{display:none}}.backlink{padding:0;margin:0 0 8px;font:inherit;font-size:14px}';document.head.appendChild(st);
+})();
 </script>
 
 </body>
