@@ -6,7 +6,9 @@ module.exports = defineConfig({
   retries: 1,
   workers: 3,
   reporter: [['list'], ['json', { outputFile: 'results.json' }]],
-  use: { baseURL: process.env.SITE || 'https://nicolomilan.github.io/turnario/', trace: 'retain-on-failure', screenshot: 'only-on-failure', locale: 'it-IT', timezoneId: 'Europe/Rome' },
+  use: { baseURL: process.env.SITE || 'https://nicolomilan.github.io/turnario/', trace: 'retain-on-failure', screenshot: 'only-on-failure', locale: 'it-IT', timezoneId: 'Europe/Rome',
+    // il service worker del sito nasconde le richieste al robot: va bloccato, altrimenti le finte risposte non funzionano
+    serviceWorkers: 'block' },
   projects: [
     { name: 'iPhone (Safari)', use: { ...devices['iPhone 13'] } },
     { name: 'Computer (Chrome)', use: { ...devices['Desktop Chrome'] }, testIgnore: /pulsanti/ },

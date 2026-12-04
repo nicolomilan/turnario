@@ -29,7 +29,14 @@ for (const [role, email] of ROLES) {
     const settle = async (max = 12_000) => { const t0 = Date.now(); await page.waitForTimeout(150);
       while (inflight > 0 && Date.now() - t0 < max) await page.waitForTimeout(100);
       await page.waitForTimeout(250); };
-    await page.addInitScript(() => { ['emp', 'lead', 'dir'].forEach((k) => localStorage.setItem('turnario:tour:' + k, '1')); window.__COLLAUDO = true; window.print = () => {}; window.open = () => null; });
+    await page.addInitScript(() => { ['emp', 'lead', 'dir'].forEach((k) => localStorage.setItem('turnario:tour:' + k, '1')); window.__COLLAUDO = true; window.print = () => {}; window.open = () => null;
+      // seconda sicurezza, dentro la pagina: nessuna azione che modifica i dati arriva mai al server vero
+      const READ = new Set(['alerts', 'ann_list', 'att_imports', 'att_my', 'att_report', 'calendar_link', 'code_status', 'course_check', 'course_my', 'courses', 'director_report', 'director_settings', 'fairness', 'group_overview', 'history', 'hours_balance', 'leaves_overview', 'my_businesses', 'my_prefs', 'payroll_export', 'ping', 'prepublish_check', 'push_key', 'staff_kpi', 'swap_options', 'team_personal', 'team_setup', 'templates', 'week_view', 'preview_request', 'dev_status']);
+      const of = window.fetch; window.fetch = function (u, o) {
+        try { if (String(u).includes('/functions/v1/') && o && o.body) { const a = JSON.parse(o.body).action; if (!READ.has(a)) return Promise.resolve(new Response(JSON.stringify({ ok: true, message: '(collaudo: niente cambiato)', items: [], variants: [], people: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })); } } catch (_) {}
+        return of.apply(this, arguments); };
+      try { navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then((r) => r.forEach((x) => x.unregister())); } catch (_) {}
+    });
     await page.route('**/functions/v1/api', async (route) => {
       let a = ''; try { a = JSON.parse(route.request().postData() || '{}').action; } catch (_) {}
       if (READ.has(a)) return route.continue();
