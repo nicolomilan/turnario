@@ -36,11 +36,19 @@ for (const [role, email] of ROLES) {
       where = `pagina ${t}`;
       await page.evaluate((id) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, t);
       await page.waitForTimeout(600);
+      // la pagina non deve essere più larga del telefono (altrimenti iPhone la rimpicciolisce)
+      const vw = (page.viewportSize() || { width: 390 }).width;
+      const wide = await page.evaluate((vw) => { const sw = document.documentElement.scrollWidth; if (sw <= vw + 2) return null;
+        const el = [...document.querySelectorAll('#app main *')].find((e) => { const r = e.getBoundingClientRect(); return r.right > vw + 2 && ![...e.children].some((c) => c.getBoundingClientRect().right > vw + 2) && !e.closest('[style*="overflow"],.scroll,.gridwrap'); });
+        return sw + 'px ' + (el ? el.tagName.toLowerCase() + '.' + el.className + ' «' + (el.textContent || '').trim().slice(0, 30) + '»' : ''); }, vw);
+      if (wide) problems.push(`pagina ${t}: più larga dello schermo (${wide})`);
       const acts = await page.evaluate((skip) => [...document.querySelectorAll('#app main [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act))
         .map((b) => [b.dataset.act, b.dataset.v ?? null]).filter((x, i, arr) => arr.findIndex((y) => y[0] === x[0]) === i).slice(0, 18), [...SKIP]);
       for (const [act, v] of acts) {
         where = `pagina ${t} › pulsante ${act}`;
         await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
+        // una finestra aperta in ritardo dal pulsante precedente non deve coprire il prossimo
+        await page.waitForTimeout(250); await page.evaluate(() => closeModal());
         const el = page.locator(v == null ? `#app main [data-act="${act}"]` : `#app main [data-act="${act}"][data-v="${String(v).replace(/"/g, '\\"')}"]`).first();
         if (!(await el.isVisible().catch(() => false))) continue;
         // come una persona: porta il pulsante al centro dello schermo, poi lo preme

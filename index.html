@@ -153,7 +153,7 @@ nav.bottom .badge{position:absolute;top:2px;left:calc(50% + 6px)}
 .next span{font-size:16px;opacity:.92}
 
 /* day list */
-.days{display:grid;gap:8px}
+.days{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.days>.day{flex-wrap:wrap;min-width:0}.days>.day>.row{flex-wrap:wrap;margin-left:auto}
 .wk{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 6px 2px}
 .day{display:flex;align-items:center;gap:12px;border-radius:var(--r-md);padding:10px 12px;min-height:62px;transition:transform .15s var(--ease)}
 .day.past{opacity:.5}
@@ -1444,7 +1444,7 @@ async function computePlan(opts){
   }catch(e){toast(e.message)}
 }
 async function loadFair(){const k=ui.month;ui.fair=ui.fair||{};if(ui.fair[k]!==undefined)return;ui.fair[k]=null;
-  try{ui.fair[k]=(await api('fairness',{month:k})).history;render()}catch(e){ui.fair[k]={};console.warn(e)}}
+  try{ui.fair[k]=(await api('fairness',{month:k})).history||{};render()}catch(e){ui.fair[k]={};console.warn(e)}}
 const _report=V.report;
 V.report=()=>{
   const base=_report();if(notGenerated())return base;
@@ -2615,7 +2615,7 @@ if(_ctOpenC)A.lvbal=function(v){const r=_ctOpenC.apply(this,arguments);setTimeou
   const el=document.createElement('label');el.className='f';el.innerHTML=`Costo orario aziendale (€, vuoto = quello generale)<input type="number" id="c-cost" min="0" max="500" step="0.5" value="${c.hourly_cost??''}">`;fe.closest('.two').after(el)},20);return r};
 const _ctSaveC=A.ctsave;
 A.ctsave=async function(v){const c=document.getElementById('c-cost');if(c){const val=c.value;const _api=api;api=async(a,b)=>{if(a==='set_contract')b={...b,hourly_cost:val};return _api(a,b)};try{return await _ctSaveC.call(this,v)}finally{api=_api}}return _ctSaveC.call(this,v)};
-(function(){const st=document.createElement('style');st.textContent=`.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.6;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.75}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
+(function(){const st=document.createElement('style');st.textContent=`table.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.6;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.75}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
 </script>
 
 <script>
@@ -2970,7 +2970,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v33';
+const APP_V='v34';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3224,7 +3224,7 @@ function ofMapUI(T){const opts=[['','— scegli —'],...D.shifts.filter(s=>!s.i
    ${toks.map(([t,c])=>`<div class="crrow"><b style="min-width:84px">${h(t)}</b><small class="muted" style="min-width:44px">×${c}</small><select data-ofmap="${h(t)}" style="flex:1">${opts.map(([v,l])=>`<option value="${v}" ${(T.map[t]||'')===v?'selected':''}>${h(l)}</option>`).join('')}</select></div>`).join('')}
    ${T.groups.length?`<h4 class="crh">Reparti del vecchio file</h4>${T.groups.map(g=>`<div class="crrow"><b style="min-width:110px">${h(g)}</b><select data-ofgrp="${h(g)}" style="flex:1"><option value="">Non usare</option>${D.departments.map(d=>`<option value="${d.id}" ${(T.groupMap[g]||'')===d.id?'selected':''}>${h(d.name)}</option>`).join('')}</select></div>`).join('')}`:''}`}
 V.formato=()=>{if(!(isMgr()||editableTeams().length))return'<h2>Esporta nel tuo formato</h2><div class="card empty">Riservato a direzione e responsabili.</div>';loadOF();const L=ui.of||[],N=ui.ofNew;
-  const list=L.map(t=>`<div class="bprow"><div style="flex:1"><b>${h(t.name)}</b><br><small class="muted">${OFKL[t.data.orient]} · da ${t.data.files||1} file</small></div><button class="ghost sm" data-act="ofprev" data-v="${t.id}">Anteprima</button><button class="ghost sm" data-act="ofprint" data-v="${t.id}">Stampa</button><button class="primary sm" data-act="ofdl" data-v="${t.id}">Excel di ${MESI[+ui.month.slice(5)-1].toLowerCase()}</button></div>`).join('');
+  const list=L.map(t=>`<div class="bprow" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${h(t.name)}</b><br><small class="muted">${OFKL[t.data.orient]} · da ${t.data.files||1} file</small></div><button class="ghost sm" data-act="ofprev" data-v="${t.id}">Anteprima</button><button class="ghost sm" data-act="ofprint" data-v="${t.id}">Stampa</button><button class="primary sm" data-act="ofdl" data-v="${t.id}">Excel di ${MESI[+ui.month.slice(5)-1].toLowerCase()}</button></div>`).join('');
   return`<h2>Esporta nel tuo formato</h2><div class="card"><p class="muted" style="margin-top:0">Carica 2, 3 o 4 file Excel dei vecchi turni: imparo come erano fatti (righe, colonne, nomi, sigle, totali, titolo) e da lì esporto ogni mese i turni nuovi nello stesso formato.</p>
    ${list||'<p class="muted">Nessun formato salvato.</p>'}
    ${L.some(t=>t.name==='Stile bacheca')?'':`<div class="info" style="margin-top:10px"><b>Non hai i vecchi file?</b> Usa lo stile classico da bacheca: DATA e NOMINATIVI, date 1/12 con il giorno sotto, reparti a fasce blu, nomi in maiuscolo, riposi verdi, domeniche e festivi gialli.<div style="margin-top:8px"><button class="ghost sm" data-act="ofboard">Usa lo stile bacheca</button></div></div>`}
