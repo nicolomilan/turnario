@@ -19,13 +19,17 @@ for (const [role, email] of ROLES) {
     let where = 'accesso';
     page.on('pageerror', (e) => problems.push(`${where}: errore JavaScript «${e.message}»`));
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    // conta le chiamate al server ancora in corso: prima di andare avanti si aspetta la risposta,
+    // come farebbe una persona (altrimenti una finestra che arriva in ritardo copre il pulsante dopo)
+    let inflight = 0;
+    const isData = (r) => /\/(functions|rest)\/v1\//.test(r.url());
+    page.on('request', (r) => { if (isData(r)) inflight++; });
+    const done = (r) => { if (isData(r)) inflight = Math.max(0, inflight - 1); };
+    page.on('requestfinished', done); page.on('requestfailed', done);
+    const settle = async (max = 12_000) => { const t0 = Date.now(); await page.waitForTimeout(150);
+      while (inflight > 0 && Date.now() - t0 < max) await page.waitForTimeout(100);
+      await page.waitForTimeout(250); };
     await page.addInitScript(() => { ['emp', 'lead', 'dir'].forEach((k) => localStorage.setItem('turnario:tour:' + k, '1')); window.__COLLAUDO = true; window.print = () => {}; window.open = () => null; });
-    // conta le chiamate al server ancora in corso (fino alla risposta)
-    let pending = 0;
-    const isApi = (r) => r.url().includes('/functions/v1/');
-    page.on('request', (r) => { if (isApi(r)) pending++; });
-    page.on('requestfinished', (r) => { if (isApi(r)) pending = Math.max(0, pending - 1); });
-    page.on('requestfailed', (r) => { if (isApi(r)) pending = Math.max(0, pending - 1); });
     await page.route('**/functions/v1/api', async (route) => {
       let a = ''; try { a = JSON.parse(route.request().postData() || '{}').action; } catch (_) {}
       if (READ.has(a)) return route.continue();
@@ -41,7 +45,7 @@ for (const [role, email] of ROLES) {
     for (const t of tabs) {
       where = `pagina ${t}`;
       await page.evaluate((id) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, t);
-      await page.waitForTimeout(600);
+      await settle(); await page.waitForTimeout(300);
       // la pagina non deve essere più larga del telefono (altrimenti iPhone la rimpicciolisce)
       const vw = (page.viewportSize() || { width: 390 }).width;
       const wide = await page.evaluate((vw) => { const sw = document.documentElement.scrollWidth; if (sw <= vw + 2) return null;
@@ -54,11 +58,7 @@ for (const [role, email] of ROLES) {
         where = `pagina ${t} › pulsante ${act}`;
         await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
         // una finestra aperta in ritardo dal pulsante precedente non deve coprire il prossimo
-        // aspetta che il pulsante precedente abbia finito (risposta del server e finestra aperta), poi chiude tutto
-        for (let k = 0; k < 60 && pending > 0; k++) await page.waitForTimeout(100);
-        await page.waitForTimeout(300);
-        await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
-        await page.waitForTimeout(150);
+        await settle(); await page.evaluate(() => closeModal());
         const el = page.locator(v == null ? `#app main [data-act="${act}"]` : `#app main [data-act="${act}"][data-v="${String(v).replace(/"/g, '\\"')}"]`).first();
         if (!(await el.isVisible().catch(() => false))) continue;
         // come una persona: porta il pulsante al centro dello schermo, poi lo preme
@@ -68,7 +68,7 @@ for (const [role, email] of ROLES) {
           const why = e.message.split('\n').filter((l) => /not visible|not enabled|not stable|outside of the viewport|detached|disabled|intercepts|retrying/.test(l)).slice(-2).map((l) => l.trim()).join(' | ').slice(0, 220);
           problems.push(`${where}: non si riesce a premere${cover ? ' — coperto da ' + cover.replace(/ intercepts pointer events/, '') : ' — ' + (why || e.message.split('\n')[0])}`); });
         pressed++;
-        await page.waitForTimeout(300);
+        await settle();
         const txt = (await page.locator('#modal').innerText().catch(() => '')) + ' ' + (await page.locator('#app main').innerText().catch(() => ''));
         const m = txt.match(BAD); if (m) problems.push(`${where}: compare «${txt.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}»`);
         // dentro la finestra che si è aperta, prova anche i suoi pulsanti (uno per tipo, senza salvare davvero)
@@ -77,9 +77,10 @@ for (const [role, email] of ROLES) {
         for (const ia of inner) {
           where = `pagina ${t} › ${act} › ${ia}`;
           const b = page.locator(`#modal [data-act="${ia}"]`).first();
-          if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 3000 }).catch(() => {}); pressed++; await page.waitForTimeout(200); }
+          if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 3000 }).catch(() => {}); pressed++; await settle(); }
         }
         await page.evaluate(() => { closeModal(); const w = document.getElementById('wz'); if (w) w.remove(); });
+        await settle();
       }
     }
     console.log(`${role}: premuti ${pressed} pulsanti in ${tabs.length} pagine`);
