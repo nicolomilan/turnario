@@ -483,3 +483,12 @@ export function offerValid(ctx, o) {
   }
   return V(o.from, na) <= V(o.from, sa) && V(o.to, nb) <= V(o.to, sb);
 }
+
+// ore nette di un turno (minuti): orario del turno o orario personalizzato della cella, meno la pausa
+export function netMinutes(s, a) {
+  const m = (x) => +String(x).slice(0, 2) * 60 + +String(x).slice(3, 5);
+  const one = (x, y) => { let d = m(y) - m(x); if (d <= 0) d += 1440; return d; };
+  if (a && a.custom_start && a.custom_end) return Math.max(0, one(a.custom_start, a.custom_end) - (a.custom_break != null ? Number(a.custom_break) : Number(s?.break_min) || 0));
+  if (!s) return 0;
+  return Math.max(0, one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0));
+}

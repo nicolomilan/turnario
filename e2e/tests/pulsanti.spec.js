@@ -47,7 +47,8 @@ for (const [role, email] of ROLES) {
         await el.evaluate((b) => b.scrollIntoView({ block: 'center' })).catch(() => {});
         await page.waitForTimeout(150);
         await el.click({ timeout: 4000 }).catch((e) => { const cover = (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0];
-          problems.push(`${where}: non si riesce a premere${cover ? ' — coperto da ' + cover.replace(/ intercepts pointer events/, '') : ' (' + e.message.split('\n')[0] + ')'}`); });
+          const why = e.message.split('\n').filter((l) => /not visible|not enabled|not stable|outside of the viewport|detached|disabled|intercepts|retrying/.test(l)).slice(-2).map((l) => l.trim()).join(' | ').slice(0, 220);
+          problems.push(`${where}: non si riesce a premere${cover ? ' — coperto da ' + cover.replace(/ intercepts pointer events/, '') : ' — ' + (why || e.message.split('\n')[0])}`); });
         pressed++;
         await page.waitForTimeout(300);
         const txt = (await page.locator('#modal').innerText().catch(() => '')) + ' ' + (await page.locator('#app main').innerText().catch(() => ''));

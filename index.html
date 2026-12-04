@@ -75,7 +75,7 @@ h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;
 .card>h3:first-child,.card h3{margin:0 0 12px;text-transform:none;letter-spacing:-.01em;font-size:17px;color:var(--ink)}
 small{color:var(--muted);font-size:13px}
 .muted{color:var(--muted);font-size:14px;margin:8px 0 14px}
-main{max-width:980px;margin:0 auto;padding:12px 16px calc(120px + env(safe-area-inset-bottom));animation:rise .45s var(--ease)}
+main{max-width:980px;margin:0 auto;padding:12px 16px calc(180px + env(safe-area-inset-bottom));animation:rise .45s var(--ease)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* glass surfaces */
@@ -1950,10 +1950,10 @@ versionsSheet=function(){_vsQ();const P=ui.preview;if(!P)return;document.querySe
 const _cellH=A.cell;
 A.cell=function(v,t,ev){if(ui.lockMode!=='h')return _cellH.apply(this,arguments);const[id,d]=v.split('|'),ds=dateOf(+d),a=D.assignments.find(x=>x.member_id===id&&x.day===ds);
   if(!a)return toast('In quel giorno non c\'è un turno');const s=sdef((mem(id)||{}).department_id,a.code)||{};
-  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3><p class="muted">Turno ${h(s.name||a.code)} (${shTimes(s)}). Scegli un orario solo per questo giorno.</p><div class="two"><label class="f">Dalle<input type="time" id="ch-s" value="${a.custom_start||s.start_time||''}"></label><label class="f">Alle<input type="time" id="ch-e" value="${a.custom_end||s.end_time||''}"></label></div>`,
+  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3><p class="muted">Turno ${h(s.name||a.code)} (${shTimes(s)}). Scegli un orario solo per questo giorno.</p><div class="two"><label class="f">Dalle<input type="time" id="ch-s" value="${a.custom_start||s.start_time||''}"></label><label class="f">Alle<input type="time" id="ch-e" value="${a.custom_end||s.end_time||''}"></label></div><label class="f">Pausa (minuti)<input type="number" id="ch-b" min="0" max="180" step="5" value="${a.custom_break??s.break_min??0}"></label>`,
    `${a.custom_start?`<button class="ghost danger" data-act="cellhours" data-v="${id}|${ds}|reset">Togli</button>`:''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="cellhours" data-v="${id}|${ds}">Salva</button>`)};
 A.lockmode=function(v){ui.lockMode=v==='1'?true:v==='h'?'h':false;render()};
-A.cellhours=async function(v){const[id,day,r]=v.split('|');const start=r?null:document.getElementById('ch-s').value,end=r?null:document.getElementById('ch-e').value;closeModal();await run(()=>api('set_cell_hours',{member_id:id,day,start,end}),r?'Orario tolto':'Orario salvato')};
+A.cellhours=async function(v){const[id,day,r]=v.split('|');const start=r?null:document.getElementById('ch-s').value,end=r?null:document.getElementById('ch-e').value,brk=r?null:document.getElementById('ch-b').value;closeModal();await run(()=>api('set_cell_hours',{member_id:id,day,start,end,break:brk}),r?'Orario tolto':'Orario salvato')};
 /* --- 16, 17, 18. squadra --- */
 async function teamSetup(depId){ui.ts=ui.ts||{};if(ui.ts[depId]!==undefined)return;ui.ts[depId]=null;try{ui.ts[depId]=await api('team_setup',{department_id:depId});render()}catch(e){ui.ts[depId]={error:e.message};render()}}
 function teamCard(dp){teamSetup(dp.id);const T=(ui.ts||{})[dp.id];if(!T)return`<div class="card"><h3>Squadra · ${h(dp.name)}</h3><div class="empty">Carico…</div></div>`;if(T.error)return'';
@@ -1962,7 +1962,7 @@ function teamCard(dp){teamSetup(dp.id);const T=(ui.ts||{})[dp.id];if(!T)return`<
   const pairRow=(x,i)=>`<div class="pairrow" data-pair="${i}"><select class="p-a">${opt(x.member_id)}</select><select class="p-k"><option value="not_with" ${x.kind!=='with'?'selected':''}>mai insieme a</option><option value="with" ${x.kind==='with'?'selected':''}>meglio insieme a</option></select><select class="p-b">${opt(x.other_member)}</select><select class="p-c"><option value="">in ogni turno</option>${sh.map(s=>`<option value="${s.code}" ${x.shift_code===s.code?'selected':''}>solo ${h(s.name)}</option>`).join('')}</select><button class="link danger" data-act="pairdel" data-v="${i}">Togli</button></div>`;
   return`<div class="card" data-team="${dp.id}"><h3>Squadra · ${h(dp.name)}</h3><p class="muted" style="margin-top:0">Il generatore ne tiene conto: niente nuovi assunti da soli, coppie separate o vicine, lingue garantite.</p>
    <h4 style="margin:10px 0 2px">Coppie</h4><div class="t-pairs">${pairs.map(pairRow).join('')||'<div class="muted" style="font-size:13px">Nessuna coppia</div>'}</div><button class="link" style="padding-left:0" data-act="pairadd" data-v="${dp.id}">+ Aggiungi una coppia</button>
-   <h4 style="margin:14px 0 2px">Nuovi assunti e lingue</h4>${ms.map(m=>`<div class="tmrow" data-m="${m.id}"><b>${h(m.name)}</b><label class="f" style="margin:0">Da affiancare fino al<input type="date" class="t-tr" value="${m.trainee_until||''}"></label><label class="f" style="margin:0">Lingue (es. inglese, tedesco)<input class="t-lg" value="${h((m.languages||[]).join(', '))}"></label></div>`).join('')}
+   <h4 style="margin:14px 0 2px">Nuovi assunti e lingue</h4>${ms.map(m=>`<div class="tmrow" data-m="${m.id}"><b>${h(m.name)}</b><label class="f" style="margin:0">Da affiancare fino al<input type="date" class="t-tr" value="${m.trainee_until||''}"></label><label class="f" style="margin:0">Lingue (es. inglese, tedesco)<input class="t-lg" value="${h((m.languages||[]).join(', '))}"></label><div class="phrow"><small class="muted">Orario personale (es. tirocinante)</small><div class="two"><input type="time" class="t-ps" value="${(m.personal_hours||{}).start||''}"><input type="time" class="t-pe" value="${(m.personal_hours||{}).end||''}"></div><div class="two"><label class="f" style="margin:0">Pausa (min)<input type="number" class="t-pb" min="0" max="180" step="5" value="${(m.personal_hours||{}).break_min??''}"></label><label class="f" style="margin:0">Vale per<select class="t-pc"><option value="">Tutti i turni</option>${shiftsOf(dp.id).filter(x=>!x.is_course).map(x=>`<option value="${x.code}" ${(m.personal_hours||{}).code===x.code?'selected':''}>${h(x.name)}</option>`).join('')}</select></label></div><small class="muted t-pn"></small></div></div>`).join('')}
    <h4 style="margin:14px 0 2px">Lingue richieste per turno</h4><div class="t-lr">${(T.lang_rules||[]).map((r,i)=>`<div class="lrrow">Almeno <input type="number" class="l-min" min="1" max="5" style="width:56px" value="${r.min}"> che parla <input class="l-lang" style="width:110px" value="${h(r.lang)}"> nel turno <select class="l-code">${sh.map(s=>`<option ${s.code===r.code?'selected':''}>${s.code}</option>`).join('')}</select> <button class="link danger" data-act="lrdel" data-v="${dp.id}|${i}">Togli</button></div>`).join('')}</div>
    <button class="link" style="padding-left:0" data-act="lradd" data-v="${dp.id}">+ Aggiungi una lingua richiesta</button>
    <div class="row" style="margin-top:10px"><button class="primary sm" data-act="teamsave" data-v="${dp.id}">Salva la squadra</button></div></div>`}
@@ -2000,9 +2000,9 @@ Object.assign(A,{
   _readTeam(dep){const card=document.querySelector(`[data-team="${dep}"]`),T=ui.ts[dep];if(!card)return;
     T.pairs=[...card.querySelectorAll('[data-pair]')].map(r=>({member_id:r.querySelector('.p-a').value,other_member:r.querySelector('.p-b').value,kind:r.querySelector('.p-k').value,shift_code:r.querySelector('.p-c').value||null}));
     T.lang_rules=[...card.querySelectorAll('.lrrow')].map(r=>({min:+r.querySelector('.l-min').value,lang:r.querySelector('.l-lang').value.trim().toLowerCase(),code:r.querySelector('.l-code').value}));
-    card.querySelectorAll('[data-m]').forEach(r=>{const m=T.members.find(x=>x.id===r.dataset.m);m.trainee_until=r.querySelector('.t-tr').value||null;m.languages=r.querySelector('.t-lg').value.split(/[,;]/).map(x=>x.trim().toLowerCase()).filter(Boolean)})},
+    card.querySelectorAll('[data-m]').forEach(r=>{const m=T.members.find(x=>x.id===r.dataset.m);m.trainee_until=r.querySelector('.t-tr').value||null;{const ps=r.querySelector('.t-ps'),pe=r.querySelector('.t-pe');m.personal_hours=ps&&ps.value&&pe.value?{start:ps.value,end:pe.value,break_min:+(r.querySelector('.t-pb').value||0),code:r.querySelector('.t-pc').value||null}:null}m.languages=r.querySelector('.t-lg').value.split(/[,;]/).map(x=>x.trim().toLowerCase()).filter(Boolean)})},
   async teamsave(v){A._readTeam(v);const T=ui.ts[v];
-    await run(()=>api('save_team_setup',{department_id:v,pairs:T.pairs.map(x=>({a:x.member_id,b:x.other_member,kind:x.kind==='with'?'with':'not',code:x.shift_code})),members:Object.fromEntries(T.members.map(m=>[m.id,{trainee_until:m.trainee_until,languages:m.languages}])),lang_rules:T.lang_rules}),'Squadra salvata: vale dalla prossima generazione');delete ui.ts[v]},
+    await run(()=>api('save_team_setup',{department_id:v,pairs:T.pairs.map(x=>({a:x.member_id,b:x.other_member,kind:x.kind==='with'?'with':'not',code:x.shift_code})),members:Object.fromEntries(T.members.map(m=>[m.id,{trainee_until:m.trainee_until,languages:m.languages,personal_hours:m.personal_hours||null}])),lang_rules:T.lang_rules}),'Squadra salvata: vale dalla prossima generazione');delete ui.ts[v]},
   seasonedit(v){const x=(D.seasons||[]).find(s=>s.id===v)||{name:'',from_md:'07-01',to_md:'08-31',closed:false,adjustments:[]};const md2=s=>`2026-${s}`;
     modal(`<h3>${v?'Modifica stagione':'Nuova stagione'}</h3><label class="f">Nome<input id="se-n" value="${h(x.name)}" placeholder="Es. Alta stagione"></label>
      <div class="two"><label class="f">Dal<input type="date" id="se-f" value="${md2(x.from_md)}"></label><label class="f">Al<input type="date" id="se-t" value="${md2(x.to_md)}"></label></div>
@@ -2197,7 +2197,9 @@ const WZDUR=[['8','8 ore senza pausa','In struttura 8 ore',480,0],['8+30','8 ore
 const WZSPLIT=[['no','Nessuno'],['09:00|13:00|17:00|21:00','9–13 e 17–21'],['10:00|14:00|18:00|22:00','10–14 e 18–22'],['10:30|14:30|18:30|22:30','10:30–14:30 e 18:30–22:30'],['11:00|15:00|19:00|23:00','11–15 e 19–23']];
 const WZTYPE=[['fo','Aperto giorno e notte','Come il ricevimento: mattina, pomeriggio e notte'],['sala','Sala ristorante','Camerieri, colazioni, pranzi e cene'],['cuc','Cucina','Cuochi e aiuti'],['bar','Bar',''],['piani','Pulizie e camere','Governante e cameriere ai piani'],['spa','Servizi su appuntamento','Spa, palestra, animazione'],['man','Lavoro di giornata','Manutenzione, magazzino, ufficio'],['x','Altro: mattina e pomeriggio','',1],['del','Non è un reparto: toglilo','L\'ho scritto per sbaglio']];
 const addMin=(t,m)=>{let x=(+t.slice(0,2)*60+ +t.slice(3,5)+m)%1440;return`${p2(Math.floor(x/60))}:${p2(x%60)}`};
-const shPause=s=>s&&s.break_min?` · pausa ${s.break_min>=60?(s.break_min/60)+' h':s.break_min+'′'}`:'';
+const netMin=(s)=>{if(!s||!s.start_time||!s.end_time)return 0;const m=x=>+x.slice(0,2)*60+ +x.slice(3,5),one=(a,b)=>{let d=m(b)-m(a);if(d<=0)d+=1440;return d};return Math.max(0,one(s.start_time,s.end_time)+(s.start2&&s.end2?one(s.start2,s.end2):0)-(+s.break_min||0))};
+const fmtH=mn=>`${Math.floor(mn/60)} h${mn%60?' '+String(mn%60).padStart(2,'0'):''}`;
+const shPause=s=>s?`${s.break_min?` · pausa ${s.break_min>=60&&s.break_min%60===0?(s.break_min/60)+' h':s.break_min+'′'}`:''} · ${fmtH(netMin(s))} di lavoro`:'';
 function wzRawDepts(){const A=wzA('depts'),list=(A.multi||['dir','fo']).map(k=>({key:k,name:WZD[k],type:k,custom:false}));
   String(A.other||'').split(/[,;\n]+/).map(x=>x.trim()).filter(x=>x.length>1).forEach((n,i)=>{const T=wzA('type_x'+i).choice;list.push({key:'x'+i,name:n.charAt(0).toUpperCase()+n.slice(1),type:T||'x',custom:true})});return list}
 function wzShiftsFor(d){const S=wzA('sh_'+d.key);if(S.other)return S.aiShifts||wzTimes(S.other);
@@ -2905,6 +2907,7 @@ A.addemp=async function(){const ne=document.getElementById('n-noemail');if(!ne||
 const _staffS=V.staff;
 V.staff=()=>{const h0=_staffS();if(!isMgr())return h0;return h0.replace('<label class="f">Email<input id="n-email"','<label class="crrow"><input type="checkbox" id="n-noemail" onchange="document.getElementById(\'n-email\').disabled=this.checked">Senza email: entra con codice o QR</label><label class="f">Email<input id="n-email"')};
 /* nasconde gli indirizzi tecnici delle persone senza email */
+document.addEventListener('input',e=>{const r=e.target.closest&&e.target.closest('.phrow');if(!r)return;const ps=r.querySelector('.t-ps').value,pe=r.querySelector('.t-pe').value,n=r.querySelector('.t-pn');if(n)n.textContent=ps&&pe?`${fmtH(netMin({start_time:ps,end_time:pe,break_min:+(r.querySelector('.t-pb').value||0)}))} di lavoro`:''});
 const _renderS=render;render=function(){_renderS.apply(this,arguments);try{const app=document.getElementById('app');const tw=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;while((n=tw.nextNode()))if(n.nodeValue.includes('@turnario.invalid'))n.nodeValue=n.nodeValue.replace(/[\w.+-]+@turnario\.invalid/g,'accesso con codice')}catch(_){}};
 /* --- 47 sessioni attive --- */
 const _profS=A.profile;
@@ -2967,7 +2970,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v29';
+const APP_V='v30';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],

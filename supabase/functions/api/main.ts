@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -630,6 +630,7 @@ H.apply_plan = async (me, p) => {
   for (let i = 0; i < ups.length; i += 500) await q(db.from('assignments').upsert(ups.slice(i, i + 500)));
   for (let i = 0; i < logs.length; i += 500) await q(db.from('change_log').insert(logs.slice(i, i + 500)));
   await syncCourseTimes(b, ids, fromDay, last0);
+  await syncPersonalHours(b, ids, fromDay, last0);
   await q(db.from('months').upsert({ business_id: b, month: dateOf(month, 0), generated_at: new Date().toISOString() }));
   await db.from('plan_drafts').delete().eq('id', dr.id);
   // la raccolta dei giorni da tenere è servita: si chiude
@@ -767,6 +768,7 @@ H.set_cell = async (me, p) => {
   // una cella messa a mano resta bloccata: la rigenerazione non la sposta
   if (p.lock !== false) await db.from('cell_locks').upsert({ business_id: me.business_id, member_id: m.id, day: p.day });
   await log(me.business_id, `Modifica manuale: ${m.name} ${fmt(p.day)} → ${p.code === 'R' ? 'Riposo' : p.code}.`);
+  await syncPersonalHours(me.business_id, [m.id], p.day, p.day);
   return { ok: true };
 };
 
@@ -1099,7 +1101,7 @@ H.att_report = async (me, p) => {
   const people = ms.filter((m: any) => m.department_id && (!p.department_id || m.department_id === p.department_id));
   const ids = people.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
   const [asg, pun, lv, notes] = await Promise.all([
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').in('member_id', ids).gte('day', addDays(from, -1)).lte('day', to)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').in('member_id', ids).gte('day', addDays(from, -1)).lte('day', to)),
     q(db.from('punches').select('member_id,day,times,dirs').in('member_id', ids).gte('day', from).lte('day', addDays(to, 1))),
     q(db.from('leaves').select('member_id,kind,date_from,date_to').in('member_id', ids).eq('status', 'approved').lte('date_from', to).gte('date_to', from)),
     q(db.from('attendance_notes').select('*').in('member_id', ids).gte('day', from).lte('day', to)),
@@ -1213,7 +1215,7 @@ H.director_report = async (me, p) => {
     q(db.from('members').select('*').eq('business_id', b).eq('active', true)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('shift_needs').select('*').eq('business_id', b)),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', b).gte('day', from).lte('day', to)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', b).gte('day', from).lte('day', to)),
     q(db.from('assignments').select('member_id').eq('business_id', b).gte('day', `${prevM}-01`).lte('day', dateOf(prevM, daysIn(prevM) - 1))),
     q(db.from('assignments').select('member_id').eq('business_id', b).gte('day', `${lastY}-01`).lte('day', dateOf(lastY, daysIn(lastY) - 1))),
     q(db.from('events').select('*').eq('business_id', b).lte('date_from', to).gte('date_to', from)),
@@ -1230,7 +1232,7 @@ H.director_report = async (me, p) => {
   const byId = new Map(ms.map((m: any) => [m.id, m])), nm = (id: string) => (byId.get(id) as any)?.name || '—';
   const teamOf = (id: string) => (byId.get(id) as any)?.department_id;
   const dur = (s: any, a?: any) => { const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)); const one = (x: string, z: string) => { let d = t(z) - t(x); if (d <= 0) d += 1440; return d; };
-    if (a && a.custom_start && a.custom_end) return one(a.custom_start, a.custom_end) / 60; return (one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0)) / 60; };
+    return netMinutes(s, a) / 60; };
   const shOf = (dep: string, code: string) => shifts.find((x: any) => x.department_id === dep && x.code === code);
   const seq: Record<string, string[]> = {};
   ms.forEach((m: any) => (seq[m.id] = Array(n).fill('R')));
@@ -1501,7 +1503,7 @@ H.payroll_export = async (me, p) => {
   const [ms, ds, asg, sh, lv, cts] = await Promise.all([
     q(db.from('members').select('id,name,department_id,job,payroll_code,active').eq('business_id', b).order('name')),
     q(db.from('departments').select('id,name').eq('business_id', b).order('position')),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', b).gte('day', a0).lte('day', z0)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', b).gte('day', a0).lte('day', z0)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('leaves').select('*').eq('business_id', b).eq('status', 'approved').lte('date_from', z0).gte('date_to', a0)),
     q(db.from('contracts').select('member_id,weekly_hours,days_per_week').eq('business_id', b)),
@@ -1514,7 +1516,7 @@ H.payroll_export = async (me, p) => {
       const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day);
       const a = asg.find((x: any) => x.member_id === m.id && x.day === day);
       const s = a && sh.find((x: any) => x.department_id === m.department_id && x.code === a.code);
-      const hours = a && s ? (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0) / 60) : 0;
+      const hours = a && s ? netMinutes(s, a) / 60 : 0;
       const co = cells.filter((c: any) => c.member_id === m.id && c.day === day && c.counts_hours && (c.mode === 'extra' || c.mode === 'dayoff')).reduce((t: number, c: any) => t + one(c.start, c.end), 0);
       if (l && l.kind !== 'permesso') return { kind: l.kind === 'malattia' ? 'malattia' : 'ferie', code: '', hours: 0, leaveHours: l.kind === 'malattia' ? 0 : hpd };
       return { kind: a ? (s?.is_course ? 'corso' : 'lavoro') : (co ? 'corso' : 'riposo'), code: a?.code || '', start: a ? (a.custom_start || s?.start_time || '') : '', end: a ? (a.custom_end || s?.end2 || s?.end_time || '') : '',
@@ -1594,6 +1596,18 @@ async function courseCells(b: string, from: string, to: string, memberId?: strin
     if (pp.status === 'declined' || pp.status === 'absent' || (!c.mandatory && pp.status === 'invited')) continue;
     for (const d of s.days) if (d >= from && d <= to) out.push({ member_id: pp.member_id, day: d, start: s.start_time, end: s.end_time, mode: c.mode, priority: !!c.priority, location_type: c.location_type, location: c.location, travel_min: c.travel_min, cover_gap: c.cover_gap, counts_hours: c.counts_hours, course_id: c.id, title: c.title, status: pp.status }); }
   return out;
+}
+// orario personale (es. tirocinante 08:30-15:15 con 45' di pausa): vale ogni volta che la persona è in turno
+async function syncPersonalHours(b: string, ids: string[], from: string, to: string) {
+  if (!ids.length) return;
+  const ms = (await q(db.from('members').select('id,personal_hours').in('id', ids)) as any[]).filter((m: any) => m.personal_hours?.start);
+  if (!ms.length) return;
+  const cos = new Set((await q(db.from('shift_types').select('code').eq('business_id', b).eq('is_course', true)) as any[]).map((x: any) => x.code));
+  const locks = new Set((await q(db.from('cell_locks').select('member_id,day').in('member_id', ms.map((m: any) => m.id)).gte('day', from).lte('day', to)) as any[]).map((x: any) => x.member_id + '|' + x.day));
+  for (const m of ms) { const ph = m.personal_hours;
+    const asg = await q(db.from('assignments').select('day,code,custom_start').eq('member_id', m.id).gte('day', from).lte('day', to)) as any[];
+    for (const a of asg) { if (cos.has(a.code) || (ph.code && a.code !== ph.code) || locks.has(m.id + '|' + a.day)) continue;
+      await db.from('assignments').update({ custom_start: ph.start, custom_end: ph.end, custom_break: ph.break_min }).eq('member_id', m.id).eq('day', a.day); } }
 }
 async function syncCourseTimes(b: string, ids: string[], from: string, to: string) {
   const cells = (await courseCells(b, from, to)).filter((c: any) => ids.includes(c.member_id)); if (!cells.length) return;
@@ -1764,7 +1778,7 @@ H.week_view = async (me, p) => {
   const tids = teams.map((d: any) => d.id);
   const [ms, asg, lv, pubs, occ, cm] = await Promise.all([
     q(db.from('members').select('id,name,department_id,job').eq('business_id', me.business_id).eq('active', true).in('department_id', tids).order('name')),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
     q(db.from('leaves').select('member_id,date_from,date_to,kind').eq('business_id', me.business_id).eq('status', 'approved').lte('date_from', to).gte('date_to', from)),
     q(db.from('publications').select('department_id,month').in('department_id', tids)),
     q(db.from('occupancy').select('day,rooms').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
@@ -1800,7 +1814,7 @@ H.staff_kpi = async (me, p) => {
   const [ds, ms, asg, sh, cts, occ] = await Promise.all([
     q(db.from('departments').select('id,name').eq('business_id', b).order('position')),
     q(db.from('members').select('id,name,department_id').eq('business_id', b)),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', b).gte('day', a0).lte('day', z0)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', b).gte('day', a0).lte('day', z0)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('contracts').select('member_id,hourly_cost').eq('business_id', b)),
     q(db.from('occupancy').select('day,rooms').eq('business_id', b).gte('day', a0).lte('day', z0)),
@@ -1811,7 +1825,7 @@ H.staff_kpi = async (me, p) => {
   const teams = ds.map((d: any) => ({ id: d.id, name: d.name, hours: 0, shifts: 0, cost: 0, missingCost: 0 }));
   for (const a of asg) { const m: any = mOf.get(a.member_id); if (!m) continue; const tm = teams.find((x: any) => x.id === m.department_id); if (!tm) continue;
     const s = sh.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) continue;
-    const hrs = a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0) / 60;
+    const hrs = netMinutes(s, a) / 60;
     const c = cOf.get(a.member_id) != null ? Number(cOf.get(a.member_id)) : defCost; tm.hours += hrs; tm.shifts++; tm.cost += hrs * c; if (!c) tm.missingCost += hrs; }
   const r1 = (x: number) => Math.round(x * 10) / 10, r2 = (x: number) => Math.round(x * 100) / 100;
   const out = teams.filter((x: any) => x.shifts).map((x: any) => ({ ...x, hours: r1(x.hours), cost: Math.round(x.cost), missingCost: r1(x.missingCost),
@@ -2006,7 +2020,7 @@ H.hours_balance = async (me, p) => {
   if (p.team) { const all = await editableMemberIds(me); ms = all; } else ms = [{ id: me.id, name: me.name, department_id: me.department_id }];
   const ids = ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
   const [asg, shifts, cts, lv] = await Promise.all([
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').in('member_id', ids).gte('day', `${year}-01-01`).lte('day', `${year}-12-31`)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').in('member_id', ids).gte('day', `${year}-01-01`).lte('day', `${year}-12-31`)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('contracts').select('*').in('member_id', ids)),
     q(db.from('leaves').select('*').in('member_id', ids).eq('status', 'approved').lte('date_from', `${year}-12-31`).gte('date_to', `${year}-01-01`)),
@@ -2019,7 +2033,7 @@ H.hours_balance = async (me, p) => {
     const months = [...Array(12).keys()].map((i) => {
       const mo = `${year}-${pad(i + 1)}`, n = daysIn(mo), a0 = `${mo}-01`, z0 = dateOf(mo, n - 1);
       const planned = asg.filter((a: any) => a.member_id === m.id && a.day.startsWith(mo)).reduce((tt: number, a: any) => { const s = shifts.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) return tt;
-        return tt + (a.custom_start && a.custom_end ? one(a.custom_start, a.custom_end) : one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0)) / 60; }, 0);
+        return tt + netMinutes(s, a) / 60; }, 0);
       const off = lv.filter((l: any) => l.member_id === m.id && l.date_from <= z0 && l.date_to >= a0).reduce((tt: number, l: any) => { const s1 = l.date_from < a0 ? a0 : l.date_from, e1 = l.date_to > z0 ? z0 : l.date_to;
         return tt + (l.kind === 'permesso' && l.hours != null ? Number(l.hours) : leaveCount(s1, e1) * hpd); }, 0);
       const extra = courseH.filter((x: any) => x.member_id === m.id && x.day.startsWith(mo)).reduce((tt: number, x: any) => tt + one(x.start, x.end) / 60, 0);
@@ -2086,7 +2100,7 @@ H.poll_draw = async (me, p) => {
 /* ---------- Squadra: coppie, nuovi assunti, lingue ---------- */
 H.team_setup = async (me, p) => {
   const dp = await needTeamEditor(me, p.department_id);
-  const ms = await q(db.from('members').select('id,name,trainee_until,languages').eq('department_id', dp.id).eq('active', true)) as any[];
+  const ms = await q(db.from('members').select('id,name,trainee_until,languages,personal_hours').eq('department_id', dp.id).eq('active', true)) as any[];
   const ids = ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
   const pr = await q(db.from('member_rules').select('id,member_id,other_member,kind,shift_code').in('kind', ['not_with', 'with']).in('member_id', ids)) as any[];
   return { members: ms, pairs: pr, lang_rules: dp.lang_rules || [] };
@@ -2096,9 +2110,12 @@ H.save_team_setup = async (me, p) => {
   const ms = await q(db.from('members').select('id').eq('department_id', dp.id)) as any[], ok = new Set(ms.map((m: any) => m.id));
   for (const [id, v] of Object.entries(p.members || {}) as any) {
     if (!ok.has(id)) continue;
-    await q(db.from('members').update({ trainee_until: isDate(v.trainee_until) ? v.trainee_until : null,
+    const T = (x: any) => /^\d\d:\d\d$/.test(String(x || '')) ? x : null, ph = v.personal_hours;
+    const personal = ph && T(ph.start) && T(ph.end) ? { start: ph.start, end: ph.end, break_min: Math.max(0, Math.min(180, Math.round(Number(ph.break_min) || 0))), code: ph.code ? String(ph.code).slice(0, 2) : null } : null;
+    await q(db.from('members').update({ trainee_until: isDate(v.trainee_until) ? v.trainee_until : null, personal_hours: personal,
       languages: (Array.isArray(v.languages) ? v.languages : []).map((x: any) => String(x).trim().toLowerCase().slice(0, 12)).filter(Boolean).slice(0, 8) }).eq('id', id));
   }
+  await syncPersonalHours(me.business_id, [...ok] as string[], todayRome(), addDays(todayRome(), 120));
   const lr = (Array.isArray(p.lang_rules) ? p.lang_rules : []).slice(0, 8).map((r: any) => ({ code: String(r.code || '').slice(0, 2), lang: String(r.lang || '').trim().toLowerCase().slice(0, 12), min: Math.max(1, Math.min(5, Number(r.min) || 1)) })).filter((r: any) => r.code && r.lang);
   await q(db.from('departments').update({ lang_rules: lr }).eq('id', dp.id));
   if (Array.isArray(p.pairs)) {
@@ -2130,7 +2147,8 @@ H.set_cell_hours = async (me, p) => {
   const t = (x: any) => /^\d\d:\d\d$/.test(String(x || '')) ? x : null;
   const a = (await q(db.from('assignments').select('code').eq('member_id', m.id).eq('day', p.day)) as any[])[0];
   if (!a) fail(400, 'In quel giorno non c\'è un turno.');
-  await q(db.from('assignments').update({ custom_start: t(p.start), custom_end: t(p.end) }).eq('member_id', m.id).eq('day', p.day));
+  const br = p.break == null || p.break === '' ? null : Math.max(0, Math.min(180, Math.round(Number(p.break) || 0)));
+  await q(db.from('assignments').update({ custom_start: t(p.start), custom_end: t(p.end), custom_break: t(p.start) && t(p.end) ? br : null }).eq('member_id', m.id).eq('day', p.day));
   await db.from('cell_locks').upsert({ business_id: me.business_id, member_id: m.id, day: p.day });
   return { ok: true };
 };
