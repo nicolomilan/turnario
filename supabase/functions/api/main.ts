@@ -2754,6 +2754,7 @@ D.dev_push_subscribe = async (user, p) => {
   await q(db.from('dev_push').upsert({ endpoint: s.endpoint, user_id: user.id, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ua: String(p.ua || '').slice(0, 160) }));
   return { ok: true };
 };
+D.dev_push_key = async (user) => { await needDev(user); const r = (await q(db.from('app_secrets').select('value').eq('name', 'vapid_public')) as any[])[0]; return { key: r?.value || null }; };
 D.dev_push_test = async (user) => { await needDev(user); const n = await devPush('Turnario · prova', 'Le notifiche del Direttore arrivano su questo telefono.'); return { ok: true, sent: n }; };
 D.dev_reports = async (user, p) => {
   await needDev(user);
