@@ -29,7 +29,22 @@ export const restAfterNight = (rules) => (rules.restAfterNight ?? 2);
 // Giorni di fila: `maxConsec` è il limite normale (5); `maxConsecEx` (6) è ammesso solo
 // in casi eccezionali: scambi, ferie, corsi o quando altrimenti un turno resterebbe scoperto.
 export const exCap = (rules) => Math.max(rules.maxConsec, rules.maxConsecEx ?? rules.maxConsec + 1);
-export const hardRules = (rules) => ({ ...rules, maxConsec: exCap(rules) });
+// Regole flessibili: per ogni regola quanto la si vuole rispettare (100 = sempre, 0 = si può ignorare)
+export const FLEX_KEYS = ['minRest', 'maxConsec', 'restAfterNight', 'weekend', 'block', 'isolated'];
+export function flexOf(rules = {}) {
+  const f = rules.flex || {}, o = {};
+  FLEX_KEYS.forEach((k) => { const v = Number(f[k]); o[k] = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 100; });
+  return o;
+}
+// limiti "di emergenza" quando una regola è flessibile
+export const minRestFloor = (rules) => Math.min(rules.minRest, rules.minRestFloor ?? 8);
+export const consecMax = (rules) => Math.max(exCap(rules), rules.maxConsecMax ?? exCap(rules) + 2);
+// regole da far rispettare sempre (scambi, modifiche a mano): con le regole flessibili valgono i limiti di emergenza
+export const hardRules = (rules) => {
+  const F = flexOf(rules);
+  return { ...rules, maxConsec: F.maxConsec < 100 ? consecMax(rules) : exCap(rules), minRest: F.minRest < 100 ? minRestFloor(rules) : rules.minRest,
+    restAfterNight: F.restAfterNight < 100 ? Math.min(restAfterNight(rules), rules.restAfterNightMin ?? 1) : restAfterNight(rules) };
+};
 // Giorni oltre il limite normale ma entro quello eccezionale (da segnalare, non vietati).
 export function softFlags(seq, rules) {
   const f = Array(seq.length).fill(false); let run = 0;
@@ -173,9 +188,9 @@ export function priorityLevels(pr) {
 // violazioni delle regole di comodità (usate anche per non accettare scambi che le rompono)
 export function comfortViolations(seq, rules, dow, pre = []) {
   if (!dow || dow(0) < 0) return 0;
-  const st = comfortStats(seq, dow, pre); let v = 0;
-  if ((rules.restBlock || 0) > 1 && st.maxRest < rules.restBlock) v++;
-  if ((rules.freeWeekends || 0) > 0 && weekendsOf(seq.length, dow).length >= rules.freeWeekends && st.freeWeekends < rules.freeWeekends) v++;
+  const st = comfortStats(seq, dow, pre); let v = 0; const F = flexOf(rules);
+  if (F.block > 0 && (rules.restBlock || 0) > 1 && st.maxRest < rules.restBlock) v++;
+  if (F.weekend > 0 && (rules.freeWeekends || 0) > 0 && weekendsOf(seq.length, dow).length >= rules.freeWeekends && st.freeWeekends < rules.freeWeekends) v++;
   return v;
 }
 export function comfortSplit(seq, rules, dow, pre = []) {
@@ -217,6 +232,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const eventDay = (md) => dayAdjust(md).some((a) => a.delta > 0);
   const known = dow(0) >= 0;
   const PW = priorityWeights(rules); // scala di priorità (null = comportamento di sempre)
+  const F = flexOf(rules), HRX = hardRules(rules), kNx = restAfterNight(HRX);
+  const flexOk = (k) => F[k] < 100 && R() * 100 >= F[k]; // la regola si può piegare questa volta?
   const hv = (e, k) => ((history[e] || {})[k] || 0);
   const havg = (k) => emps.reduce((a, e) => a + hv(e, k), 0) / (emps.length || 1);
   const HA = { nights: havg('nights'), weekends: havg('weekends'), holidays: havg('holidays') };
@@ -230,9 +247,10 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     const byskill = [...emps].sort((a, b) => String((skills[a] || [])[0] || '').localeCompare(String((skills[b] || [])[0] || '')) || R() - 0.5);
     const off = Math.floor(R() * order.length);
     byskill.forEach((e, i) => {
+      if (F.weekend < 100 && R() * 100 >= F.weekend) return; // weekend libero non garantito a questa persona
       const [sa, su] = wk[order[(i + off) % order.length]];
       [sa, su].forEach((d) => { if (!fx(e, d) || fx(e, d).code === 'R') prot[e].add(d); });
-      if ((rules.restBlock || 0) >= 3) { const ext = (i % 2 === 0 && sa > 0) || su >= n - 1 ? sa - 1 : su + 1; if (ext >= 0 && ext < n && (!fx(e, ext) || fx(e, ext).code === 'R')) prot[e].add(ext); }
+      if ((rules.restBlock || 0) >= 3 && !(F.block < 100 && R() * 100 >= F.block)) { const ext = (i % 2 === 0 && sa > 0) || su >= n - 1 ? sa - 1 : su + 1; if (ext >= 0 && ext < n && (!fx(e, ext) || fx(e, ext).code === 'R')) prot[e].add(ext); }
     });
   }
   // vincoli rigidi personali
@@ -272,18 +290,22 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
         const tiers = PW && PW.weekend < PW.sixth
           ? [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [rules.maxConsec, 1, true], [exCap(rules), 1, false], [exCap(rules), 1, true]]
           : [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [exCap(rules), 1, false], [exCap(rules), 1, true]];
+        // regola flessibile: oltre il 6° giorno di fila solo se serve e con la probabilità scelta
+        if (F.maxConsec < 100 && flexOk('maxConsec')) tiers.push([consecMax(rules), 1, true]);
         for (const [cap, extra, useProt] of tiers) {
           for (const e of emps) {
             if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] >= TT[e] + extra) continue;
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
-            if (prev !== 'R' && !gapOk(shifts, prev, sl.code, rules)) continue;
-            if (kN > 0 && !nightRestOk(seq[e], d, sl.code, nights, kN)) continue;
+            let bend = 0; // regole flessibili piegate per questa scelta
+            if (prev !== 'R' && !gapOk(shifts, prev, sl.code, rules)) { if (!(gapOk(shifts, prev, sl.code, HRX) && flexOk('minRest'))) continue; bend += 6 + F.minRest * 0.25; }
+            if (kN > 0 && !nightRestOk(seq[e], d, sl.code, nights, kN)) { if (!(nightRestOk(seq[e], d, sl.code, nights, kNx) && flexOk('restAfterNight'))) continue; bend += 6 + F.restAfterNight * 0.25; }
+            if (consec[e] >= exCap(rules)) bend += 10 + F.maxConsec * 0.3;
             if (!hardOk(e, sl.code, md, useProt)) continue;
-            let s = (w[e] - (TT[e] * (md + 1)) / n) * 4 + (cnt[e][sl.code] - avg) * 1.5 + consec[e] * 0.4 + R() * 1.5;
+            let s = bend + (w[e] - (TT[e] * (md + 1)) / n) * 4 + (cnt[e][sl.code] - avg) * 1.5 + consec[e] * 0.4 + R() * 1.5;
             if (prev === sl.code) s -= nights.has(sl.code) ? 9 : 4; // serie di notti più lunghe = meno riposi sprecati
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
-            if (rules.noSingleDays !== false && consec[e] === 1) s -= 6 * wc;
+            if (rules.noSingleDays !== false && consec[e] === 1) s -= 6 * wc * (F.isolated / 100);
             if (PW && consec[e] >= rules.maxConsec) s += PW.sixth / 12; // il 6° giorno di fila pesa secondo la scala
             // comodità: non richiamare chi domani è in riposo protetto per un giorno solo
             if (rules.noSingleDays !== false && prev === 'R' && prot[e].has(md + 1)) s += 8;
@@ -367,12 +389,17 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     }
     for (const e of emps) for (const x of pairs[e] || []) if (x.kind === 'not' && seq[e][d] !== 'R' && seq[x.other] && seq[x.other][d] === seq[e][d] && (!x.code || x.code === seq[e][d])) teamIssues++;
   }
-  const parts = { unc, exc, soft, iso, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules) };
-  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues };
+  // quante volte si è piegata una regola flessibile (rispetto alle regole normali)
+  const strict = { ...rules, maxConsec: exCap(rules) };
+  let flexUsed = 0; if (FLEX_KEYS.some((k) => F[k] < 100)) emps.forEach((e) => { flexUsed += violations(seq[e], shifts, strict); });
+  const parts = { unc, exc, soft, iso, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed };
+  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues, flexUsed };
 }
 export function scoreOf(p, weights = {}) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
-  const pw = p.pw;
+  const pw = p.pw, fx = p.fx || {}, fk = (k) => (fx[k] ?? 100) / 100;
+  const flexCost = (p.flexUsed || 0) * 30 * Math.max(fk('minRest'), fk('maxConsec'), fk('restAfterNight'));
+  if (p.fx) p = { ...p, cWe: (p.cWe || 0) * fk('weekend'), cBl: (p.cBl || 0) * fk('block'), iso: p.iso * fk('isolated'), comfort: (p.cWe || 0) * fk('weekend') + (p.cBl || 0) * fk('block'), base: p.base + flexCost };
   if (pw && p.fairWE != null) {
     // con la scala scelta: ogni problema costa in base al posto che occupa
     return p.unc * 1000 + (p.team || 0) * 120 + p.soft + p.changes * 3 * ws + p.base
@@ -420,7 +447,7 @@ export function planMetrics(r, ids, shifts, dow, holidays = [], history = {}) {
   const cnt = (f, k) => ids.map((e) => hv(e, k) + r.seq[e].filter((c, d) => c !== 'R' && f(c, d)).length);
   const spread = (a) => (a.length ? Math.max(...a) - Math.min(...a) : 0);
   return {
-    uncovered: r.uncovered, isolated: r.isolated, comfortMisses: r.comfortMisses, exceptions: r.exceptions, changes: r.changes || 0, teamIssues: r.teamIssues || 0,
+    uncovered: r.uncovered, isolated: r.isolated, comfortMisses: r.comfortMisses, exceptions: r.exceptions, changes: r.changes || 0, teamIssues: r.teamIssues || 0, flexUsed: r.flexUsed || 0,
     nightsSpread: spread(cnt((c) => nights.has(c), 'nights')), weekendSpread: spread(cnt((c, d) => dow(d) === 0 || dow(d) === 6, 'weekends')), holidaySpread: spread(cnt((c, d) => hol.has(d), 'holidays')),
   };
 }

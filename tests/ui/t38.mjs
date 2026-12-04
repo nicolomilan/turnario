@@ -5,7 +5,7 @@ let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x);if(!c
 const {w,errs,calls,click}=await boot({role:'manager'});
 w.eval("ui.tab='regole';render()");const t=()=>w.document.getElementById('prio-card');
 ok('riquadro "Cosa conta di più" in Regole',!!t());
-const first=()=>t().querySelector('.prio li b').textContent;ok('ordine consigliato: weekend primo',first()==='Weekend libero',first());
+const first=()=>t().querySelector('.pscale li b').textContent;ok('ordine consigliato: weekend primo',first()==='Weekend libero',first());
 await click('prmove','2|-1');await click('prmove','1|-1');ok('le frecce spostano "Niente 6 giorni di fila" in cima',first()==='Niente 6 giorni di fila',first());
 await click('prsave');const c=calls.filter(x=>x.action==='save_priority').pop();ok('salva la scala',c&&c.priority[0]==='sixth'&&c.priority.flat().length===6,c);
 await click('prtie','block');await click('prsave');const c2=calls.filter(x=>x.action==='save_priority').pop();ok('= rende due voci uguali',Array.isArray(c2.priority.find(Array.isArray)),JSON.stringify(c2.priority));

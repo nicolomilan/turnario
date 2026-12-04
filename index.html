@@ -2252,6 +2252,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
   S.push({id:'people',q:'Chi lavora nella struttura?',hint:'Scrivi una persona per riga: nome e cognome, reparto, ruolo, email (facoltativa). Per i part time aggiungi "part time 24".',type:'single',options:[['list','Scrivo l\'elenco','',1],['demo','Crea persone di prova','Nomi finti, per provare subito'],['later','Le aggiungo dopo','']],otherPh:'Mario Rossi, Ricevimento, Front Office manager, mario@hotel.it\nGiulia Bianchi, Ricevimento, receptionist, part time 24',otherFor:'list',aiSchema:'{"people":[{"name":"","dept":"nome reparto","job":"","email":"","part":false,"weekly_hours":40}]}'});
   if(wzPeopleList().length)S.push({id:'org',q:'Chi fa i turni di ogni reparto?',hint:'Ho provato a indovinarlo dai ruoli: controlla. Il direttore vede e approva tutto.',type:'org'});
   S.push({id:'rest',q:'Quali regole di riposo vuoi rispettare?',hint:'Quelle consigliate sono già selezionate (CCNL e buona pratica).',type:'multi',options:[['rest11','Almeno 11 ore tra due turni','',1],['night2','2 giorni liberi dopo le notti','',1],['max5','Massimo 5 giorni di fila (6 solo se serve)','',1],['nosingle','Niente giorni di lavoro isolati','',1],['wk','Almeno un weekend libero al mese','',1],['blk','Almeno 3 giorni di riposo di fila al mese','',1]],def:['rest11','night2','max5','nosingle','wk','blk'],otherPh:'Es. massimo 4 notti di fila'});
+  S.push({id:'flex',q:'Quando mancano persone, quanto essere rigidi con queste regole?',hint:'Puoi cambiarlo quando vuoi in Regole › Regole flessibili, regola per regola, con la percentuale.',type:'single',options:[['strict','Sempre rispettate','Se non bastano le persone, il turno resta scoperto e ti avviso',1],['clop','Consenti la chiusura-apertura quando serve','Es. sera fino alle 23 e mattina dopo alle 7 (minimo 8 ore di riposo)'],['soft','Flessibili quando serve a coprire i turni','Chiusura-apertura, qualche giorno di fila in più, riposi dopo le notti più corti'],['later','Lo decido dopo','']]});
   if(wzPeopleList().length)S.push({id:'dirwe',q:'E la direzione nel weekend?',hint:'Diventano regole del generatore.',type:'single',options:[['a','Direttore mai nel weekend, vice al massimo 1 al mese','',1],['b','Direttore mai nel weekend',''],['c','Nessuna regola particolare','']],extra:'dirwe'});
   S.push({id:'swap',q:'Come funzionano i cambi turno tra colleghi?',hint:'Turnario propone i cambi ai colleghi compatibili.',type:'single',options:[['auto','Vince il primo collega che accetta','Il cambio si applica subito',1],['ok','Serve sempre l\'ok del responsabile','Più controllo, un passaggio in più']]});
   S.push({id:'expiry',q:'Quanto tempo hanno i colleghi per rispondere?',hint:'Poi la richiesta passa al responsabile con le opzioni migliori.',type:'single',options:[['auto','In base a quanto manca al turno','Entro 2 giorni: 4 ore · entro una settimana: 12 ore · entro due settimane: 48 ore · entro un mese: 3 giorni · oltre: 5 giorni',1],['6','6 ore',''],['12','12 ore',''],['24','24 ore',''],['48','48 ore',''],['72','3 giorni','']]});
@@ -2323,7 +2324,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   const notes=Object.entries(wzState().ans).filter(([k,a])=>a.other&&!/^sh_|people/.test(k)).map(([k,a])=>`${k}: ${a.other}`);
   return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
-    rules:{minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
+    rules:{flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
       availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',availabilityLate:wzA('avail').late||'pref',publishBy:+(wzA('avail').pub||25),draftShare:wzA('avail').draft==='auto'?'auto':'manual',
       offerExpiryMode:(wzA('expiry').choice??'auto')==='auto'?'auto':'fixed',offerExpiryH:(wzA('expiry').choice??'auto')==='auto'?12:+wzA('expiry').choice},
     direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null,events:wzA('dirwe').ev!==false},
@@ -2981,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v42';
+const APP_V='v43';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3022,7 +3023,8 @@ const KB=[
  ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
  ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
  ['Come segnalo un problema?','bug problema errore segnalare non funziona','Qui accanto, nella scheda "Segnala un problema": scrivi cosa è successo e allo sviluppatore arriva anche la pagina e il dispositivo.','','all'],,
- ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir']
+ ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
+ ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole flessibili scegli per ogni regola quanto rispettarla: 100% sempre, 0% si può ignorare. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo di 8 ore.','flex','dir']
 ];
 const STOP=new Set('il lo la i gli le un una uno di a da in con su per tra fra e o ma che chi come cosa dove quando perche non mi ti si ci vi ne è e al del della dei delle dal nel nella sono ho hai ha posso voglio come'.split(' '));
 const asNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ');
@@ -3273,7 +3275,7 @@ const _navOF=navItems;navItems=function(){const it=_navOF();if(!it.some(x=>x.id=
 const GR={mese:'I miei turni',richiedi:'I miei turni',ferie:'I miei turni',prefs:'I miei turni',
   turni:'Turni',reparto:'Turni',settimana:'Turni',corsi:'Turni',richieste:'Turni',
   oggi:'Oggi in struttura',annunci:'Oggi in struttura',calendario:'Oggi in struttura',
-  staff:'Persone e regole',perso:'Persone e regole',regole:'Persone e regole',
+  staff:'Persone e regole',perso:'Persone e regole',regole:'Persone e regole',flex:'Persone e regole',
   report:'Report',direzione:'Report',costi:'Report',presenze:'Report',paghe:'Report',formato:'Report',guida:'Aiuto'};
 const ORD=['Home','I miei turni','Turni','Oggi in struttura','Persone e regole','Report','Aiuto'];
 const LB={dashboard:'Home',turni:'Crea e modifica i turni',reparto:'Turni del mio team',mese:'I miei turni',settimana:'Settimana di tutti i team',
@@ -3285,7 +3287,7 @@ const HUB=['direzione','costi','report','presenze','paghe','formato'];
 const _nav=navItems;
 navItems=function(){const it=_nav().filter(x=>x.show!==false&&!x.alias).map(x=>({...x,mod:x.id==='dashboard'?'Home':(GR[x.id]||x.mod),label:LB[x.id]||x.label}));
   if(!it.some(x=>x.id==='mese'))it.forEach(x=>{if(x.id==='ferie')x.mod='Turni'});const inHub=it.filter(x=>HUB.includes(x.id));if(inHub.length>1){inHub.forEach(x=>x.hub=true);it.push({id:'reporthub',mod:'Report',label:'Report ed export',key:'K',show:true})}
-  const IO=['dashboard','mese','richiedi','ferie','prefs','turni','reparto','settimana','corsi','richieste','oggi','annunci','calendario','staff','perso','regole','reporthub','guida'],io=x=>{const i=IO.indexOf(x.id);return i<0?50:i};
+  const IO=['dashboard','mese','richiedi','ferie','prefs','turni','reparto','settimana','corsi','richieste','oggi','annunci','calendario','staff','perso','regole','flex','reporthub','guida'],io=x=>{const i=IO.indexOf(x.id);return i<0?50:i};
   return it.sort((a,b)=>ORD.indexOf(a.mod)-ORD.indexOf(b.mod)||io(a)-io(b))};
 V.reporthub=()=>{const it=navItems().filter(x=>x.hub);return`<h2>Report ed export</h2><p class="muted">Scegli cosa vuoi vedere o scaricare.</p>`+it.map(x=>`<div class="card tile" data-act="tab" data-v="${x.id}" style="cursor:pointer"><h4 style="margin:0">${h(x.label)}</h4><div class="muted" style="margin:4px 0 0">${h(DS[x.id]||'')}</div></div>`).join('')};
 // menu unico con ricerca (sostituisce il "lancio rapido")
@@ -3474,14 +3476,14 @@ const state=()=>ui.prio||fromLevels(cur()||DEF);
 const card=()=>{const S=state(),custom=!!cur()||!!ui.prio;let lev=0;
   return`<div class="card" id="prio-card"><h3>Cosa conta di più</h3>
   <p class="muted" style="margin-top:0">Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso. Esempio: "meglio 6 giorni di fila ma con il weekend libero" → metti <b>Weekend libero</b> sopra <b>Niente 6 giorni di fila</b>. Con <b>= uguale</b> due voci contano allo stesso modo.</p>
-  <ol class="prio">${S.order.map((k,i)=>{const tied=i>0&&S.tie[k];if(!tied)lev++;return`<li class="${tied?'tied':''}"><span class="pn">${lev}</span><div class="grow"><b>${h(PK[k][0])}</b><br><small>${h(PK[k][1])}</small></div>
+  <ol class="pscale">${S.order.map((k,i)=>{const tied=i>0&&S.tie[k];if(!tied)lev++;return`<li class="${tied?'tied':''}"><span class="pn">${lev}</span><div class="grow"><b>${h(PK[k][0])}</b><br><small>${h(PK[k][1])}</small></div>
     ${i>0?`<button class="ghost sm eq ${tied?'on':''}" data-act="prtie" data-v="${k}" aria-label="Uguale a quella sopra">=</button>`:'<span class="eqsp"></span>'}
-    <button class="ghost sm" data-act="prmove" data-v="${i}|-1" ${i===0?'disabled':''} aria-label="Più importante">↑</button><button class="ghost sm" data-act="prmove" data-v="${i}|1" ${i===S.order.length-1?'disabled':''} aria-label="Meno importante">↓</button></li>`}).join('')}</ol>
+    <button class="ghost sm" data-act="prmove" data-v="${i}|-1" ${i===0?'style="visibility:hidden"':''} aria-label="Più importante">↑</button><button class="ghost sm" data-act="prmove" data-v="${i}|1" ${i===S.order.length-1?'style="visibility:hidden"':''} aria-label="Meno importante">↓</button></li>`}).join('')}</ol>
   <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0"><small class="muted" style="margin:0;align-self:center">Pronte:</small>
     <button class="chip" data-act="prpreset" data-v="riposi">Riposi prima di tutto</button><button class="chip" data-act="prpreset" data-v="serie">Serie comode</button><button class="chip" data-act="prpreset" data-v="equita">Equità prima</button><button class="chip" data-act="prpreset" data-v="pari">Tutto uguale</button></div>
   <div class="row" style="justify-content:flex-end;gap:8px">${cur()?'<button class="ghost sm" data-act="prreset">Torna a quella consigliata</button>':''}${ui.prio?'<button class="primary sm" data-act="prsave">Salva la scala</button>':''}</div>
   ${!custom?'<p class="muted" style="margin:6px 0 0;font-size:13px">Ora vale l\'ordine consigliato. Cambialo con le frecce e salva.</p>':''}</div>`};
-const st=document.createElement('style');st.textContent=`.prio{list-style:none;margin:0;padding:0}.prio li{display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair)}.prio li.tied{border-top:0;padding-top:2px}.prio li .grow{flex:1;min-width:0}.prio .pn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--accent-soft);color:var(--accent);flex:none}.prio li.tied .pn{opacity:.55}.prio button{min-width:36px;padding-left:8px;padding-right:8px}.prio .eq.on{background:var(--accent);color:#fff;border-color:transparent}.prio .eqsp{width:36px;flex:none}`;document.head.appendChild(st);
+const st=document.createElement('style');st.textContent=`.pscale{list-style:none;margin:0;padding:0}.pscale li{display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair)}.pscale li.tied{border-top:0;padding-top:2px}.pscale li .grow{flex:1;min-width:0}.pscale .pn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--accent-soft);color:var(--accent);flex:none}.pscale li.tied .pn{opacity:.55}.pscale button{min-width:36px;padding-left:8px;padding-right:8px}.pscale .eq.on{background:var(--accent);color:#fff;border-color:transparent}.pscale .eqsp{width:36px;flex:none}`;document.head.appendChild(st);
 const redraw=()=>{const c=document.getElementById('prio-card');if(c)c.outerHTML=card()};
 const _rg=V.regole;V.regole=()=>{const html=_rg();if(!isMgr())return html;return html+card()};
 Object.assign(A,{
@@ -3497,6 +3499,49 @@ const _q=quality;quality=function(m){const p=cur();if(!m||!p)return _q(m);const 
   pen(m.exceptions,rk('sixth'),`${m.exceptions} ${m.exceptions===1?'volta':'volte'} 6 giorni di lavoro di fila`);pen(m.isolated,rk('isolated'),`${m.isolated} ${m.isolated===1?'giorno di lavoro isolato':'giorni di lavoro isolati'} (da solo tra due riposi)`);
   pen(Math.max(0,m.nightsSpread-3),rk('nights'),`notti poco equilibrate (differenza ${m.nightsSpread})`);pen(Math.max(0,m.weekendSpread-3),rk('wefair'),`weekend poco equilibrati (differenza ${m.weekendSpread})`);
   return{score:Math.max(0,Math.round(q)),why}};
+})();
+</script>
+<script>
+/* ===== regole flessibili: per ogni regola quanto rispettarla (100% sempre … 0% si può ignorare) ===== */
+(function(){
+const FK=[
+ ['minRest','Chiusura-apertura','Almeno {minRest} ore tra la fine di un turno e l\'inizio del successivo (es. sera fino alle 23 e mattina dopo alle 7).','minRestFloor','Riposo minimo quando la si piega',[6,7,8,9,10].map(x=>[x,x+' ore'])],
+ ['maxConsec','Giorni di fila','Al massimo {maxConsec} giorni di lavoro di fila, 6 solo se serve.','maxConsecMax','Massimo assoluto',[7,8,9,10].map(x=>[x,x+' giorni'])],
+ ['restAfterNight','Riposo dopo le notti','{restAfterNight} giorni liberi dopo l\'ultima notte di una serie.','restAfterNightMin','Minimo quando la si piega',[[0,'nessuno'],[1,'1 giorno']]],
+ ['weekend','Weekend libero','Ognuno ha almeno un sabato e domenica liberi nel mese.'],
+ ['block','Riposi di fila','Ognuno ha almeno 3 giorni di riposo di fila nel mese.'],
+ ['isolated','Niente giorni isolati','Evitare un solo giorno di lavoro tra due riposi.']];
+const lvl=v=>v>=100?'Sempre':v>=75?'Quasi sempre':v>=40?'Se possibile':v>0?'Raramente':'Si può ignorare';
+const fx=()=>Object.assign({minRest:100,maxConsec:100,restAfterNight:100,weekend:100,block:100,isolated:100},(rules()||{}).flex||{});
+const st=document.createElement('style');st.textContent=`.flrow{padding:12px 0;border-bottom:1px solid var(--hair)}.flrow:last-child{border-bottom:0}.flhead{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.flv{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.flv small{font-weight:500;margin-left:6px}
+.flrow input[type=range]{width:100%;margin:10px 0 2px;min-height:0;padding:0;border:0;background:none;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}.flrow .two{display:flex;gap:8px;align-items:center;margin-top:6px}.flrow .two select{width:auto}
+.flrow.off .flv{color:var(--warn)}`;document.head.appendChild(st);
+V.flex=()=>{if(!isMgr())return'<h2>Regole flessibili</h2><div class="card empty">Le cambia la direzione.</div>';const F=ui.flexDraft||fx(),R=rules();
+ const desc=t=>t.replace('{minRest}',R.minRest??11).replace('{maxConsec}',R.maxConsec??5).replace('{restAfterNight}',R.restAfterNight??2);
+ return`<h2>Regole flessibili</h2><p class="muted">Per ogni regola scegli quanto rispettarla quando mancano persone. <b>100%</b>: sempre (se non basta il personale il turno resta scoperto e ti avviso). <b>0%</b>: si può ignorare. In mezzo: il generatore la piega solo quando serve a coprire un turno, e più la percentuale è alta più raramente lo fa.</p>
+ <div class="card">${FK.map(([k,name,d,pk,pl,opts])=>`<div class="flrow ${F[k]<100?'off':''}"><div class="flhead"><b>${h(name)}</b><span class="flv" id="flv-${k}">${F[k]}%<small>${lvl(F[k])}</small></span></div><small>${h(desc(d))}</small>
+   <input type="range" min="0" max="100" step="10" value="${F[k]}" data-flex="${k}" aria-label="${h(name)}">
+   ${pk?`<div class="two" style="${F[k]<100?'':'display:none'}" id="flp-${k}"><small style="margin:0">${h(pl)}</small><select data-flexp="${pk}">${opts.map(([v,l])=>`<option value="${v}" ${Number(R[pk]??(pk==='minRestFloor'?8:pk==='maxConsecMax'?8:1))===v?'selected':''}>${l}</option>`).join('')}</select></div>`:''}</div>`).join('')}</div>
+ <div class="row" style="flex-wrap:wrap;gap:6px;margin:4px 0 12px"><small class="muted" style="margin:0;align-self:center">Pronte:</small><button class="chip" data-act="flpreset" data-v="strict">Tutto sempre</button><button class="chip" data-act="flpreset" data-v="clop">Solo chiusura-apertura</button><button class="chip" data-act="flpreset" data-v="soft">Flessibili quando serve</button></div>
+ <div class="row" style="justify-content:flex-end"><button class="primary" data-act="flsave">Salva</button></div>
+ <p class="muted" style="font-size:13px">Nella griglia dei turni i giorni in cui una regola è stata piegata hanno il bordo arancione. Il voto delle versioni mostra quante volte succede.</p>`};
+const PRE={strict:{},clop:{minRest:50},soft:{minRest:60,maxConsec:70,restAfterNight:60}};
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.flex;if(!k)return;const v=+e.target.value;ui.flexDraft=Object.assign(ui.flexDraft||fx(),{[k]:v});const l=document.getElementById('flv-'+k);if(l)l.innerHTML=`${v}%<small>${lvl(v)}</small>`;const row=e.target.closest('.flrow');if(row)row.classList.toggle('off',v<100);const p=document.getElementById('flp-'+k);if(p)p.style.display=v<100?'':'none'});
+Object.assign(A,{
+ flpreset(v){ui.flexDraft=Object.assign({minRest:100,maxConsec:100,restAfterNight:100,weekend:100,block:100,isolated:100},PRE[v]);render()},
+ async flsave(){const F=ui.flexDraft||fx(),pp={};document.querySelectorAll('[data-flexp]').forEach(s=>pp[s.dataset.flexp]=+s.value);
+   const r=await run(()=>api('save_flex',{flex:F,...pp}),'Regole flessibili salvate');if(r!==undefined){ui.flexDraft=null;await loadAll();render()}}});
+// nel menu, tra le regole
+const _nf=navItems;navItems=function(){const it=_nf();if(!it.some(x=>x.id==='flex')&&isMgr()){const i=it.findIndex(x=>x.id==='regole');it.splice(i>=0?i+1:it.length,0,{id:'flex',mod:'Persone e regole',label:'Regole flessibili',key:'X',show:true})}return it};
+// rimando dalla pagina Regole
+const _rgf=V.regole;V.regole=()=>{const html=_rgf();if(!isMgr())return html;const F=fx(),bent=Object.values(F).filter(v=>v<100).length;
+ return html+`<div class="card"><h3>Regole flessibili</h3><p class="muted" style="margin-top:0">${bent?`${bent} ${bent===1?'regola si può piegare':'regole si possono piegare'} quando mancano persone (es. chiusura-apertura).`:'Ora tutte le regole valgono sempre. Puoi consentire la chiusura-apertura o altre eccezioni, con la percentuale.'}</p><button class="ghost sm" data-act="tab" data-v="flex">Apri le regole flessibili</button></div>`};
+// griglia: con le regole flessibili i giorni "piegati" sono arancioni, non rossi
+const relaxed=()=>{const R=rules(),F=fx();return{minRest:F.minRest<100?Math.min(R.minRest,R.minRestFloor??8):R.minRest,cap:F.maxConsec<100?Math.max(exCap(),R.maxConsecMax??exCap()+2):exCap(),k:F.restAfterNight<100?Math.min(restN(),R.restAfterNightMin??1):restN()}};
+const gapH=(depId,a,b)=>{const s1=sdef(depId,a),s2=sdef(depId,b);if(!s1||!s2)return 99;let end=toMin(s1.end2||s1.end_time);if(end<=toMin(s1.start_time))end+=1440;return(1440+toMin(s2.start_time)-end)/60};
+const _vf=violFlags;violFlags=function(seq,depId){const F=fx();if(Object.values(F).every(v=>v>=100))return _vf(seq,depId);const X=relaxed(),f=Array(seq.length).fill(false),N=nightSet(depId);let run=0;
+ for(let d=0;d<seq.length;d++){if(seq[d]==='R'){run=0;continue}run++;if(run>X.cap)f[d]=true;if(d>0&&seq[d-1]!=='R'&&gapH(depId,seq[d-1],seq[d])<X.minRest)f[d]=true;if(X.k>0&&!nightRestOk(seq,d,seq[d],N,X.k))f[d]=true}return f};
+const _sf=softFlagsCtx;softFlagsCtx=function(id){const base=_sf(id);const F=fx();if(Object.values(F).every(v=>v>=100))return base;const strict=_vf([...ctxOf(id,-1),...seqOf(id),...ctxOf(id,1)],(mem(id)||{}).department_id).slice(7,7+base.length);return base.map((b,i)=>b||strict[i])};
 })();
 </script>
 
