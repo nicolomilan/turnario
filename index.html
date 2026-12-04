@@ -333,6 +333,9 @@ nav.bottom .rocket span{color:#fff}
 .shiftblock .who2{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .person{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;background:var(--glass-soft);border:1px solid var(--hair);font-size:13.5px}
 .person .av{width:24px;height:24px;flex-basis:24px;font-size:10px}
+
+/* iPhone: nessuno zoom automatico quando si tocca un campo */
+@media (hover:none){input,select,textarea{font-size:16px!important}}
 </style>
 </head>
 <body>
@@ -2970,7 +2973,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v34';
+const APP_V='v35';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],

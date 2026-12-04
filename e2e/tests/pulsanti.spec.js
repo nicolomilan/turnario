@@ -20,9 +20,10 @@ for (const [role, email] of ROLES) {
     page.on('pageerror', (e) => problems.push(`${where}: errore JavaScript «${e.message}»`));
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     await page.addInitScript(() => { ['emp', 'lead', 'dir'].forEach((k) => localStorage.setItem('turnario:tour:' + k, '1')); window.__COLLAUDO = true; window.print = () => {}; window.open = () => null; });
+    let pending = 0;
     await page.route('**/functions/v1/api', async (route) => {
       let a = ''; try { a = JSON.parse(route.request().postData() || '{}').action; } catch (_) {}
-      if (READ.has(a)) return route.continue();
+      if (READ.has(a)) { pending++; try { return await route.continue(); } finally { setTimeout(() => pending--, 400); } }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, message: '(collaudo: niente cambiato)', items: [], variants: [], people: [] }) });
     });
     await page.goto('./');
@@ -48,6 +49,7 @@ for (const [role, email] of ROLES) {
         where = `pagina ${t} › pulsante ${act}`;
         await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
         // una finestra aperta in ritardo dal pulsante precedente non deve coprire il prossimo
+        for (let k = 0; k < 30 && pending > 0; k++) await page.waitForTimeout(100);
         await page.waitForTimeout(250); await page.evaluate(() => closeModal());
         const el = page.locator(v == null ? `#app main [data-act="${act}"]` : `#app main [data-act="${act}"][data-v="${String(v).replace(/"/g, '\\"')}"]`).first();
         if (!(await el.isVisible().catch(() => false))) continue;
