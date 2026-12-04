@@ -2981,7 +2981,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v39';
+const APP_V='v40';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3049,7 +3049,7 @@ Object.assign(A,{
   astab(v){AS.tab=v;asRender()},
   asq(v){A.asask(v)},
   asask(v){const i=document.getElementById('as-q'),q=typeof v==='string'&&v?v:(i?i.value:'');if(!q.trim())return;AS.log.push({me:true,t:q});const R=askKB(q);
-    AS.log.push({html:R.length?R.map((e,k)=>`<div style="${k?'margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)':''}"><b>${h(e[0])}</b><br>${h(e[2])}${e[3]&&navItems().some(x=>x.id===e[3]&&x.show)?`<br><button class="ghost sm" style="margin-top:6px" data-act="asgo" data-v="${e[3]}">Apri</button>`:''}</div>`).join('')
+    AS.log.push({html:R.length?R.map((e,k)=>`<div style="${k?'margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)':''}"><b>${h(e[0])}</b><br>${h(e[2])}${e[3]&&D&&navItems().some(x=>x.id===e[3]&&x.show)?`<br><button class="ghost sm" style="margin-top:6px" data-act="asgo" data-v="${e[3]}">Apri</button>`:''}</div>`).join('')
       :'Non ho trovato una risposta. Prova con altre parole, guarda "Guida e domande" nel menu, oppure scrivi allo sviluppatore nella scheda "Segnala un problema".'});if(AS.log.length>30)AS.log=AS.log.slice(-30);asRender()},
   asgo(v){AS.open=false;ui.tab=v;ui.preview=null;render();window.scrollTo(0,0)},
   async asbug(){const t=(document.getElementById('as-bug')||{}).value||'';if(t.trim().length<5)return toast('Scrivi cosa è successo');
@@ -3366,6 +3366,35 @@ const _sm=A.menu;A.menu=function(){_sm.apply(this,arguments);if(!ui.dev)return;c
 // la notifica apre direttamente i report
 if(/[?&]dev=report/.test(location.search))ui.dirScroll=true;
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go==='dirgo'&&ui.dev)A.dirgo()});
+})();
+</script>
+<script>
+/* ===== tocco in stile Apple: ogni pulsante risponde subito, e mostra quando sta lavorando ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`
+.tap{transition:transform .38s cubic-bezier(.34,1.56,.64,1),filter .25s ease,opacity .25s ease;will-change:transform}
+.tap.is-press{transform:scale(.95);filter:brightness(.88);transition:transform .08s ease-out,filter .08s ease-out}
+.tile.tap.is-press,.card.tap.is-press,.vcard.tap.is-press{transform:scale(.98)}
+.is-busy{position:relative;pointer-events:none;opacity:.75}
+.is-busy::after{content:"";position:absolute;right:8px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:tspin .7s linear infinite;opacity:.9}
+.is-busy.primary::after,.is-busy.ghost::after{right:10px}
+@keyframes tspin{to{transform:rotate(360deg)}}
+.is-done{animation:tdone .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes tdone{0%{transform:scale(.95)}60%{transform:scale(1.03)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.tap,.tap.is-press{transition:none;transform:none}.is-done{animation:none}}`;
+document.head.appendChild(st);
+const SEL='button,[data-act],summary,.tile,.menu-item,.chip,label.toggle';
+let cur=null,lastTap=null,lastAt=0;
+const up=()=>{if(cur){cur.classList.remove('is-press');cur=null}};
+document.addEventListener('pointerdown',e=>{const el=e.target.closest(SEL);if(!el||el.disabled)return;el.classList.add('tap','is-press');cur=el;lastTap=el;lastAt=Date.now()},{passive:true});
+['pointerup','pointercancel','pointerleave','dragstart'].forEach(t=>document.addEventListener(t,up,{passive:true}));
+document.addEventListener('scroll',up,{passive:true,capture:true});
+// mentre il server lavora, il pulsante premuto mostra la rotellina (solo se dura più di un attimo)
+const _api=api;let busy=0;
+api=function(){const el=lastTap&&Date.now()-lastAt<1500&&document.contains(lastTap)?lastTap:null;lastTap=null;let t=null;
+  if(el)t=setTimeout(()=>{if(document.contains(el)){el.classList.add('is-busy');busy++}},180);
+  const done=ok=>{clearTimeout(t);if(el&&el.classList.contains('is-busy')){el.classList.remove('is-busy');busy--;if(ok&&document.contains(el)){el.classList.add('is-done');setTimeout(()=>el.classList.remove('is-done'),520)}}};
+  return Promise.resolve(_api.apply(this,arguments)).then(r=>{done(true);return r},e=>{done(false);throw e})};
 })();
 </script>
 
