@@ -2970,7 +2970,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v30';
+const APP_V='v31';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3002,6 +3002,8 @@ const KB=[
  ['Come importo l\'occupazione da OPERA?','opera occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa da OPERA: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
  ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
  ['Come vedo i costi del personale?','costi personale costo orario camera occupata produttivita','Report › Costi e produttività: costo stimato, ore e turni per camera occupata, team per team. Il costo orario si imposta lì o nel contratto della persona.','costi','dir'],
+ ['Posso esportare i turni come li facevamo prima?','formato vecchio esportare excel come prima direttore stampa','Report › Esporta nel tuo formato: carica 2-4 file Excel dei vecchi turni, imparo come erano fatti (nomi, sigle, reparti, totali, titolo) e ogni mese esporto i turni nuovi nello stesso formato.','formato','lead'],
+ ['Come imposto l\'orario di un tirocinante?','tirocinante junior orario personale diverso pausa stagista','In Planning turni › Squadra, nella riga della persona: "Orario personale" (es. 8:30-15:15 con 45 minuti di pausa). Vale ogni volta che è in turno, anche solo per un turno se lo scegli.','turni','lead'],
  ['Come esporto per il consulente del lavoro?','consulente paghe export excel presenze foglio','Report › Export per il consulente: foglio presenze del mese in Excel o CSV, con le sigle e il formato del tuo consulente.','paghe','dir'],
  ['Come carico le timbrature?','timbrature presenze ritardi excel rilevatore','Report › Presenze: carica l\'Excel del rilevatore e vedi ritardi, timbrature mancate e uscite anticipate.','presenze','dir'],
  ['Cos\'è il report della direzione?','report direzione mensile voci','Report › Direzione: ogni mese le voci scelte (giorni lavorati, ferie, malattie, scambi, qualità dei piani…), da stampare o esportare.','direzione','dir'],
@@ -3097,6 +3099,132 @@ mgrEmpCard=function(){let h0=_mgrEmpDS();if(!EMP.ok)return h0;const ts=editableT
   return h0.replace('<div class="card"><h3>Dai dipendenti</h3>',`<div class="card"><h3>Dai dipendenti</h3>${rows}`)};
 A.avdec=async function(v){const[mid,day,ok]=v.split('|');try{await api('decide_availability',{member_id:mid,day,approve:ok==='1'});EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}};
 (function(){const st=document.createElement('style');st.textContent=`.draftbar{padding:10px 14px;border-radius:14px;margin:0 0 12px;background:rgba(255,159,10,.16);font-size:14px}`;document.head.appendChild(st)})();
+</script>
+
+<script>
+/* ===== Esporta nel formato "vecchio" dell'hotel: impara da 2-4 file Excel e ricrea lo stesso aspetto ===== */
+const OFM=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const OFWD=[['domenica','dom','do','d','sunday','sun'],['lunedì','lun','lu','l','monday','mon'],['martedì','mar','ma','m','tuesday','tue'],['mercoledì','mer','me','m','wednesday','wed'],['giovedì','gio','gi','g','thursday','thu'],['venerdì','ven','ve','v','friday','fri'],['sabato','sab','sa','s','saturday','sat']];
+const ofTxt=v=>v==null?'':String(v).trim();
+const ofNorm=t=>ofTxt(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function ofDayNum(v){if(typeof v==='number')return Number.isInteger(v)&&v>=1&&v<=31?v:null;const t=ofTxt(v);if(!t||t.length>16)return null;
+  const m=t.match(/^[^\d]{0,12}?(\d{1,2})(?:[\/\-.](\d{1,2})(?:[\/\-.]\d{2,4})?)?(?:[\s\-]+[a-zA-Zà-ú]{0,10})?$/);if(!m)return null;const d=+m[1];return d>=1&&d<=31?d:null}
+function ofWdTok(v){const t=ofNorm(v).replace(/[.\s]/g,'');if(!t||t.length>9)return null;for(let i=0;i<7;i++)if(OFWD[i].some(x=>ofNorm(x)===t))return i;return null}
+function ofFindHeader(rows){let best=null;for(let r=0;r<Math.min(rows.length,40);r++){const row=rows[r]||[];for(let c=0;c<row.length;c++){if(ofDayNum(row[c])!==1)continue;let n=1;while(c+n<row.length&&ofDayNum(row[c+n])===n+1)n++;if(n>=20&&(!best||n>best.n))best={r,c0:c,n}}}return best}
+const ofT=rows=>{const w=Math.max(0,...rows.map(r=>(r||[]).length)),o=[];for(let c=0;c<w;c++)o.push(rows.map(r=>(r||[])[c]??''));return o};
+function ofLearnOne(rows0,merges,cols){let rows=rows0.map(r=>(r||[]).map(ofTxt)),orient='rows',H=ofFindHeader(rows);
+  if(!H){const T=ofT(rows);H=ofFindHeader(T);if(!H)return null;orient='cols';rows=T}
+  const{r:hr,c0,n}=H,dayCols=[...Array(n).keys()].map(i=>c0+i),hd=rows[hr];
+  const s1=hd[c0],pad=/^0\d/.test(ofTxt(s1).replace(/^\D*/,''));
+  let headerTpl=s1.replace(/\d{1,2}/,'{d}');const wIn=s1.match(/[a-zA-Zà-ú]{1,9}/);let wdStyle=null;if(wIn&&ofWdTok(wIn[0])!=null){headerTpl=headerTpl.replace(wIn[0],'{w}');wdStyle=wIn[0]}
+  let wd=null;for(const off of[-1,1]){const rr=rows[hr+off];if(!rr)continue;const k=dayCols.filter(c=>ofWdTok(rr[c])!=null).length;if(k>=n*.6){wd={off,style:rr[c0]};break}}
+  const ds=hr+1+(wd&&wd.off===1?1:0);
+  const isName=t=>/[a-zA-Zà-ú]{2,}/.test(t)&&!/^tot/i.test(t);
+  let nameCol=0,bestN=-1;for(let c=0;c<c0;c++){const k=rows.slice(ds,ds+150).filter(r=>isName(ofTxt((r||[])[c]))&&dayCols.some(d=>ofTxt((r||[])[d]))).length;if(k>bestN){bestN=k;nameCol=c}}
+  const extras=[];for(let c=0;c<c0;c++){if(c===nameCol)continue;const filled=rows.slice(ds,ds+150).filter(r=>ofTxt((r||[])[c])).length;if(!filled)continue;const lab=ofTxt(hd[c])||ofTxt((rows[hr-1]||[])[c]);const k=ofNorm(lab);
+    extras.push({col:c,label:lab,kind:/mans|qualif|ruolo|livell/.test(k)?'job':/repart|settore|team/.test(k)?'team':/matric|codice|cod\b/.test(k)?'code':/contr|ore set/.test(k)?'contract':'blank'})}
+  const lastDay=c0+n-1,totals=[];for(let c=lastDay+1;c<=lastDay+8&&c<hd.length+3;c++){const lab=ofTxt(hd[c]);if(!lab)continue;const k=ofNorm(lab);totals.push({col:c,label:lab,kind:/ore|h\b/.test(k)?'hours':/rip/.test(k)?'rest':/fer/.test(k)?'ferie':/gg|giorn|pres|lav/.test(k)?'days':'blank'})}
+  const people=[],groups=[],vocab={};let grp=null,blank=0,emptyCells=0,last=ds,footer=[];
+  for(let r=ds;r<rows.length&&r<ds+400;r++){const row=rows[r]||[],nm=ofTxt(row[nameCol]),dv=dayCols.map(c=>ofTxt(row[c])),any=dv.some(Boolean),first=row.find(x=>ofTxt(x))||'';
+    if(!nm&&!any){blank++;if(blank>=3&&people.length)break;continue}blank=0;
+    if(/^(tot|legenda|note)/i.test(ofTxt(first))){footer=rows.slice(r,r+12).map(x=>(x||[]).map(ofTxt));break}
+    if(nm&&!any){if(isName(nm)){grp=nm;if(!groups.includes(nm))groups.push(nm)}continue}
+    if(nm&&any){people.push({name:nm,group:grp,extras:Object.fromEntries(extras.map(e=>[e.col,ofTxt(row[e.col])]))});dv.forEach(t=>{if(t)vocab[t]=(vocab[t]||0)+1;else emptyCells++});last=r}}
+  if(!footer.length){const after=rows.slice(last+1,last+14).filter(x=>(x||[]).some(ofTxt));footer=after.length&&after.length<=12&&after.every(x=>!dayCols.some(c=>ofTxt(x[c])&&x.filter(ofTxt).length>6))?after.map(x=>x.map(ofTxt)):[]}
+  const titleRows=rows.slice(0,hr+(wd&&wd.off===-1?-1:0)).map(x=>(x||[]).map(ofTxt));
+  const tm=(merges||[]).filter(m=>orient==='rows'?m.e.r<titleRows.length:m.e.c<titleRows.length);
+  return{orient,hr,c0,n,pad,headerTpl,wdStyle,wd,nameCol,extras,totals,people,groups,vocab,emptyCells,titleRows,merges:tm,footer,header:hd.slice(0,c0).map(ofTxt),cols:orient==='rows'?(cols||null):null}}
+function ofLearn(list){const L=list.map(x=>ofLearnOne(x.rows,x.merges,x.cols)).filter(Boolean);if(!L.length)return null;const base={...L[L.length-1]};
+  base.vocab={};L.forEach(l=>Object.entries(l.vocab).forEach(([k,v])=>base.vocab[k]=(base.vocab[k]||0)+v));
+  base.emptyCells=L.reduce((t,l)=>t+l.emptyCells,0);
+  const seen=new Set(base.people.map(p=>ofNorm(p.name)));L.slice(0,-1).reverse().forEach(l=>l.people.forEach(p=>{if(!seen.has(ofNorm(p.name))){seen.add(ofNorm(p.name));base.people.push(p)}}));
+  L.forEach(l=>l.groups.forEach(g=>{if(!base.groups.includes(g))base.groups.push(g)}));base.files=L.length;
+  base.nameFmt=ofNameFmt(base.people.map(p=>p.name));return base}
+// nomi: "ROSSI Mario", "Rossi Mario", "Mario Rossi", "Rossi M."
+function ofTokens(n){return ofNorm(n).replace(/[^a-z\s']/g,' ').split(/\s+/).filter(x=>x.length>1)}
+function ofMatch(old){const ot=ofTokens(old);if(!ot.length)return null;let best=null,bs=0;for(const m of D.members.filter(x=>x.active)){const mt=ofTokens(m.name);const sc=ot.filter(t=>mt.includes(t)).length+(ot.some(t=>t.length===1)?0:0);
+  const ini=ot.filter(t=>t.length<=2).length;const sc2=sc+(ini&&mt.some(t=>ot.some(o=>o.length<=2&&t.startsWith(o.replace('.','')))) ?0.5:0);if(sc2>bs){bs=sc2;best=m}}return bs>=1?best:null}
+function ofNameFmt(names){let sf=0,fs=0,up=0,sup=0,ini=0;names.slice(0,60).forEach(n=>{const parts=ofTxt(n).split(/\s+/);if(parts.length<2)return;if(parts.every(p=>p===p.toUpperCase()&&/[A-Z]/.test(p)))up++;else if(parts[0]===parts[0].toUpperCase()&&/[A-Z]{2}/.test(parts[0]))sup++;
+  if(/^[A-Z]\.?$/.test(parts[parts.length-1]))ini++;const m=typeof D!=='undefined'&&D?ofMatch(n):null;if(m){const first=ofNorm(m.name.split(' ')[0]);if(ofNorm(parts[0])===first)fs++;else sf++}});
+  const k=names.length||1;return{order:sf>fs?'sf':'fs',allUpper:up>k*.5,surnameUpper:sup>k*.5,initial:ini>k*.5}}
+function ofFmtName(name,f){const p=ofTxt(name).split(/\s+/),first=p[0]||'',last=p.slice(1).join(' ')||'';let a=first,b=last;if(f.initial)a=first.charAt(0)+'.';if(f.surnameUpper)b=b.toUpperCase();let out=f.order==='sf'?`${b} ${a}`:`${a} ${b}`;if(f.allUpper)out=out.toUpperCase();return out.trim()}
+// sigle: cosa vuol dire "RIP", "7-15", "MAT"…
+const OFK=[['R','Riposo'],['FE','Ferie'],['MA','Malattia'],['PE','Permesso'],['CO','Corso'],['X','Non usare']];
+function ofTime(t){const m=ofTxt(t).match(/^(\d{1,2})(?:[:.](\d{2}))?\s*[-\/–]\s*(\d{1,2})(?:[:.](\d{2}))?$/);if(!m)return null;const p=x=>String(x).padStart(2,'0');return{start:`${p(m[1])}:${m[2]||'00'}`,end:`${p(m[3])}:${m[4]||'00'}`,mins:!!(m[2]||m[4]),pad:/^0\d/.test(t),sep:(ofTxt(t).match(/[-\/–]/)||['-'])[0],sp:/\s[-\/–]\s/.test(t)}}
+function ofGuess(tok){const n=ofNorm(tok).replace(/[.\s]/g,'');const sh=D.shifts.filter(s=>!s.is_course);
+  if(['r','rip','riposo','/','-','x','off','lib','libero','rp'].includes(n))return'R';if(['fe','fer','ferie','f','v','vac'].includes(n))return'FE';if(['mal','malattia','ma'].includes(n))return'MA';if(['per','perm','permesso','rol','pe'].includes(n))return'PE';if(['co','corso','form','formazione'].includes(n))return'CO';
+  const c=sh.find(s=>ofNorm(s.code)===n);if(c)return'S:'+c.code;const t=ofTime(tok);if(t){const s=sh.find(x=>x.start_time===t.start&&(x.end2||x.end_time)===t.end)||sh.find(x=>x.start_time===t.start);if(s)return'S:'+s.code}
+  const byName=sh.find(s=>n.length>=3&&ofNorm(s.name).startsWith(n));if(byName)return'S:'+byName.code;if(/^mat/.test(n))return'S:'+((sh.find(s=>/^mat/i.test(s.name))||{}).code||'M');if(/^pom/.test(n))return'S:'+((sh.find(s=>/^pom/i.test(s.name))||{}).code||'P');if(/^not/.test(n))return'S:'+((sh.find(s=>/^not/i.test(s.name))||{}).code||'N');return''}
+function ofGroupGuess(g){const n=ofNorm(g),syn={ricevimento:['front','ricev','recept','portin'],sala:['sala','ristor','camerier'],cucina:['cucin','chef','cuoc'],piani:['piani','housek','pulizi','camere'],direzione:['direz','uffic'],bar:['bar'],spa:['spa','benes']};
+  for(const d of D.departments){const dn=ofNorm(d.name);if(n.includes(dn)||dn.includes(n))return d.id;for(const[k,v]of Object.entries(syn))if(v.some(x=>n.includes(x))&&(dn.includes(k)||v.some(x=>dn.includes(x))))return d.id}return''}
+// costruisce il foglio del mese nel formato imparato
+function ofBuild(T,month){const[y,mo]=month.split('-').map(Number),N=new Date(y,mo,0).getDate(),wdOf=d=>new Date(y,mo-1,d).getDay(),map=T.map||{},pad2=n=>String(n).padStart(2,'0');
+  const styleW=(sample,i)=>{const s=ofTxt(sample),opts=OFWD[i];let w=opts.find(x=>x.length===s.replace('.','').length&&!/^[a-z]+day$|^(sun|mon|tue|wed|thu|fri|sat)$/.test(x))||opts[1];if(s.length===1)w=opts[3];else if(s.length>=6)w=opts[0];
+    if(s===s.toUpperCase())w=w.toUpperCase();else if(s[0]===s[0].toUpperCase())w=w[0].toUpperCase()+w.slice(1);return w+(s.endsWith('.')?'.':'')};
+  const rev={};Object.entries(map).forEach(([tok,k])=>{if(!k||k==='X')return;const c=T.vocab[tok]||0;if(!rev[k]||c>rev[k].c)rev[k]={t:tok,c}});
+  const timeSample=Object.keys(T.vocab).map(ofTime).find(Boolean);
+  const fmtTime=s=>{if(!timeSample)return s.code;const f=x=>{const[h,m]=x.split(':');const hh=timeSample.pad?h:String(+h);return timeSample.mins||m!=='00'?`${hh}:${m}`:hh};const sp=timeSample.sp?` ${timeSample.sep} `:timeSample.sep;return`${f(s.start_time)}${sp}${f(s.end2||s.end_time)}`};
+  const restTok=rev.R?rev.R.t:(T.emptyCells>Object.values(T.vocab).reduce((a,b)=>a+b,0)*.15?'':'R');
+  const tokFor=(m,d)=>{const day=`${month}-${pad2(d)}`,l=leaveOn(m.id,day);if(l){const k=l.kind==='malattia'?'MA':l.kind==='permesso'?'PE':'FE';return rev[k]?rev[k].t:LVL[l.kind]?LVL[l.kind][0]:k}
+    const a=D.assignments.find(x=>x.member_id===m.id&&x.day===day);if(!a||a.code==='R')return restTok;const s=sdef(m.department_id,a.code);if(s&&s.is_course)return rev.CO?rev.CO.t:a.code;
+    const r=rev['S:'+a.code];if(r)return r.t;if(s&&(Object.keys(T.vocab).some(ofTime)))return fmtTime(a.custom_start?{...s,start_time:a.custom_start,end_time:a.custom_end,end2:null}:s);return a.code};
+  const replM=t=>{let s=ofTxt(t);OFM.forEach((mn,i)=>{const ab=mn.slice(0,3);s=s.replace(new RegExp(`\\b${mn}\\b`,'gi'),w=>keepCase(w,OFM[mo-1])).replace(new RegExp(`\\b${ab}\\b(?![a-zà])`,'gi'),w=>keepCase(w,OFM[mo-1].slice(0,3)))});
+    return s.replace(/\b(19|20)\d{2}\b/g,String(y)).replace(/\b(0?[1-9]|1[0-2])\/(19|20)\d{2}\b/g,`${pad2(mo)}/${y}`)};
+  const keepCase=(w,n)=>w===w.toUpperCase()?n.toUpperCase():w[0]===w[0].toUpperCase()?n[0].toUpperCase()+n.slice(1):n;
+  const aoa=T.titleRows.map(r=>r.map(replM));const width=T.c0+N+((T.totals.length?Math.max(...T.totals.map(t=>t.col))-(T.c0+T.n-1):0));
+  const blankRow=()=>Array(width).fill('');
+  const mkHeader=()=>{const r=blankRow();T.header.forEach((v,i)=>r[i]=v);for(let d=1;d<=N;d++){const ds=T.pad?pad2(d):String(d);r[T.c0+d-1]=T.headerTpl.replace('{d}',ds).replace('{w}',T.wdStyle?styleW(T.wdStyle,wdOf(d)):'')}
+    T.totals.forEach(t=>r[T.c0+N+(t.col-(T.c0+T.n))]=t.label);return r};
+  const mkWd=()=>{const r=blankRow();for(let d=1;d<=N;d++)r[T.c0+d-1]=styleW(T.wd.style,wdOf(d));return r};
+  if(T.wd&&T.wd.off===-1)aoa.push(mkWd());aoa.push(mkHeader());if(T.wd&&T.wd.off===1)aoa.push(mkWd());
+  const totFor=(m,t)=>{let h=0,days=0,rest=0,fe=0;for(let d=1;d<=N;d++){const day=`${month}-${pad2(d)}`,l=leaveOn(m.id,day);if(l){if(l.kind==='ferie')fe++;continue}const a=D.assignments.find(x=>x.member_id===m.id&&x.day===day);
+      if(!a||a.code==='R'){rest++;continue}days++;const s=sdef(m.department_id,a.code);h+=netMin(a.custom_start?{start_time:a.custom_start,end_time:a.custom_end,break_min:a.custom_break??(s||{}).break_min}:s)}
+    return t.kind==='hours'?String(Math.round(h/6)/10).replace('.',','):t.kind==='days'?days:t.kind==='rest'?rest:t.kind==='ferie'?fe:''};
+  const personRow=m=>{const r=blankRow();r[T.nameCol]=ofFmtName(m.name,T.nameFmt||{});T.extras.forEach(e=>{r[e.col]=e.kind==='job'?(m.job||''):e.kind==='team'?((dept(m.department_id)||{}).name||''):e.kind==='code'?(m.payroll_code||''):''});
+    for(let d=1;d<=N;d++)r[T.c0+d-1]=tokFor(m,d);T.totals.forEach(t=>r[T.c0+N+(t.col-(T.c0+T.n))]=totFor(m,t));return r};
+  const shown=new Set(D.assignments.map(a=>a.member_id)),pool=D.members.filter(m=>m.active&&m.department_id&&shown.has(m.id));
+  const orderIdx=m=>{const i=T.people.findIndex(p=>ofMatch(p.name)?.id===m.id);return i<0?9999:i};const sortP=a=>a.sort((x,y)=>orderIdx(x)-orderIdx(y)||x.name.localeCompare(y.name));
+  const used=new Set();const gmap=T.groupMap||{};
+  if(T.groups.length){for(const g of T.groups){const dep=gmap[g];if(!dep)continue;const ps=sortP(pool.filter(m=>m.department_id===dep&&!used.has(m.id)));if(!ps.length)continue;const gr=blankRow();gr[T.nameCol]=g;aoa.push(gr);ps.forEach(m=>{used.add(m.id);aoa.push(personRow(m))})}
+    const rest=pool.filter(m=>!used.has(m.id));const byDep={};rest.forEach(m=>(byDep[m.department_id]||=[]).push(m));Object.entries(byDep).forEach(([d,ps])=>{const gr=blankRow();gr[T.nameCol]=(T.nameFmt&&T.nameFmt.allUpper?(dept(d)||{}).name.toUpperCase():(dept(d)||{}).name)||'';aoa.push(gr);sortP(ps).forEach(m=>aoa.push(personRow(m)))})}
+  else sortP(pool).forEach(m=>aoa.push(personRow(m)));
+  if(T.footer&&T.footer.length){aoa.push(blankRow());T.footer.forEach(r=>aoa.push(r.map(replM)))}
+  return{aoa:T.orient==='cols'?ofT(aoa):aoa,merges:T.merges||[]}}
+// pagina
+function loadOF(force){if(ui.ofBusy||(ui.of&&!force))return;ui.ofBusy=true;sel(sb.from('export_templates').select('*').eq('business_id',D.business.id).order('created_at',{ascending:false})).then(r=>{ui.of=r;ui.ofBusy=false;render()}).catch(()=>{ui.of=[];ui.ofBusy=false})}
+const OFKL={rows:'una riga per persona e i giorni in colonna',cols:'una colonna per persona e i giorni in riga'};
+function ofDescribe(T){const f=T.nameFmt||{},ex=Object.entries(T.vocab).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>`"${h(x[0])}"`).join(', ');
+  return`<ul class="ofl"><li>${OFKL[T.orient]}, giorni da 1 a ${T.n}${T.wd?' con il giorno della settimana':''}${T.pad?' (01, 02…)':''}</li>
+   <li>Nomi scritti come «${h(ofFmtName('Mario Rossi',f))}»</li>${T.titleRows.some(r=>r.some(Boolean))?`<li>Titolo: «${h(T.titleRows.flat().filter(Boolean).slice(0,3).join(' · '))}»</li>`:''}
+   ${T.groups.length?`<li>Divisi per reparto: ${T.groups.map(h).join(', ')}</li>`:''}${T.extras.length?`<li>Colonne a sinistra: ${T.extras.map(e=>h(e.label||'senza titolo')).join(', ')}</li>`:''}
+   ${T.totals.length?`<li>Totali in fondo alla riga: ${T.totals.map(t=>h(t.label)).join(', ')}</li>`:''}<li>Sigle usate: ${ex||'—'}</li>${T.files>1?`<li>Imparato da ${T.files} file</li>`:''}</ul>`}
+function ofMapUI(T){const opts=[['','— scegli —'],...D.shifts.filter(s=>!s.is_course).filter((s,i,a)=>a.findIndex(x=>x.code===s.code)===i).map(s=>['S:'+s.code,`${s.name} (${s.code}) ${shTimes(s)}`]),...OFK];
+  const toks=Object.entries(T.vocab).sort((a,b)=>b[1]-a[1]).slice(0,40);
+  return`<h4 class="crh">Cosa vogliono dire le sigle</h4><p class="muted" style="font-size:12px;margin:0 0 6px">Le ho indovinate io: correggi solo quelle sbagliate.</p>
+   ${toks.map(([t,c])=>`<div class="crrow"><b style="min-width:84px">${h(t)}</b><small class="muted" style="min-width:44px">×${c}</small><select data-ofmap="${h(t)}" style="flex:1">${opts.map(([v,l])=>`<option value="${v}" ${(T.map[t]||'')===v?'selected':''}>${h(l)}</option>`).join('')}</select></div>`).join('')}
+   ${T.groups.length?`<h4 class="crh">Reparti del vecchio file</h4>${T.groups.map(g=>`<div class="crrow"><b style="min-width:110px">${h(g)}</b><select data-ofgrp="${h(g)}" style="flex:1"><option value="">Non usare</option>${D.departments.map(d=>`<option value="${d.id}" ${(T.groupMap[g]||'')===d.id?'selected':''}>${h(d.name)}</option>`).join('')}</select></div>`).join('')}`:''}`}
+V.formato=()=>{if(!(isMgr()||editableTeams().length))return'<h2>Esporta nel tuo formato</h2><div class="card empty">Riservato a direzione e responsabili.</div>';loadOF();const L=ui.of||[],N=ui.ofNew;
+  const list=L.map(t=>`<div class="bprow"><div style="flex:1"><b>${h(t.name)}</b><br><small class="muted">${OFKL[t.data.orient]} · da ${t.data.files||1} file</small></div><button class="ghost sm" data-act="ofprev" data-v="${t.id}">Anteprima</button><button class="primary sm" data-act="ofdl" data-v="${t.id}">Excel di ${MESI[+ui.month.slice(5)-1].toLowerCase()}</button></div>`).join('');
+  return`<h2>Esporta nel tuo formato</h2><div class="card"><p class="muted" style="margin-top:0">Carica 2, 3 o 4 file Excel dei vecchi turni: imparo come erano fatti (righe, colonne, nomi, sigle, totali, titolo) e da lì esporto ogni mese i turni nuovi nello stesso formato.</p>
+   ${list||'<p class="muted">Nessun formato salvato.</p>'}
+   <label class="ghost sm" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin-top:10px;padding:8px 14px;border-radius:999px;border:1px solid var(--hair)">📄 Carica i vecchi turni (Excel o CSV)<input type="file" id="of-files" accept=".xlsx,.xls,.csv,.ods" multiple style="display:none"></label></div>
+   ${N?`<div class="card"><h3>Ho capito questo</h3>${ofDescribe(N)}${ofMapUI(N)}<label class="f" style="margin-top:10px">Nome del formato<input id="of-name" maxlength="60" value="${h(N.name||'Formato del direttore')}"></label>
+     <div class="row" style="gap:8px"><button class="ghost" data-act="ofprev" data-v="new">Anteprima di ${monthLabel(ui.month)}</button><button class="primary" data-act="ofsave">Salva il formato</button></div></div>`:''}
+   ${ui.ofPrev?`<div class="card" style="overflow:auto"><h3>Anteprima · ${monthLabel(ui.month)}</h3><table class="oft">${ui.ofPrev.slice(0,40).map(r=>`<tr>${r.map(c=>`<td>${h(String(c))}</td>`).join('')}</tr>`).join('')}</table></div>`:''}`};
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='of-files'){const fs=[...t.files].slice(0,4);if(!fs.length)return;toast('Leggo i file…');
+    try{await loadXLSX();const list=[];for(const f of fs){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});for(const sn of wb.SheetNames){const ws=wb.Sheets[sn];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});if(ofFindHeader(rows)||ofFindHeader(ofT(rows))){list.push({rows,merges:ws['!merges']||[],cols:ws['!cols']||null});break}}}
+      const T=ofLearn(list);if(!T)return toast('Non trovo una tabella con i giorni del mese: controlla i file');T.map={};Object.keys(T.vocab).forEach(k=>T.map[k]=ofGuess(k));T.groupMap={};T.groups.forEach(g=>T.groupMap[g]=ofGroupGuess(g));
+      ui.ofNew=T;ui.ofPrev=null;render();toast(`Letti ${list.length} file`)}catch(err){toast('Errore: '+err.message)}}
+  if(t.dataset&&t.dataset.ofmap!==undefined&&ui.ofNew){ui.ofNew.map[t.dataset.ofmap]=t.value}
+  if(t.dataset&&t.dataset.ofgrp!==undefined&&ui.ofNew){ui.ofNew.groupMap[t.dataset.ofgrp]=t.value}});
+Object.assign(A,{
+  ofprev(v){const T=v==='new'?ui.ofNew:(ui.of.find(x=>x.id===v)||{}).data;if(!T)return;ui.ofPrev=ofBuild(T,ui.month).aoa;render();setTimeout(()=>{const el=document.querySelector('.oft');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},60)},
+  async ofsave(){const T=ui.ofNew,n=(document.getElementById('of-name')||{}).value||'Formato';try{const r=await api('export_template_save',{name:n,data:T});toast(r.message||'Salvato');ui.ofNew=null;loadOF(true)}catch(e){toast(e.message)}},
+  async ofdl(v){const t=ui.of.find(x=>x.id===v);if(!t)return;try{await loadXLSX();const{aoa,merges}=ofBuild(t.data,ui.month);const ws=XLSX.utils.aoa_to_sheet(aoa);if(t.data.cols)ws['!cols']=t.data.cols;if(merges.length)ws['!merges']=merges;
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,MESI[+ui.month.slice(5)-1].slice(0,31));XLSX.writeFile(wb,`${t.name} ${ui.month}.xlsx`)}catch(e){toast(e.message)}},
+});
+const _navOF=navItems;navItems=function(){const it=_navOF();if(!it.some(x=>x.id==='formato')){const i=it.findIndex(x=>x.id==='paghe');it.splice(i>=0?i+1:it.length,0,{id:'formato',mod:'Report',label:'Esporta nel tuo formato',key:'O',show:!!D&&(isMgr()||editableTeams().length>0)})}return it};
+(function(){const st=document.createElement('style');st.textContent=`.ofl{margin:0;padding-left:18px;font-size:14px;line-height:1.6}.oft{border-collapse:collapse;font-size:11px}.oft td{border:1px solid var(--hair);padding:2px 5px;white-space:nowrap}`;document.head.appendChild(st)})();
 </script>
 
 </body>

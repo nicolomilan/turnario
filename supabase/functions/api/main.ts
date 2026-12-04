@@ -1356,6 +1356,23 @@ H.error_report = async (ctx: any, p) => {
     page, role: String(p.role || '').slice(0, 40), text: `[${String(p.source || 'js')}] ${msg}${stack ? '\n' + stack : ''}`.slice(0, 3000), ua: String(p.ua || '').slice(0, 300), app_version: ver }));
   return { ok: true };
 };
+// modelli di esportazione nel formato "vecchio" dell'hotel
+H.export_template_save = async (me, p) => {
+  needMember(me);
+  if (me.role !== 'manager' && !(await myEditTeams(me)).length) fail(403, 'Riservato a direzione e responsabili.');
+  const name = String(p.name || '').trim().slice(0, 60); if (!name) fail(400, 'Dai un nome al formato.');
+  const data = p.data; if (!data || typeof data !== 'object') fail(400, 'Formato non valido.');
+  if (JSON.stringify(data).length > 200000) fail(400, 'Il formato è troppo grande.');
+  if (p.id) { await q(db.from('export_templates').update({ name, data }).eq('id', p.id).eq('business_id', me.business_id)); return { ok: true, id: p.id }; }
+  const r = await q(db.from('export_templates').insert({ business_id: me.business_id, name, data, created_by: me.id }).select('id').single()) as any;
+  return { ok: true, id: r.id, message: `Formato "${name}" salvato.` };
+};
+H.export_template_delete = async (me, p) => {
+  needMember(me);
+  const t = (await q(db.from('export_templates').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!t) fail(404, 'Non trovato.');
+  if (t.created_by !== me.id && me.role !== 'manager') fail(403, 'Può toglierlo chi lo ha creato o la direzione.');
+  await q(db.from('export_templates').delete().eq('id', t.id)); return { ok: true };
+};
 H.ping = async () => ({ ok: true, at: new Date().toISOString() });
 H.code_create = async (me, p) => {
   needMember(me);
