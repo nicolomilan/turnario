@@ -86,7 +86,12 @@ for (const [role, email] of ROLES) {
         // come una persona: porta il pulsante al centro dello schermo, poi lo preme
         await el.evaluate((b) => b.scrollIntoView({ block: 'center' })).catch(() => {});
         await page.waitForTimeout(150);
-        await el.click({ timeout: 4000 }).catch((e) => { const cover = (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0];
+        await el.click({ timeout: 4000 }).catch(async (e) => {
+          // dati per capire il perché: posizione del pulsante, finestra visibile, zoom, cosa c'è sopra
+          const diag = await el.evaluate((b) => { const r = b.getBoundingClientRect(), vv = window.visualViewport || {}; const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y);
+            const anc = []; let p = b.parentElement; while (p && p !== document.body) { const cs = getComputedStyle(p); if (cs.overflow !== 'visible' || cs.transform !== 'none' || cs.position !== 'static' || cs.contain !== 'none') anc.push(p.tagName.toLowerCase() + '.' + String(p.className).slice(0, 20) + '[' + cs.overflow + ',' + cs.position + ',' + (cs.transform !== 'none' ? 't' : '') + ',' + cs.contain + ']'); p = p.parentElement; }
+            return `rect=${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)} inner=${innerWidth}x${innerHeight} vv=${Math.round(vv.width)}x${Math.round(vv.height)}@${vv.scale}+${Math.round(vv.offsetTop)} scrollY=${Math.round(scrollY)}/${document.documentElement.scrollHeight} sw=${document.documentElement.scrollWidth} top=${top ? top.tagName.toLowerCase() + '.' + String(top.className).slice(0, 20) : '-'} anc=${anc.join('>')}`; }).catch(() => '');
+          console.log(`DIAG ${where}: ${diag}`); const cover = (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0];
           const why = e.message.split('\n').filter((l) => /not visible|not enabled|not stable|outside of the viewport|detached|disabled|intercepts|retrying/.test(l)).slice(-2).map((l) => l.trim()).join(' | ').slice(0, 220);
           problems.push(`${where}: non si riesce a premere${cover ? ' — coperto da ' + cover.replace(/ intercepts pointer events/, '') : ' — ' + (why || e.message.split('\n')[0])}`); });
         pressed++;
