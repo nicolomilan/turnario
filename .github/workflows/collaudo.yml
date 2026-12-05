@@ -31,7 +31,7 @@ jobs:
           git config user.name "Collaudo Turnario"; git config user.email "collaudo@users.noreply.github.com"
           git switch --orphan collaudo-tmp; git rm -rfq --ignore-unmatch . ; git clean -fdq
           cp /tmp/out/* .; git add -A; git commit -qm "Esito collaudo $(date -u +%FT%TZ)"; git push -f origin HEAD:collaudo
-      - name: Scheda se il collaudo fallisce
+      - name: Esito agli agenti (senza email)
         if: always()
         env: { GH_TOKEN: '${{ github.token }}', COLLAUDO_PASSWORD: '${{ secrets.COLLAUDO_PASSWORD }}' }
         run: |
@@ -42,11 +42,13 @@ jobs:
           N=$(gh issue list --label collaudo --state open --json number --jq '.[0].number')
           if [ "$KO" != "0" ]; then
             node -e 'const r=require("/tmp/out/last.json");console.log(`Collaudo del ${new Date().toLocaleString("it-IT",{timeZone:"Europe/Rome"})}: ${r.ok} ok, ${r.ko} falliti, ${r.sk} saltati.\n\n${(r.failures||[]).join("\n")}\n\nRegistro completo: ramo collaudo, file log.txt.`)' > /tmp/body.md
-            if [ -n "$N" ]; then gh issue comment "$N" --body-file /tmp/body.md; else gh issue create --title "Collaudo fallito" --label collaudo --body-file /tmp/body.md; fi
+            # niente email: si aggiorna in silenzio il testo della scheda già aperta (le modifiche al testo non mandano notifiche);
+            # la scheda nuova la apre la Segreteria. Il problema arriva agli agenti tramite il server.
+            if [ -n "$N" ]; then gh issue edit "$N" --body-file /tmp/body.md; fi
             # allarme sul telefono del titolare (stesso problema = un solo avviso ogni 14 giorni)
             MSG=$(node -e 'const r=require("/tmp/out/last.json");console.log(JSON.stringify({action:"error_report",source:"collaudo",page:"collaudo",message:`${r.ko} prove fallite: `+(r.failures||[]).map(f=>f.replace(/^- /,"").split(":")[0]).join(" · ").slice(0,300)}))')
             curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -H "Authorization: Bearer $TOK" -d "$MSG" || true
           else
-            for N in $(gh issue list --label collaudo --state open --json number --jq '.[].number'); do gh issue close "$N" --comment "Collaudo di nuovo tutto ok ✅"; done
+            for N in $(gh issue list --label collaudo --state open --json number --jq '.[].number'); do gh issue close "$N"; done
             curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -H "Authorization: Bearer $TOK" -d '{"action":"error_report","source":"collaudo_ok","message":"ok","page":"collaudo"}' || true
           fi
