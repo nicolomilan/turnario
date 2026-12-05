@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v43';
+const APP_V='v44';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3346,14 +3346,15 @@ askKB=function(q){const I=IDX&&IDX.N===KB.length?IDX:build();const qw=[...new Se
 /* ===== sviluppatore: report e allarmi del Direttore, con notifiche su questo telefono ===== */
 (function(){
 const fmtD=d=>new Date(d).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-const KIND={daily:'📋 Report',weekly:'🗓️ Settimana',alarm:'⚠️ Allarme',info:'ℹ️ Avviso'};
+const KIND={daily:'📋 Report',weekly:'🗓️ Settimana',alarm:'⚠️ Allarme',info:'ℹ️ Avviso',decision:'🟡 Decisione',report:'🛠 Agli agenti'};
 function dirCard(){const main=document.querySelector('#app main');if(!main||document.getElementById('dir-card'))return;
   main.insertAdjacentHTML('afterbegin',`<div class="card" id="dir-card"><h3>Il Direttore</h3><div id="dir-push" class="muted" style="margin-top:0">…</div><div id="dir-list" class="muted">Carico…</div></div>`);
   api('dev_reports',{read:true}).then(r=>{const P=document.getElementById('dir-push'),L=document.getElementById('dir-list');if(!L)return;
     P.innerHTML=r.push?`Notifiche attive su ${r.push} ${r.push>1?'dispositivi':'dispositivo'}. <button class="link" data-act="dirtest">Prova</button> · <button class="link" data-act="diroff">Disattiva qui</button>`
       :`Ricevi il report di ogni mattina e gli allarmi come notifica. <div style="margin-top:8px"><button class="primary sm" data-act="diron">Attiva le notifiche su questo telefono</button></div><small>Su iPhone funziona con Turnario aggiunto alla schermata Home (Condividi › Aggiungi a Home).</small>`;
-    L.classList.remove('muted');
-    L.innerHTML=r.items.length?r.items.map((x,i)=>`<details class="bprow" style="display:block" ${i===0?'open':''}><summary style="cursor:pointer"><b>${KIND[x.kind]||x.kind}</b> · ${h(x.title)} <small class="muted">${fmtD(x.created_at)}</small></summary><div style="white-space:pre-wrap;font-size:14px;margin-top:6px">${h(x.body)}</div></details>`).join('')
+    L.classList.remove('muted');const all=ui.dirAll;const items=all?r.items:r.items.filter(x=>x.notify||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision');
+    P.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:13px;margin:8px 0 0">Sul telefono arrivano solo: segnalazioni scritte dalle persone, decisioni che spettano a te, errori che si ripetono molto, collaudo rosso da 3 giri, e il riepilogo del lunedì. Mai di notte (22–7:30), al massimo 5 al giorno. Il resto lo sistemano gli agenti.</p><button class="link" style="margin-top:4px" data-act="dirall">${all?'Mostra solo gli importanti':'Mostra anche il lavoro degli agenti'}</button>`);
+    L.innerHTML=items.length?items.map((x,i)=>`<details class="bprow" style="display:block" ${i===0?'open':''}><summary style="cursor:pointer"><b>${KIND[x.kind]||x.kind}</b> · ${h(x.title)} <small class="muted">${fmtD(x.created_at)}</small></summary><div style="white-space:pre-wrap;font-size:14px;margin-top:6px">${h(x.body)}</div></details>`).join('')
       :'<span class="muted">Nessun report ancora: il primo arriva domani mattina.</span>'}).catch(e=>{const L=document.getElementById('dir-list');if(L)L.textContent=e.message})}
 const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);dirCard();if(ui.dirScroll){ui.dirScroll=false;setTimeout(()=>{const c=document.getElementById('dir-card');if(c)c.scrollIntoView({block:'start'})},50)}};
 Object.assign(A,{
@@ -3363,7 +3364,8 @@ Object.assign(A,{
     await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
   async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su questo telefono');const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}catch(e){toast(e.message)}},
   async dirtest(){try{const r=await api('dev_push_test');toast(r.sent?'Inviata: arriva tra pochi secondi':'Nessun telefono iscritto')}catch(e){toast(e.message)}},
-  dirgo(){ui.dirScroll=true;closeModal();A.devhome()}});
+  dirgo(){ui.dirScroll=true;closeModal();A.devhome()},
+  dirall(){ui.dirAll=!ui.dirAll;const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}});
 // voce nel menu dello sviluppatore
 const _sm=A.menu;A.menu=function(){_sm.apply(this,arguments);if(!ui.dev)return;const b=[...document.querySelectorAll('#modal .menu-item[data-act="devhome"]')][0];if(b&&!document.querySelector('#modal [data-act="dirgo"]'))b.insertAdjacentHTML('beforebegin','<button class="menu-item" data-act="dirgo">Report del Direttore</button>')};
 // la notifica apre direttamente i report
@@ -3532,7 +3534,7 @@ Object.assign(A,{
  async flsave(){const F=ui.flexDraft||fx(),pp={};document.querySelectorAll('[data-flexp]').forEach(s=>pp[s.dataset.flexp]=+s.value);
    const r=await run(()=>api('save_flex',{flex:F,...pp}),'Regole flessibili salvate');if(r!==undefined){ui.flexDraft=null;await loadAll();render()}}});
 // nel menu, tra le regole
-const _nf=navItems;navItems=function(){const it=_nf();if(!it.some(x=>x.id==='flex')&&isMgr()){const i=it.findIndex(x=>x.id==='regole');it.splice(i>=0?i+1:it.length,0,{id:'flex',mod:'Persone e regole',label:'Regole flessibili',key:'X',show:true})}return it};
+const _nf=navItems;navItems=function(){if(!D||!D.me)return[];const it=_nf();if(!it.some(x=>x.id==='flex')&&isMgr()){const i=it.findIndex(x=>x.id==='regole');it.splice(i>=0?i+1:it.length,0,{id:'flex',mod:'Persone e regole',label:'Regole flessibili',key:'X',show:true})}return it};
 // rimando dalla pagina Regole
 const _rgf=V.regole;V.regole=()=>{const html=_rgf();if(!isMgr())return html;const F=fx(),bent=Object.values(F).filter(v=>v<100).length;
  return html+`<div class="card"><h3>Regole flessibili</h3><p class="muted" style="margin-top:0">${bent?`${bent} ${bent===1?'regola si può piegare':'regole si possono piegare'} quando mancano persone (es. chiusura-apertura).`:'Ora tutte le regole valgono sempre. Puoi consentire la chiusura-apertura o altre eccezioni, con la percentuale.'}</p><button class="ghost sm" data-act="tab" data-v="flex">Apri le regole flessibili</button></div>`};

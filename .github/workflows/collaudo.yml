@@ -46,4 +46,5 @@ jobs:
             curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -d "$MSG" || true
           else
             for N in $(gh issue list --label collaudo --state open --json number --jq '.[].number'); do gh issue close "$N" --comment "Collaudo di nuovo tutto ok ✅"; done
+            curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -d '{"action":"error_report","source":"collaudo_ok","message":"ok","page":"collaudo"}' || true
           fi

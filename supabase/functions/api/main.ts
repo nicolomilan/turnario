@@ -116,14 +116,15 @@ async function devPush(title: string, text: string) {
   }));
   return n;
 }
-async function devAlarm(title: string, body: string) {
-  // al massimo 12 allarmi l'ora: se l'app va in tilt non arriva una pioggia di notifiche
-  const recent = await q(db.from('dev_reports').select('id').eq('kind', 'alarm').gte('created_at', new Date(Date.now() - 3600e3).toISOString())) as any[];
-  if (recent.length >= 12) return;
-  const r = await q(db.from('dev_reports').insert({ kind: 'alarm', title: title.slice(0, 120), body: body.slice(0, 2000), sent_at: new Date().toISOString() }).select('id').single()) as any;
-  try { await devPush('⚠️ ' + title, body); } catch (e) { console.warn('devAlarm', e); }
-  return r;
+// Avvisi al titolare: POCHI e IMPORTANTI. notify=true → notifica sul telefono (con orari di silenzio e tetto giornaliero);
+// notify=false → solo nello storico dei report, per gli agenti.
+async function devAlarm(title: string, body: string, notify = true, kind = 'alarm') {
+  const recent = await q(db.from('dev_reports').select('id').eq('notify', true).gte('created_at', new Date(Date.now() - 3600e3).toISOString())) as any[];
+  if (notify && recent.length >= 6) notify = false; // valanga: il resto finisce solo nello storico
+  return await q(db.from('dev_reports').insert({ kind, title: title.slice(0, 120), body: body.slice(0, 2000), notify }).select('id').single());
 }
+// ora di Roma (0-23.99) per gli orari di silenzio
+const romeHour = (d = new Date()) => { const p = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d); return Number(p.find((x) => x.type === 'hour')?.value || 0) + Number(p.find((x) => x.type === 'minute')?.value || 0) / 60; };
 const first = (m?: Member) => (m ? m.name.split(' ')[0] : '—');
 
 /* ---------- contesto del mese ---------- */
@@ -1395,20 +1396,32 @@ H.bug_report = async (me, p) => {
   const text = String(p.text || '').trim().slice(0, 3000); if (text.length < 5) fail(400, 'Scrivi cosa è successo.');
   await q(db.from('bug_reports').insert({ business_id: me?.business_id || null, member_id: me?.id || null, user_id: me?.user_id || null, page: String(p.page || '').slice(0, 80), role: String(p.role || '').slice(0, 40),
     text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }));
-  try { await devAlarm('Nuova segnalazione', `${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`); } catch (_) { /* non blocca */ }
+  try { await devAlarm('Segnalazione di una persona', `${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`, true); } catch (_) { /* non blocca */ }
   return { ok: true, message: 'Grazie! La segnalazione è arrivata allo sviluppatore.' };
 };
 // Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
 H.error_report = async (ctx: any, p) => {
   const msg = String(p.message || '').slice(0, 500).trim(); if (!msg) return { ok: true };
   const stack = String(p.stack || '').slice(0, 2000), page = String(p.page || '').slice(0, 80), ver = String(p.version || '').slice(0, 20);
-  const sig = await sha256([p.source || 'js', msg.replace(/\d+/g, '#'), stack.split('\n').slice(0, 2).join('|').replace(/:\d+:\d+/g, ''), page].join('·'));
+  // collaudo di nuovo verde: chiude il problema aperto (il conteggio dei giri falliti riparte da zero)
+  if (p.source === 'collaudo_ok') { await db.from('bug_reports').update({ status: 'fixed', dev_note: 'Collaudo di nuovo verde' }).eq('page', 'collaudo').neq('status', 'fixed'); return { ok: true }; }
+  // il collaudo ha una sola "scheda" finché non torna verde: così si contano i giri falliti di fila
+  const sig = p.source === 'collaudo' ? await sha256('collaudo') : await sha256([p.source || 'js', msg.replace(/\d+/g, '#'), stack.split('\n').slice(0, 2).join('|').replace(/:\d+:\d+/g, ''), page].join('·'));
   const ex = (await q(db.from('bug_reports').select('id,count,status').eq('signature', sig).neq('status', 'fixed').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).limit(1)) as any[])[0];
-  if (ex) { await db.from('bug_reports').update({ count: (ex.count || 1) + 1, last_at: new Date().toISOString() }).eq('id', ex.id); return { ok: true }; }
+  if (ex) {
+    const c = (ex.count || 1) + 1;
+    await db.from('bug_reports').update({ count: c, last_at: new Date().toISOString() }).eq('id', ex.id);
+    try {
+      if (p.source === 'collaudo' && c === 3) await devAlarm('Il collaudo fallisce da 3 giri', `Gli agenti non sono ancora riusciti a sistemarlo: ${msg.slice(0, 160)}`, true);
+      else if (p.source !== 'collaudo' && p.source !== 'test' && c === 25) await devAlarm('Un errore si ripete molto', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 160)} (25 volte). Gli agenti ci stanno lavorando.`, true);
+    } catch (_) { /* non blocca */ }
+    return { ok: true };
+  }
   let m: any = null; if (ctx?._uid) m = (await q(db.from('members').select('id,business_id').eq('user_id', ctx._uid).limit(1)) as any[])[0] || null;
   await q(db.from('bug_reports').insert({ kind: p.source === 'test' ? 'test' : 'auto', signature: sig, business_id: m?.business_id || null, member_id: m?.id || null, user_id: ctx?._uid || null,
     page, role: String(p.role || '').slice(0, 40), text: `[${String(p.source || 'js')}] ${msg}${stack ? '\n' + stack : ''}`.slice(0, 3000), ua: String(p.ua || '').slice(0, 300), app_version: ver }));
-  if (p.source !== 'test') { try { await devAlarm(p.source === 'collaudo' ? 'Il collaudo ha trovato problemi' : 'Errore nuovo nell\'app', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 200)}`); } catch (_) { /* non blocca */ } }
+  // errore nuovo: lo vedono gli agenti (Segreteria → Officina); al titolare non arriva nessuna notifica
+  if (p.source !== 'test') { try { await devAlarm(p.source === 'collaudo' ? 'Collaudo: problema nuovo (agli agenti)' : 'Errore nuovo (agli agenti)', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 200)}`, false, 'report'); } catch (_) { /* non blocca */ } }
   return { ok: true };
 };
 // modelli di esportazione nel formato "vecchio" dell'hotel
@@ -2995,8 +3008,18 @@ Deno.serve(async (req) => {
       await limit('devnotify', 120, 3600);
       const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
       if (!k || body.key !== k) fail(403, 'No.');
-      const todo = await q(db.from('dev_reports').select('*').is('sent_at', null).order('created_at').limit(5)) as any[];
-      for (const r of todo) { await db.from('dev_reports').update({ sent_at: new Date().toISOString() }).eq('id', r.id); await devPush(r.kind === 'alarm' ? '⚠️ ' + r.title : r.title, r.body.split('\n')[0]); }
+      const h = romeHour();
+      if (h < 7.5 || h >= 22) return json({ ok: true, quiet: true }); // di notte si aspetta: escono la mattina dopo
+      const todo = await q(db.from('dev_reports').select('*').eq('notify', true).is('sent_at', null).order('created_at').limit(20)) as any[];
+      if (!todo.length) return json({ ok: true, sent: 0 });
+      const since = new Date(Date.now() - 20 * 3600e3).toISOString();
+      const sentToday = (await q(db.from('dev_reports').select('id').eq('notify', true).gte('sent_at', since)) as any[]).length;
+      const now = new Date().toISOString();
+      await db.from('dev_reports').update({ sent_at: now }).in('id', todo.map((r: any) => r.id));
+      if (sentToday >= 5 && !todo.some((r: any) => r.kind === 'decision' || /persona/.test(r.title))) return json({ ok: true, capped: true });
+      const icon = (r: any) => (r.kind === 'decision' ? '🟡 ' : r.kind === 'alarm' ? '⚠️ ' : '');
+      if (todo.length === 1) await devPush(icon(todo[0]) + todo[0].title, todo[0].body.split('\n')[0]);
+      else await devPush(`Turnario · ${todo.length} avvisi`, todo.map((r: any) => icon(r) + r.title).join(' · '));
       return json({ ok: true, sent: todo.length });
     }
     if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600); return json(await dfn(null, body)); }

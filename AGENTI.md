@@ -31,13 +31,16 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
 7. Commit con le righe finali `Co-Authored-By` indicate dall'ambiente.
 8. Se un compito supera le tue regole o è rischioso, fermati: etichetta `serve-nicolo` e spiega in due righe.
 
-## Report e allarmi al titolare (tabella `dev_reports`)
-- Ogni riga inserita in `dev_reports` arriva come **notifica sul telefono** del titolare (il database chiama l'azione `dev_notify`). Si leggono nell'app: menu › Report del Direttore.
-- **Direttore, ogni mattina** (dopo il suo lavoro), inserisce UN report con `execute_sql`:
-  `insert into dev_reports(kind,title,body) values ('daily','<titolo breve>','<testo>');`
-  - titolo: max 60 caratteri, dice subito com'è andata (es. "Tutto ok · 2 correzioni pubblicate" oppure "1 problema serio da guardare").
-  - testo, in italiano semplice, righe brevi: ✅ cosa è stato sistemato e pubblicato · 🤖 esito del collaudo · 💬 segnalazioni nuove (senza nomi) · 🟡 cosa aspetta una decisione di Nicolò (`serve-nicolo`) · ➡️ cosa si fa domani.
-  - Se non è successo niente, una riga sola: "Nessuna novità, collaudo verde."
-- **Prodotto, il lunedì**: un report `kind 'weekly'` con le 5 proposte della settimana.
-- **Allarmi automatici** (`kind 'alarm'`, max 12 l'ora): errore nuovo dell'app (Sentinella), segnalazione di un utente, collaudo fallito. Gli agenti NON inseriscono allarmi a mano, salvo un problema `p1` (blocca l'uso) che va segnalato subito.
-- Mai nomi, email o dati di persone nei report (il titolo arriva sulla schermata bloccata del telefono).
+## Report e avvisi al titolare (tabella `dev_reports`) — POCHI E IMPORTANTI
+Regola d'oro: al telefono di Nicolò arriva solo ciò che **richiede lui**. Tutto ciò che un agente può risolvere, lo risolvono gli agenti.
+- Colonna `notify`: `true` = notifica sul telefono; `false` = solo nello storico (menu › Report del Direttore). Default `false`.
+- Le notifiche non partono di notte (22:00–7:30, escono la mattina), al massimo 5 al giorno (le decisioni e le segnalazioni delle persone passano comunque), e più avvisi insieme diventano una sola notifica.
+- **Arrivano da sole (le genera il server):** segnalazione scritta da una persona ("Segnala un problema") · stesso errore 25 volte · collaudo rosso per 3 giri di fila.
+- **Non arrivano mai a Nicolò:** errori automatici nuovi, collaudo rosso una volta, problemi di stile o testo → `notify false`, li prende la Segreteria e li sistema l'Officina; il Direttore controlla.
+- **Direttore, ogni mattina:** report del giorno SEMPRE con `notify false`:
+  `insert into dev_reports(kind,title,body,notify) values ('daily','<titolo>','<testo>',false);`
+- **Direttore, quando serve una decisione di Nicolò** (scheda `serve-nicolo`: soldi, dati delle persone, regole di sicurezza, cambi che cambiano il modo di lavorare degli hotel): UNA riga per decisione, chiara e chiusa (cosa scegliere, opzioni, cosa consigli):
+  `insert into dev_reports(kind,title,body,notify) values ('decision','<cosa decidere, max 60 caratteri>','<opzioni e consiglio>',true);`
+- **Direttore, il lunedì:** un solo riepilogo della settimana con `notify true` (`kind 'weekly'`): cosa è stato fatto, cosa aspetta Nicolò, numeri del collaudo.
+- **Prodotto, il lunedì:** le 5 proposte vanno in un report `kind 'weekly'` con `notify false` (le legge il Direttore e le mette nel suo riepilogo).
+- Mai nomi, email o dati di persone nei titoli (compaiono sulla schermata bloccata).
