@@ -897,7 +897,7 @@ H.inc_void = async (me, p) => {
   const inc = await incGet(me, p.id); if (inc.status === 'void') return { ok: true };
   const why = String(p.reason || '').trim().slice(0, 500); if (why.length < 5) fail(400, 'Scrivi il motivo dell\'annullamento.');
   await q(db.from('incidents').update({ status: 'void', void_reason: why, updated_at: new Date().toISOString() }).eq('id', inc.id));
-  await incEvent(inc, me, 'annullato', why, -Number(inc.cost_eur || 0));
+  await incEvent(inc, me, 'annullato', why, -Number(inc.cost_eur || 0), { prev_status: inc.status, set: { status: 'void', void_reason: why } });
   return { ok: true };
 };
 H.inc_delete = async () => fail(409, 'Nel registro non si cancella nulla: usa "Annulla" con il motivo.');
@@ -959,7 +959,7 @@ H.inc_notice = async (me, p) => {
   const at = new Date(p.date || ''); if (isNaN(+at) || +at > Date.now() + 864e5) fail(400, 'Data di ricezione non valida.');
   const dl = new Date(+at + 5 * 864e5);
   await q(db.from('incidents').update({ status: inc.status === 'draft' ? 'notified' : inc.status, notice_method: method, notice_ref: String(p.ref || '').slice(0, 200) || null, notified_at: at.toISOString(), deadline_at: dl.toISOString(), contested_at: inc.contested_at || new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', inc.id));
-  await incEvent(inc, me, 'notifica formale', `${INC_METHOD[method]} · ricevuta il ${at.toISOString().slice(0, 10)}${p.ref ? ' · rif. ' + String(p.ref).slice(0, 120) : ''} · giustificazioni fino al ${dl.toISOString().slice(0, 10)}`, 0, { method, ref: p.ref || null, at: at.toISOString() });
+  await incEvent(inc, me, inc.notified_at ? 'notifica corretta' : 'notifica formale', `${INC_METHOD[method]} · ricevuta il ${at.toISOString().slice(0, 10)}${p.ref ? ' · rif. ' + String(p.ref).slice(0, 120) : ''} · giustificazioni fino al ${dl.toISOString().slice(0, 10)}`, 0, { prev_status: inc.status, prev: { notice_method: inc.notice_method, notice_ref: inc.notice_ref, notified_at: inc.notified_at, deadline_at: inc.deadline_at }, set: { status: inc.status === 'draft' ? 'notified' : inc.status, notice_method: method, notice_ref: p.ref || null, notified_at: at.toISOString(), deadline_at: dl.toISOString() } });
   return { ok: true, message: `Notifica registrata: le giustificazioni sono possibili fino al ${dl.toLocaleDateString('it-IT')}.` };
 };
 // avviso nell'app: NON è la notifica, chiede al dipendente di confermare di aver ricevuto la contestazione con il metodo formale
@@ -968,7 +968,7 @@ H.inc_alert = async (me, p) => {
   const inc = await incGet(me, p.id);
   if (!inc.notified_at) fail(400, 'Prima registra la notifica formale (a mano, raccomandata o PEC).');
   await q(db.from('incidents').update({ alert_at: new Date().toISOString() }).eq('id', inc.id));
-  await incEvent(inc, me, 'avviso nell\'app', 'Chiesta al dipendente la conferma di ricezione');
+  await incEvent(inc, me, 'avviso nell\'app', 'Chiesta al dipendente la conferma di ricezione', 0, { prev: { alert_at: inc.alert_at }, set: { alert_at: new Date().toISOString() } });
   const m = (await q(db.from('members').select('*').eq('id', inc.member_id)) as any[])[0];
   await notify(m, 'La direzione ti chiede di confermare di aver ricevuto una comunicazione: apri Comunicazioni della direzione.', 'Comunicazione della direzione');
   return { ok: true, message: 'Avviso inviato: vedrai quando conferma.' };
@@ -983,7 +983,7 @@ H.inc_close = async (me, p) => {
     if (inc.deadline_at && Date.now() < +new Date(inc.deadline_at) && inc.status !== 'replied') fail(409, `Il provvedimento si può prendere solo dopo i 5 giorni (dal ${String(inc.deadline_at).slice(0, 10)}) o dopo le giustificazioni.`);
   }
   await q(db.from('incidents').update({ status: 'closed', outcome, outcome_note: String(p.note || '').slice(0, 2000) || null, closed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', inc.id));
-  await incEvent(inc, me, 'esito', `${outcome}${p.note ? ' · ' + String(p.note).slice(0, 300) : ''}`);
+  await incEvent(inc, me, 'esito', `${outcome}${p.note ? ' · ' + String(p.note).slice(0, 300) : ''}`, 0, { prev_status: inc.status, prev: { outcome: inc.outcome, outcome_note: inc.outcome_note }, set: { status: 'closed', outcome, outcome_note: p.note || null } });
   return { ok: true };
 };
 H.inc_reopen = async (me, p) => {
@@ -992,7 +992,7 @@ H.inc_reopen = async (me, p) => {
   const why = String(p.reason || '').trim(); if (why.length < 5) fail(400, 'Scrivi perché lo riapri.');
   const back = inc.reply_at ? 'replied' : inc.notified_at ? 'notified' : 'draft';
   await q(db.from('incidents').update({ status: back, updated_at: new Date().toISOString() }).eq('id', inc.id));
-  await incEvent(inc, me, 'riaperto', why, inc.status === 'void' ? Number(inc.cost_eur || 0) : 0);
+  await incEvent(inc, me, 'riaperto', why, inc.status === 'void' ? Number(inc.cost_eur || 0) : 0, { prev_status: inc.status, set: { status: back } });
   return { ok: true };
 };
 // lato dipendente: solo ciò per cui la direzione ha chiesto la conferma
@@ -1016,7 +1016,7 @@ H.inc_ack = async (me, p) => {
   if (inc.ack_at) return { ok: true };
   const kind = p.received === false ? 'non ricevuta' : 'ricevuta'; const ua = String(p.ua || '').slice(0, 200);
   await q(db.from('incidents').update({ ack_at: new Date().toISOString(), ack_kind: kind, ack_ua: ua, opened_at: inc.opened_at || new Date().toISOString() }).eq('id', inc.id));
-  await incEvent(inc, me, kind === 'ricevuta' ? 'ricezione confermata' : 'ricezione negata', `${kind === 'ricevuta' ? `Il dipendente conferma di aver ricevuto la contestazione (${INC_METHOD[inc.notice_method] || ''}, ${String(inc.notified_at || '').slice(0, 10)})` : 'Il dipendente dichiara di NON averla ricevuta'} · ${ua.slice(0, 80)}`);
+  await incEvent({ ...inc, _d: 1 }, me, kind === 'ricevuta' ? 'ricezione confermata' : 'ricezione negata', `${kind === 'ricevuta' ? `Il dipendente conferma di aver ricevuto la contestazione (${INC_METHOD[inc.notice_method] || ''}, ${String(inc.notified_at || '').slice(0, 10)})` : 'Il dipendente dichiara di NON averla ricevuta'} · ${ua.slice(0, 80)}`);
   if (kind !== 'ricevuta') { const mgrs = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('role', 'manager').eq('active', true)) as any[]; for (const mg of mgrs) await notify(mg, `${me.name} dichiara di non aver ricevuto una contestazione (Registro provvedimenti).`); }
   return { ok: true, message: kind === 'ricevuta' ? 'Conferma inviata.' : 'Segnalato alla direzione.' };
 };
@@ -1027,7 +1027,7 @@ H.inc_reply = async (me, p) => {
   const t = String(p.text || '').trim().slice(0, 8000); if (!t && !p.wants_hearing) fail(400, 'Scrivi le tue giustificazioni o chiedi di essere ascoltato.');
   const late = inc.deadline_at && Date.now() > +new Date(inc.deadline_at);
   await q(db.from('incidents').update({ reply: t || inc.reply, reply_at: new Date().toISOString(), wants_hearing: !!p.wants_hearing || inc.wants_hearing, status: 'replied' }).eq('id', inc.id));
-  await incEvent(inc, me, 'giustificazioni', `${p.wants_hearing ? 'Chiede di essere ascoltato. ' : ''}${t.slice(0, 1500)}${late ? ' (dopo i 5 giorni)' : ''}`);
+  await incEvent(inc, me, 'giustificazioni', `${p.wants_hearing ? 'Chiede di essere ascoltato. ' : ''}${t.slice(0, 1500)}${late ? ' (dopo i 5 giorni)' : ''}`, 0, { prev_status: inc.status, prev: { reply: inc.reply, reply_at: inc.reply_at, wants_hearing: inc.wants_hearing }, set: { status: 'replied', reply: t || inc.reply, wants_hearing: !!p.wants_hearing || inc.wants_hearing } });
   const mgrs = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('role', 'manager').eq('active', true)) as any[];
   for (const mg of mgrs) await notify(mg, `${me.name} ha risposto a una contestazione (Registro provvedimenti).`);
   return { ok: true, message: 'Risposta inviata alla direzione.' };

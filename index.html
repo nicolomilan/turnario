@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v47';
+const APP_V='v48';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3574,12 +3574,16 @@ const st=document.createElement('style');st.textContent=`.inc{cursor:pointer}.in
 .pz{border:1.5px dashed var(--hair);border-radius:14px;padding:12px;text-align:center;font-size:14px;color:var(--muted);margin:6px 0}.pz.on{border-color:var(--accent);color:var(--accent)}
 .pfl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pfl span{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--accent-soft)}
 .letter{white-space:pre-wrap;font-size:15px;line-height:1.5;padding:12px 14px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.1))}
-.ldg .day{font-size:13px;font-weight:700;color:var(--muted);text-transform:capitalize;margin:16px 4px 6px}
+.ldg .lday{font-size:13px;font-weight:700;color:var(--muted);text-transform:capitalize;margin:16px 4px 6px}
 .ldg .mv{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--hair);cursor:pointer}.ldg .mv:last-child{border-bottom:0}
 .ldg .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glass-soft,rgba(127,127,127,.15));font-size:18px;flex:none}
 .ldg .tx{flex:1;min-width:0}.ldg .tx b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ldg .tx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ldg .am{text-align:right;flex:none}.ldg .am b{display:block;font-variant-numeric:tabular-nums}.ldg .am small{font-variant-numeric:tabular-nums}.ldg .pos{color:var(--bad)}.ldg .neg{color:var(--ok)}
 .tl{list-style:none;margin:0;padding:0}.tl li{padding:8px 0 8px 14px;border-left:2px solid var(--hair);font-size:14px}.tl li small{display:block;white-space:pre-wrap}
+.nbox{margin-top:12px;padding:12px;border-radius:14px;border:1.5px dashed var(--hair)}.nbox small{display:block;color:var(--muted);margin:2px 0 6px}
+.vsnap{padding:12px 0;border-top:1px solid var(--hair)}.vsnap:first-of-type{border-top:0}.vsnap .vh{font-size:14px;margin-bottom:6px}.vsnap .vh small{display:block;color:var(--muted)}
+.vsnap dl{display:grid;grid-template-columns:minmax(90px,34%) 1fr;gap:4px 10px;margin:0;font-size:14px}.vsnap dt{color:var(--muted)}.vsnap dd{margin:0;min-width:0;overflow-wrap:anywhere}.vsnap dd details summary{cursor:pointer}
+.vsnap .chg{background:rgba(255,204,0,.22);border-radius:6px;padding:0 4px}.vsnap.hi{outline:2px solid var(--accent);border-radius:12px;padding:12px 8px}
 .met label{display:block;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;margin:6px 0}.met label small{display:block}`;document.head.appendChild(st);
 const allowed=()=>D&&isMgr();
 const _ni=navItems;navItems=function(){if(!D||!D.me)return[];const it=_ni();
@@ -3592,7 +3596,7 @@ const _dash=V.dashboard;V.dashboard=()=>{loadMine();const html=_dash();const tod
   const card=`<div class="card" style="background:var(--warn-soft);cursor:pointer" data-act="tab" data-v="comdir"><b>📩 La direzione ti chiede di confermare ${todo.length===1?'una comunicazione':todo.length+' comunicazioni'}</b><br><small>Aprila e conferma di averla ricevuta.</small></div>`;
   const i=html.indexOf('</h2>');return i>0?html.slice(0,i+5)+card+html.slice(i+5):card+html};
 // --- dati
-const load=(force)=>{if(ui.incBusy||(ui.inc&&!force))return;ui.incBusy=true;api('inc_list',ui.incSel?{id:ui.incSel}:{}).then(r=>{ui.inc=r.items||[];ui.incEv=r.events||[];ui.incBusy=false;render()}).catch(e=>{ui.incBusy=false;ui.inc=[];toast(e.message)})};
+const load=(force)=>{if(ui.incBusy||(ui.inc&&!force))return;ui.incBusy=true;api('inc_list',ui.incSel?{id:ui.incSel}:{}).then(r=>{ui.inc=r.items||[];ui.incEv=r.events||[];ui.incBusy=false;render();if(ui.incGo){const el=document.getElementById('ver-'+ui.incGo);ui.incGo=null;if(el){el.classList.add('hi');try{el.scrollIntoView({block:'center'})}catch(_){}}}},e=>{ui.incBusy=false;ui.inc=ui.inc||[];toast(e.message)}).catch(e=>{ui.incBusy=false;ui.inc=[];toast(e.message)})};
 const loadLedger=(force)=>{if(ui.ldgBusy||(ui.ldg&&!force))return;ui.ldgBusy=true;api('inc_ledger',{limit:1500}).then(r=>{ui.ldg=r.items||[];ui.ldgBusy=false;render()}).catch(e=>{ui.ldgBusy=false;ui.ldg=[];toast(e.message)})};
 const refresh=()=>{ui.ldg=null;load(true)};
 V.provv=()=>{if(!allowed())return'<h2>Registro provvedimenti</h2><div class="card empty">Riservato alla direzione.</div>';load();if(!ui.inc)return'<h2>Registro provvedimenti</h2><div class="card empty">Carico…</div>';
@@ -3601,23 +3605,46 @@ V.provv=()=>{if(!allowed())return'<h2>Registro provvedimenti</h2><div class="car
   const ppl=[...new Set(ui.inc.map(x=>x.member_id))].map(id=>D.members.find(m=>m.id===id)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
   const L=ui.inc.filter(x=>(!F.m||x.member_id===F.m)&&(F.s?x.status===F.s:x.status!=='void'));
   const cost=L.reduce((a,x)=>a+Number(x.cost_eur||0),0),toNotify=L.filter(x=>x.status==='draft').length,noack=L.filter(x=>x.alert_at&&!x.ack_at).length;
-  return`<h2>Registro provvedimenti</h2><p class="muted">Riservato alla direzione. Qui si registra tutto, anche ciò che non verrà contestato. Niente si cancella: ogni modifica resta nei movimenti con data e autore. <a href="https://github.com/nicolomilan/turnario/blob/main/docs/PROVVEDIMENTI.md" target="_blank" rel="noopener">Regole</a></p>
+  return`<h2>Registro provvedimenti</h2><p class="muted">Riservato alla direzione. Qui si registra tutto, anche ciò che non verrà contestato. Niente si cancella: ogni modifica resta nella cronologia con data, ora e autore, e puoi vedere ogni scheda com'era prima. <a href="https://github.com/nicolomilan/turnario/blob/main/docs/PROVVEDIMENTI.md" target="_blank" rel="noopener">Regole</a></p>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="primary" data-act="incnew">+ Registra un episodio</button>${F.m?`<button class="ghost" data-act="incfile" data-v="${F.m}">Stampa il fascicolo</button>`:''}</div>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><select data-incf="m" style="width:auto"><option value="">Tutte le persone</option>${ppl.map(m=>`<option value="${m.id}" ${F.m===m.id?'selected':''}>${h(m.name)}</option>`).join('')}</select>
    <select data-incf="s" style="width:auto"><option value="">Tutti tranne annullati</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${F.s===k?'selected':''}>${v[0]}</option>`).join('')}</select></div>
   <div class="incsum"><div><small>Costo per l'azienda</small><b>${eur(cost)}</b></div><div><small>Episodi</small><b>${L.length}</b></div><div><small>Non notificati</small><b>${toNotify}</b></div><div><small>Conferma attesa</small><b style="color:${noack?'var(--warn)':'inherit'}">${noack}</b></div></div>
-  <div class="seg" style="margin-bottom:10px"><button class="${tab==='mov'?'on':''}" data-act="inctab" data-v="mov">Movimenti</button><button class="${tab==='ep'?'on':''}" data-act="inctab" data-v="ep">Episodi</button></div>
+  <div class="seg" style="margin-bottom:10px"><button class="${tab==='mov'?'on':''}" data-act="inctab" data-v="mov">Cronologia</button><button class="${tab==='ep'?'on':''}" data-act="inctab" data-v="ep">Episodi</button></div>
   ${tab==='mov'?ledger(F):episodes(L)}`};
 function episodes(L){return L.length?L.map(x=>{const s=ST[x.status],old=Date.now()-new Date(x.occurred_at)>730*864e5;return`<div class="card inc" data-act="incopen" data-v="${x.id}"><div class="ih"><b>${h(x.title)}</b><span class="st" style="color:${s[1]}">${s[0]}${x.alert_at?(x.ack_at?(x.ack_kind==='ricevuta'?' · confermata ✓':' · NON ricevuta'):' · conferma attesa'):''}</span></div>
   <small>${h(name(x.member_id))} · ${dt(x.occurred_at)} · ${CAT[x.category]||x.category}${Number(x.cost_eur)?` · ${eur(x.cost_eur)}`:''}${x.files.length?` · 📎 ${x.files.length}`:''}${x.outcome?` · esito: ${h(x.outcome)}`:''}${old?' · oltre 2 anni':''}</small></div>`}).join(''):'<div class="card empty">Nessun episodio.</div>'}
-// estratto conto: dal più recente, con il totale dopo ogni movimento
-function ledger(F){loadLedger();if(!ui.ldg)return'<div class="card empty">Carico i movimenti…</div>';
+// cronologia di tutti i movimenti, dal più recente, con data e ora: toccando si apre la scheda com'era in quel momento
+function ledger(F){loadLedger();if(!ui.ldg)return'<div class="card empty">Carico la cronologia…</div>';
   const T=Object.fromEntries((ui.inc||[]).map(x=>[x.id,x]));const E=ui.ldg.filter(e=>!F.m||e.member_id===F.m);if(!E.length)return'<div class="card empty">Ancora nessun movimento.</div>';
-  const asc=[...E].reverse();let bal=0;const after=new Map();asc.forEach(e=>{bal+=Number(e.delta_eur||0);after.set(e.id,bal)});
-  let last='',out='';E.forEach(e=>{const d=dayLbl(e.at);if(d!==last){out+=`<div class="day">${h(d)}</div>`;last=d}const x=T[e.incident_id]||{},dl=Number(e.delta_eur||0);
-   out+=`<div class="mv" data-act="incopen" data-v="${e.incident_id}"><div class="ic">${ICON[e.kind]||'•'}</div><div class="tx"><b>${h(x.title||'Episodio')}</b><small>${h(e.kind)} · ${h(name(e.member_id||x.member_id||'')||'')} · ${tm(e.at)}${e.actor_name?' · '+h(e.actor_name):''}</small>${e.detail?`<small>${h(e.detail)}</small>`:''}</div>
-   <div class="am">${dl?`<b class="${dl>0?'pos':'neg'}">${sgn(dl)}</b>`:''}<small>${eur(after.get(e.id))}</small></div></div>`});
-  return`<div class="card ldg"><small class="muted">Ogni movimento con la data e, a destra, il costo totale dopo quel movimento${F.m?' per questa persona':''}.</small>${out}</div>`}
+  let last='',out='';E.forEach(e=>{const d=dayLbl(e.at);if(d!==last){out+=`<div class="lday">${h(d)}</div>`;last=d}const x=T[e.incident_id]||{};
+   out+=`<div class="mv" data-act="incver" data-v="${e.incident_id}|${e.id}"><div class="ic">${ICON[e.kind]||'•'}</div><div class="tx"><b>${h(x.title||'Episodio')}</b><small>${h(e.kind)} · ${h(name(e.member_id||x.member_id||'')||'')}${e.actor_name?' · da '+h(e.actor_name):''}</small>${e.detail?`<small>${h(e.detail)}</small>`:''}</div><div class="am"><b>${tm(e.at)}</b><small>${new Date(e.at).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'})}</small></div></div>`});
+  return`<div class="card ldg"><small class="muted">Tutto ciò che è successo, con data e ora. Tocca un movimento per vedere la scheda com'era in quel momento.</small>${out}</div>`}
+// --- versioni: partendo dalla scheda di oggi si torna indietro movimento per movimento
+const VF=[['member_id','Persona',v=>name(v)],['occurred_at','Quando è successo',v=>dt(v)],['category','Categoria',v=>CAT[v]||v],['title','Titolo'],['description','Descrizione'],['witnesses','Testimoni'],['cost_eur','Costo',v=>eur(v)],['status','Stato',v=>(ST[v]||[v])[0]],
+  ['letter','Lettera di contestazione'],['notice','Notifica'],['ack','Conferma del dipendente'],['reply','Giustificazioni'],['outcome','Esito'],['void_reason','Motivo annullamento']];
+function versionsOf(x,evs){const files=x.files||[];const S={...x};const out=[];const notes=[];const sorted=[...evs].sort((a,b)=>new Date(b.at)-new Date(a.at)||b.id-a.id);
+  const snap=(e)=>{const t=+new Date(e.at)+5000;return{...S,_files:files.filter(f=>+new Date(f.uploaded_at)<=t),_notes:sorted.filter(n=>n.kind==='nota'&&+new Date(n.at)<=+new Date(e.at)).map(n=>n.detail),
+    notice:S.notified_at?`${(MET[S.notice_method]||['—'])[0]} · ricevuta il ${dd(S.notified_at)}${S.notice_ref?' · rif. '+S.notice_ref:''}`:'',ack:S.ack_at?(S.ack_kind==='ricevuta'?'Conferma di averla ricevuta':'Dichiara di NON averla ricevuta')+' · '+dt(S.ack_at):(S.alert_at?'Avviso inviato, conferma attesa':''),
+    outcome:S.outcome?S.outcome+(S.outcome_note?' — '+S.outcome_note:''):'',reply:S.reply?(S.wants_hearing?'[chiede di essere ascoltato] ':'')+S.reply:''}};
+  for(const e of sorted){if(e.kind==='consultato')continue;out.push({e,s:snap(e)});const d=e.data||{};
+    if(e.kind==='modifica'&&d&&typeof d==='object')Object.entries(d).forEach(([k,v])=>{if(Array.isArray(v))S[k]=v[0]});
+    if(/^lettera/.test(e.kind))S.letter=d.before??null;
+    if(d.prev_status)S.status=d.prev_status;if(d.prev)Object.assign(S,d.prev);
+    if(e.kind==='notifica formale'&&!d.prev){S.status='draft';S.notified_at=null;S.notice_method=null;S.notice_ref=null}
+    if(/^ricezione/.test(e.kind)){S.ack_at=null;S.ack_kind=null}
+    if(e.kind==="avviso nell'app"&&!d.prev)S.alert_at=null;
+    if(e.kind==='giustificazioni'&&!d.prev){S.reply=null;S.reply_at=null;S.status='notified'}
+    if(e.kind==='annullato'&&!d.prev_status)S.status='draft';
+    if(e.kind==='annullato')S.void_reason=null}
+  return out}
+function versionsHtml(x){const ev=ui.incEv;if(!ev)return'<div class="card"><h3>Com\'era prima</h3><p class="muted">Carico…</p></div>';const V2=versionsOf(x,ev);
+  return`<div class="card"><h3>Com'era prima</h3><p class="muted" style="margin-top:0">Scorri verso il basso per tornare indietro nel tempo: ogni scheda mostra com'era l'episodio dopo quel movimento. In giallo ciò che è cambiato.</p>
+  ${V2.map(({e,s},i)=>{const prev=V2[i+1]&&V2[i+1].s;const ch=k=>prev&&String(prev[k]??'')!==String(s[k]??'');const fl=k=>ch(k)?' class="chg"':'';
+   const fNames=s._files.filter(f=>f.kind!=='notifica').map(f=>f.name),nNames=s._files.filter(f=>f.kind==='notifica').map(f=>f.name),pf=prev?prev._files.length:0;
+   return`<div class="vsnap" id="ver-${e.id}"><div class="vh">${ICON[e.kind]||'•'} <b>${dt(e.at)}</b> · ${h(e.kind)}${e.actor_name?' · '+h(e.actor_name):''}${e.detail?`<small>${h(e.detail)}</small>`:''}</div>
+    <dl>${VF.map(([k,l,f])=>{const v=s[k];if(v==null||v===''||(k==='cost_eur'&&!Number(v)&&!ch(k)))return'';const txt=f?f(v):String(v);return`<dt${fl(k)}>${l}</dt><dd${fl(k)}>${k==='letter'||k==='description'||k==='reply'?`<details${ch(k)?' open':''}><summary>${h(txt.slice(0,70))}${txt.length>70?'…':''}</summary><div style="white-space:pre-wrap">${h(txt)}</div></details>`:h(txt)}</dd>`}).join('')}
+    ${(()=>{const pF=prev?prev._files.filter(f=>f.kind!=='notifica').length:fNames.length,pN=prev?prev._files.filter(f=>f.kind==='notifica').length:nNames.length,c1=prev&&pF!==fNames.length?' class="chg"':'',c2=prev&&pN!==nNames.length?' class="chg"':'';return(fNames.length?`<dt${c1}>Prove</dt><dd${c1}>${fNames.map(h).join(' · ')}</dd>`:'')+(nNames.length?`<dt${c2}>Prove della notifica</dt><dd${c2}>${nNames.map(h).join(' · ')}</dd>`:'')})()}${s._notes.length?`<dt>Note</dt><dd>${s._notes.map(h).join('<br>')}</dd>`:''}</dl></div>`}).join('')}</div>`}
 function detail(x){const s=ST[x.status],m=D.members.find(y=>y.id===x.member_id)||{name:'—'};const late=x.deadline_at&&Date.now()>new Date(x.deadline_at);
   const proofs=x.files.filter(f=>f.kind!=='notifica'),nfiles=x.files.filter(f=>f.kind==='notifica');
   const fb=f=>`<button class="ghost sm" data-act="incview" data-v="${f.id}" title="SHA-256 ${f.sha256||''}">${/^image/.test(f.mime)?'🖼':'📄'} ${h(f.name)}${f.after_contest&&f.kind!=='notifica'?' (dopo)':''}${f.shared||f.kind==='notifica'?'':' 🔒'}</button>`;
@@ -3632,10 +3659,13 @@ function detail(x){const s=ST[x.status],m=D.members.find(y=>y.id===x.member_id)|
    ${x.letter?`<div class="letter" style="max-height:220px;overflow:auto">${h(x.letter)}</div>`:'<p class="muted" style="margin-top:0">Non serve contestare ogni episodio. Quando vuoi farlo, prepara la lettera, consegnala con un metodo valido e registra qui la notifica.</p>'}
    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="${x.letter?'ghost':'primary'} sm" data-act="incletterform" data-v="${x.id}">${x.letter?'Modifica la lettera':'Prepara la lettera'}</button>${x.letter?`<button class="ghost sm" data-act="incletter" data-v="${x.id}">Stampa per la consegna</button><button class="${x.notified_at?'ghost':'primary'} sm" data-act="incnotice" data-v="${x.id}">${x.notified_at?'Correggi la notifica':'Registra la notifica…'}</button>`:''}
     ${x.notified_at?`<button class="${x.alert_at?'ghost':'primary'} sm" data-act="incalert" data-v="${x.id}">${x.alert_at?'Richiedi di nuovo la conferma':'Chiedi conferma di ricezione nell\'app'}</button>`:''}</div>
-   ${x.notified_at?`<p>📬 <b>Notificata</b> il ${dd(x.notified_at)} · ${h((MET[x.notice_method]||['—'])[0])}${x.notice_ref?' · rif. '+h(x.notice_ref):''}<br><small>Giustificazioni possibili fino al ${dd(x.deadline_at)}${late&&x.status==='notified'?' (termine passato)':''}</small></p><div class="incf">${nfiles.map(fb).join('')}</div>`:''}
+   ${x.notified_at?`<p>📬 <b>Notificata</b> il ${dd(x.notified_at)} · ${h((MET[x.notice_method]||['—'])[0])}${x.notice_ref?' · rif. '+h(x.notice_ref):''}<br><small>Giustificazioni possibili fino al ${dd(x.deadline_at)}${late&&x.status==='notified'?' (termine passato)':''}</small></p>`:''}
+   <div class="nbox"><b>📬 Prove della notifica</b><small>Copia firmata, avviso di ricevimento, ricevute PEC, verbale dei testimoni, foto della consegna: tutto qui, anche in più momenti.</small>
+    ${nfiles.length?`<div class="incf">${nfiles.map(f=>`<button class="ghost sm" data-act="incview" data-v="${f.id}" title="SHA-256 ${f.sha256||''}">${/^image/.test(f.mime)?'🖼':'📄'} ${h(f.name)}<small style="display:block;font-size:11px">${dt(f.uploaded_at)}</small></button>`).join('')}</div>`:'<div class="muted" style="margin:6px 0;font-size:14px">Ancora nessuna prova della notifica.</div>'}
+    <button class="ghost sm" data-act="incaddn" data-v="${x.id}">+ Aggiungi prove della notifica</button></div>
    ${x.alert_at?`<p>🔔 Avviso nell'app del ${dt(x.alert_at)} · ${x.opened_at?`aperto ${dt(x.opened_at)}`:'non ancora aperto'}<br>${x.ack_at?(x.ack_kind==='ricevuta'?`✅ Il dipendente conferma di averla ricevuta (${dt(x.ack_at)})`:`⛔ Il dipendente dichiara di NON averla ricevuta (${dt(x.ack_at)})`):'⏳ Conferma attesa'}</p>`:''}
    ${x.reply_at?`<p><b>Giustificazioni</b> (${dt(x.reply_at)})${x.wants_hearing?' · <b>chiede di essere ascoltato</b>':''}</p><div class="letter">${h(x.reply||'')}</div>`:''}${x.outcome?`<p><b>Esito:</b> ${h(x.outcome)}${x.outcome_note?' — '+h(x.outcome_note):''}</p>`:''}</div>`}
-  <div class="card"><h3>Movimenti di questo episodio</h3><ul class="tl">${(ui.incEv||[]).slice().reverse().map(e=>`<li>${ICON[e.kind]||'•'} <b>${h(e.kind)}</b>${Number(e.delta_eur)?` <b class="${e.delta_eur>0?'':''}">${sgn(Number(e.delta_eur))}</b>`:''} · ${dt(e.at)}${e.actor_name?' · '+h(e.actor_name):''}<small>${h(e.detail||'')}</small></li>`).join('')||'<li>Carico…</li>'}</ul></div>`}
+  ${versionsHtml(x)}`}
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.incf;if(!k)return;ui.incF=Object.assign(ui.incF||{},{[k]:e.target.value});render()});
 // --- prove: impronta SHA-256, foto grandi ridotte, spazio privato
 const sha=async f=>{const b=await f.arrayBuffer();const d=await crypto.subtle.digest('SHA-256',b);return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')};
@@ -3663,6 +3693,9 @@ const g=k=>(document.getElementById(k)||{}).value;
 const after=async(fn,msg)=>{try{const r=await fn();closeModal();if(r&&r.message)toast(r.message);else if(msg)toast(msg);refresh()}catch(e){toast(e.message)}};
 Object.assign(A,{
  inctab(v){ui.incTab=v;render()},
+ incver(v){const[id,ev]=v.split('|');ui.incSel=id;ui.incEv=null;ui.incGo=ev;load(true);render()},
+ incaddn(id){ui.incPend=[];modal(`<h3>Prove della notifica</h3><p class="muted">Restano nel contenitore della notifica, con data, ora e impronta. Non le vede il dipendente.</p>${pz('Scegli o incolla: copia firmata, avviso di ricevimento, ricevute PEC, verbale dei testimoni')}`,`<button class="primary" data-act="incupn" data-v="${id}">Carica</button>`);bindPz()},
+ async incupn(id){const files=[...ui.incPend];if(!files.length)return toast('Scegli o incolla almeno un file');closeModal();toast('Carico…');try{const n=await uploadAll(id,files,false,'notifica');toast(`${n} ${n===1?'prova caricata':'prove caricate'}`);refresh()}catch(e){toast(e.message)}},
  incnew(){form()},incedit(id){form(ui.inc.find(x=>x.id===id))},
  incopen(id){ui.incSel=id;ui.incEv=null;load(true);render();scrollTo(0,0)},incback(){ui.incSel=null;ui.incEv=null;render()},
  async incsave(id){const p={id:id||undefined,member_id:g('i-m'),occurred_at:new Date(g('i-d')).toISOString(),category:g('i-c'),title:g('i-t'),description:g('i-ds'),cost_eur:g('i-k'),witnesses:g('i-w')};
