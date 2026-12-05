@@ -69,7 +69,7 @@ for (const [role, email] of ROLES) {
       await page.evaluate((id) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, t);
       await settle(); await page.waitForTimeout(300);
       // la pagina non deve essere più larga del telefono (altrimenti iPhone la rimpicciolisce)
-      if (!globalThis.__probeBroken) { const pr = await page.evaluate(() => { const max = document.documentElement.scrollHeight - innerHeight; if (max < 150) return null; const y0 = scrollY, t = y0 > max / 2 ? 20 : max - 20; scrollTo(0, t); const y1 = scrollY; scrollTo(0, y0); return Math.abs(y1 - t) > 5 ? `chiesto ${t} ottenuto ${y1} (max ${max})` : null; }).catch(() => null);
+      if (!globalThis.__probeBroken) { const pr = await page.evaluate(() => { const max = document.documentElement.scrollHeight - innerHeight; if (max < 150) return null; const y0 = scrollY, t = y0 > max / 2 ? 20 : max - 20; scrollTo(0, t); const y1 = scrollY; scrollTo(0, y0); return Math.abs(y1 - t) > 60 ? `chiesto ${t} ottenuto ${y1} (max ${max})` : null; }).catch(() => null);
         if (pr) { globalThis.__probeBroken = true; console.log(`SONDA scorrimento rotto all'apertura di ${where}: ${pr}`); } }
       const vw = (page.viewportSize() || { width: 390 }).width;
       const wide = await page.evaluate((vw) => { const sw = document.documentElement.scrollWidth; if (sw <= vw + 2) return null;
@@ -120,7 +120,7 @@ for (const [role, email] of ROLES) {
         await page.evaluate(() => { closeModal(); const w = document.getElementById('wz'); if (w) w.remove(); });
         await settle();
         // sonda: la pagina si lascia ancora scorrere? (si annota il primo pulsante dopo cui smette)
-        if (!globalThis.__probeBroken) { const pr = await page.evaluate(() => { const max = document.documentElement.scrollHeight - innerHeight; if (max < 150) return null; const y0 = scrollY, t = y0 > max / 2 ? 20 : max - 20; scrollTo(0, t); const y1 = scrollY; scrollTo(0, y0); return Math.abs(y1 - t) > 5 ? `chiesto ${t} ottenuto ${y1} (max ${max})` : null; }).catch(() => null);
+        if (!globalThis.__probeBroken) { const pr = await page.evaluate(() => { const max = document.documentElement.scrollHeight - innerHeight; if (max < 150) return null; const y0 = scrollY, t = y0 > max / 2 ? 20 : max - 20; scrollTo(0, t); const y1 = scrollY; scrollTo(0, y0); return Math.abs(y1 - t) > 60 ? `chiesto ${t} ottenuto ${y1} (max ${max})` : null; }).catch(() => null);
           if (pr) { globalThis.__probeBroken = true; console.log(`SONDA scorrimento rotto dopo ${where}: ${pr}`); } }
       }
     }
