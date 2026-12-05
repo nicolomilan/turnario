@@ -86,7 +86,13 @@ for (const [role, email] of ROLES) {
         // come una persona: porta il pulsante al centro dello schermo, poi lo preme
         await el.evaluate((b) => b.scrollIntoView({ block: 'center' })).catch(() => {});
         await page.waitForTimeout(150);
-        await el.click({ timeout: 4000 }).catch(async (e) => {
+        // su Safari, dopo molti pulsanti di fila, lo scorrimento automatico a volte non arriva in tempo:
+        // come farebbe una persona si riprova una volta con calma (scorrimento esplicito, pausa), e solo se fallisce ancora è un problema
+        const tryClick = async () => { await el.click({ timeout: 4000 }).catch(async (e1) => {
+          await el.evaluate((b) => { const r = b.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 3), behavior: 'instant' }); }).catch(() => {});
+          await page.waitForTimeout(700);
+          await el.click({ timeout: 4000 }).then(() => console.log(`NOTA ${where}: premuto al secondo tentativo (scorrimento lento di Safari)`)).catch(() => { throw e1; }); }); };
+        await tryClick().catch(async (e) => {
           // dati per capire il perché: posizione del pulsante, finestra visibile, zoom, cosa c'è sopra
           const diag = await el.evaluate((b) => { const r = b.getBoundingClientRect(), vv = window.visualViewport || {}; const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y);
             const anc = []; let p = b.parentElement; while (p && p !== document.body) { const cs = getComputedStyle(p); if (cs.overflow !== 'visible' || cs.transform !== 'none' || cs.position !== 'static' || cs.contain !== 'none') anc.push(p.tagName.toLowerCase() + '.' + String(p.className).slice(0, 20) + '[' + cs.overflow + ',' + cs.position + ',' + (cs.transform !== 'none' ? 't' : '') + ',' + cs.contain + ']'); p = p.parentElement; }
