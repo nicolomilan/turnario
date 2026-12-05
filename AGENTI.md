@@ -13,6 +13,11 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
 | Officina | dopo la Segreteria | corregge le schede `officina`; banali = pubblica da sola; le altre = pull request per il Direttore |
 | Direttore | dopo l'Officina | controlla le pull request, rifà i test, pubblica (merge + deploy) o rimanda indietro; coordina tutti |
 | Prodotto | il lunedì | legge richieste e domande, propone i 5 miglioramenti più utili, arricchisce l'assistente (`KB` in index.html) |
+| Sicurezza e privacy | il mercoledì | permessi del database (RLS), chiavi esposte, dati personali, azioni pubbliche; corregge il piccolo, apre schede per il resto |
+| Controllo costi | il giovedì | verifica che Supabase, GitHub e notifiche restino gratuiti (dimensione database, crescita tabelle, collaudo in loop) |
+| Tester esperienza | martedì e venerdì | usa l'app come una persona nuova su iPhone (tema scuro e chiaro, tutti i pulsanti, tre percorsi completi) e apre schede per l'Officina |
+
+Il **titolare (Nicolò)** è il proprietario: decide solo spese, dati delle persone, sicurezza e privacy, assunzioni o licenziamenti di agenti, cambi al modo di lavorare degli hotel. Tutto il resto lo decide il **Direttore**.
 
 ## Etichette delle schede (GitHub Issues)
 - `bug` problema · `idea` richiesta di miglioramento · `domanda` dubbio d'uso

@@ -2,19 +2,22 @@
 import {boot} from '../ui/h.mjs';
 import {chromium,devices} from 'playwright';
 import fs from 'fs';
+import path from 'path';
+import {fileURLToPath} from 'url';
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const role=process.argv[2]||'manager',scheme=process.argv[3]||'dark',SHOT=process.env.SHOT;
 const B=await boot({role});const T=B.T;T.export_templates=[];
-const html=fs.readFileSync('../../index.html','utf8');
+const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
 const stub=`window.supabase={createClient:()=>{const T=window.__T;const q=t=>{const o={f:[],s:false};const ch=new Proxy(o,{get(x,k){if(k==='then')return(res,rej)=>{let rows=(T[t]||[]).filter(r=>x.f.every(([a,b])=>r[a]===undefined||r[a]===b));return Promise.resolve({data:x.s?rows[0]:rows,error:null}).then(res,rej)};if(k==='single'||k==='maybeSingle')return()=>{x.s=true;return ch};if(k==='eq')return(a,b)=>{if(typeof b!=='object')x.f.push([a,b]);return ch};return()=>ch}});return ch};
  const S={user:{id:'u1'},access_token:'t'};return{rpc:async()=>({data:null,error:null}),auth:{getSession:async()=>({data:{session:S}}),onAuthStateChange:cb=>{setTimeout(()=>cb('SIGNED_IN',S),0);return{data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({})},from:q,channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){}}}}`;
-const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const br=await chromium.launch({executablePath:process.env.CHROME||(fs.existsSync('/usr/bin/google-chrome')?'/usr/bin/google-chrome':undefined),args:['--no-sandbox']});
 const ctx=await br.newContext({...devices['iPhone 13'],colorScheme:scheme});const page=await ctx.newPage();
 const errs=[];page.on('pageerror',e=>errs.push(e.message));
 await page.addInitScript(t=>{window.__T=t;['emp','lead','dir'].forEach(k=>localStorage.setItem('turnario:tour:'+k,'1'));window.__COLLAUDO=true;window.print=()=>{};window.open=()=>null},T);
 await page.route('**/*',async r=>{const u=r.request().url();
  if(u.startsWith('http://app.test/'))return r.fulfill({contentType:'text/html',body:html});
  if(u.includes('supabase-js'))return r.fulfill({contentType:'text/javascript',body:stub});
- if(u.includes('xlsx'))return r.fulfill({contentType:'text/javascript',body:fs.readFileSync('../../node_modules/xlsx/dist/xlsx.full.min.js','utf8')});
+ if(u.includes('xlsx'))return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'node_modules/xlsx/dist/xlsx.full.min.js'),'utf8')});
  if(u.includes('functions/v1/')){const res=await B.w.fetch(u,{body:r.request().postData()||'{}'});return r.fulfill({contentType:'application/json',body:JSON.stringify(await res.json())})}
  return r.fulfill({contentType:'text/javascript',body:''})});
 await page.goto('http://app.test/');await page.waitForFunction(()=>typeof D!=='undefined'&&D&&D.me,null,{timeout:20000});
