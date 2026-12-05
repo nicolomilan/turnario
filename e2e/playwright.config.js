@@ -11,6 +11,6 @@ module.exports = defineConfig({
     serviceWorkers: 'block' },
   projects: [
     { name: 'iPhone (Safari)', use: { ...devices['iPhone 13'], colorScheme: 'dark' } },
-    { name: 'Computer (Chrome)', use: { ...devices['Desktop Chrome'] }, testIgnore: /pulsanti/ },
+    { name: 'Computer (Chrome)', use: { ...devices['Desktop Chrome'] }, testIgnore: /pulsanti|diag/ },
   ],
 });

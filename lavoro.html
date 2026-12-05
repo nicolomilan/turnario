@@ -6,7 +6,7 @@
 <title>Lavora nel turismo · primo lavoro, apprendistato, studenti</title>
 <meta name="description" content="Annunci di hotel per chi inizia: junior, apprendisti, alternanza scuola-lavoro, studenti, contratti a chiamata. Niente curriculum: rispondi a poche domande.">
 <meta name="theme-color" content="#0b0b0f">
-<style>
+<style>a{color:#4c9bff;font-weight:600}.ok a,.okb a{color:inherit;text-decoration:underline}
 :root{--bg:#f2f2f7;--card:#fff;--ink:#111;--muted:#6b6b73;--hair:rgba(0,0,0,.1);--accent:#0a63d6;--soft:rgba(10,99,214,.1);--ok:#0f8a5f;--warn:#b45309}
 @media (prefers-color-scheme:dark){:root{--bg:#0b0b0f;--card:#1c1c22;--ink:#f2f2f7;--muted:#a1a1aa;--hair:rgba(255,255,255,.12);--accent:#4d9bff;--soft:rgba(77,155,255,.15)}}
 *{box-sizing:border-box}body{margin:0;font:16px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -64,7 +64,7 @@ async function send(id){const x=DATA.offers.find(p=>p.id===id),g=k=>(document.ge
 async function track(){const q=new URLSearchParams(location.search).get('c');let codes=[];try{codes=JSON.parse(localStorage.getItem('lavoro:codici')||'[]')}catch(_){}if(q&&!codes.includes(q))codes.unshift(q);if(!codes.length)return;
   const T=document.getElementById('track');T.innerHTML='<h2 style="margin-top:14px">Le tue candidature</h2>';
   for(const c of codes.slice(0,5)){try{const r=await api('job_status',{token:c});T.innerHTML+=`<div class="card"><small class="muted">${h(r.kind||'')} · ${h(r.city||'')} · inviata il ${new Date(r.created_at).toLocaleDateString('it-IT')}</small><p style="margin:6px 0"><b>${h(STATUS[r.status]||r.status)}</b></p>
-    ${r.hotel?`<p style="margin:0"><b style="font-size:18px">${h(r.hotel)}</b>${r.rating&&r.rating.overall!=null?`<br><span class="stars">${stars(r.rating.overall)}</span> ${r.rating.overall} su 5 · voto di ${r.rating.count} persone che ci lavorano`:'<br><small class="muted">Ancora poche valutazioni da chi ci lavora.</small>'}</p>${r.rating&&r.rating.by?`<small class="muted">${Object.entries(r.rating.by).map(([k,v])=>`${h(k)} ${v}`).join(' · ')}</small>`:''}${r.message?`<p style="white-space:pre-wrap">💬 ${h(r.message)}</p>`:''}`:''}</div>`}catch(_){}}}
+    ${r.hotel?`<p style="margin:0"><b style="font-size:18px">${h(r.hotel)}</b>${r.rating&&r.rating.overall!=null?`<br><span class="stars">${stars(r.rating.overall)}</span> ${r.rating.overall} su 5 · voto di ${r.rating.count} persone che ci lavorano`:'<br><small class="muted">Ancora poche valutazioni da chi ci lavora.</small>'}</p>${r.rating&&r.rating.by?`<small class="muted">${Object.entries(r.rating.by).map(([k,v])=>`${h(k[0].toUpperCase()+k.slice(1))} ${v}`).join(' · ')}</small>`:''}${r.message?`<p style="white-space:pre-wrap">💬 ${h(r.message)}</p>`:''}`:''}</div>`}catch(_){}}}
 api('jobs_list').then(r=>{DATA=r;draw()}).catch(e=>{document.getElementById('list').innerHTML=`<div class="card">Non riesco a caricare: ${h(e.message)}</div>`});track();
 </script>
 </body>

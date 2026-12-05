@@ -1,0 +1,15 @@
+# Diagnosi mirata su iPhone (solo a mano): non tocca dati, stampa il risultato nel registro dell'azione
+name: Diagnosi iPhone
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Diagnosi
+        env: { COLLAUDO_PASSWORD: '${{ secrets.COLLAUDO_PASSWORD }}', DIAG: '1' }
+        run: cd e2e && npm install --no-audit --no-fund && npx playwright install --with-deps webkit && npx playwright test diag --project="iPhone (Safari)" --reporter=line || true
