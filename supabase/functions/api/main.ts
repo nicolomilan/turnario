@@ -9,11 +9,15 @@ const FROM = Deno.env.get('EMAIL_FROM') || 'Turnario <onboarding@resend.dev>';
 const APP_URL = Deno.env.get('APP_URL') || '';
 const db = createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
+// CORS: solo il sito di Turnario (e le prove in locale) può chiamare l'API dal browser
+const SITE = 'https://nicolomilan.github.io';
+const ORIGINS = new Set([SITE, ...(APP_URL ? [(() => { try { return new URL(APP_URL).origin; } catch { return ''; } })()] : [])].filter(Boolean));
+const corsFor = (origin: string) => ({
+  'Access-Control-Allow-Origin': ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ? origin : SITE,
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+  'Vary': 'Origin',
+});
 class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 const fail = (status: number, msg: string): never => { throw new HttpError(status, msg); };
 const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
@@ -59,9 +63,10 @@ async function q<T = any>(p: PromiseLike<{ data: T; error: any }>): Promise<T> {
   return data;
 }
 // limite di frequenza: protegge da abusi e da bollette impreviste
-async function limit(key: string, max: number, windowS: number) {
+// strict: se il contatore non risponde si blocca (accesso, iscrizione, codici)
+async function limit(key: string, max: number, windowS: number, strict = false) {
   const { data, error } = await db.rpc('rl_hit', { p_key: key, p_max: max, p_window_s: windowS });
-  if (error) { console.warn('rate limit', error.message); return; }
+  if (error) { console.warn('rate limit', error.message); if (strict) fail(503, 'Servizio momentaneamente non disponibile: riprova tra poco.'); return; }
   if (data === false) fail(429, 'Troppe richieste in poco tempo: riprova tra qualche minuto.');
 }
 async function log(b: string, text: string) { await db.from('audit_log').insert({ business_id: b, text }); }
@@ -3208,6 +3213,7 @@ D.dev_add_admin_member = async (u, p) => {
 
 /* ---------- server ---------- */
 Deno.serve(async (req) => {
+  const CORS = corsFor(req.headers.get('origin') || '');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
   try {
@@ -3218,12 +3224,12 @@ Deno.serve(async (req) => {
     const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'ip?';
     const fn = H[body.action], dfn = D[body.action];
     if (!fn && !dfn && body.action !== 'dev_notify') fail(400, 'Azione sconosciuta.');
-    if (body.action === 'signup_business') { await limit('signup:ip:' + ip, 5, 3600); await limit('signup:all', 50, 86400); return json(await fn(null, body)); }
+    if (body.action === 'signup_business') { await limit('signup:ip:' + ip, 5, 3600, true); await limit('signup:all', 50, 86400, true); return json(await fn(null, body)); }
     if (body.action === 'error_report') { await limit('err:ip:' + ip, 60, 3600); await limit('err:all', 3000, 86400);
       let uid: string | null = null; const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (tk && tk.split('.').length === 3) { try { const { data } = await db.auth.getUser(tk); uid = data.user?.id || null; } catch (_) { /* anonimo */ } }
       return json(await fn({ _uid: uid } as any, body)); }
-    if (body.action === 'code_login') { await limit('code:ip:' + ip, 10, 600); await limit('code:all', 300, 3600); return json(await fn(null, body)); }
+    if (body.action === 'code_login') { await limit('code:ip:' + ip, 10, 600, true); await limit('code:all', 300, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'ping') return json({ ok: true, at: new Date().toISOString() });
     if (body.action === 'dev_notify') {
       await limit('devnotify', 120, 3600);
@@ -3241,7 +3247,7 @@ Deno.serve(async (req) => {
       else await devPush(`Turnario · ${todo.length} avvisi`, todo.map((r: any) => icon(r) + r.title).join(' · '));
       return json({ ok: true, sent: todo.length });
     }
-    if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600); return json(await dfn(null, body)); }
+    if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600, true); return json(await dfn(null, body)); }
     await limit('ip:' + ip, 600, 60);
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const { data, error } = await db.auth.getUser(token);
