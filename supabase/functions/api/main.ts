@@ -38,9 +38,10 @@ async function leaveDays(b: string, from: string, to: string) {
   return out;
 }
 // giorni di ferie che si scalano dal saldo: esclusi domeniche e festivi
-function leaveCount(from: string, to: string) {
+// giorni di ferie: lun-sab (contratto a 6 giorni) oppure lun-ven (5 giorni o meno)
+function leaveCount(from: string, to: string, dpw = 6) {
   let k = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)) { const wd = new Date(d + 'T12:00:00Z').getUTCDay(); if (wd !== 0 && !italianHolidays(Number(d.slice(0, 4)))[d.slice(5)]) k++; }
+  for (let d = from; d <= to; d = addDays(d, 1)) { const wd = new Date(d + 'T12:00:00Z').getUTCDay(); if (wd !== 0 && !(dpw <= 5 && wd === 6) && !italianHolidays(Number(d.slice(0, 4)))[d.slice(5)]) k++; }
   return k;
 }
 // Codici dei giorni [from..to] per ogni persona (R se nessun turno): serve a collegare i mesi.
@@ -1457,14 +1458,16 @@ async function needDirection(me: Me) {
   if (!(me.role === 'manager' || v.includes(me.id))) fail(403, 'Il report è riservato alla direzione.');
   return biz.rules || {};
 }
+// un solo costo orario di base per Report direzione e Costi (chi ha un costo nel contratto usa il suo)
+const baseHourly = (r: any) => Math.max(0, Number(r?.hourlyCost ?? r?.directorReport?.hourlyCost ?? 0) || 0);
 H.director_settings = async (me, p) => {
   const rules = await needDirection(me); needManager(me);
   const cur = rules.directorReport || {};
   const ms = await q(db.from('members').select('id').eq('business_id', me.business_id)) as any[], ok = new Set(ms.map((m: any) => m.id));
   const next = { ...cur, fields: (Array.isArray(p.fields) ? p.fields : cur.fields || []).filter((x: string) => DR_FIELDS.includes(x)), notify: p.notify ?? cur.notify ?? true,
-    hourlyCost: Math.max(0, Math.min(200, Number(p.hourlyCost ?? cur.hourlyCost ?? 20) || 20)), viewers: (Array.isArray(p.viewers) ? p.viewers : cur.viewers || []).filter((x: string) => ok.has(x)).slice(0, 10) };
+    hourlyCost: Math.max(0, Math.min(500, Number(p.hourlyCost ?? baseHourly(rules)) || 0)), viewers: (Array.isArray(p.viewers) ? p.viewers : cur.viewers || []).filter((x: string) => ok.has(x)).slice(0, 10) };
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
-  await q(db.from('businesses').update({ rules: { ...biz.rules, directorReport: next } }).eq('id', me.business_id));
+  await q(db.from('businesses').update({ rules: { ...biz.rules, directorReport: next, hourlyCost: next.hourlyCost } }).eq('id', me.business_id));
   return { ok: true, settings: next };
 };
 H.director_report = async (me, p) => {
@@ -1507,8 +1510,8 @@ H.director_report = async (me, p) => {
   const cnt = (rows: any[], dep: string) => rows.filter((a: any) => teamOf(a.member_id) === dep).length;
   S.worked = teamRows.map((d: any) => ({ team: d.name, days: cnt(asg, d.id), prev: cnt(asgPrev, d.id), lastYear: cnt(asgLY, d.id) }));
   // 1. costo stimato (ore dei turni × costo orario)
-  const cost = Number(rules.directorReport?.hourlyCost ?? 20);
-  S.cost = { hourly: cost, teams: teamRows.map((d: any) => { const h = asg.filter((a: any) => teamOf(a.member_id) === d.id).reduce((t: number, a: any) => { const s = shOf(d.id, a.code); return t + (s ? dur(s, a) : 0); }, 0); return { team: d.name, hours: Math.round(h), cost: Math.round(h * cost) }; }) };
+  const cost = baseHourly(rules), ctCost = new Map(((await q(db.from('contracts').select('member_id,hourly_cost').eq('business_id', me.business_id))) as any[]).filter((c: any) => c.hourly_cost != null).map((c: any) => [c.member_id, Number(c.hourly_cost)]));
+  S.cost = { hourly: cost, teams: teamRows.map((d: any) => { let c = 0; const h = asg.filter((a: any) => teamOf(a.member_id) === d.id).reduce((t: number, a: any) => { const s = shOf(d.id, a.code), hh = s ? dur(s, a) : 0; c += hh * (ctCost.get(a.member_id) ?? cost); return t + hh; }, 0); return { team: d.name, hours: Math.round(h), cost: Math.round(c) }; }) };
   S.cost.total = S.cost.teams.reduce((t: number, x: any) => t + x.cost, 0);
   // 2. personale per camera occupata
   const perDay = [...Array(n).keys()].map((d) => ({ day: dateOf(month, d), staff: asg.filter((a: any) => idxOf(a.day) === d).length, rooms: occ.get(dateOf(month, d)) as number | undefined }));
@@ -1594,7 +1597,7 @@ H.director_report = async (me, p) => {
   const noLeader: string[] = []; for (let i = 0; i < n; i++) if (![...leaders].some((id) => seq[id] && seq[id][i] !== 'R')) noLeader.push(dateOf(month, i));
   const wk = weekendsOf(n, dow);
   S.leaders = { noLeaderDays: noLeader, weekends: [...leaders].filter((id) => seq[id]).map((id) => ({ name: nm(id), weekends: wk.filter(([a, c]) => seq[id][a] !== 'R' || seq[id][c] !== 'R').length })) };
-  return { month, generatedAt: new Date().toISOString(), settings: rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true, hourlyCost: 20 }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
+  return { month, generatedAt: new Date().toISOString(), settings: { ...(rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true }), hourlyCost: baseHourly(rules) }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
 };
 
 /* ---------- Sicurezza e qualità ---------- */
@@ -2121,7 +2124,7 @@ H.staff_kpi = async (me, p) => {
     q(db.from('occupancy').select('day,rooms').eq('business_id', b).gte('day', a0).lte('day', z0)),
   ]) as any[];
   const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), one = (a: string, z: string) => { let d = t(z) - t(a); if (d <= 0) d += 1440; return d / 60; };
-  const defCost = Number(rules.hourlyCost) || 0, mOf = new Map(ms.map((m: any) => [m.id, m])), cOf = new Map(cts.map((c: any) => [c.member_id, c.hourly_cost]));
+  const defCost = baseHourly(rules), mOf = new Map(ms.map((m: any) => [m.id, m])), cOf = new Map(cts.map((c: any) => [c.member_id, c.hourly_cost]));
   const roomNights = occ.reduce((x: number, o: any) => x + (o.rooms || 0), 0), occDays = occ.filter((o: any) => o.rooms > 0).length;
   const teams = ds.map((d: any) => ({ id: d.id, name: d.name, hours: 0, shifts: 0, cost: 0, missingCost: 0 }));
   for (const a of asg) { const m: any = mOf.get(a.member_id); if (!m) continue; const tm = teams.find((x: any) => x.id === m.department_id); if (!tm) continue;
@@ -2139,7 +2142,7 @@ H.set_default_cost = async (me, p) => {
   needManager(me);
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
   const v = Math.min(500, Math.max(0, Number(p.cost) || 0));
-  await q(db.from('businesses').update({ rules: { ...(biz.rules || {}), hourlyCost: v } }).eq('id', me.business_id));
+  await q(db.from('businesses').update({ rules: { ...(biz.rules || {}), hourlyCost: v, ...(biz.rules?.directorReport ? { directorReport: { ...biz.rules.directorReport, hourlyCost: v } } : {}) } }).eq('id', me.business_id));
   return { ok: true };
 };
 // avvisi intelligenti: solo per chi fa i turni
@@ -2316,7 +2319,7 @@ H.board_decide = async (me, p) => {
 // saldo ore: ore dei turni pianificati contro ore da contratto (al netto di ferie, permessi e malattia)
 H.hours_balance = async (me, p) => {
   needMember(me);
-  const year = Number(p.year) || new Date().getFullYear(), b = me.business_id;
+  const today = todayRome(), thisY = Number(today.slice(0, 4)), year = Number(p.year) || thisY, b = me.business_id;
   let ms: any[];
   if (p.team) { const all = await editableMemberIds(me); ms = all; } else ms = [{ id: me.id, name: me.name, department_id: me.department_id }];
   const ids = ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
@@ -2328,7 +2331,7 @@ H.hours_balance = async (me, p) => {
   ]) as any[];
   const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), one = (a: string, z: string) => { let d = t(z) - t(a); if (d <= 0) d += 1440; return d; };
   const courseH = (await courseCells(b, `${year}-01-01`, `${year}-12-31`)).filter((x: any) => x.counts_hours && (x.mode === 'extra' || x.mode === 'dayoff') && ids.includes(x.member_id));
-  const curM = new Date().getFullYear() === year ? new Date().getMonth() + 1 : year < new Date().getFullYear() ? 12 : 0;
+  const curM = thisY === year ? Number(today.slice(5, 7)) : year < thisY ? 12 : 0;
   const out = ms.map((m: any) => {
     const c = cts.find((x: any) => x.member_id === m.id) || { weekly_hours: 40, days_per_week: 5 }, hpd = Number(c.weekly_hours) / Number(c.days_per_week);
     const months = [...Array(12).keys()].map((i) => {
@@ -2336,7 +2339,7 @@ H.hours_balance = async (me, p) => {
       const planned = asg.filter((a: any) => a.member_id === m.id && a.day.startsWith(mo)).reduce((tt: number, a: any) => { const s = shifts.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) return tt;
         return tt + netMinutes(s, a) / 60; }, 0);
       const off = lv.filter((l: any) => l.member_id === m.id && l.date_from <= z0 && l.date_to >= a0).reduce((tt: number, l: any) => { const s1 = l.date_from < a0 ? a0 : l.date_from, e1 = l.date_to > z0 ? z0 : l.date_to;
-        return tt + (l.kind === 'permesso' && l.hours != null ? Number(l.hours) : leaveCount(s1, e1) * hpd); }, 0);
+        return tt + (l.kind === 'permesso' && l.hours != null ? Number(l.hours) : leaveCount(s1, e1, Number(c.days_per_week) || 6) * hpd); }, 0);
       const extra = courseH.filter((x: any) => x.member_id === m.id && x.day.startsWith(mo)).reduce((tt: number, x: any) => tt + one(x.start, x.end) / 60, 0);
       const planned2 = planned + extra;
       const expected = (Number(c.weekly_hours) * n) / 7 - off;

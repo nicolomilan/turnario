@@ -2382,7 +2382,7 @@ const tr=(a,b2,cls='')=>`<tr><td>${a}</td><td class="${cls}">${b2}</td></tr>`;
 const delta=(a,b2)=>b2?`${a>=b2?'+':''}${Math.round((a-b2)/b2*100)}%`:'—';
 function drCard(f,S){const c=(t,body)=>`<div class="card drc"><h3>${h(t)}</h3>${body}</div>`;switch(f){
  case 'Giorni lavorati per team':return c(f,`<table>${S.worked.map(x=>tr(h(x.team),`<b>${x.days}</b> <small class="muted">mese prima ${delta(x.days,x.prev)} · anno prima ${delta(x.days,x.lastYear)}</small>`)).join('')}</table>`);
- case 'Costo del personale stimato':return c(f,`<div class="big">${eur(S.cost.total)}</div><div class="sub">Ore dei turni × ${eur(S.cost.hourly)}/ora (stima, impostabile)</div><table>${S.cost.teams.map(x=>tr(h(x.team),`${x.hours} h · ${eur(x.cost)}`)).join('')}</table>`);
+ case 'Costo del personale stimato':return c(f,`<div class="big">${eur(S.cost.total)}</div><div class="sub">${S.cost.hourly?`Ore dei turni × costo del contratto o ${eur(S.cost.hourly)}/ora (stessa base della pagina Costi)`:'Costo orario non impostato: indicalo nelle impostazioni del report o nella pagina Costi'}</div><table>${S.cost.teams.map(x=>tr(h(x.team),`${x.hours} h · ${eur(x.cost)}`)).join('')}</table>`);
  case 'Personale per camera occupata':return c(f,S.perRoom.hasOcc?`<div class="big">${String(S.perRoom.avg).replace('.',',')}</div><div class="sub">persone in turno per camera occupata (media)</div><table>${S.perRoom.peaks.map(x=>tr(fmtS(x.day),`${x.staff} persone · ${x.rooms} camere`)).join('')}</table>`:`<div class="sub">Serve l'occupazione prevista: in Planning → Occupazione incolla i dati del PMS.</div>`);
  case 'Giorni sopra o sotto organico':return c(f,`<table>${tr('Giorni sotto organico',`<b class="${S.staffing.under?'up':'ok'}">${S.staffing.under}</b>`)}${tr('Giorni sopra organico',S.staffing.over)}</table>${S.staffing.days.length?`<div class="sub">${S.staffing.days.slice(0,5).map(x=>`${fmtS(x.day)} ${h(x.team)} −${x.missing}`).join(' · ')}</div>`:''}`);
  case 'Turni scoperti e chi li ha coperti':return c(f,`<div class="big ${S.uncovered.slots?'up':'ok'}">${S.uncovered.slots}</div><div class="sub">posti scoperti nel mese</div>${S.uncovered.coveredByColleagues.length?`<table>${S.uncovered.coveredByColleagues.map(x=>tr(h(x.name),`${x.count} coperture`)).join('')}</table>`:'<div class="sub">Nessuna copertura tra colleghi</div>'}`);
@@ -2412,7 +2412,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='dr-m'){ui.drM
 Object.assign(A,{
   drset(){const R=ui.dr||{},S=R.settings||{},F=S.fields&&S.fields.length?S.fields:(R.allFields||[]).slice(0,8),pp=D.members.filter(m=>m.active&&m.role!=='manager');
     modal(`<h3>Report direzione</h3><p class="muted" style="margin-top:0">Scegli le voci da mostrare.</p><div class="plist" style="max-height:280px">${(R.allFields||[]).map(f=>`<label><input type="checkbox" class="dr-f" value="${h(f)}" ${F.includes(f)?'checked':''}>${h(f)}</label>`).join('')}</div>
-     <label class="f">Costo orario medio per la stima (€)<input type="number" id="dr-c" min="0" max="200" step="0.5" value="${S.hourlyCost??20}"></label>
+     <label class="f">Costo orario di base (€, lo stesso della pagina Costi; vale per chi non ha un costo nel contratto)<input type="number" id="dr-c" min="0" max="500" step="0.5" value="${S.hourlyCost??0}"></label>
      <div class="toggle"><input type="checkbox" id="dr-n" ${S.notify!==false?'checked':''}><label for="dr-n">Avviso il 1° di ogni mese</label></div>
      <p class="muted" style="margin:10px 0 4px">Chi altro può vederlo (es. il vice):</p><div class="plist">${pp.map(m=>`<label><input type="checkbox" class="dr-v" value="${m.id}" ${(S.viewers||[]).includes(m.id)?'checked':''}>${h(m.name)}</label>`).join('')}</div>`,
      `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="drsetok">Salva</button>`)},
@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v50';
+const APP_V='v51';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
