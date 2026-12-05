@@ -1,0 +1,11 @@
+{
+ "at": "2026-12-05T13:39:53.097Z",
+ "ok": 12,
+ "ko": 1,
+ "sk": 0,
+ "failures": [
+  "- direzione: tutti i pulsanti (iPhone (Safari)): Error: Problemi trovati premendo i pulsanti  expect(received).toEqual(expected) // deep equality  - Expected  - 1 + Received  + 5  - Array []"
+ ],
+ "sha": "21c7779be6a0c2ea1cf778ec7d7914cb037e2ef5",
+ "run": "https://github.com/nicolomilan/turnario/actions/runs/47524883794"
+}
