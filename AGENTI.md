@@ -34,13 +34,17 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
 ## Report e avvisi al titolare (tabella `dev_reports`) — POCHI E IMPORTANTI
 Regola d'oro: al telefono di Nicolò arriva solo ciò che **richiede lui**. Tutto ciò che un agente può risolvere, lo risolvono gli agenti.
 - Colonna `notify`: `true` = notifica sul telefono; `false` = solo nello storico (menu › Report del Direttore). Default `false`.
-- Le notifiche non partono di notte (22:00–7:30, escono la mattina), al massimo 5 al giorno (le decisioni e le segnalazioni delle persone passano comunque), e più avvisi insieme diventano una sola notifica.
+- Le notifiche partono a qualsiasi ora (il titolare è spesso sveglio di notte), al massimo 5 al giorno (le decisioni e le segnalazioni delle persone passano comunque); più avvisi insieme diventano una sola notifica.
 - **Arrivano da sole (le genera il server):** segnalazione scritta da una persona ("Segnala un problema") · stesso errore 25 volte · collaudo rosso per 3 giri di fila.
 - **Non arrivano mai a Nicolò:** errori automatici nuovi, collaudo rosso una volta, problemi di stile o testo → `notify false`, li prende la Segreteria e li sistema l'Officina; il Direttore controlla.
 - **Direttore, ogni mattina:** report del giorno SEMPRE con `notify false`:
   `insert into dev_reports(kind,title,body,notify) values ('daily','<titolo>','<testo>',false);`
 - **Direttore, quando serve una decisione di Nicolò** (scheda `serve-nicolo`: soldi, dati delle persone, regole di sicurezza, cambi che cambiano il modo di lavorare degli hotel): UNA riga per decisione, chiara e chiusa (cosa scegliere, opzioni, cosa consigli):
   `insert into dev_reports(kind,title,body,notify) values ('decision','<cosa decidere, max 60 caratteri>','<opzioni e consiglio>',true);`
+- **Domande con le opzioni:** ogni decisione ha 2-4 risposte brevi da toccare (colonna `options`, JSON); il titolare risponde nell'app (o scrive "Altro"). Esempio:
+  `insert into dev_reports(kind,title,body,notify,options) values ('decision','Assumere un agente per la sicurezza?','Controllerebbe ogni settimana permessi e dati. Costo: zero.',true,'["Sì","No","Più avanti"]'::jsonb);`
+  Ogni mattina il Direttore legge le risposte nuove (`select id,title,answer from dev_reports where kind='decision' and answered_at > now() - interval '2 days'`) e le esegue, scrivendo nel report cosa ha fatto.
+- **Solo le decisioni indispensabili.** Il titolare è il proprietario: procedimenti, scelte tecniche, priorità del lavoro, correzioni, miglioramenti consigliati li decide il Direttore. Al titolare vanno solo: spese, dati delle persone, sicurezza e privacy, assunzioni o licenziamenti di agenti, cambi che toccano il modo di lavorare degli hotel clienti. Al massimo 1-2 domande al giorno.
 - **Direttore, il lunedì:** un solo riepilogo della settimana con `notify true` (`kind 'weekly'`): cosa è stato fatto, cosa aspetta Nicolò, numeri del collaudo.
 - **Prodotto, il lunedì:** le 5 proposte vanno in un report `kind 'weekly'` con `notify false` (le legge il Direttore e le mette nel suo riepilogo).
 - Mai nomi, email o dati di persone nei titoli (compaiono sulla schermata bloccata).

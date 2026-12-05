@@ -2793,6 +2793,15 @@ D.dev_push_subscribe = async (user, p) => {
   return { ok: true };
 };
 D.dev_push_key = async (user) => { await needDev(user); const r = (await q(db.from('app_secrets').select('value').eq('name', 'vapid_public')) as any[])[0]; return { key: r?.value || null }; };
+// decisioni del titolare: risponde toccando un'opzione (o scrivendo), gli agenti leggono la risposta
+D.dev_answer = async (user, p) => {
+  await needDev(user);
+  const r = (await q(db.from('dev_reports').select('id,kind,options,answered_at').eq('id', Number(p.id))) as any[])[0];
+  if (!r || r.kind !== 'decision') fail(404, 'Domanda non trovata.');
+  const a = String(p.answer || '').trim().slice(0, 500); if (!a) fail(400, 'Scegli una risposta.');
+  await q(db.from('dev_reports').update({ answer: a, answered_at: new Date().toISOString(), read_at: new Date().toISOString() }).eq('id', r.id));
+  return { ok: true, message: 'Risposta inviata al Direttore.' };
+};
 D.dev_push_test = async (user) => { await needDev(user); const n = await devPush('Turnario · prova', 'Le notifiche del Direttore arrivano su questo telefono.'); return { ok: true, sent: n }; };
 D.dev_reports = async (user, p) => {
   await needDev(user);
@@ -3008,8 +3017,6 @@ Deno.serve(async (req) => {
       await limit('devnotify', 120, 3600);
       const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
       if (!k || body.key !== k) fail(403, 'No.');
-      const h = romeHour();
-      if (h < 7.5 || h >= 22) return json({ ok: true, quiet: true }); // di notte si aspetta: escono la mattina dopo
       const todo = await q(db.from('dev_reports').select('*').eq('notify', true).is('sent_at', null).order('created_at').limit(20)) as any[];
       if (!todo.length) return json({ ok: true, sent: 0 });
       const since = new Date(Date.now() - 20 * 3600e3).toISOString();
