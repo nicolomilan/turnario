@@ -33,8 +33,10 @@ jobs:
           cp /tmp/out/* .; git add -A; git commit -qm "Esito collaudo $(date -u +%FT%TZ)"; git push -f origin HEAD:collaudo
       - name: Scheda se il collaudo fallisce
         if: always()
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', COLLAUDO_PASSWORD: '${{ secrets.COLLAUDO_PASSWORD }}' }
         run: |
+          # accesso del robot: solo lui può segnalare o chiudere il collaudo
+          TOK=$(curl -s -m 20 -X POST 'https://tsqxwhfdkqaychjdggvs.supabase.co/auth/v1/token?grant_type=password' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -H 'Content-Type: application/json' -d "{\"email\":\"collaudo.direzione@turnario.test\",\"password\":\"$COLLAUDO_PASSWORD\"}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).access_token||"")}catch(_){console.log("")}})')
           KO=$(node -e 'console.log(require("/tmp/out/last.json").ko||0)')
           gh label create collaudo --color D93F0B --description "Collaudo automatico fallito" 2>/dev/null || true
           N=$(gh issue list --label collaudo --state open --json number --jq '.[0].number')
@@ -43,8 +45,8 @@ jobs:
             if [ -n "$N" ]; then gh issue comment "$N" --body-file /tmp/body.md; else gh issue create --title "Collaudo fallito" --label collaudo --body-file /tmp/body.md; fi
             # allarme sul telefono del titolare (stesso problema = un solo avviso ogni 14 giorni)
             MSG=$(node -e 'const r=require("/tmp/out/last.json");console.log(JSON.stringify({action:"error_report",source:"collaudo",page:"collaudo",message:`${r.ko} prove fallite: `+(r.failures||[]).map(f=>f.replace(/^- /,"").split(":")[0]).join(" · ").slice(0,300)}))')
-            curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -d "$MSG" || true
+            curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -H "Authorization: Bearer $TOK" -d "$MSG" || true
           else
             for N in $(gh issue list --label collaudo --state open --json number --jq '.[].number'); do gh issue close "$N" --comment "Collaudo di nuovo tutto ok ✅"; done
-            curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -d '{"action":"error_report","source":"collaudo_ok","message":"ok","page":"collaudo"}' || true
+            curl -s -m 20 -X POST https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api -H 'Content-Type: application/json' -H 'apikey: sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f' -H "Authorization: Bearer $TOK" -d '{"action":"error_report","source":"collaudo_ok","message":"ok","page":"collaudo"}' || true
           fi

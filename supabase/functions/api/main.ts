@@ -824,7 +824,7 @@ H.save_flex = async (me, p) => {
   KEYS.forEach((k) => { const v = Math.round(Number(f[k])); if (Number.isFinite(v)) flex[k] = Math.max(0, Math.min(100, v)); });
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
   const int = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-  const next = { ...old, flex, minRestFloor: int(p.minRestFloor ?? old.minRestFloor, 6, old.minRest ?? 11, 8), maxConsecMax: int(p.maxConsecMax ?? old.maxConsecMax, 6, 12, 8), restAfterNightMin: int(p.restAfterNightMin ?? old.restAfterNightMin, 0, 3, 1) };
+  const next = { ...old, flex, minRestFloor: int(p.minRestFloor ?? old.minRestFloor, 8, old.minRest ?? 11, 8), maxConsecMax: int(p.maxConsecMax ?? old.maxConsecMax, 6, 8, 8), restAfterNightMin: int(p.restAfterNightMin ?? old.restAfterNightMin, 0, 3, 1) };
   await q(db.from('businesses').update({ rules: next }).eq('id', me.business_id));
   await log(me.business_id, `${me.name} ha cambiato le regole flessibili.`);
   return { ok: true, message: 'Regole flessibili salvate: valgono dalla prossima generazione dei turni.' };
@@ -1608,6 +1608,12 @@ H.bug_report = async (me, p) => {
 H.error_report = async (ctx: any, p) => {
   const msg = String(p.message || '').slice(0, 500).trim(); if (!msg) return { ok: true };
   const stack = String(p.stack || '').slice(0, 2000), page = String(p.page || '').slice(0, 80), ver = String(p.version || '').slice(0, 20);
+  // collaudo: solo il robot (account di prova @turnario.test, accesso con la sua password) può segnalarlo o chiuderlo
+  if (p.source === 'collaudo' || p.source === 'collaudo_ok') {
+    let okBot = false;
+    if (ctx?._uid) { try { const { data } = await db.auth.admin.getUserById(ctx._uid); okBot = /@turnario\.test$/i.test(data.user?.email || ''); } catch (_) { /* no */ } }
+    if (!okBot) fail(403, 'Solo il collaudo può farlo.');
+  }
   // collaudo di nuovo verde: chiude il problema aperto (il conteggio dei giri falliti riparte da zero)
   if (p.source === 'collaudo_ok') { await db.from('bug_reports').update({ status: 'fixed', dev_note: 'Collaudo di nuovo verde' }).eq('page', 'collaudo').neq('status', 'fixed'); return { ok: true }; }
   // il collaudo ha una sola "scheda" finché non torna verde: così si contano i giri falliti di fila
@@ -3021,6 +3027,7 @@ D.dev_bugs = async (user, p) => { await needDev(user);
   const bs = await q(db.from('businesses').select('id,name')) as any[], ms = rows.length ? await q(db.from('members').select('id,name').in('id', rows.map((r: any) => r.member_id).filter(Boolean).concat(['00000000-0000-0000-0000-000000000000']))) as any[] : [];
   return { items: rows.map((r: any) => ({ ...r, business: bs.find((b: any) => b.id === r.business_id)?.name || '', member: ms.find((m: any) => m.id === r.member_id)?.name || '' })) }; };
 D.dev_bootstrap = async (_u, p) => {
+  if (Deno.env.get('ALLOW_DEV_BOOTSTRAP') !== '1') fail(403, 'Non disponibile.');
   const n = await q(db.from('platform_admins').select('user_id')) as any[];
   if (n.length) fail(403, 'Lo sviluppatore esiste già.');
   const email = cleanEmail(p.email);
@@ -3088,7 +3095,7 @@ D.dev_setup_apply = async (u, p) => {
     minRest: num(r.minRest, 0, 24, 11), maxConsec: num(r.maxConsec, 1, 14, 5), maxConsecEx: num(r.maxConsecEx, 1, 14, 6), restPerWeek: 2, restAfterNight: num(r.restAfterNight, 0, 4, 2),
     restBlock: r.restBlock === false ? 0 : 3, freeWeekends: r.freeWeekends === false ? 0 : 1, noSingleDays: r.noSingleDays !== false,
     flex: Object.fromEntries(['minRest', 'maxConsec', 'restAfterNight', 'weekend', 'block', 'isolated'].filter((k) => r.flex && Number.isFinite(Number(r.flex[k]))).map((k) => [k, num(r.flex[k], 0, 100, 100)])),
-    minRestFloor: num(r.minRestFloor, 6, 11, 8), maxConsecMax: num(r.maxConsecMax, 6, 12, 8), restAfterNightMin: num(r.restAfterNightMin, 0, 3, 1),
+    minRestFloor: num(r.minRestFloor, 8, 11, 8), maxConsecMax: num(r.maxConsecMax, 6, 8, 8), restAfterNightMin: num(r.restAfterNightMin, 0, 3, 1),
     managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3,
     availabilityDeadline: num(r.availabilityDeadline, 1, 28, 20), availabilityMaxNo: num(r.availabilityMaxNo, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block',
     availabilityLate: ['no', 'pref', 'approve'].includes(r.availabilityLate) ? r.availabilityLate : 'pref', publishBy: num(r.publishBy, 1, 28, 25), draftShare: r.draftShare === 'auto' ? 'auto' : 'manual', availabilityWeekly: { full: 3, partV: 4, partO: 3 }, totalRooms: num(c.totalRooms, 0, 5000, 0),

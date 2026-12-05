@@ -37,8 +37,9 @@ export function flexOf(rules = {}) {
   return o;
 }
 // limiti "di emergenza" quando una regola è flessibile
-export const minRestFloor = (rules) => Math.min(rules.minRest, rules.minRestFloor ?? 8);
-export const consecMax = (rules) => Math.max(exCap(rules), rules.maxConsecMax ?? exCap(rules) + 2);
+// limiti di legge che nessuna regola flessibile supera: almeno 8 ore tra due turni, al massimo 8 giorni di fila
+export const minRestFloor = (rules) => Math.min(rules.minRest, Math.max(8, rules.minRestFloor ?? 8));
+export const consecMax = (rules) => Math.min(8, Math.max(exCap(rules), rules.maxConsecMax ?? exCap(rules) + 2));
 // regole da far rispettare sempre (scambi, modifiche a mano): con le regole flessibili valgono i limiti di emergenza
 export const hardRules = (rules) => {
   const F = flexOf(rules);

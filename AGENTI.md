@@ -15,7 +15,9 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
 | Prodotto | il lunedì | legge richieste e domande, propone i 5 miglioramenti più utili, arricchisce l'assistente (`KB` in index.html) |
 | Sicurezza e privacy | il mercoledì | permessi del database (RLS), chiavi esposte, dati personali, azioni pubbliche; corregge il piccolo, apre schede per il resto |
 | Controllo costi | il giovedì | verifica che Supabase, GitHub e notifiche restino gratuiti (dimensione database, crescita tabelle, collaudo in loop) |
-| Tester esperienza | martedì e venerdì | usa l'app come una persona nuova su iPhone (tema scuro e chiaro, tutti i pulsanti, tre percorsi completi) e apre schede per l'Officina |
+| Tester esperienza | il venerdì | usa l'app come una persona nuova su iPhone (tema scuro e chiaro, tutti i pulsanti, tre percorsi completi) e apre schede per l'Officina |
+| Consumo AI | ogni sera 22:47 | misura i minuti di lavoro di ogni agente (tabelle `ai_usage`, `ai_actions`), rispetta un budget settimanale, rallenta o mette in pausa gli agenti riducibili, misura anche se stesso e si spegne se consuma troppo |
+| Riaccensione automatica | domenica e mercoledì 21:13 | riaccende il Consumo AI se spento e annulla le pause scadute (minimo lavoro possibile) |
 
 Il **titolare (Nicolò)** è il proprietario: decide solo spese, dati delle persone, sicurezza e privacy, assunzioni o licenziamenti di agenti, cambi al modo di lavorare degli hotel. Tutto il resto lo decide il **Direttore**.
 
@@ -56,3 +58,9 @@ Regola d'oro: al telefono di Nicolò arriva solo ciò che **richiede lui**. Tutt
 
 ## Registro provvedimenti (dati delicati)
 Funzione della direzione per episodi disciplinari con prove: leggi `docs/PROVVEDIMENTI.md` prima di toccarla. Ogni modifica è **non banale**; le tabelle `incidents`, `incident_files`, `incident_events` e lo spazio `incidents` non si leggono mai per i report e non si copiano mai in schede o commit. `incident_events` non si cancella mai.
+
+## Risparmio del piano Claude (vale per tutti)
+- Ogni agente fa prima un **controllo leggero** (una query o una chiamata `gh api`) e **termina subito** se non c'è lavoro: niente clone, niente letture inutili.
+- Risposte e report brevi: ogni parola consuma il piano del proprietario.
+- Il Consumo AI può rallentare o mettere in pausa gli agenti riducibili; Direttore e Segreteria non si spengono mai. Ogni pausa ha una data di fine e la Riaccensione automatica la annulla.
+- La revisione completa e i lavori da fare sono in `docs/MIGLIORAMENTI-2026-12.md` (schede con etichetta `revisione`).

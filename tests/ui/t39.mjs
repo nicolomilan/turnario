@@ -3,7 +3,7 @@ import {boot} from './h.mjs';
 import {bestSchedule,hardRules,flexOf} from '../../supabase/functions/api/logic.js';
 let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x);if(!c)bad++};
 const {w,errs,calls,click}=await boot({role:'manager'});
-ok('voce "Regole flessibili" nel menu',w.eval("navItems().some(x=>x.id==='flex')"));
+ok('Regole flessibili raggiungibili (dentro Regole, non nel menu)',w.eval("navItems().some(x=>x.id==='flex'&&x.hidden)"));
 w.eval("ui.tab='flex';render()");const t=w.document.querySelector('main').textContent;ok('pagina con chiusura-apertura',/Chiusura-apertura/.test(t)&&/Weekend libero/.test(t));
 const r=w.document.querySelector('[data-flex="minRest"]');r.value='50';r.dispatchEvent(new w.Event('input',{bubbles:true}));
 ok('il cursore mostra la percentuale',/50%/.test(w.document.getElementById('flv-minRest').textContent));

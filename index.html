@@ -800,7 +800,7 @@ const A={
     <label class="f">Nuova password<input type="password" id="p-new" minlength="8" autocomplete="new-password" placeholder="Almeno 8 caratteri"></label>`,
     `<button class="ghost danger" data-act="logout">Esci</button><button class="ghost" data-act="mclose">Chiudi</button><button class="primary" data-act="chpw">Cambia password</button>`)},
   async calendar(v){try{const r=await api('calendar_link',{reset:v==='reset'});const g='https://calendar.google.com/calendar/r?cid='+encodeURIComponent(r.webcal);
-    modal(`<h3>Collega il calendario</h3><p class="muted">Scegli il tuo telefono. Il calendario si chiamerà "Turni · ${h(D.business.name)}" e ti avvisa un'ora prima di ogni turno.</p>
+    modal(`<h3>Collega il calendario</h3><p class="muted">Scegli il tuo telefono. Il calendario si chiamerà "Turni · ${h(D.business.name)}" e si aggiorna da solo. Il promemoria (un'ora prima, la sera prima o nessuno) lo scegli qui sotto.</p>
     <a class="primary" style="width:100%;text-decoration:none;margin-bottom:10px" href="${h(r.webcal)}">iPhone · Aggiungi al Calendario</a>
     <a class="ghost" style="width:100%;text-decoration:none;margin-bottom:10px" href="${h(g)}" target="_blank" rel="noopener">Android · Aggiungi a Google Calendar</a>
     <p class="muted" style="font-size:13px">Su Android, Google Calendar aggiorna i turni ogni qualche ora; su iPhone puoi scegliere ogni ora in Impostazioni › Calendario › Account.</p>
@@ -2467,7 +2467,7 @@ function pollsCard(){const me=D.me,ps=EMP.polls.filter(p=>p.department_id===me.d
 function hoursCard(){if(ui.hb===undefined){ui.hb=null;api('hours_balance',{}).then(r=>{ui.hb=r;render()}).catch(()=>{ui.hb=false})}
   const r=ui.hb;if(!r)return'';const p=r.people[0];if(!p)return'';const cm=todayStr().slice(0,7);
   const ms=p.months.filter(x=>x.month<=monthAdd(cm,2)&&(x.planned||x.month===cm));const sg=x=>x==null?'—':(x>0?'+':'')+String(x).replace('.',',');
-  return`<div class="card"><h3>Saldo ore ${r.year}</h3><div class="big" style="font-size:26px;font-weight:700;color:${p.total<-4?'var(--danger)':p.total>4?'var(--warn)':'inherit'}">${sg(p.total)} h</div><p class="muted" style="font-size:13px">Ore dei turni contro ore del contratto (ferie e permessi esclusi), dall'inizio dell'anno a oggi.</p>
+  return`<div class="card"><h3>Saldo ore ${r.year}</h3><div class="big" style="font-size:26px;font-weight:700;color:${p.total<-4?'var(--danger)':p.total>4?'var(--warn)':'inherit'}">${sg(p.total)} h</div><p class="muted" style="font-size:13px">Ore dei turni contro ore del contratto (ferie e permessi esclusi), dall'inizio dell'anno, compresi i turni già pianificati dei prossimi mesi.</p>
   <table class="hb"><tr><th>Mese</th><th>Turni</th><th>Contratto</th><th>Saldo</th></tr>${ms.map(x=>`<tr><td>${MESI[+x.month.slice(5)-1].slice(0,3)}</td><td>${String(x.planned).replace('.',',')}</td><td>${String(x.expected).replace('.',',')}</td><td><b>${sg(x.balance)}</b></td></tr>`).join('')}</table></div>`}
 const _meseEmp=V.mese;
 V.mese=()=>{let html=_meseEmp();const me=D.me;if(!me.department_id||ui.preview)return html;if(!EMP.ok){loadEmp();return html}
@@ -2682,7 +2682,7 @@ function crForm(){const c=CRD,ss=c.sessions;
   ${c.mode==='within'?`<label class="crrow"><input type="checkbox" id="cr-cov" ${c.cover_gap?'checked':''}>Aggiungi un rinforzo nel turno per ogni partecipante</label>`:''}
   <label class="crrow" style="align-items:flex-start"><input type="checkbox" id="cr-pri" ${c.priority?'checked':''} style="margin-top:2px"><span><b>Il corso ha la precedenza</b><br><small class="muted">Si fa comunque, che la persona sia in turno o a riposo: il turno di quel giorno diventa il corso e i colleghi coprono come possono. Utile quando serve tutto il personale e gli altri modi rendono impossibile fare i turni.</small></span></label>
   <label class="crrow"><input type="checkbox" id="cr-h" ${c.counts_hours!==false?'checked':''}>Le ore del corso contano come ore di lavoro</label>
-  <label class="crrow"><input type="checkbox" id="cr-man" ${c.mandatory!==false?'checked':''}>Obbligatorio (se no, ognuno conferma o rifiuta da Il mio planning)</label>
+  <label class="crrow"><input type="checkbox" id="cr-man" ${c.mandatory!==false?'checked':''}>Obbligatorio (se no, ognuno conferma o rifiuta da I miei turnning)</label>
   <h4 class="crh">Chi partecipa</h4><input id="cr-q" placeholder="Cerca una persona" value="${h(CRD.q||'')}" style="width:100%;margin-bottom:6px">
   <div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><button class="ghost sm" data-act="crpick" data-v="new">Nuovi assunti</button><button class="ghost sm" data-act="crpick" data-v="none">Nessuno</button></div>
   <div id="cr-people" class="crpeople">${crPeopleHtml()}</div>
@@ -2960,10 +2960,10 @@ A.stsave=async function(){const lv=(document.querySelector('[data-act=stlevel].o
     toast(lv==='ok'?'Pubblicato: tutto funziona, nessun messaggio':'Pubblicato: il messaggio è visibile a tutti')}catch(e){if(b){b.disabled=false;b.textContent='Pubblica'}toast(e.message)}};
 /* --- 50 guida in app --- */
 const TOUR={
-  emp:[['Il mio planning','Qui vedi i tuoi turni del mese, con il saldo ore, i corsi e la bacheca degli scambi.'],['Chiedere un giorno libero','In "Chiedi un giorno libero" scegli il giorno: i colleghi compatibili ricevono la proposta e il primo che accetta aggiorna i turni.'],['Ferie e permessi','Le chiedi in "Ferie e permessi" e vedi quanti giorni ti restano.'],['Disponibilità','Prima che escano i turni, nel tuo planning indichi i giorni "non posso" o "preferirei libero".'],['Calendario e notifiche','Nel Profilo colleghi il calendario del telefono e attivi le notifiche.']],
+  emp:[['I miei turni','Qui vedi i tuoi turni del mese, con il saldo ore, i corsi e la bacheca degli scambi.'],['Chiedere un giorno libero','In "Chiedi un giorno libero" scegli il giorno: i colleghi compatibili ricevono la proposta e il primo che accetta aggiorna i turni.'],['Ferie e permessi','Le chiedi in "Ferie e permessi" e vedi quanti giorni ti restano.'],['Disponibilità','Prima che escano i turni, nel tuo planning indichi i giorni "non posso" o "preferirei libero".'],['Calendario e notifiche','Nel Profilo colleghi il calendario del telefono e attivi le notifiche.']],
   lead:[['Planning turni','Genera il mese: ti propongo tre versioni (equilibrata, più comoda, più equa) e scegli tu. Puoi bloccare celle e rifare solo alcuni giorni.'],['Pubblicare','Prima di pubblicare controllo calendario, riposi, copertura e ferie. Poi ognuno riceve i turni e li ha nel calendario.'],['Richieste e ferie','Approvi richieste e ferie, anche tutte insieme. Gli avvisi ti segnalano weekend di fila e giorni senza riposo.'],['Corsi','In "Corsi e formazione" metti un corso con orari diversi: adatto i turni di chi partecipa e dei colleghi.'],['Settimana di tutti i team','Una pagina con la settimana di ogni team, l\'occupazione e i commenti riservati ai responsabili.']],
   dir:[['Report direzione','Ogni mese i numeri che contano: straordinari, ferie, equità, costi, puntualità nel pubblicare.'],['Costi e produttività','Costo del personale e turni per camera occupata, team per team.'],['Presenze e timbrature','Carichi l\'Excel del rilevatore presenze e ti mostro ritardi, timbrature mancate e uscite anticipate.'],['Export per il consulente','Il foglio presenze del mese nel formato del tuo consulente.'],['Personale','Aggiungi persone (anche senza email: entrano con codice o QR) e decidi chi fa i turni di ogni team.']]};
-const FAQ=[['Non vedo i turni del mese','Il responsabile non li ha ancora pubblicati: le bozze le vede solo chi fa i turni.'],['Ho dimenticato la password','Chiedi al responsabile: ti genera una password temporanea, oppure un codice o QR per entrare.'],['Come metto i turni nel calendario del telefono?','Profilo › Collega il calendario. Si aggiornano da soli anche dopo gli scambi.'],['Le notifiche non arrivano su iPhone','Turnario deve essere sulla schermata Home (Safari › Condividi › Aggiungi alla schermata Home) e va aperto da lì, poi Profilo › Attiva.'],['Posso cambiare un turno con un collega?','Sì: "Chiedi un giorno libero" propone lo scambio ai colleghi compatibili, oppure metti il turno in bacheca.'],['Perché ho questi turni?','In Il mio planning tocca "Perché questi turni?": ti spiego come li ho distribuiti.'],['Ho perso il telefono','Chiedi al responsabile di disconnetterti da tutti i dispositivi, oppure fallo tu dal Profilo da un altro dispositivo.'],['Chi vede le mie note?','Le note riservate le vedono solo i responsabili del tuo team e la direzione.'],['Il turno mi sembra sbagliato','Scrivi al responsabile: può correggere la cella e la modifica resta nel registro.']];
+const FAQ=[['Non vedo i turni del mese','Il responsabile non li ha ancora pubblicati: le bozze le vede solo chi fa i turni.'],['Ho dimenticato la password','Chiedi al responsabile: ti genera una password temporanea, oppure un codice o QR per entrare.'],['Come metto i turni nel calendario del telefono?','Profilo › Collega il calendario. Si aggiornano da soli anche dopo gli scambi.'],['Le notifiche non arrivano su iPhone','Turnario deve essere sulla schermata Home (Safari › Condividi › Aggiungi alla schermata Home) e va aperto da lì, poi Profilo › Attiva.'],['Posso cambiare un turno con un collega?','Sì: "Chiedi un giorno libero" propone lo scambio ai colleghi compatibili, oppure metti il turno in bacheca.'],['Perché ho questi turni?','In I miei turni tocca "Perché questi turni?": ti spiego come li ho distribuiti.'],['Ho perso il telefono','Chiedi al responsabile di disconnetterti da tutti i dispositivi, oppure fallo tu dal Profilo da un altro dispositivo.'],['Chi vede le mie note?','Le note riservate le vedono solo i responsabili del tuo team e la direzione.'],['Il turno mi sembra sbagliato','Scrivi al responsabile: può correggere la cella e la modifica resta nel registro.']];
 const roleKey=()=>isMgr()?'dir':editableTeams().length?'lead':'emp';
 function tourShow(i){const st=TOUR[roleKey()],s=st[i];modal(`<small class="muted">${i+1} di ${st.length}</small><h3>${h(s[0])}</h3><p>${h(s[1])}</p><div class="tourdots">${st.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>`,
   `<button class="ghost" data-act="tourend">Salta</button>${i<st.length-1?`<button class="primary" data-act="tourgo" data-v="${i+1}">Avanti</button>`:'<button class="primary" data-act="tourend">Inizia</button>'}`)}
@@ -2982,20 +2982,20 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v49';
+const APP_V='v50';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
- ['Cosa sono le disponibilità?','disponibilita non posso preferirei libero mese prossimo','Prima che escano i turni, in Il mio planning tocchi i giorni del mese prossimo: rosso = non posso (riposo fisso), arancio = preferirei libero. C\'è un limite di "non posso" al mese e una data entro cui segnarli.','mese','emp'],
+ ['Cosa sono le disponibilità?','disponibilita non posso preferirei libero mese prossimo','Prima che escano i turni, in I miei turni tocchi i giorni del mese prossimo: rosso = non posso (riposo fisso), arancio = preferirei libero. C\'è un limite di "non posso" al mese e una data entro cui segnarli.','mese','emp'],
  ['Cos\'è la bozza dei turni?','bozza turni prima pubblicazione vedere anteprima','Se il responsabile la mostra, vedi i turni del mese prima della pubblicazione con la scritta "Bozza": possono ancora cambiare. Quando escono davvero ti arriva un avviso.','mese','all'],
  ['Posso dare le disponibilità dopo la scadenza?','ritardo tardi scadenza disponibilita dopo','Sì, finché i turni non sono pubblicati: a seconda della struttura valgono come "preferirei libero" oppure le approva il responsabile.','mese','emp'],
  ['Quanti "non posso" posso dare a settimana?','settimana limite contratto part time chiamata non posso','Dipende dal contratto: full time 3, part time verticale 4, orizzontale 3, a chiamata nessun limite. Oltre il limite ti preparo la richiesta di ferie già compilata.','mese','emp'],
  ['Perché non posso segnare altri "non posso"?','limite massimo non posso quattro disponibilita','Hai raggiunto il massimo di "non posso" del mese: gli altri giorni puoi segnarli come "preferirei libero" oppure, se la struttura lo prevede, diventano una richiesta di ferie.','mese','emp'],
  ['Come metto i turni nel calendario del telefono?','calendario telefono iphone google outlook sincronizzare widget','Profilo › Collega il calendario: i turni compaiono nel calendario e si aggiornano da soli. Nella stessa finestra scegli il promemoria (1 ora prima o la sera prima) e trovi la guida per il widget.','','all'],
  ['Le notifiche non arrivano','notifiche push iphone avvisi arrivano','Su iPhone Turnario deve essere nella schermata Home: Safari › Condividi › Aggiungi alla schermata Home, aprilo da lì e vai in Profilo › Notifiche › Attiva. Con "Prova" verifichi che funzionino.','','all'],
- ['Come scambio un turno con la bacheca?','bacheca regalo lascio turno prende collega','In Il mio planning, nella Bacheca scambi, scegli il turno e "Metti in bacheca": i colleghi liberi vengono avvisati e il primo che lo prende lo fa suo, se rispetta riposi e regole.','mese','emp'],
- ['Cos\'è il saldo ore?','saldo ore contratto straordinari meno piu','Confronta le ore dei tuoi turni con quelle del contratto, mese per mese, togliendo ferie, permessi e pause. Lo trovi in fondo a Il mio planning.','mese','emp'],
- ['Perché ho questi turni?','perche turni spiegazione notti weekend','In Il mio planning tocca "Perché questi turni?": vedi come sono stati distribuiti notti, weekend e festivi rispetto ai colleghi.','mese','emp'],
+ ['Come scambio un turno con la bacheca?','bacheca regalo lascio turno prende collega','In I miei turni, nella Bacheca scambi, scegli il turno e "Metti in bacheca": i colleghi liberi vengono avvisati e il primo che lo prende lo fa suo, se rispetta riposi e regole.','mese','emp'],
+ ['Cos\'è il saldo ore?','saldo ore contratto straordinari meno piu','Confronta le ore dei tuoi turni con quelle del contratto, mese per mese, togliendo ferie, permessi e pause. Lo trovi in fondo a I miei turni.','mese','emp'],
+ ['Perché ho questi turni?','perche turni spiegazione notti weekend','In I miei turni tocca "Perché questi turni?": vedi come sono stati distribuiti notti, weekend e festivi rispetto ai colleghi.','mese','emp'],
  ['Ho dimenticato la password','password dimenticata accesso entrare reset','Chiedi al responsabile: può darti una password temporanea oppure un codice o QR per entrare. Puoi anche usare "Password dimenticata?" nella pagina di accesso.','','all'],
  ['Come entro senza email?','codice qr senza email accesso entrare','Il responsabile crea per te un codice o un QR (scheda della persona › Codice / QR). Inquadra il QR con la fotocamera o scrivi il codice in "Entra con il codice o il QR".','','all'],
  ['Ho perso il telefono','perso telefono rubato disconnetti dispositivi sessioni','Dal Profilo, da un altro dispositivo, usa "Esci da tutti gli altri dispositivi"; oppure chiedi al responsabile di disconnetterti.','','all'],
@@ -3019,10 +3019,10 @@ const KB=[
  ['Come esporto per il consulente del lavoro?','consulente paghe export excel presenze foglio','Report › Export per il consulente: foglio presenze del mese in Excel o CSV, con le sigle e il formato del tuo consulente.','paghe','dir'],
  ['Come carico le timbrature?','timbrature presenze ritardi excel rilevatore','Report › Presenze: carica l\'Excel del rilevatore e vedi ritardi, timbrature mancate e uscite anticipate.','presenze','dir'],
  ['Cos\'è il report della direzione?','report direzione mensile voci','Report › Direzione: ogni mese le voci scelte (giorni lavorati, ferie, malattie, scambi, qualità dei piani…), da stampare o esportare.','direzione','dir'],
- ['Come aggiungo una persona?','aggiungere persona dipendente nuovo assunto personale','Menu › Personale: aggiungi nome, team e mansione. Se non ha email, spunta "Senza email" e le dai un codice o QR.','staff','dir'],
+ ['Come aggiungo una persona?','aggiungere persona dipendente nuovo assunto personale','Menu › Dipendenti e responsabili: aggiungi nome, team e mansione. Se non ha email, spunta "Senza email" e le dai un codice o QR.','staff','dir'],
  ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
  ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
- ['Come segnalo un problema?','bug problema errore segnalare non funziona','Qui accanto, nella scheda "Segnala un problema": scrivi cosa è successo e allo sviluppatore arriva anche la pagina e il dispositivo.','','all'],,
+ ['Come segnalo un problema?','bug problema errore segnalare non funziona','Qui accanto, nella scheda "Segnala un problema": scrivi cosa è successo e allo sviluppatore arriva anche la pagina e il dispositivo.','','all'],
  ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
  ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole flessibili scegli per ogni regola quanto rispettarla: 100% sempre, 0% si può ignorare. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo di 8 ore.','flex','dir'],
  ['Come registro un errore di un dipendente con le prove?','errore dipendente prove foto documenti contestazione disciplinare licenziamento registro provvedimenti ricevuta giustificazioni','Menu › Direzione › Registro provvedimenti: crea l\'episodio con data, costo e prove (foto e documenti, anche incollati), poi invia la contestazione: il dipendente conferma la lettura e ha 5 giorni per le giustificazioni. Tutto resta nello storico e si stampa il fascicolo.','provv','dir']
@@ -3278,7 +3278,7 @@ const GR={mese:'I miei turni',richiedi:'I miei turni',ferie:'I miei turni',prefs
   oggi:'Oggi in struttura',annunci:'Oggi in struttura',calendario:'Oggi in struttura',
   staff:'Persone e regole',perso:'Persone e regole',regole:'Persone e regole',flex:'Persone e regole',
   report:'Report',direzione:'Report',costi:'Report',presenze:'Report',paghe:'Report',formato:'Report',guida:'Aiuto'};
-const ORD=['Home','I miei turni','Turni','Oggi in struttura','Persone e regole','Direzione','Report','Aiuto'];
+const ORD=['Home','I miei turni','Richieste','Turni','Da gestire','Oggi in struttura','Persone e regole','Direzione','Report','Aiuto'];
 const LB={dashboard:'Home',turni:'Crea e modifica i turni',reparto:'Turni del mio team',mese:'I miei turni',settimana:'Settimana di tutti i team',
   richieste:'Richieste e scambi',oggi:'Chi lavora oggi',calendario:'Calendario ed eventi',staff:'Dipendenti e responsabili',perso:'Note e regole del team',
   regole:'Regole e codici turno',report:'Comodità dei turni',direzione:'Riepilogo direzione',paghe:'Per il consulente paghe',formato:'Nel tuo vecchio formato',guida:'Guida e domande'};
@@ -3292,7 +3292,7 @@ navItems=function(){const it=_nav().filter(x=>x.show!==false&&!x.alias).map(x=>(
   return it.sort((a,b)=>ORD.indexOf(a.mod)-ORD.indexOf(b.mod)||io(a)-io(b))};
 V.reporthub=()=>{const it=navItems().filter(x=>x.hub);return`<h2>Report ed export</h2><p class="muted">Scegli cosa vuoi vedere o scaricare.</p>`+it.map(x=>`<div class="card tile" data-act="tab" data-v="${x.id}" style="cursor:pointer"><h4 style="margin:0">${h(x.label)}</h4><div class="muted" style="margin:4px 0 0">${h(DS[x.id]||'')}</div></div>`).join('')};
 // menu unico con ricerca (sostituisce il "lancio rapido")
-function simpleMenu(){const it=navItems().filter(x=>!x.hub),mods=[...new Set(it.map(x=>x.mod))];
+function simpleMenu(){const it=navItems().filter(x=>!x.hub&&!x.hidden),mods=[...new Set(it.map(x=>x.mod))];
   modal(`<h3>Menu</h3><input id="ql-q" placeholder="Cerca… (es. ferie, export, oggi)" autocomplete="off" style="margin-bottom:6px">
   <div id="ql-list">${mods.map(m=>`<div class="menu-mod">${h(m)}</div>${it.filter(x=>x.mod===m).map(x=>`<button class="menu-item ${ui.tab===x.id?'on':''}" data-act="go2" data-v="${x.id}" data-l="${h(norm(x.label+' '+x.mod+' '+(x.id==='reporthub'?navItems().filter(y=>y.hub).map(y=>y.label).join(' '):'')))}" data-k="${x.key||''}">${h(x.label)}${x.key?`<kbd>${x.key}</kbd>`:''}</button>`).join('')}`).join('')}</div>
   ${ui.dev?`<div class="menu-mod">Toolbox</div><button class="menu-item" data-act="devhome">Strutture e mappa</button><button class="menu-item" data-act="impchoose">Vedi come…</button>`:''}`,`<button class="primary" data-act="mclose">Chiudi</button>`);
@@ -3472,7 +3472,7 @@ A.drask=()=>shareAsk(ui.dept);
 <script>
 /* ===== scala di priorità (con pari importanza): cosa sacrificare per primo quando i turni non possono essere perfetti ===== */
 (function(){
-const PK={weekend:['Weekend libero','almeno un sabato e domenica liberi nel mese'],block:['Riposi di fila','un blocco di giorni di riposo consecutivi (es. 3)'],
+const PK={weekend:['Weekend libero','almeno un sabato e domenica liberi nel mese'],get block(){return['Riposi di fila',`un blocco di ${(D&&rules()||{}).restBlock||3} giorni di riposo consecutivi`]},
   sixth:['Niente 6 giorni di fila','evitare di lavorare 6 giorni consecutivi'],isolated:['Niente giorni isolati','evitare un solo giorno di lavoro tra due riposi'],
   nights:['Notti divise in modo giusto','chi ha fatto più notti ne riceve meno'],wefair:['Weekend e festivi divisi in modo giusto','chi ha lavorato più weekend e festivi ne riceve meno']};
 const DEF=['weekend','block','sixth','isolated','nights','wefair'];
@@ -3515,8 +3515,8 @@ const _q=quality;quality=function(m){const p=cur();if(!m||!p)return _q(m);const 
 /* ===== regole flessibili: per ogni regola quanto rispettarla (100% sempre … 0% si può ignorare) ===== */
 (function(){
 const FK=[
- ['minRest','Chiusura-apertura','Almeno {minRest} ore tra la fine di un turno e l\'inizio del successivo (es. sera fino alle 23 e mattina dopo alle 7).','minRestFloor','Riposo minimo quando la si piega',[6,7,8,9,10].map(x=>[x,x+' ore'])],
- ['maxConsec','Giorni di fila','Al massimo {maxConsec} giorni di lavoro di fila, 6 solo se serve.','maxConsecMax','Massimo assoluto',[7,8,9,10].map(x=>[x,x+' giorni'])],
+ ['minRest','Chiusura-apertura','Almeno {minRest} ore tra la fine di un turno e l\'inizio del successivo (es. sera fino alle 23 e mattina dopo alle 7).','minRestFloor','Riposo minimo quando la si piega (mai sotto 8 ore)',[8,9,10].map(x=>[x,x+' ore'])],
+ ['maxConsec','Giorni di fila','Al massimo {maxConsec} giorni di lavoro di fila, 6 solo se serve.','maxConsecMax','Massimo assoluto (mai oltre 8)',[7,8].map(x=>[x,x+' giorni'])],
  ['restAfterNight','Riposo dopo le notti','{restAfterNight} giorni liberi dopo l\'ultima notte di una serie.','restAfterNightMin','Minimo quando la si piega',[[0,'nessuno'],[1,'1 giorno']]],
  ['weekend','Weekend libero','Ognuno ha almeno un sabato e domenica liberi nel mese.'],
  ['block','Riposi di fila','Ognuno ha almeno 3 giorni di riposo di fila nel mese.'],
@@ -3591,7 +3591,11 @@ const allowed=()=>D&&isMgr();
 const _ni=navItems;navItems=function(){if(!D||!D.me)return[];const it=_ni();
   if(allowed()&&!it.some(x=>x.id==='provv'))it.push({id:'provv',mod:'Direzione',label:'Registro provvedimenti',key:'J',show:true});
   if((ui.incMine||[]).length&&!it.some(x=>x.id==='comdir'))it.push({id:'comdir',mod:'I miei turni',label:'Comunicazioni della direzione',key:'',show:true});
-  const O=['Home','I miei turni','Turni','Oggi in struttura','Persone e regole','Direzione','Report','Aiuto'],oi=x=>{const i=O.indexOf(x.mod);return i<0?99:i};
+  // menu più corto: le richieste in un gruppo solo, i report sotto Direzione, le regole flessibili dentro la pagina Regole
+  const ed=it.some(x=>x.id==='turni');
+  it.forEach(x=>{if(ed&&(x.id==='richieste'||x.id==='ferie'))x.mod='Da gestire';if(!ed&&['richiedi','ferie','richieste'].includes(x.id))x.mod='Richieste';if(x.id==='reporthub'&&isMgr())x.mod='Direzione'});
+  it.forEach(x=>{if(x.id==='flex')x.hidden=true});
+  const O=['Home','I miei turni','Richieste','Turni','Da gestire','Oggi in struttura','Persone e regole','Direzione','Report','Aiuto'],oi=x=>{const i=O.indexOf(x.mod);return i<0?99:i};
   return it.map((x,i)=>[x,i]).sort((a,b)=>oi(a[0])-oi(b[0])||a[1]-b[1]).map(x=>x[0])};
 const loadMine=()=>{if(!D||ui.incMineLoading||ui.incMine)return;ui.incMineLoading=true;api('inc_mine').then(r=>{ui.incMine=r.items||[];ui.incMineLoading=false;if(ui.incMine.length)render()}).catch(()=>{ui.incMine=[];ui.incMineLoading=false})};
 const _dash=V.dashboard;V.dashboard=()=>{loadMine();const html=_dash();const todo=(ui.incMine||[]).filter(x=>!x.ack_at&&x.status!=='closed');if(!todo.length)return html;
@@ -3753,6 +3757,15 @@ Object.assign(A,{
  async increply(id){const t=(document.getElementById('r-'+id)||{}).value||'',hh=(document.getElementById('h-'+id)||{}).checked;try{const r=await api('inc_reply',{id,text:t,wants_hearing:hh});ui.incMine=null;toast(r.message||'Inviata');loadMine()}catch(e){toast(e.message)}}});
 })();
 </script>
+<script>
+(function(){const st=document.createElement('style');st.textContent=`.asfab{top:auto!important;bottom:calc(98px + env(safe-area-inset-bottom))!important;right:14px!important;width:44px!important;height:44px!important;border-radius:50%!important;font-size:20px!important;opacity:.92}`;document.head.appendChild(st);
+// comunicazioni della direzione: niente "nessuna comunicazione" mentre carica, conferma prima di inviare, testo non perso
+const _cd=V.comdir;V.comdir=()=>{if(ui.incMine==null){setTimeout(()=>{if(ui.incMine==null)try{_cd()}catch(_){}},0);return'<h2>Comunicazioni della direzione</h2><div class="card empty">Carico…</div>'}const html=_cd();
+  setTimeout(()=>document.querySelectorAll('textarea[id^="r-"]').forEach(t=>{const k=t.id;if(ui['dr_'+k]&&!t.value)t.value=ui['dr_'+k];t.oninput=()=>ui['dr_'+k]=t.value}),0);return html};
+const _rp=A.increply;A.increply=function(id){if(!confirm('Inviare la risposta alla direzione? Ha valore ufficiale e poi non si può modificare.'))return;ui['dr_r-'+id]='';return _rp.call(this,id)};
+})();
+</script>
+
 
 
 </body>
