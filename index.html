@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v45';
+const APP_V='v46';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3024,7 +3024,8 @@ const KB=[
  ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
  ['Come segnalo un problema?','bug problema errore segnalare non funziona','Qui accanto, nella scheda "Segnala un problema": scrivi cosa è successo e allo sviluppatore arriva anche la pagina e il dispositivo.','','all'],,
  ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
- ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole flessibili scegli per ogni regola quanto rispettarla: 100% sempre, 0% si può ignorare. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo di 8 ore.','flex','dir']
+ ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole flessibili scegli per ogni regola quanto rispettarla: 100% sempre, 0% si può ignorare. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo di 8 ore.','flex','dir'],
+ ['Come registro un errore di un dipendente con le prove?','errore dipendente prove foto documenti contestazione disciplinare licenziamento registro provvedimenti ricevuta giustificazioni','Menu › Direzione › Registro provvedimenti: crea l\'episodio con data, costo e prove (foto e documenti, anche incollati), poi invia la contestazione: il dipendente conferma la lettura e ha 5 giorni per le giustificazioni. Tutto resta nello storico e si stampa il fascicolo.','provv','dir']
 ];
 const STOP=new Set('il lo la i gli le un una uno di a da in con su per tra fra e o ma che chi come cosa dove quando perche non mi ti si ci vi ne è e al del della dei delle dal nel nella sono ho hai ha posso voglio come'.split(' '));
 const asNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ');
@@ -3277,7 +3278,7 @@ const GR={mese:'I miei turni',richiedi:'I miei turni',ferie:'I miei turni',prefs
   oggi:'Oggi in struttura',annunci:'Oggi in struttura',calendario:'Oggi in struttura',
   staff:'Persone e regole',perso:'Persone e regole',regole:'Persone e regole',flex:'Persone e regole',
   report:'Report',direzione:'Report',costi:'Report',presenze:'Report',paghe:'Report',formato:'Report',guida:'Aiuto'};
-const ORD=['Home','I miei turni','Turni','Oggi in struttura','Persone e regole','Report','Aiuto'];
+const ORD=['Home','I miei turni','Turni','Oggi in struttura','Persone e regole','Direzione','Report','Aiuto'];
 const LB={dashboard:'Home',turni:'Crea e modifica i turni',reparto:'Turni del mio team',mese:'I miei turni',settimana:'Settimana di tutti i team',
   richieste:'Richieste e scambi',oggi:'Chi lavora oggi',calendario:'Calendario ed eventi',staff:'Dipendenti e responsabili',perso:'Note e regole del team',
   regole:'Regole e codici turno',report:'Comodità dei turni',direzione:'Riepilogo direzione',paghe:'Per il consulente paghe',formato:'Nel tuo vecchio formato',guida:'Guida e domande'};
@@ -3287,7 +3288,7 @@ const HUB=['direzione','costi','report','presenze','paghe','formato'];
 const _nav=navItems;
 navItems=function(){const it=_nav().filter(x=>x.show!==false&&!x.alias).map(x=>({...x,mod:x.id==='dashboard'?'Home':(GR[x.id]||x.mod),label:LB[x.id]||x.label}));
   if(!it.some(x=>x.id==='mese'))it.forEach(x=>{if(x.id==='ferie')x.mod='Turni'});const inHub=it.filter(x=>HUB.includes(x.id));if(inHub.length>1){inHub.forEach(x=>x.hub=true);it.push({id:'reporthub',mod:'Report',label:'Report ed export',key:'K',show:true})}
-  const IO=['dashboard','mese','richiedi','ferie','prefs','turni','reparto','settimana','corsi','richieste','oggi','annunci','calendario','staff','perso','regole','flex','reporthub','guida'],io=x=>{const i=IO.indexOf(x.id);return i<0?50:i};
+  const IO=['dashboard','mese','richiedi','ferie','prefs','turni','reparto','settimana','corsi','richieste','oggi','annunci','calendario','staff','perso','regole','flex','provv','reporthub','guida'],io=x=>{const i=IO.indexOf(x.id);return i<0?50:i};
   return it.sort((a,b)=>ORD.indexOf(a.mod)-ORD.indexOf(b.mod)||io(a)-io(b))};
 V.reporthub=()=>{const it=navItems().filter(x=>x.hub);return`<h2>Report ed export</h2><p class="muted">Scegli cosa vuoi vedere o scaricare.</p>`+it.map(x=>`<div class="card tile" data-act="tab" data-v="${x.id}" style="cursor:pointer"><h4 style="margin:0">${h(x.label)}</h4><div class="muted" style="margin:4px 0 0">${h(DS[x.id]||'')}</div></div>`).join('')};
 // menu unico con ricerca (sostituisce il "lancio rapido")
@@ -3551,6 +3552,125 @@ const gapH=(depId,a,b)=>{const s1=sdef(depId,a),s2=sdef(depId,b);if(!s1||!s2)ret
 const _vf=violFlags;violFlags=function(seq,depId){const F=fx();if(Object.values(F).every(v=>v>=100))return _vf(seq,depId);const X=relaxed(),f=Array(seq.length).fill(false),N=nightSet(depId);let run=0;
  for(let d=0;d<seq.length;d++){if(seq[d]==='R'){run=0;continue}run++;if(run>X.cap)f[d]=true;if(d>0&&seq[d-1]!=='R'&&gapH(depId,seq[d-1],seq[d])<X.minRest)f[d]=true;if(X.k>0&&!nightRestOk(seq,d,seq[d],N,X.k))f[d]=true}return f};
 const _sf=softFlagsCtx;softFlagsCtx=function(id){const base=_sf(id);const F=fx();if(Object.values(F).every(v=>v>=100))return base;const strict=_vf([...ctxOf(id,-1),...seqOf(id),...ctxOf(id,1)],(mem(id)||{}).department_id).slice(7,7+base.length);return base.map((b,i)=>b||strict[i])};
+})();
+</script>
+<script>
+/* ===== Registro provvedimenti (direzione) e Comunicazioni della direzione (dipendente) — vedi docs/PROVVEDIMENTI.md ===== */
+(function(){
+const CAT={ritardo:'Ritardo',assenza:'Assenza ingiustificata',errore:'Errore operativo',danno:'Danno',comportamento:'Comportamento',sicurezza:'Sicurezza',altro:'Altro'};
+const OUT=['archiviato','rimprovero verbale','richiamo scritto','multa','sospensione','licenziamento'];
+const ST={draft:['Bozza','var(--muted)'],contested:['Contestato','var(--warn)'],replied:['Giustificazioni ricevute','var(--info)'],closed:['Chiuso','var(--ok)']};
+const eur=n=>Number(n||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const dt=d=>d?new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+const dd=d=>d?new Date(d).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
+const st=document.createElement('style');st.textContent=`.inc{cursor:pointer}.inc .ih{display:flex;gap:8px;align-items:baseline;justify-content:space-between}.inc .st{font-size:12px;font-weight:700;white-space:nowrap}
+.incsum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}.incsum>div{flex:1;min-width:120px;padding:10px 12px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.1))}.incsum b{display:block;font-size:20px}
+.incf{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.incf button{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tl{list-style:none;margin:0;padding:0}.tl li{padding:6px 0 6px 14px;border-left:2px solid var(--hair);font-size:14px}.tl li small{display:block}
+.pz{border:1.5px dashed var(--hair);border-radius:14px;padding:12px;text-align:center;font-size:14px;color:var(--muted);margin:6px 0}.pz.on{border-color:var(--accent);color:var(--accent)}
+.pfl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pfl span{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--accent-soft)}
+.letter{white-space:pre-wrap;font-size:15px;line-height:1.5;padding:12px 14px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.1))}`;document.head.appendChild(st);
+const allowed=()=>D&&isMgr();
+// --- menu: reparto Direzione (direzione) e Comunicazioni (dipendente che ne ha ricevute)
+const _ni=navItems;navItems=function(){if(!D||!D.me)return[];const it=_ni();
+  if(allowed()&&!it.some(x=>x.id==='provv'))it.push({id:'provv',mod:'Direzione',label:'Registro provvedimenti',key:'J',show:true});
+  if((ui.incMine||[]).length&&!it.some(x=>x.id==='comdir'))it.push({id:'comdir',mod:'I miei turni',label:'Comunicazioni della direzione',key:'',show:true});
+  const O=['Home','I miei turni','Turni','Oggi in struttura','Persone e regole','Direzione','Report','Aiuto'],oi=x=>{const i=O.indexOf(x.mod);return i<0?99:i};
+  return it.map((x,i)=>[x,i]).sort((a,b)=>oi(a[0])-oi(b[0])||a[1]-b[1]).map(x=>x[0])};
+// --- dipendente: carica le comunicazioni una volta, avviso in Home
+const loadMine=()=>{if(!D||ui.incMineLoading||ui.incMine)return;ui.incMineLoading=true;api('inc_mine').then(r=>{ui.incMine=r.items||[];ui.incMineLoading=false;if(ui.incMine.length)render()}).catch(()=>{ui.incMine=[];ui.incMineLoading=false})};
+const _dash=V.dashboard;V.dashboard=()=>{loadMine();const html=_dash();const todo=(ui.incMine||[]).filter(x=>!x.ack_at&&x.status!=='closed');if(!todo.length)return html;
+  const card=`<div class="card" style="background:var(--warn-soft);cursor:pointer" data-act="tab" data-v="comdir"><b>📩 Hai ${todo.length===1?'una comunicazione':todo.length+' comunicazioni'} della direzione da leggere</b><br><small>Aprila e conferma la lettura. Puoi rispondere con le tue giustificazioni.</small></div>`;
+  const i=html.indexOf('</h2>');return i>0?html.slice(0,i+5)+card+html.slice(i+5):card+html};
+// --- direzione: elenco, riepilogo, dettaglio
+const load=(force)=>{if(ui.incBusy||(ui.inc&&!force))return;ui.incBusy=true;api('inc_list',ui.incSel?{id:ui.incSel}:{}).then(r=>{ui.inc=r.items||[];ui.incEv=r.events||[];ui.incBusy=false;render()}).catch(e=>{ui.incBusy=false;ui.inc=[];toast(e.message)})};
+V.provv=()=>{if(!allowed())return'<h2>Registro provvedimenti</h2><div class="card empty">Riservato alla direzione.</div>';load();if(!ui.inc)return'<h2>Registro provvedimenti</h2><div class="card empty">Carico…</div>';
+  if(ui.incSel){const x=ui.inc.find(y=>y.id===ui.incSel);if(x)return detail(x);ui.incSel=null}
+  const F=ui.incF||{},L=ui.inc.filter(x=>(!F.m||x.member_id===F.m)&&(!F.s||x.status===F.s)&&(!F.y||String(x.occurred_at).startsWith(F.y)));
+  const ppl=[...new Set(ui.inc.map(x=>x.member_id))].map(id=>D.members.find(m=>m.id===id)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+  const years=[...new Set(ui.inc.map(x=>String(x.occurred_at).slice(0,4)))].sort().reverse();
+  const cost=L.reduce((a,x)=>a+Number(x.cost_eur||0),0),open=L.filter(x=>x.status==='contested'||x.status==='replied').length,noack=L.filter(x=>x.status==='contested'&&!x.ack_at).length;
+  return`<h2>Registro provvedimenti</h2><p class="muted">Riservato alla direzione. Registra gli episodi con le prove, invia la contestazione scritta con ricevuta e raccogli le giustificazioni: tutto resta nello storico con data e ora. <a href="https://github.com/nicolomilan/turnario/blob/main/docs/PROVVEDIMENTI.md" target="_blank" rel="noopener">Regole da rispettare</a></p>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="primary" data-act="incnew">+ Nuovo episodio</button>${F.m?`<button class="ghost" data-act="incfile" data-v="${F.m}">Stampa il fascicolo</button>`:''}</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><select data-incf="m" style="width:auto"><option value="">Tutte le persone</option>${ppl.map(m=>`<option value="${m.id}" ${F.m===m.id?'selected':''}>${h(m.name)}</option>`).join('')}</select>
+   <select data-incf="s" style="width:auto"><option value="">Tutti gli stati</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${F.s===k?'selected':''}>${v[0]}</option>`).join('')}</select>
+   <select data-incf="y" style="width:auto"><option value="">Tutti gli anni</option>${years.map(y=>`<option ${F.y===y?'selected':''}>${y}</option>`).join('')}</select></div>
+  <div class="incsum"><div><small>Episodi</small><b>${L.length}</b></div><div><small>Costo per l'azienda</small><b>${eur(cost)}</b></div><div><small>Aperti</small><b>${open}</b></div><div><small>Senza ricevuta</small><b style="color:${noack?'var(--warn)':'inherit'}">${noack}</b></div></div>
+  ${L.length?L.map(x=>{const s=ST[x.status],old=x.closed_at&&Date.now()-new Date(x.occurred_at)>730*864e5;return`<div class="card inc" data-act="incopen" data-v="${x.id}"><div class="ih"><b>${h(x.title)}</b><span class="st" style="color:${s[1]}">${s[0]}${x.status==='contested'?(x.ack_at?' · letto ✓':' · non ancora letto'):''}</span></div>
+    <small>${h(name(x.member_id))} · ${dt(x.occurred_at)} · ${CAT[x.category]||x.category}${Number(x.cost_eur)?` · ${eur(x.cost_eur)}`:''}${x.files.length?` · 📎 ${x.files.length}`:''}${x.outcome?` · esito: ${h(x.outcome)}`:''}${old?' · oltre 2 anni: non vale per la recidiva':''}</small></div>`}).join(''):'<div class="card empty">Nessun episodio registrato.</div>'}`};
+function detail(x){const s=ST[x.status],m=D.members.find(y=>y.id===x.member_id)||{name:'—'};const late=x.deadline_at&&Date.now()>new Date(x.deadline_at);
+  return`<button class="link backlink" data-act="incback">‹ Registro provvedimenti</button><h2 style="font-size:26px">${h(x.title)}</h2>
+  <div class="card"><div class="ih" style="display:flex;justify-content:space-between;gap:8px"><b>${h(m.name)}</b><span class="st" style="color:${s[1]};font-weight:700">${s[0]}</span></div>
+   <small>${dt(x.occurred_at)} · ${CAT[x.category]||x.category} · costo stimato ${eur(x.cost_eur)}</small>
+   <p style="white-space:pre-wrap">${h(x.description||'')}</p>${x.witnesses?`<small>Testimoni: ${h(x.witnesses)}</small>`:''}
+   <div class="incf">${x.files.map(f=>`<button class="ghost sm" data-act="incview" data-v="${f.id}" title="SHA-256 ${f.sha256||''}">${/^image/.test(f.mime)?'🖼':'📄'} ${h(f.name)}${f.after_contest?' (dopo)':''}${f.shared?'':' 🔒'}</button>`).join('')}</div>
+   <div class="row" style="gap:8px;flex-wrap:wrap">${x.status==='draft'?`<button class="ghost sm" data-act="incedit" data-v="${x.id}">Modifica</button><button class="primary sm" data-act="inccontest" data-v="${x.id}">Invia la contestazione…</button><button class="ghost sm danger" data-act="incdel" data-v="${x.id}">Elimina la bozza</button>`:''}
+    <button class="ghost sm" data-act="incadd" data-v="${x.id}">+ Aggiungi prova</button><button class="ghost sm" data-act="incnote" data-v="${x.id}">+ Nota</button>
+    ${x.status!=='draft'?`<button class="ghost sm" data-act="incletter" data-v="${x.id}">Stampa la lettera</button>`:''}${x.status!=='closed'?`<button class="ghost sm" data-act="incclose" data-v="${x.id}">Chiudi con un esito…</button>`:''}</div></div>
+  ${x.status!=='draft'?`<div class="card"><h3>Contestazione</h3><small>Inviata ${dt(x.contested_at)} · giustificazioni entro ${dd(x.deadline_at)}${late&&x.status==='contested'?' (termine passato)':''}</small>
+   <p>${x.opened_at?`👁 Aperta ${dt(x.opened_at)}`:'Non ancora aperta'}<br>${x.ack_at?`✅ Lettura confermata ${dt(x.ack_at)} <small>(${h(x.ack_ua||'')})</small>`:'⏳ Lettura non ancora confermata: per un licenziamento consegnala anche a mano con firma, PEC o raccomandata.'}</p>
+   ${x.reply_at?`<p><b>Giustificazioni</b> (${dt(x.reply_at)})${x.wants_hearing?' · <b>chiede di essere ascoltato</b>':''}</p><div class="letter">${h(x.reply||'')}</div>`:''}${x.outcome?`<p><b>Esito:</b> ${h(x.outcome)}${x.outcome_note?' — '+h(x.outcome_note):''}</p>`:''}</div>`:''}
+  <div class="card"><h3>Storico</h3><ul class="tl">${(ui.incEv||[]).map(e=>`<li><b>${h(e.kind)}</b> · ${dt(e.at)}${e.actor_name?' · '+h(e.actor_name):''}<small>${h(e.detail||'')}</small></li>`).join('')||'<li>Carico…</li>'}</ul></div>`}
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.incf;if(!k)return;ui.incF=Object.assign(ui.incF||{},{[k]:e.target.value});render()});
+// --- caricamento prove: impronta SHA-256, foto grandi ridotte, file diretti nello spazio privato
+const sha=async f=>{const b=await f.arrayBuffer();const d=await crypto.subtle.digest('SHA-256',b);return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const shrink=f=>new Promise(ok=>{if(!/^image\/(jpeg|png|webp)/.test(f.type)||f.size<3e6)return ok(f);const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{const k=Math.min(1,2400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);ok(b?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f)},'image/jpeg',.88)};img.onerror=()=>ok(f);img.src=u});
+async function uploadAll(id,files,shared=true){let n=0;for(const f0 of files){const f=await shrink(f0);if(f.size>10*1024*1024){toast(`${f.name}: oltre 10 MB, saltato`);continue}
+  const hash=await sha(f);const u=await api('inc_upload_url',{incident_id:id,name:f.name,size:f.size,mime:f.type});
+  const {error}=await sb.storage.from('incidents').uploadToSignedUrl(u.path,u.token,f,{contentType:f.type||'application/octet-stream'});if(error){toast(`${f.name}: ${error.message}`);continue}
+  await api('inc_file_done',{incident_id:id,path:u.path,name:f.name,mime:f.type,size:f.size,sha256:hash,shared});n++}return n}
+ui.incPend=[];
+const pendHtml=()=>ui.incPend.length?`<div class="pfl">${ui.incPend.map(f=>`<span>${/^image/.test(f.type)?'🖼':'📄'} ${h(f.name)}</span>`).join('')}</div>`:'';
+const pz=`<div class="pz" id="inc-pz">📎 Tocca per scegliere foto o documenti, oppure <b>incolla</b> qui un'immagine o uno screenshot<input type="file" id="inc-files" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.eml,.msg,.heic" style="display:none"></div><div id="inc-pend">${pendHtml()}</div>`;
+const bindPz=()=>setTimeout(()=>{const z=document.getElementById('inc-pz'),i=document.getElementById('inc-files');if(!z||!i)return;z.onclick=()=>i.click();i.onchange=()=>{ui.incPend.push(...i.files);document.getElementById('inc-pend').innerHTML=pendHtml()}},30);
+document.addEventListener('paste',e=>{if(!document.getElementById('inc-pz'))return;const fs=[...(e.clipboardData||{}).files||[]];if(!fs.length)return;e.preventDefault();fs.forEach((f,i)=>ui.incPend.push(f.name&&f.name!=='image.png'?f:new File([f],`incollato-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}-${i+1}.png`,{type:f.type})));const p=document.getElementById('inc-pend');if(p)p.innerHTML=pendHtml();const z=document.getElementById('inc-pz');if(z){z.classList.add('on');setTimeout(()=>z.classList.remove('on'),600)}});
+function form(x){x=x||{};ui.incPend=[];const now=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+  const loc=x.occurred_at?new Date(new Date(x.occurred_at)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):now;
+  modal(`<h3>${x.id?'Modifica episodio':'Nuovo episodio'}</h3>
+   <label class="f">Persona<select id="i-m">${D.members.filter(m=>m.active).sort((a,b)=>a.name.localeCompare(b.name)).map(m=>`<option value="${m.id}" ${x.member_id===m.id?'selected':''}>${h(m.name)}</option>`).join('')}</select></label>
+   <div class="two"><label class="f">Quando è successo<input type="datetime-local" id="i-d" value="${loc}"></label><label class="f">Categoria<select id="i-c">${Object.entries(CAT).map(([k,v])=>`<option value="${k}" ${x.category===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
+   <label class="f">Titolo<input id="i-t" maxlength="140" value="${h(x.title||'')}" placeholder="Es. Prenotazione inserita sulla data sbagliata"></label>
+   <label class="f">Cosa è successo (fatti precisi: ora, luogo, cosa, conseguenze)<textarea id="i-ds" rows="5" placeholder="Puoi incollare anche il testo di email o messaggi">${h(x.description||'')}</textarea></label>
+   <div class="two"><label class="f">Costo per l'azienda (€)<input id="i-k" type="number" min="0" step="0.01" inputmode="decimal" value="${x.cost_eur||''}" placeholder="0"></label><label class="f">Testimoni (facoltativo)<input id="i-w" value="${h(x.witnesses||'')}"></label></div>
+   ${x.id?'':pz}<p class="muted" style="font-size:13px">Solo fatti di lavoro pertinenti. Niente foto o dati che non riguardano l'episodio.</p>`,
+   `<button class="primary" data-act="incsave" data-v="${x.id||''}">Salva</button>`);if(!x.id)bindPz()}
+Object.assign(A,{
+ incnew(){form()},incedit(id){form(ui.inc.find(x=>x.id===id))},
+ incopen(id){ui.incSel=id;ui.incEv=null;load(true);render();scrollTo(0,0)},incback(){ui.incSel=null;ui.incEv=null;render()},
+ async incsave(id){const g=k=>(document.getElementById(k)||{}).value;const p={id:id||undefined,member_id:g('i-m'),occurred_at:new Date(g('i-d')).toISOString(),category:g('i-c'),title:g('i-t'),description:g('i-ds'),cost_eur:g('i-k'),witnesses:g('i-w')};
+   try{const r=await api('inc_save',p);const files=[...ui.incPend];closeModal();if(files.length){toast('Carico le prove…');const n=await uploadAll(r.id,files);toast(`Salvato con ${n} ${n===1?'prova':'prove'}`)}else toast('Salvato');ui.incSel=r.id;load(true)}catch(e){toast(e.message)}},
+ incadd(id){ui.incPend=[];const x=ui.inc.find(y=>y.id===id);modal(`<h3>Aggiungi prove</h3>${x.status!=='draft'?'<p class="muted">L\'episodio è già contestato: le prove nuove restano segnate come "aggiunte dopo".</p>':''}${pz}<div class="toggle"><input type="checkbox" id="i-sh" checked><label for="i-sh">Il dipendente può vederle insieme alla contestazione</label></div>`,`<button class="primary" data-act="incup" data-v="${id}">Carica</button>`);bindPz()},
+ async incup(id){const files=[...ui.incPend],shared=(document.getElementById('i-sh')||{}).checked!==false;if(!files.length)return toast('Scegli o incolla almeno un file');closeModal();toast('Carico…');try{const n=await uploadAll(id,files,shared);toast(`${n} ${n===1?'prova caricata':'prove caricate'}`);load(true)}catch(e){toast(e.message)}},
+ async incview(fid){try{const r=await api('inc_file_url',{id:fid});if(/^image/.test(r.mime||''))modal(`<h3>${h(r.name)}</h3><img src="${r.url}" alt="" style="width:100%;border-radius:12px">`,`<a class="ghost" href="${r.url}" target="_blank" rel="noopener" style="text-decoration:none;padding:10px 14px">Apri</a>`);else window.open(r.url,'_blank')}catch(e){toast(e.message)}},
+ incnote(id){modal(`<h3>Nota nello storico</h3><textarea id="i-n" rows="4" placeholder="Es. Colloquio con il dipendente il 3 dicembre alle 15, presente il vicedirettore"></textarea>`,`<button class="primary" data-act="incnotesave" data-v="${id}">Salva</button>`)},
+ async incnotesave(id){const t=(document.getElementById('i-n')||{}).value;try{await api('inc_note',{id,text:t});closeModal();toast('Nota salvata');load(true)}catch(e){toast(e.message)}},
+ incdel(id){confirmBox('Eliminare questa bozza e le sue prove? Le bozze non sono mai state inviate al dipendente.','Elimina',async()=>{try{await api('inc_delete',{id});ui.incSel=null;toast('Bozza eliminata');load(true)}catch(e){toast(e.message)}},true)},
+ inccontest(id){const x=ui.inc.find(y=>y.id===id),m=D.members.find(y=>y.id===x.member_id)||{name:''};const d=new Date(x.occurred_at);
+   const t=`Oggetto: contestazione disciplinare ai sensi dell'art. 7 della Legge 300/1970\n\nGentile ${m.name},\n\ncon la presente Le contestiamo il seguente fatto, avvenuto il ${dd(d)} alle ore ${d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}:\n\n${x.description||x.title}\n${x.witnesses?`\nErano presenti: ${x.witnesses}.\n`:''}${Number(x.cost_eur)?`\nIl fatto ha causato all'azienda un danno stimato di ${eur(x.cost_eur)}.\n`:''}\nTale comportamento costituisce violazione di [indicare l'articolo del CCNL o del regolamento aziendale].\n\nLe ricordiamo che entro 5 giorni dal ricevimento della presente può presentare le Sue giustificazioni per iscritto o chiedere di essere ascoltato/a, anche con l'assistenza di un rappresentante sindacale.\n\n${D.business.name}, ${dd(new Date())}\nLa Direzione`;
+   modal(`<h3>Contestazione a ${h(m.name)}</h3><p class="muted">Rileggi e completa: i fatti devono essere precisi e va indicata la norma violata. Dopo l'invio i fatti non si modificano più.</p><textarea id="i-l" rows="14">${h(t)}</textarea>`,`<button class="primary" data-act="incsend" data-v="${id}">Invia al dipendente</button>`)},
+ async incsend(id){const l=(document.getElementById('i-l')||{}).value||'';if(/\[indicare/.test(l)&&!confirm('Non hai indicato la norma violata. Inviare comunque?'))return;try{const r=await api('inc_contest',{id,letter:l});closeModal();toast(r.message||'Inviata');load(true)}catch(e){toast(e.message)}},
+ incclose(id){modal(`<h3>Chiudi con un esito</h3><label class="f">Esito<select id="i-o">${OUT.map(o=>`<option>${o}</option>`).join('')}</select></label><label class="f">Note (facoltative)<textarea id="i-on" rows="3"></textarea></label><p class="muted" style="font-size:13px">I provvedimenti oltre il rimprovero verbale si possono prendere solo dopo la contestazione scritta e dopo i 5 giorni (o dopo le giustificazioni).</p>`,`<button class="primary" data-act="incclosesave" data-v="${id}">Chiudi</button>`)},
+ async incclosesave(id){try{await api('inc_close',{id,outcome:document.getElementById('i-o').value,note:document.getElementById('i-on').value});closeModal();toast('Chiuso');load(true)}catch(e){toast(e.message)}},
+ incletter(id){const x=ui.inc.find(y=>y.id===id);const w=window.open('','_blank');if(!w)return toast('Consenti le finestre per stampare');
+   w.document.write(`<html><head><title>Contestazione</title><style>body{font:12pt/1.5 Georgia,serif;max-width:640px;margin:30px auto;white-space:pre-wrap}.f{margin-top:60px;white-space:normal}</style></head><body>${h(x.letter||'')}<div class="f">Firma del dipendente per ricevuta ____________________________ &nbsp; Data ____________</div></body></html>`);w.document.close();setTimeout(()=>w.print(),300)},
+ async incfile(mid){const m=D.members.find(y=>y.id===mid)||{name:''};const L=(ui.inc||[]).filter(x=>x.member_id===mid);const w=window.open('','_blank');if(!w)return toast('Consenti le finestre per stampare');w.document.write('<p>Preparo il fascicolo…</p>');
+   let body='';for(const x of L){let ev=[];try{ev=(await api('inc_list',{id:x.id})).events||[]}catch(_){}
+     body+=`<h2>${h(x.title)}</h2><p><b>${dt(x.occurred_at)}</b> · ${CAT[x.category]} · costo ${eur(x.cost_eur)} · stato: ${ST[x.status][0]}${x.outcome?' · esito: '+h(x.outcome):''}</p><p style="white-space:pre-wrap">${h(x.description||'')}</p>${x.witnesses?`<p>Testimoni: ${h(x.witnesses)}</p>`:''}
+     ${x.files.length?`<p><b>Prove</b></p><ul>${x.files.map(f=>`<li>${h(f.name)} · ${dt(f.uploaded_at)} · SHA-256 <code>${f.sha256||'—'}</code>${f.after_contest?' · aggiunta dopo la contestazione':''}</li>`).join('')}</ul>`:''}
+     ${x.letter?`<p><b>Contestazione</b> inviata ${dt(x.contested_at)} · aperta ${dt(x.opened_at)||'—'} · lettura confermata ${dt(x.ack_at)||'—'}</p><pre>${h(x.letter)}</pre>`:''}${x.reply?`<p><b>Giustificazioni</b> ${dt(x.reply_at)}</p><pre>${h(x.reply)}</pre>`:''}
+     <p><b>Storico</b></p><ul>${ev.map(e=>`<li>${dt(e.at)} · ${h(e.kind)}${e.actor_name?' · '+h(e.actor_name):''} — ${h(e.detail||'')}</li>`).join('')}</ul><hr>`}
+   const tot=L.reduce((a,x)=>a+Number(x.cost_eur||0),0);
+   w.document.open();w.document.write(`<html><head><title>Fascicolo ${h(m.name)}</title><style>body{font:11pt/1.45 -apple-system,Arial,sans-serif;max-width:760px;margin:24px auto}pre{white-space:pre-wrap;font:inherit;background:#f4f4f4;padding:8px}code{font-size:8pt;word-break:break-all}</style></head><body><h1>Fascicolo di ${h(m.name)}</h1><p>${h(D.business.name)} · stampato il ${dt(new Date())} · ${L.length} episodi · costo totale ${eur(tot)}</p><hr>${body}</body></html>`);w.document.close();setTimeout(()=>w.print(),400)}});
+// --- dipendente: le sue comunicazioni
+V.comdir=()=>{loadMine();const L=ui.incMine||[];L.filter(x=>!x.opened_at).forEach(x=>{x.opened_at=new Date().toISOString();api('inc_open',{id:x.id}).catch(()=>{})});
+  return`<h2>Comunicazioni della direzione</h2>${L.length?L.map(x=>{const late=x.deadline_at&&Date.now()>new Date(x.deadline_at);return`<div class="card"><b>${h(x.title)}</b><br><small>Ricevuta ${dt(x.contested_at)}${x.status!=='closed'?` · puoi rispondere entro ${dd(x.deadline_at)}${late?' (termine passato: puoi comunque scrivere)':''}`:''}</small>
+   <div class="letter" style="margin:10px 0">${h(x.letter||'')}</div>${x.files.length?`<small>Documenti allegati:</small><div class="incf">${x.files.map(f=>`<button class="ghost sm" data-act="incview" data-v="${f.id}">${/^image/.test(f.mime)?'🖼':'📄'} ${h(f.name)}</button>`).join('')}</div>`:''}
+   ${x.ack_at?`<p>✅ Hai confermato la lettura il ${dt(x.ack_at)}</p>`:`<button class="primary" data-act="incack" data-v="${x.id}">Ho letto</button>`}
+   ${x.reply_at?`<p><b>La tua risposta</b> (${dt(x.reply_at)})${x.wants_hearing?' · hai chiesto di essere ascoltato':''}</p><div class="letter">${h(x.reply||'')}</div>`:x.status!=='closed'?`<label class="f" style="margin-top:12px">Le tue giustificazioni (facoltative)<textarea id="r-${x.id}" rows="4" placeholder="Scrivi la tua versione dei fatti"></textarea></label><div class="toggle"><input type="checkbox" id="h-${x.id}"><label for="h-${x.id}">Chiedo di essere ascoltato (anche con un rappresentante sindacale)</label></div><button class="ghost" data-act="increply" data-v="${x.id}">Invia la risposta</button>`:''}
+   ${x.outcome?`<p><b>Esito:</b> ${h(x.outcome)}</p>`:''}</div>`}).join(''):'<div class="card empty">Nessuna comunicazione.</div>'}`};
+Object.assign(A,{
+ async incack(id){try{await api('inc_ack',{id,ua:navigator.userAgent});ui.incMine=null;toast('Lettura confermata');loadMine()}catch(e){toast(e.message)}},
+ async increply(id){const t=(document.getElementById('r-'+id)||{}).value||'',hh=(document.getElementById('h-'+id)||{}).checked;try{const r=await api('inc_reply',{id,text:t,wants_hearing:hh});ui.incMine=null;toast(r.message||'Inviata');loadMine()}catch(e){toast(e.message)}}});
 })();
 </script>
 

@@ -53,3 +53,6 @@ Regola d'oro: al telefono di Nicolò arriva solo ciò che **richiede lui**. Tutt
 - **Direttore, il lunedì:** un solo riepilogo della settimana con `notify true` (`kind 'weekly'`): cosa è stato fatto, cosa aspetta Nicolò, numeri del collaudo.
 - **Prodotto, il lunedì:** le 5 proposte vanno in un report `kind 'weekly'` con `notify false` (le legge il Direttore e le mette nel suo riepilogo).
 - Mai nomi, email o dati di persone nei titoli (compaiono sulla schermata bloccata).
+
+## Registro provvedimenti (dati delicati)
+Funzione della direzione per episodi disciplinari con prove: leggi `docs/PROVVEDIMENTI.md` prima di toccarla. Ogni modifica è **non banale**; le tabelle `incidents`, `incident_files`, `incident_events` e lo spazio `incidents` non si leggono mai per i report e non si copiano mai in schede o commit. `incident_events` non si cancella mai.

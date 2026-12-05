@@ -829,6 +829,161 @@ H.save_flex = async (me, p) => {
   await log(me.business_id, `${me.name} ha cambiato le regole flessibili.`);
   return { ok: true, message: 'Regole flessibili salvate: valgono dalla prossima generazione dei turni.' };
 };
+/* ===================== Registro provvedimenti (solo direzione) ===================== */
+// vedi docs/PROVVEDIMENTI.md: contestazione scritta e specifica, 5 giorni per le giustificazioni, storico immutabile
+const INC_CAT = ['ritardo', 'assenza', 'errore', 'danno', 'comportamento', 'sicurezza', 'altro'];
+const INC_OUT = ['archiviato', 'rimprovero verbale', 'richiamo scritto', 'multa', 'sospensione', 'licenziamento'];
+async function needIncMgr(me: any) {
+  needManager(me);
+  if (me._imp && !(await devReadsNotes())) fail(403, 'Registro riservato alla direzione (accesso dello sviluppatore disattivato).');
+}
+async function incGet(me: any, id: string) {
+  const r = (await q(db.from('incidents').select('*').eq('id', String(id || '')).eq('business_id', me.business_id)) as any[])[0];
+  if (!r) fail(404, 'Episodio non trovato.');
+  return r;
+}
+async function incEvent(inc: any, me: any, kind: string, detail = '') {
+  await db.from('incident_events').insert({ incident_id: inc.id, business_id: inc.business_id, actor: me?.id || null, actor_name: me?.name || null, kind, detail: String(detail).slice(0, 2000) });
+}
+H.inc_list = async (me, p) => {
+  await needIncMgr(me);
+  let qq = db.from('incidents').select('*').eq('business_id', me.business_id).order('occurred_at', { ascending: false }).limit(500);
+  if (p.member_id) qq = qq.eq('member_id', p.member_id);
+  const items = await q(qq) as any[];
+  const ids = items.map((x) => x.id);
+  const files = ids.length ? await q(db.from('incident_files').select('*').in('incident_id', ids).order('uploaded_at')) as any[] : [];
+  const events = p.id ? await q(db.from('incident_events').select('*').eq('incident_id', p.id).order('at')) as any[] : [];
+  return { items: items.map((x) => ({ ...x, files: files.filter((f) => f.incident_id === x.id) })), events };
+};
+H.inc_save = async (me, p) => {
+  await needIncMgr(me);
+  const m = (await q(db.from('members').select('id,name').eq('id', String(p.member_id || '')).eq('business_id', me.business_id)) as any[])[0];
+  if (!m) fail(400, 'Scegli la persona.');
+  const title = String(p.title || '').trim().slice(0, 140); if (!title) fail(400, 'Scrivi un titolo.');
+  const when = new Date(p.occurred_at || ''); if (isNaN(+when)) fail(400, 'Data del fatto non valida.');
+  if (+when > Date.now() + 3600e3) fail(400, 'La data del fatto è nel futuro.');
+  const row: any = { member_id: m.id, occurred_at: when.toISOString(), category: INC_CAT.includes(p.category) ? p.category : 'altro', title,
+    description: String(p.description || '').slice(0, 8000), witnesses: String(p.witnesses || '').slice(0, 500) || null,
+    cost_eur: Math.max(0, Math.min(1e7, Math.round(Number(p.cost_eur || 0) * 100) / 100)), updated_at: new Date().toISOString() };
+  if (p.id) {
+    const inc = await incGet(me, p.id);
+    if (inc.status !== 'draft') fail(409, 'Dopo la contestazione i fatti non si modificano: aggiungi una nota o una prova.');
+    await q(db.from('incidents').update(row).eq('id', inc.id));
+    await incEvent(inc, me, 'modificato', 'Bozza modificata');
+    return { ok: true, id: inc.id };
+  }
+  const r = await q(db.from('incidents').insert({ ...row, business_id: me.business_id, created_by: me.id }).select('*').single()) as any;
+  await incEvent(r, me, 'creato', `${title} · costo ${row.cost_eur} €`);
+  return { ok: true, id: r.id };
+};
+H.inc_delete = async (me, p) => {
+  await needIncMgr(me);
+  const inc = await incGet(me, p.id);
+  if (inc.status !== 'draft') fail(409, 'Un episodio già contestato non si elimina: si chiude con un esito.');
+  const files = await q(db.from('incident_files').select('path').eq('incident_id', inc.id)) as any[];
+  if (files.length) await db.storage.from('incidents').remove(files.map((f) => f.path));
+  await q(db.from('incidents').delete().eq('id', inc.id));
+  return { ok: true };
+};
+H.inc_note = async (me, p) => {
+  await needIncMgr(me);
+  const inc = await incGet(me, p.id); const t = String(p.text || '').trim(); if (!t) fail(400, 'Scrivi la nota.');
+  await incEvent(inc, me, 'nota', t);
+  return { ok: true };
+};
+H.inc_upload_url = async (me, p) => {
+  await needIncMgr(me);
+  const inc = await incGet(me, p.incident_id);
+  const size = Number(p.size || 0); if (!(size > 0) || size > 10 * 1024 * 1024) fail(400, 'File troppo grande (massimo 10 MB).');
+  const safe = String(p.name || 'file').replace(/[^\w.\-]+/g, '_').slice(-80);
+  const path = `${me.business_id}/${inc.id}/${crypto.randomUUID()}-${safe}`;
+  const { data, error } = await db.storage.from('incidents').createSignedUploadUrl(path);
+  if (error) fail(500, error.message);
+  return { path, token: (data as any).token, url: (data as any).signedUrl };
+};
+H.inc_file_done = async (me, p) => {
+  await needIncMgr(me);
+  const inc = await incGet(me, p.incident_id);
+  const path = String(p.path || ''); if (!path.startsWith(`${me.business_id}/${inc.id}/`)) fail(400, 'Percorso non valido.');
+  const row = { incident_id: inc.id, business_id: me.business_id, path, name: String(p.name || 'file').slice(0, 120), mime: String(p.mime || '').slice(0, 80), size: Number(p.size || 0),
+    sha256: /^[a-f0-9]{64}$/.test(p.sha256 || '') ? p.sha256 : null, shared: p.shared !== false, after_contest: inc.status !== 'draft', note: String(p.note || '').slice(0, 300) || null, uploaded_by: me.id };
+  await q(db.from('incident_files').insert(row));
+  await incEvent(inc, me, 'prova', `${row.name}${row.sha256 ? ' · SHA-256 ' + row.sha256.slice(0, 16) + '…' : ''}${row.after_contest ? ' · aggiunta dopo la contestazione' : ''}`);
+  return { ok: true };
+};
+H.inc_file_url = async (me, p) => {
+  needMember(me);
+  const f = (await q(db.from('incident_files').select('*').eq('id', String(p.id || '')).eq('business_id', me.business_id)) as any[])[0];
+  if (!f) fail(404, 'File non trovato.');
+  const inc = (await q(db.from('incidents').select('*').eq('id', f.incident_id)) as any[])[0];
+  const isMgr = me.role === 'manager' && !(me._imp && !(await devReadsNotes()));
+  if (!isMgr && !(inc && inc.member_id === me.id && inc.status !== 'draft' && f.shared)) fail(403, 'Non puoi vedere questo file.');
+  const { data, error } = await db.storage.from('incidents').createSignedUrl(f.path, 300);
+  if (error) fail(500, error.message);
+  return { url: (data as any).signedUrl, name: f.name, mime: f.mime };
+};
+H.inc_contest = async (me, p) => {
+  await needIncMgr(me);
+  const inc = await incGet(me, p.id);
+  if (inc.status !== 'draft') fail(409, 'Già contestato.');
+  const letter = String(p.letter || '').trim().slice(0, 12000); if (letter.length < 40) fail(400, 'Il testo della contestazione è troppo corto: descrivi i fatti in modo specifico.');
+  const now = new Date(), dl = new Date(+now + 5 * 864e5);
+  await q(db.from('incidents').update({ status: 'contested', letter, contested_at: now.toISOString(), deadline_at: dl.toISOString(), updated_at: now.toISOString() }).eq('id', inc.id));
+  await incEvent(inc, me, 'contestazione', `Inviata. Termine per le giustificazioni: ${dl.toISOString().slice(0, 10)}`);
+  const m = (await q(db.from('members').select('*').eq('id', inc.member_id)) as any[])[0];
+  await notify(m, 'Hai ricevuto una comunicazione della direzione: aprila da Comunicazioni della direzione e conferma la lettura.', 'Comunicazione della direzione');
+  return { ok: true, message: 'Contestazione inviata: il dipendente ha 5 giorni per le giustificazioni.' };
+};
+H.inc_close = async (me, p) => {
+  await needIncMgr(me);
+  const inc = await incGet(me, p.id);
+  if (inc.status === 'closed') fail(409, 'Già chiuso.');
+  const outcome = INC_OUT.includes(p.outcome) ? p.outcome : null; if (!outcome) fail(400, 'Scegli l\'esito.');
+  if (outcome !== 'archiviato' && outcome !== 'rimprovero verbale') {
+    if (inc.status === 'draft') fail(409, 'Prima serve la contestazione scritta.');
+    if (inc.deadline_at && Date.now() < +new Date(inc.deadline_at) && inc.status !== 'replied') fail(409, `Il provvedimento si può prendere solo dopo i 5 giorni (dal ${String(inc.deadline_at).slice(0, 10)}) o dopo le giustificazioni.`);
+  }
+  await q(db.from('incidents').update({ status: 'closed', outcome, outcome_note: String(p.note || '').slice(0, 2000) || null, closed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', inc.id));
+  await incEvent(inc, me, 'esito', `${outcome}${p.note ? ' · ' + String(p.note).slice(0, 300) : ''}`);
+  return { ok: true };
+};
+// lato dipendente
+H.inc_mine = async (me) => {
+  needMember(me);
+  const items = await q(db.from('incidents').select('id,occurred_at,category,title,letter,status,contested_at,deadline_at,opened_at,ack_at,reply,reply_at,wants_hearing,outcome,closed_at').eq('member_id', me.id).neq('status', 'draft').order('contested_at', { ascending: false })) as any[];
+  const ids = items.map((x) => x.id);
+  const files = ids.length ? await q(db.from('incident_files').select('id,incident_id,name,mime,size,sha256,uploaded_at').in('incident_id', ids).eq('shared', true)) as any[] : [];
+  return { items: items.map((x) => ({ ...x, files: files.filter((f) => f.incident_id === x.id) })) };
+};
+const incMine = async (me: any, id: string) => { const r = (await q(db.from('incidents').select('*').eq('id', String(id || '')).eq('member_id', me.id).neq('status', 'draft')) as any[])[0]; if (!r) fail(404, 'Comunicazione non trovata.'); return r; };
+H.inc_open = async (me, p) => {
+  needMember(me); if (me._imp) return { ok: true };
+  const inc = await incMine(me, p.id);
+  if (!inc.opened_at) { await q(db.from('incidents').update({ opened_at: new Date().toISOString() }).eq('id', inc.id)); await incEvent(inc, me, 'aperta', 'Il dipendente ha aperto la comunicazione'); }
+  return { ok: true };
+};
+H.inc_ack = async (me, p) => {
+  needMember(me); if (me._imp) fail(403, 'Solo il dipendente può confermare la lettura.');
+  const inc = await incMine(me, p.id);
+  if (inc.ack_at) return { ok: true };
+  const ua = String(p.ua || '').slice(0, 200);
+  await q(db.from('incidents').update({ ack_at: new Date().toISOString(), ack_ua: ua, opened_at: inc.opened_at || new Date().toISOString() }).eq('id', inc.id));
+  await incEvent(inc, me, 'ricevuta', `Confermata la lettura · ${ua.slice(0, 80)}`);
+  return { ok: true, message: 'Lettura confermata.' };
+};
+H.inc_reply = async (me, p) => {
+  needMember(me); if (me._imp) fail(403, 'Solo il dipendente può rispondere.');
+  const inc = await incMine(me, p.id);
+  if (inc.status === 'closed') fail(409, 'La comunicazione è chiusa.');
+  const t = String(p.text || '').trim().slice(0, 8000); if (!t && !p.wants_hearing) fail(400, 'Scrivi le tue giustificazioni o chiedi di essere ascoltato.');
+  const late = inc.deadline_at && Date.now() > +new Date(inc.deadline_at);
+  await q(db.from('incidents').update({ reply: t || inc.reply, reply_at: new Date().toISOString(), wants_hearing: !!p.wants_hearing || inc.wants_hearing, status: 'replied', ack_at: inc.ack_at || new Date().toISOString() }).eq('id', inc.id));
+  await incEvent(inc, me, 'giustificazioni', `${p.wants_hearing ? 'Chiede di essere ascoltato. ' : ''}${t.slice(0, 1500)}${late ? ' (dopo i 5 giorni)' : ''}`);
+  const mgrs = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('role', 'manager').eq('active', true)) as any[];
+  for (const mg of mgrs) await notify(mg, `${me.name} ha risposto a una contestazione (Registro provvedimenti).`);
+  return { ok: true, message: 'Risposta inviata alla direzione.' };
+};
+
 // scala di priorità: cosa sacrificare per primo quando i turni non possono essere perfetti
 H.save_priority = async (me, p) => {
   needManager(me);
