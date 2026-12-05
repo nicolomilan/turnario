@@ -538,7 +538,7 @@ H.generate = async (me, p) => {
   // disponibilità: "non posso" = riposo fisso, "preferirei libero" = preferenza
   const crs = await courseCells(b, first0, last0), courseWarnAll: string[] = [];
   const onlyDays: Set<number> | null = Array.isArray(p.only_days) && p.only_days.length ? new Set(p.only_days.filter(isDate).filter((x: string) => x.startsWith(month)).map(idxOf)) : null;
-  const avail = (await q(db.from('availability').select('member_id,day,kind,status,busy_from,busy_to,rest').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.status === 'ok' ? x : { ...x, kind: 'pref' });
+  const avail = (await q(db.from('availability').select('member_id,day,kind,status,busy_from,busy_to,rest,late').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.kind === 'part' ? { ...x, soft: x.status !== 'ok' || (x.late && biz.rules?.availabilityLate !== 'approve') } : x.status === 'ok' ? x : { ...x, kind: 'pref' }).filter((x: any) => !(x.kind === 'part' && x.status === 'rejected'));
   for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
   const T0 = targetDays(n, biz.rules), targetAdj: Record<string, number> = Object.fromEntries(Object.entries(leaveBy).map(([id, k]) => [id, Math.round((k * T0) / n)]));
@@ -576,6 +576,9 @@ H.generate = async (me, p) => {
     // richieste a orario: la persona lavora quel giorno solo con turni che non toccano l'impegno (e il riposo prima/dopo, se l'ha chiesto)
     for (const a of avail) { if (a.kind !== 'part' || !ids.includes(a.member_id)) continue; const d = idxOf(a.day); if (d < fromIdx) continue;
       const pr = partRules(sh.filter((s: any) => !s.is_course), a);
+      if (a.soft) { const all = sh.map((s: any) => s.code), bad = (l: string[] | null) => l ? all.filter((c: string) => !l.includes(c)) : [];
+        const soft = (dd: number, codes: string[]) => { if (dd >= 0 && dd < n && codes.length) (memberRules[a.member_id] ||= []).push({ kind: 'avoid_codes', day: dd, codes, weight: 2 }); };
+        soft(d, bad(pr.codes)); soft(d - 1, bad(pr.prev)); soft(d + 1, bad(pr.next)); continue; }
       const add = (dd: number, codes: string[]) => { if (dd < 0 || dd >= n) return; const list = (memberRules[a.member_id] ||= []); const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === dd);
         if (ex) ex.codes = ex.codes.filter((x: string) => codes.includes(x)); else list.push({ kind: 'day_codes', day: dd, codes }); };
       add(d, pr.codes); if (pr.prev) add(d - 1, pr.prev); if (pr.next) add(d + 1, pr.next); }
@@ -1106,7 +1109,7 @@ H.job_apply = async (_me, p) => {
   const qs = post.questions || [];
   const answers = qs.map((x: any, i: number) => ({ q: x.q, a: String((Array.isArray(p.answers) ? p.answers[i] : '') ?? '').slice(0, 1000) }));
   const token = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
-  await q(db.from('job_applications').insert({ post_id: post.id, business_id: post.business_id, name, contact, age_band: String(p.age_band || '').slice(0, 20) || null, is_minor: minor, guardian_ok: !!p.guardian_ok, answers, availability: String(p.availability || '').slice(0, 500) || null, token }));
+  await q(db.from('job_applications').insert({ post_id: post.id, business_id: post.business_id, name, contact, age_band: minor ? 'meno di 18' : 'maggiorenne', is_minor: minor, guardian_ok: !!p.guardian_ok, answers, availability: String(p.availability || '').slice(0, 500) || null, token }));
   const mgrs = await q(db.from('members').select('*').eq('business_id', post.business_id).eq('role', 'manager').eq('active', true)) as any[];
   for (const mg of mgrs) await notify(mg, `Nuova candidatura per "${post.title}" (Direzione › Annunci di lavoro).`);
   return { ok: true, token, message: 'Candidatura inviata! Se l\'hotel ti sceglie, con il tuo codice vedrai chi è e come lo valuta chi ci ha lavorato.' };
@@ -2318,7 +2321,11 @@ H.set_availability = async (me, p) => {
   let part: any = { busy_from: null, busy_to: null, rest: false };
   if (kind === 'part') { const hm = /^([01]\d|2[0-3]):[0-5]\d$/; const f = String(p.from || ''), t = String(p.to || '');
     if (!hm.test(f) || !(hm.test(t) || t === '24:00') || tmin(t === '24:00' ? '24:00' : t) <= tmin(f)) fail(400, 'Orario non valido: scegli "dalle" e "alle" nello stesso giorno.');
-    part = { busy_from: f, busy_to: t, rest: !!p.rest }; }
+    part = { busy_from: f, busy_to: t, rest: !!p.rest };
+    // se l'orario non lascia nessun turno possibile quel giorno, è un "non posso" intero (e conta nel limite)
+    if (me.department_id) { const sh = (await q(db.from('shift_types').select('code,start_time,end_time,start2,end2,is_course').eq('department_id', me.department_id)) as any[]).filter((x: any) => !x.is_course);
+      if (sh.length && !partRules(sh, part).codes.length) { kind = 'no'; part = { busy_from: null, busy_to: null, rest: false }; } } }
+  const wasPart = p.kind === 'part' && kind === 'no';
   const ct = (await q(db.from('contracts').select('kind,part_days,days_per_week').eq('member_id', me.id)) as any[])[0];
   const toLeave = async (why: string) => { const r = await H.request_leave(me, { kind: 'ferie', from: p.day, to: p.day, note: `Dalle disponibilità (${why})` }); return { ok: true, leave: true, message: r.message }; };
   if (kind === 'no' && ct?.kind !== 'call') {
@@ -2342,7 +2349,8 @@ H.set_availability = async (me, p) => {
   }
   // richieste in ritardo: valgono come preferenza, oppure aspettano l'ok del responsabile
   let status = 'ok', msg: string | undefined;
-  if (late && (kind === 'no' || kind === 'part')) { if (lateMode === 'approve') { status = 'pending'; msg = 'Richiesta in ritardo: la vede il responsabile, che decide se accettarla.'; } else { kind = 'pref'; msg = 'Richiesta in ritardo: segnata come "preferirei libero".'; } }
+  if (late && (kind === 'no' || kind === 'part')) { if (lateMode === 'approve') { status = 'pending'; msg = 'Richiesta in ritardo: la vede il responsabile, che decide se accettarla.'; } else if (kind === 'part') { msg = 'Richiesta in ritardo: il responsabile cercherà di rispettarla, ma non è garantita.'; } else { kind = 'pref'; msg = 'Richiesta in ritardo: segnata come "preferirei libero".'; } }
+  if (wasPart && !msg) msg = 'Con questo orario quel giorno non resta nessun turno: vale come un "non posso" intero.';
   if (kind === 'pref') part = { busy_from: null, busy_to: null, rest: false };
   await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, late, status, ...part, ask: null, note: String(p.note || '').slice(0, 200) || null }));
   if (status === 'pending') for (const a of await approversOf(me)) await notify(a, `${me.name} chiede in ritardo di non lavorare il ${fmt(p.day)}: decidi in Planning turni › Dai dipendenti.`);
@@ -2352,8 +2360,9 @@ H.decide_availability = async (me, p) => {
   needMember(me);
   const a = (await q(db.from('availability').select('*').eq('member_id', p.member_id).eq('day', p.day).eq('business_id', me.business_id)) as any[])[0]; if (!a) fail(404, 'Richiesta non trovata.');
   const m = await q(db.from('members').select('*').eq('id', a.member_id).single()) as Member; await needMemberEditor(me, m);
-  await q(db.from('availability').update(p.approve ? { status: 'ok' } : { status: 'rejected', kind: 'pref' }).eq('member_id', a.member_id).eq('day', a.day));
-  await notify(m, p.approve ? `Ok: il ${fmt(a.day)} non lavori.` : `Il ${fmt(a.day)} potrebbe servire: lo segno come "preferirei libero".`);
+  await q(db.from('availability').update(p.approve ? { status: 'ok' } : a.kind === 'part' ? { status: 'rejected' } : { status: 'rejected', kind: 'pref' }).eq('member_id', a.member_id).eq('day', a.day));
+  const pt = a.kind === 'part' ? ` dalle ${a.busy_from} alle ${a.busy_to}` : '';
+  await notify(m, p.approve ? `Ok: il ${fmt(a.day)}${pt} non lavori.` : a.kind === 'part' ? `Il ${fmt(a.day)} potrebbe servire anche${pt}: il responsabile cercherà di tenerne conto.` : `Il ${fmt(a.day)} potrebbe servire: lo segno come "preferirei libero".`);
   return { ok: true };
 };
 // il responsabile chiede di accorciare una richiesta (es. "puoi fare la notte che inizia alle 23?"): decide il dipendente

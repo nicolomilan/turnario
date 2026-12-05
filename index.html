@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v54';
+const APP_V='v55';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3112,7 +3112,7 @@ availCard=function(){let h0=_availCardDS();const m=EMP.next,dl=Number(rules().av
 // richieste in ritardo da approvare (responsabili)
 const _mgrEmpDS=mgrEmpCard;
 mgrEmpCard=function(){let h0=_mgrEmpDS();if(!EMP.ok)return h0;const ts=editableTeams().map(d=>d.id),pend=EMP.av.filter(a=>a.status==='pending'&&ts.includes((mem(a.member_id)||{}).department_id));if(!pend.length)return h0;
-  const rows=pend.map(a=>`<div class="bprow"><div style="flex:1">In ritardo: <b>${h(name(a.member_id))}</b> non può il ${fmtS(a.day)}</div><button class="ghost sm" data-act="avdec" data-v="${a.member_id}|${a.day}|0">No</button><button class="primary sm" data-act="avdec" data-v="${a.member_id}|${a.day}|1">Ok</button></div>`).join('');
+  const rows=pend.map(a=>`<div class="bprow"><div style="flex:1">In ritardo: <b>${h(name(a.member_id))}</b> non può il ${fmtS(a.day)}${a.kind==='part'?` dalle ${h(a.busy_from)} alle ${h(a.busy_to)}`:''}</div><button class="ghost sm" data-act="avdec" data-v="${a.member_id}|${a.day}|0">No</button><button class="primary sm" data-act="avdec" data-v="${a.member_id}|${a.day}|1">Ok</button></div>`).join('');
   return h0.replace('<div class="card"><h3>Dai dipendenti</h3>',`<div class="card"><h3>Dai dipendenti</h3>${rows}`)};
 A.avdec=async function(v){const[mid,day,ok]=v.split('|');try{await api('decide_availability',{member_id:mid,day,approve:ok==='1'});EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}};
 // disponibilità: dopo ogni tocco si rilegge quello che ha salvato il server; griglia bloccata a turni pubblicati; contatore e scadenza con il mese
@@ -3134,11 +3134,11 @@ const parts=s=>{const o=[],one=(a,z)=>{if(!a||!z)return;let e=tm(z.slice(0,5));c
 window.partFit=(depId,f,t,rest)=>{const pad=rest?480:0,A=tm(f)-pad,Z=tm(t)+pad,sh=shiftsOf(depId).filter(s=>!s.is_course);
   const ok=(s,off)=>parts(s).every(([b,e])=>!(b+off<Z&&e+off>A));return{day:sh.filter(s=>ok(s,0)),prev:sh.filter(s=>!ok(s,-1440)),next:sh.filter(s=>!ok(s,1440))}};
 const fitTxt=(depId,f,t,rest)=>{const r=partFit(depId,f,t,rest),nm=l=>l.map(s=>h(s.name||s.code)).join(', ');
-  return`<div class="pt-ok ${r.day.length?'':'none'}">${r.day.length?`Quel giorno puoi fare: <b>${nm(r.day)}</b>.`:'Con questo orario quel giorno non c\'è un turno che vada bene: sarà riposo.'}${r.prev.length?`<br>Il giorno prima niente <b>${nm(r.prev)}</b>.`:''}${r.next.length?`<br>Il giorno dopo niente <b>${nm(r.next)}</b>.`:''}</div>`};
+  return`<div class="pt-ok ${r.day.length?'':'none'}">${r.day.length?`Quel giorno puoi fare: <b>${nm(r.day)}</b>.`:'Con questo orario quel giorno non resta nessun turno: vale come un "non posso" intero e conta nel limite.'}${r.prev.length?`<br>Il giorno prima niente <b>${nm(r.prev)}</b>.`:''}${r.next.length?`<br>Il giorno dopo niente <b>${nm(r.next)}</b>.`:''}</div>`};
 const PRE=[['Mattina','00:00','14:00'],['Pomeriggio','13:00','19:00'],['Sera','18:00','24:00'],['Fino alle 23 (la notte sì)','00:00','23:00']];
 function ptForm(o){// o: {day, from, to, rest, mode:'me'|'ask', member, days}
   const dep=o.mode==='ask'?(mem(o.member)||{}).department_id:D.me.department_id;ui.pt=o;
-  modal(`<h3>${o.mode==='ask'?`Chiedi a ${h(first(name(o.member)))} di accorciare`:'Non posso solo in una parte del giorno'}</h3>
+  modal(`<h3>${o.mode==='ask'?`Chiedi a ${h(first(o.member))} di accorciare`:'Non posso solo in una parte del giorno'}</h3>
    <p class="muted" style="margin-top:0">${o.mode==='ask'?'Proponi le ore in cui resta libero: il resto del giorno può lavorare. Decide lui o lei, con un tocco.':'Il resto del giorno puoi lavorare. Non serve dire il motivo. Non conta nel limite dei "non posso".'} <span class="tipi" data-tip="Esempio: hai una visita la mattina? Segna 'Mattina' e potrai fare il pomeriggio o la notte. Fai le notti e hai un impegno di giorno? Spunta il riposo: niente notte la sera prima e niente mattina il giorno dopo.">i</span></p>
    ${o.days?`<label class="f">Giorno<select id="pt-d">${o.days.map(d=>`<option value="${d}" ${d===o.day?'selected':''}>${fmtS(d)}</option>`).join('')}</select></label>`:`<p style="margin:0"><b>${fmtS(o.day)}</b></p>`}
    <div class="pt-pre">${PRE.map(([l,f,t])=>`<button class="chip" data-act="ptpre" data-v="${f}|${t}">${o.mode==='ask'?'Impegnato: ':'Non posso: '}${l}</button>`).join('')}</div>
@@ -3173,6 +3173,39 @@ const _ac=availCard;availCard=function(){let h0=_ac();const me=D.me,m=EMP.next;
   h0=h0.replace(/(<h3>Disponibilità per [^<]*<\/h3>)/,`$1${ak}`);
   if(!pub)h0=h0.replace(/<\/div>$/,`<div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><button class="ghost sm" data-act="avpart">Non posso solo qualche ora…</button><span class="tipi" data-tip="Per una visita, un esame o un impegno: scegli il giorno e le ore. Il resto del giorno puoi lavorare. Non conta nel limite dei 'non posso'. Utile anche a chi fa le notti: con il riposo niente notte prima e niente mattina dopo.">i</span>${nP?`<small class="muted">${nP} a orario</small>`:''}</div></div>`);
   return h0};
+// griglia del responsabile: giorni "non posso" e a orario segnati sulla casella, con avviso se il turno non va bene
+st.textContent+=`td.c{position:relative}td.c i.avm{position:absolute;top:1px;left:1px;width:0;height:0;border-top:8px solid #e5484d;border-right:8px solid transparent;pointer-events:none}td.c i.avm.part{border-top-color:#f5a524}td.c.avx{box-shadow:inset 0 0 0 2px #e5484d}`;
+function avConflicts(id,ds){const out=[];if(!EMP.ok||!EMP.av)return out;const m=mem(id);if(!m)return out;const seq=seqOf(id);const di=+ds.slice(8)-1;
+  EMP.av.filter(a=>a.member_id===id&&a.status!=='rejected'&&a.day.slice(0,7)===ui.month&&(a.kind==='no'||a.kind==='part')).forEach(a=>{const d=+a.day.slice(8)-1;
+    if(a.kind==='no'){if(d===di&&seq[d]&&seq[d]!=='R')out.push(`${h(m.name.split(" ")[0])} ha chiesto di non lavorare il ${fmtS(a.day)}`);return}
+    const f=partFit(m.department_id,a.busy_from,a.busy_to,a.rest),bad=(dd,list)=>dd===di&&seq[dd]&&seq[dd]!=='R'&&list(seq[dd]);
+    if(bad(d,c=>!f.day.some(s=>s.code===c)))out.push(`${h(m.name.split(" ")[0])} il ${fmtS(a.day)} è impegnato dalle ${a.busy_from} alle ${a.busy_to}`);
+    if(bad(d-1,c=>f.prev.some(s=>s.code===c)))out.push(`${h(m.name.split(" ")[0])} il giorno dopo è impegnato dalle ${a.busy_from}${a.rest?' e gli serve riposo prima':''}`);
+    if(bad(d+1,c=>f.next.some(s=>s.code===c)))out.push(`${h(m.name.split(" ")[0])} il giorno prima è impegnato fino alle ${a.busy_to}${a.rest?' e gli serve riposo dopo':''}`)});return out}
+window.avConflicts=avConflicts;
+const _rg=render;render=function(){_rg.apply(this,arguments);try{if(!EMP.ok||!EMP.av||!editableTeams().length)return;
+  EMP.av.filter(a=>a.day.slice(0,7)===ui.month&&a.status!=='rejected'&&(a.kind==='no'||a.kind==='part')).forEach(a=>{const d=+a.day.slice(8)-1;
+    const td=document.querySelector(`#app td.c[data-v="${a.member_id}|${d}"]`);if(!td||td.querySelector('i.avm'))return;
+    td.insertAdjacentHTML('beforeend',`<i class="avm ${a.kind==='part'?'part':''}"></i>`);td.title=a.kind==='part'?`Impegnato dalle ${a.busy_from} alle ${a.busy_to}${a.rest?' (con riposo)':''}`:'Ha chiesto di non lavorare'});
+  document.querySelectorAll('#app td.c[data-v]').forEach(td=>{const[id,d]=td.dataset.v.split('|');if(avConflicts(id,`${ui.month}-${pad(+d+1)}`).length)td.classList.add('avx')})}catch(_){}};
+const _cl=A.cell;A.cell=function(v){const r=_cl.apply(this,arguments);const[id,d]=String(v).split('|');setTimeout(()=>{const c=avConflicts(id,`${ui.month}-${pad(+d+1)}`);if(c.length)toast('Attenzione: '+c[0])},60);return r};
+// turni scoperti: chi ha chiesto il giorno libero e potrebbe coprire con un orario ridotto (decide lui o lei)
+function gapAsks(depId){if(!EMP.ok||!EMP.av)return[];const emps=employees(depId),out=[],n=daysIn(),today=todayStr();
+  for(let d=0;d<n;d++){const ds=dateOf(d);if(ds<today)continue;
+    slotsForDay(depId,d).forEach(sl=>{const k=emps.filter(e=>{const a=D.assignments.find(x=>x.member_id===e.id&&x.day===ds);return a&&a.code===sl.code}).length;if(k>=sl.need)return;
+      const s=sdef(depId,sl.code);if(!s||s.is_course)return;const st=s.start_time.slice(0,5),en=s.end_time.slice(0,5),cross=tm(en)<=tm(st);
+      // proposta: libero nella parte di giornata che il turno non tocca
+      const win=tm(st)>=12*60?['00:00',st]:cross?null:[en,'24:00'];if(!win||tm(win[1])-tm(win[0])<60)return;
+      EMP.av.filter(a=>a.day===ds&&a.kind==='no'&&a.status!=='rejected'&&!a.ask&&a.ask_answer!=='no'&&emps.some(e=>e.id===a.member_id)&&seqOf(a.member_id)[d]==='R')
+        .forEach(a=>{if(!partFit(depId,win[0],win[1],false).day.some(x=>x.code===sl.code))return;
+          if(out.some(o=>o.id===a.member_id&&o.day===ds))return;out.push({id:a.member_id,day:ds,code:sl.code,name:s.name||s.code,from:win[0],to:win[1]})})})}
+  return out.slice(0,6)}
+window.gapAsks=gapAsks;
+A.ptask2=function(v){const[mid,day,f,t]=v.split('|');ptForm({mode:'ask',member:mid,day,from:f,to:t,rest:false})};
+const _vt=V.turni;V.turni=()=>{const html=_vt();if(ui.preview||!editableTeams().length||!EMP.ok)return html;const g=gapAsks(ui.dept);if(!g.length)return html;
+  const card=`<div class="card" id="gapask"><h3>Turni scoperti: a chi chiedere</h3><p class="muted" style="margin-top:0">Queste persone hanno chiesto il giorno libero, ma potrebbero coprire il turno restando libere per il resto della giornata. Decidono loro, con un tocco. <span class="tipi" data-tip="Esempio: la notte inizia alle 23. Chi ha chiesto tutto il giorno libero può restare libero fino alle 23 e poi fare la notte. Se dice sì, il turno è coperto.">i</span></p>
+    ${g.map(x=>`<div class="bprow"><div style="flex:1"><b>${fmtS(x.day)}</b> · ${h(x.name)} scoperto<br><small>${h(name(x.id))}: ${x.from==='00:00'?`libero fino alle ${x.to}, poi ${h(x.name)}`:`${h(x.name)}, poi libero dalle ${x.from}`}</small></div><button class="primary sm" data-act="ptask2" data-v="${x.id}|${x.day}|${x.from}|${x.to}">Chiedi</button></div>`).join('')}</div>`;
+  return html.replace('<div class="issues">',card+'<div class="issues">')};
 // responsabile: richieste lunghe e periodi difficili → chiedi di accorciare
 const _me=mgrEmpCard;mgrEmpCard=function(){let h0=_me();if(!EMP.ok)return h0;const ts=editableTeams().map(d=>d.id),m=EMP.next;
   const by={};EMP.av.filter(a=>a.day.startsWith(m)&&a.kind==='no'&&a.status!=='rejected'&&ts.includes((mem(a.member_id)||{}).department_id)).forEach(a=>(by[a.member_id]||=[]).push(a));
@@ -3429,19 +3462,23 @@ function dirCard(){const main=document.querySelector('#app main');if(!main||docu
     if(Q.length)P.insertAdjacentHTML('beforebegin',`<div class="dq-wrap">${Q.map(x=>`<div class="dq"><div class="dq-k">🟡 Serve la tua decisione</div><b>${h(x.title)}</b><div class="dq-b">${h(x.body)}</div>
       <div class="dq-o">${(Array.isArray(x.options)?x.options:[]).map(o=>`<button class="ghost" data-act="dirans" data-v="${x.id}|${h(String(o))}">${h(String(o))}</button>`).join('')}<button class="ghost" data-act="dirother" data-v="${x.id}">Altro…</button></div></div>`).join('')}</div>`);
     window.__dirItems=r.items;L.classList.remove('muted');
-    const AL=r.items.filter(x=>x.kind==='alarm'&&Date.now()-new Date(x.created_at)<3*864e5);if(AL.length)P.insertAdjacentHTML('beforebegin',`<div class="cl-all"><b>${AL.length} ${AL.length>1?'allarmi':'allarme'} negli ultimi 3 giorni.</b> <span class="tipi" data-tip="Apre Claude con già scritto cosa è successo (versione, pagina, messaggio) e la richiesta di trovare il problema e correggerlo. Tu devi solo premere Invia.">i</span><div class="cl-row"><button class="cl-b" data-act="clfix" data-v="*">✨ Fai sistemare tutto a Claude</button><button class="link" data-act="clchat" data-v="*">Manda alla mia chat</button></div></div>`);const all=ui.dirAll;const items=all?r.items:r.items.filter(x=>x.notify||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision');
+    const AL=r.items.filter(x=>x.kind==='alarm'&&Date.now()-new Date(x.created_at)<3*864e5);if(AL.length)P.insertAdjacentHTML('beforebegin',`<div class="cl-all"><b>${AL.length} ${AL.length>1?'allarmi':'allarme'} negli ultimi 3 giorni.</b> <span class="tipi" data-tip="Apre Claude con già scritto cosa è successo (versione, pagina, messaggio) e la richiesta di trovare il problema e correggerlo. Tu devi solo premere Invia.">i</span><div class="cl-row"><button class="cl-b" data-act="clfix" data-v="*">✨ Fai sistemare tutto a Claude</button><button class="link" data-act="clchat" data-v="*">Manda alla mia chat</button>${(()=>{try{return localStorage.getItem('cl:chat')?'<button class="link" data-act="clreset">Cambia chat</button>':''}catch(e){return''}})()}</div></div>`);const all=ui.dirAll;const items=all?r.items:r.items.filter(x=>x.notify||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision');
     P.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:13px;margin:8px 0 0">Sul telefono arrivano solo: segnalazioni scritte dalle persone, decisioni che spettano a te, errori che si ripetono molto, collaudo rosso da 3 giri, e il riepilogo del lunedì. Al massimo 5 al giorno (decisioni e segnalazioni passano sempre). Il resto lo sistemano gli agenti.</p><button class="link" style="margin-top:4px" data-act="dirall">${all?'Mostra solo gli importanti':'Mostra anche il lavoro degli agenti'}</button>`);
     L.innerHTML=items.length?items.map((x,i)=>`<details class="bprow" style="display:block" ${i===0?'open':''}><summary style="cursor:pointer"><b>${KIND[x.kind]||x.kind}</b> · ${h(x.title)} <small class="muted">${fmtD(x.created_at)}</small></summary><div style="white-space:pre-wrap;font-size:14px;margin-top:6px">${h(x.body)}</div>${x.answered_at?`<div class="dq-a">✅ Hai risposto: <b>${h(x.answer)}</b></div>`:''}${x.kind==='alarm'||x.kind==='report'||x.kind==='decision'||x.kind==='info'?`<div class="cl-row"><button class="cl-b" data-act="clfix" data-v="${x.id}">✨ Fai sistemare a Claude</button><button class="link" data-act="clchat" data-v="${x.id}">Manda alla mia chat</button></div>`:''}</details>`).join('')
       :'<span class="muted">Nessun report ancora: il primo arriva domani mattina.</span>'}).catch(e=>{const L=document.getElementById('dir-list');if(L)L.textContent=e.message})}
 const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);dirCard();if(ui.dirScroll){ui.dirScroll=false;setTimeout(()=>{const c=document.getElementById('dir-card');if(c)c.scrollIntoView({block:'start'})},50)}};
 (function(){const st=document.createElement('style');st.textContent=`.cl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}.cl-b{background:linear-gradient(135deg,#d97757,#c2603f);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}#dir-card,#dir-card *{overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%}#dir-card summary{display:block}.cl-all{padding:12px 14px;border-radius:16px;background:var(--bad-soft,rgba(220,60,60,.08));border:1px solid var(--hair);margin:0 0 12px}`;document.head.appendChild(st)})();
-function clPrompt(v){const all=v==='*';const L=(window.__dirItems||[]).filter(x=>all?(x.kind==='alarm'&&Date.now()-new Date(x.created_at)<3*864e5):x.id===v);
+function clPrompt(v){const all=v==='*';const L=(window.__dirItems||[]).filter(x=>all?(x.kind==='alarm'&&Date.now()-new Date(x.created_at)<3*864e5):String(x.id)===String(v));
   return `Progetto Turnario (repo GitHub nicolomilan/turnario, sito https://nicolomilan.github.io/turnario/, app ${typeof APP_V!=='undefined'?APP_V:''}). Il Direttore (agente automatico) ha segnalato:\n\n`+L.map(x=>`• [${x.kind}] ${x.title} (${new Date(x.created_at).toLocaleString('it-IT')})\n${(x.body||'').slice(0,1500)}`).join('\n\n')+`\n\nTrova la causa, correggila nel codice, verifica con i test e pubblica. Rispondimi in italiano, in modo semplice. Non mettere dati personali nel repo (è pubblico).`}
 Object.assign(A,{
   clfix(v){const q=clPrompt(v);window.open('https://claude.ai/code?repositories=nicolomilan%2Fturnario&q='+encodeURIComponent(q.slice(0,12000)),'_blank')},
   clchat(v){const q=clPrompt(v);let u='';try{u=localStorage.getItem('cl:chat')||''}catch(e){}
     if(!u){modal(`<h3>La tua chat con Claude</h3><p class="muted" style="margin-top:0">Incolla una volta il link della chat in cui lavori con Claude (lo trovi nella barra in alto, inizia con https://claude.ai/). Da lì in poi questo tasto copia il messaggio e apre quella chat: tu incolli e premi Invia.</p><input id="cl-u" placeholder="https://claude.ai/…">`,`<button class="primary" data-act="clsave" data-v="${h(v)}">Salva e apri</button>`);return}
-    const go=()=>window.open(u,'_blank');if(navigator.clipboard)navigator.clipboard.writeText(q).then(()=>{toast('Messaggio copiato: incollalo nella chat');go()}).catch(go);else go()},
+    // due passi: su iPhone Safari blocca una finestra aperta dopo la copia
+    ui.clq=q;modal(`<h3>Manda alla tua chat</h3><p class="muted" style="margin-top:0">1. Copia il messaggio. 2. Apri la chat e incollalo (tieni premuto › Incolla), poi Invia.</p><textarea id="cl-q" rows="6" readonly style="font-size:13px">${h(q)}</textarea>`,
+      `<button class="ghost" data-act="clcopy">1. Copia</button><a class="primary" href="${h(u)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border-radius:999px;font-weight:600">2. Apri la chat</a>`)},
+  async clcopy(){const q=ui.clq||'';try{await navigator.clipboard.writeText(q);toast('Copiato')}catch(e){const t=document.getElementById('cl-q');if(t){t.select();try{document.execCommand('copy');toast('Copiato')}catch(_){toast('Seleziona il testo e copialo')}}}},
+  clreset(){try{localStorage.removeItem('cl:chat')}catch(e){}toast('Link della chat dimenticato')},
   clsave(v){const u=((document.getElementById('cl-u')||{}).value||'').trim();if(!/^https:\/\/claude\.ai\//.test(u))return toast('Deve iniziare con https://claude.ai/');try{localStorage.setItem('cl:chat',u)}catch(e){}closeModal();A.clchat(v)},
   async diron(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: riattivalo dalle impostazioni del telefono');
     const reg=await navigator.serviceWorker.ready;const{key}=await api('dev_push_key');if(!key)return toast('Notifiche non configurate sul server');

@@ -22,5 +22,18 @@ let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x);if(!c
  const t=w.document.querySelector('main').textContent;ok('richieste lunghe da accorciare',/Richieste da accorciare/.test(t)&&/4 di fila/.test(t),t.slice(-600));
  await click('ptask',`m2|${m}-12`);ok('proposta con giorno della richiesta',w.document.getElementById('pt-d').options.length===4&&/accorciare/.test(w.document.getElementById('modal').textContent));
  await click('ptsave');const c=calls.filter(x=>x.action==='availability_ask').at(-1)||{};ok('domanda inviata alla persona',c.member_id==='m2'&&c.from==='00:00'&&c.to==='23:00',JSON.stringify(c));
+ // griglia: segno sulla casella e avviso se il turno non va bene
+ const gm=w.eval('ui.month'),dd=w.eval("seqOf('m2').findIndex(c=>c==='M')"),day=`${gm}-${String(dd+1).padStart(2,'0')}`;
+ w.eval(`EMP.ok=true;EMP.av=[{member_id:'m2',day:'${day}',kind:'part',busy_from:'08:00',busy_to:'12:00',status:'ok'}];ui.tab='turni';render()`);await wait(150);
+ const td=w.document.querySelector(`td.c[data-v="m2|${dd}"]`);ok('casella segnata e in rosso se il turno non va bene',!!td&&!!td.querySelector('i.avm.part')&&td.classList.contains('avx'),td&&td.outerHTML.slice(0,200));
+ ok('avviso con il motivo',w.eval(`avConflicts('m2','${day}')`).some(x=>/impegnato dalle 08:00/.test(x)));
+ // turni scoperti: suggerimento di chi potrebbe coprire con un orario ridotto
+ w.eval(`ui.dept='d1';const ds=ui.month+'-20';D.assignments=D.assignments.filter(a=>!(a.day===ds&&a.code==='P'));D.assignments=D.assignments.filter(a=>!(a.day===ds&&a.member_id==='m4'));EMP.ok=true;EMP.av=[{member_id:'m4',day:ds,kind:'no',status:'ok'}];render()`);await wait(150);
+ const g=w.eval('JSON.stringify(gapAsks("d1"))');ok('propone chi può coprire il turno scoperto',/"id":"m4"/.test(g)&&/"to":"15:00"/.test(g),g);
+ ok('scheda nella pagina turni',/a chi chiedere/.test(w.document.querySelector('main').textContent));
+ await click('ptask2',w.document.querySelector('[data-act=ptask2]').dataset.v);ok('la proposta è già compilata',w.document.getElementById('pt-t').value==='15:00'&&/Pomeriggio/.test(w.document.getElementById('pt-fit').textContent),w.document.getElementById('pt-fit').textContent);w.eval('closeModal()');
+ // tasto "Manda alla mia chat": messaggio con l'allarme, in due passi
+ w.eval("window.__dirItems=[{id:7,kind:'alarm',title:'Collaudo rosso',body:'pulsante coperto',created_at:new Date().toISOString()}];localStorage.setItem('cl:chat','https://claude.ai/code/x');A.clchat('7')");await wait(100);
+ ok('messaggio per Claude con l\'allarme e tasti Copia / Apri',/Collaudo rosso/.test(w.document.getElementById('cl-q').value)&&!!w.document.querySelector('#modal [data-act=clcopy]')&&!!w.document.querySelector('#modal a[href="https://claude.ai/code/x"]'));w.eval('closeModal()');
  ok('nessun errore (responsabile)',errs.length===0,errs)}
 console.log(bad?`RICHIESTE A ORARIO: ${bad} PROBLEMI`:'RICHIESTE A ORARIO: TUTTO OK');process.exit(bad?1:0)

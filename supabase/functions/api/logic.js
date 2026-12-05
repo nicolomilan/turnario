@@ -115,6 +115,7 @@ export function softCost(code, d, mrules = [], dow = () => -1) {
     if (r.kind === 'avoid_shift' && r.shift_code === code) s += 5 * r.weight * k;
     if (r.kind === 'prefer_shift' && r.shift_code === code) s -= 4 * r.weight * k;
     if (r.kind === 'avoid_weekday' && r.weekday === dow(d)) s += 4 * r.weight * k;
+    if (r.kind === 'avoid_codes' && r.day === d && r.codes.includes(code)) s += 6 * r.weight; // richiesta a orario arrivata tardi: si prova a rispettarla
     if (r.kind === 'avoid_day' && r.day === d) s += 6 * r.weight; // "preferirei libero" indicato nelle disponibilità
   }
   return s;
