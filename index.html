@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v51';
+const APP_V='v52';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3113,6 +3113,15 @@ mgrEmpCard=function(){let h0=_mgrEmpDS();if(!EMP.ok)return h0;const ts=editableT
   const rows=pend.map(a=>`<div class="bprow"><div style="flex:1">In ritardo: <b>${h(name(a.member_id))}</b> non può il ${fmtS(a.day)}</div><button class="ghost sm" data-act="avdec" data-v="${a.member_id}|${a.day}|0">No</button><button class="primary sm" data-act="avdec" data-v="${a.member_id}|${a.day}|1">Ok</button></div>`).join('');
   return h0.replace('<div class="card"><h3>Dai dipendenti</h3>',`<div class="card"><h3>Dai dipendenti</h3>${rows}`)};
 A.avdec=async function(v){const[mid,day,ok]=v.split('|');try{await api('decide_availability',{member_id:mid,day,approve:ok==='1'});EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}};
+// disponibilità: dopo ogni tocco si rilegge quello che ha salvato il server; griglia bloccata a turni pubblicati; contatore e scadenza con il mese
+['avtap','avpref','avleave'].forEach(k=>{const f=A[k];A[k]=async function(v){if(isPublished(D.me.department_id,String(v).slice(0,7)))return toast('I turni di quel mese sono già pubblicati: chiedi un cambio.');await f.apply(this,arguments);EMP.ok=false;loadEmp(true)}});
+const _availCardPub=availCard;
+availCard=function(){let h0=_availCardPub();const me=D.me,m=EMP.next,dl=Number(rules().availabilityDeadline??20),maxNo=Number(rules().availabilityMaxNo??4),pm=MESI[+monthAdd(m,-1).slice(5)-1].toLowerCase();
+  const nNo=EMP.av.filter(a=>a.member_id===me.id&&a.day.startsWith(m)&&a.kind==='no'&&a.status!=='rejected').length;
+  h0=h0.replace(`Entro il ${dl} del mese`,`Entro il ${dl} ${pm}`).replace(`Raccolta chiusa il ${dl}`,`Raccolta chiusa il ${dl} ${pm}`);
+  if(maxNo)h0=h0.replace(/(\d+) non posso · /,`${nNo}/${maxNo} "non posso" nel mese · `);
+  if(isPublished(me.department_id,m))h0=h0.replace(/data-act="avtap"/g,'disabled data-act="avtap"').replace('<div class="avg">',`<p class="tag" style="display:block;margin:6px 0">I turni di ${monthLabel(m)} sono pubblicati: per cambiare un giorno chiedi un cambio.</p><div class="avg">`);
+  return h0};
 (function(){const st=document.createElement('style');st.textContent=`.draftbar{padding:10px 14px;border-radius:14px;margin:0 0 12px;background:rgba(255,159,10,.16);font-size:14px}`;document.head.appendChild(st)})();
 </script>
 
