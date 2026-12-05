@@ -2433,7 +2433,7 @@ const EMP={};
 async function loadEmp(force){if(!D||(!D.me.department_id&&!editableTeams().length))return;if(EMP.busy||(EMP.ok&&!force))return;EMP.busy=true;
   try{const me=D.me,nx=monthAdd(todayStr().slice(0,7),1);
     const [av,bp,pl,vt]=await Promise.all([
-      sb.from('availability').select('day,kind,note,member_id,status,late').gte('day',todayStr()),
+      sb.from('availability').select('day,kind,note,member_id,status,late,busy_from,busy_to,rest,ask,ask_answer').gte('day',todayStr()),
       sb.from('board_posts').select('*').eq('business_id',D.business.id).in('status',['open','pending']).order('day'),
       sb.from('holiday_polls').select('*').eq('business_id',D.business.id).neq('status','cancelled').gte('day',todayStr()).order('day'),
       sb.from('holiday_votes').select('*').eq('business_id',D.business.id)]);
@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v53';
+const APP_V='v54';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -2990,6 +2990,8 @@ const KB=[
  ['Cos\'è la bozza dei turni?','bozza turni prima pubblicazione vedere anteprima','Se il responsabile la mostra, vedi i turni del mese prima della pubblicazione con la scritta "Bozza": possono ancora cambiare. Quando escono davvero ti arriva un avviso.','mese','all'],
  ['Posso dare le disponibilità dopo la scadenza?','ritardo tardi scadenza disponibilita dopo','Sì, finché i turni non sono pubblicati: a seconda della struttura valgono come "preferirei libero" oppure le approva il responsabile.','mese','emp'],
  ['Quanti "non posso" posso dare a settimana?','settimana limite contratto part time chiamata non posso','Dipende dal contratto: full time 3, part time verticale 4, orizzontale 3, a chiamata nessun limite. Oltre il limite ti preparo la richiesta di ferie già compilata.','mese','emp'],
+ ['Non posso solo qualche ora (visita, impegno)','visita orario mattina pomeriggio sera ore parte giorno spezzare richiesta impegno esame','In Il mio mese › Disponibilità tocca "Non posso solo qualche ora…": scegli il giorno e le ore (Mattina, Pomeriggio, Sera o un orario preciso). Il resto del giorno puoi lavorare e non conta nel limite dei "non posso". Non serve dire il motivo. Se lavori di notte spunta "Serve riposo": niente turno di notte la sera prima e niente mattina il giorno dopo.','mese','emp'],
+ ['Chiedere a un dipendente di accorciare una richiesta','accorciare richiesta lunga periodo difficile evento poco personale notte non posso chiedere','In Planning turni › Dai dipendenti apri "Richieste da accorciare": vedi chi ha segnato più "non posso" (prima le richieste lunghe). Tocca un giorno, proponi le ore in cui resta libero (es. fino alle 23, così può fare la notte) e invia. La persona risponde con un tocco; se dice sì il generatore lo usa da solo.','turni','lead'],
  ['Perché non posso segnare altri "non posso"?','limite massimo non posso quattro disponibilita','Hai raggiunto il massimo di "non posso" del mese: gli altri giorni puoi segnarli come "preferirei libero" oppure, se la struttura lo prevede, diventano una richiesta di ferie.','mese','emp'],
  ['Come metto i turni nel calendario del telefono?','calendario telefono iphone google outlook sincronizzare widget','Profilo › Collega il calendario: i turni compaiono nel calendario e si aggiornano da soli. Nella stessa finestra scegli il promemoria (1 ora prima o la sera prima) e trovi la guida per il widget.','','all'],
  ['Le notifiche non arrivano','notifiche push iphone avvisi arrivano','Su iPhone Turnario deve essere nella schermata Home: Safari › Condividi › Aggiungi alla schermata Home, aprilo da lì e vai in Profilo › Notifiche › Attiva. Con "Prova" verifichi che funzionino.','','all'],
@@ -3122,6 +3124,66 @@ availCard=function(){let h0=_availCardPub();const me=D.me,m=EMP.next,dl=Number(r
   if(maxNo)h0=h0.replace(/(\d+) non posso · /,`${nNo}/${maxNo} "non posso" nel mese · `);
   if(isPublished(me.department_id,m))h0=h0.replace(/data-act="avtap"/g,'disabled data-act="avtap"').replace('<div class="avg">',`<p class="tag" style="display:block;margin:6px 0">I turni di ${monthLabel(m)} sono pubblicati: per cambiare un giorno chiedi un cambio.</p><div class="avg">`);
   return h0};
+/* ===== Richieste a orario ("spezza il giorno") e richiesta del responsabile di accorciare una richiesta ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`.avd.part{background:repeating-linear-gradient(135deg,rgba(229,72,77,.85) 0 6px,rgba(229,72,77,.35) 6px 12px);color:#fff;border-color:#e5484d}.avd small{display:block;font-size:9px;line-height:1.1}.avk.part{background:repeating-linear-gradient(135deg,#e5484d 0 4px,#f19a9c 4px 8px)}
+.pt-pre{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pt-ok{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--ok-soft);font-size:14px}.pt-ok.none{background:var(--warn-soft)}.askc{padding:12px 14px;border-radius:14px;background:var(--info-soft);margin:0 0 10px}.runs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}`;document.head.appendChild(st);
+const tm=x=>x==='24:00'?1440:+x.slice(0,2)*60+ +x.slice(3,5);
+const parts=s=>{const o=[],one=(a,z)=>{if(!a||!z)return;let e=tm(z.slice(0,5));const b=tm(a.slice(0,5));if(e<=b)e+=1440;o.push([b,e])};one(s.start_time,s.end_time);one(s.start2,s.end2);return o};
+// stessa regola del generatore: un turno va bene se non tocca l'impegno (più 8 ore prima e dopo se serve riposo)
+window.partFit=(depId,f,t,rest)=>{const pad=rest?480:0,A=tm(f)-pad,Z=tm(t)+pad,sh=shiftsOf(depId).filter(s=>!s.is_course);
+  const ok=(s,off)=>parts(s).every(([b,e])=>!(b+off<Z&&e+off>A));return{day:sh.filter(s=>ok(s,0)),prev:sh.filter(s=>!ok(s,-1440)),next:sh.filter(s=>!ok(s,1440))}};
+const fitTxt=(depId,f,t,rest)=>{const r=partFit(depId,f,t,rest),nm=l=>l.map(s=>h(s.name||s.code)).join(', ');
+  return`<div class="pt-ok ${r.day.length?'':'none'}">${r.day.length?`Quel giorno puoi fare: <b>${nm(r.day)}</b>.`:'Con questo orario quel giorno non c\'è un turno che vada bene: sarà riposo.'}${r.prev.length?`<br>Il giorno prima niente <b>${nm(r.prev)}</b>.`:''}${r.next.length?`<br>Il giorno dopo niente <b>${nm(r.next)}</b>.`:''}</div>`};
+const PRE=[['Mattina','00:00','14:00'],['Pomeriggio','13:00','19:00'],['Sera','18:00','24:00'],['Fino alle 23 (la notte sì)','00:00','23:00']];
+function ptForm(o){// o: {day, from, to, rest, mode:'me'|'ask', member, days}
+  const dep=o.mode==='ask'?(mem(o.member)||{}).department_id:D.me.department_id;ui.pt=o;
+  modal(`<h3>${o.mode==='ask'?`Chiedi a ${h(first(name(o.member)))} di accorciare`:'Non posso solo in una parte del giorno'}</h3>
+   <p class="muted" style="margin-top:0">${o.mode==='ask'?'Proponi le ore in cui resta libero: il resto del giorno può lavorare. Decide lui o lei, con un tocco.':'Il resto del giorno puoi lavorare. Non serve dire il motivo. Non conta nel limite dei "non posso".'} <span class="tipi" data-tip="Esempio: hai una visita la mattina? Segna 'Mattina' e potrai fare il pomeriggio o la notte. Fai le notti e hai un impegno di giorno? Spunta il riposo: niente notte la sera prima e niente mattina il giorno dopo.">i</span></p>
+   ${o.days?`<label class="f">Giorno<select id="pt-d">${o.days.map(d=>`<option value="${d}" ${d===o.day?'selected':''}>${fmtS(d)}</option>`).join('')}</select></label>`:`<p style="margin:0"><b>${fmtS(o.day)}</b></p>`}
+   <div class="pt-pre">${PRE.map(([l,f,t])=>`<button class="chip" data-act="ptpre" data-v="${f}|${t}">${o.mode==='ask'?'Impegnato: ':'Non posso: '}${l}</button>`).join('')}</div>
+   <div class="two"><label class="f">${o.mode==='ask'?'Impegnato dalle':'Non posso dalle'}<input type="time" id="pt-f" value="${o.from||'08:00'}" step="900"></label><label class="f">alle<input type="time" id="pt-t" value="${o.to==='24:00'?'23:59':(o.to||'12:00')}" step="900"></label></div>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pt-r" ${o.rest?'checked':''} style="width:auto"> Serve riposo prima e dopo (8 ore) <span class="tipi" data-tip="Per chi fa le notti o finisce tardi: niente turno che finisce meno di 8 ore prima dell'impegno e niente turno che inizia meno di 8 ore dopo.">i</span></label>
+   ${o.mode==='ask'?'<label class="f">Messaggio (facoltativo)<textarea id="pt-m" rows="2" placeholder="Es. quel giorno c\'è il congresso, ci daresti una mano con la notte?"></textarea></label>':''}
+   <div id="pt-fit">${fitTxt(dep,o.from||'08:00',o.to||'12:00',o.rest)}</div>`,
+   `${o.mode==='me'&&o.existing?'<button class="ghost" data-act="ptdel">Togli</button>':''}<button class="primary" data-act="ptsave">${o.mode==='ask'?'Invia la domanda':'Salva'}</button>`);
+  setTimeout(()=>{['pt-f','pt-t','pt-r'].forEach(id=>{const e=document.getElementById(id);if(e)e.onchange=e.oninput=ptRefresh})},30)}
+const ptVals=()=>{const g=id=>document.getElementById(id);let t=g('pt-t').value;if(t==='23:59')t='24:00';return{day:g('pt-d')?g('pt-d').value:ui.pt.day,from:g('pt-f').value,to:t,rest:g('pt-r').checked}};
+function ptRefresh(){const v=ptVals(),o=ui.pt,dep=o.mode==='ask'?(mem(o.member)||{}).department_id:D.me.department_id,b=document.getElementById('pt-fit');if(b)b.innerHTML=v.from&&v.to&&tm(v.to)>tm(v.from)?fitTxt(dep,v.from,v.to,v.rest):'<div class="pt-ok none">"Alle" deve venire dopo "dalle".</div>'}
+Object.assign(A,{
+  ptpre(v){const[f,t]=v.split('|');document.getElementById('pt-f').value=f;document.getElementById('pt-t').value=t==='24:00'?'23:59':t;ptRefresh()},
+  avpart(day){const m=EMP.next,n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),days=[...Array(n)].map((_,i)=>`${m}-${pad(i+1)}`);const ex=EMP.av.find(a=>a.member_id===D.me.id&&a.day===day&&a.kind==='part');
+    ptForm({mode:'me',day:day||days[0],days:day?null:days,from:ex?ex.busy_from:'08:00',to:ex?ex.busy_to:'12:00',rest:ex?ex.rest:false,existing:!!ex})},
+  async ptdel(){const d=ui.pt.day;closeModal();try{await api('set_availability',{day:d,kind:null});EMP.ok=false;loadEmp(true);toast('Tolta')}catch(e){toast(e.message)}},
+  async ptsave(){const v=ptVals(),o=ui.pt;if(!(tm(v.to)>tm(v.from)))return toast('"Alle" deve venire dopo "dalle"');
+    try{if(o.mode==='ask'){const r=await api('availability_ask',{member_id:o.member,day:v.day,from:v.from,to:v.to,rest:v.rest,msg:(document.getElementById('pt-m')||{}).value});closeModal();toast(r.message||'Inviata')}
+      else{if(isPublished(D.me.department_id,v.day.slice(0,7)))return toast('I turni di quel mese sono già pubblicati: chiedi un cambio.');const r=await api('set_availability',{day:v.day,kind:'part',from:v.from,to:v.to,rest:v.rest});closeModal();toast(r.message||'Salvato: il resto del giorno puoi lavorare')}
+      EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}},
+  async ptreply(v){const[day,ok]=v.split('|');try{await api('availability_reply',{day,accept:ok==='1'});toast(ok==='1'?'Grazie! Il responsabile è avvisato':'Ok, il giorno resta libero');EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}},
+  ptask(v){const[mid,day]=v.split('|');const run=EMP.av.filter(a=>a.member_id===mid&&a.kind==='no'&&a.day.startsWith(day.slice(0,7))).map(a=>a.day).sort();ptForm({mode:'ask',member:mid,day,days:run,from:'00:00',to:'23:00',rest:false})}});
+// i giorni "spezzati" che arrivano dalla prima opzione di avtap: toccandoli si modificano
+const _tap=A.avtap;A.avtap=async function(v){const cur=EMP.av.find(a=>a.member_id===D.me.id&&a.day===v);if(cur&&cur.kind==='part')return A.avpart(v);return _tap.apply(this,arguments)};
+// calendario del dipendente: giorni a orario, domande del responsabile, tasto "spezza un giorno"
+const _ac=availCard;availCard=function(){let h0=_ac();const me=D.me,m=EMP.next;
+  EMP.av.filter(a=>a.member_id===me.id&&a.kind==='part'&&a.day.startsWith(m)).forEach(a=>{h0=h0.replace(`class="avd " `,`class="avd " `).replace(new RegExp(`class="avd ([a-z ]*)"([^>]*)data-v="${a.day}">${+a.day.slice(8)}`),`class="avd part"$2data-v="${a.day}">${+a.day.slice(8)}<small>${a.busy_from.replace(':00','')}-${a.busy_to.replace(':00','')}</small>`)});
+  const asks=EMP.av.filter(a=>a.member_id===me.id&&a.ask);
+  const ak=asks.map(a=>`<div class="askc"><b>${h(a.ask.by||'Il responsabile')}</b> ti chiede: il <b>${fmtS(a.day)}</b> puoi lavorare se sei impegnato solo <b>dalle ${h(a.ask.from)} alle ${h(a.ask.to)}</b>${a.ask.rest?' (con riposo prima e dopo)':''}?${a.ask.msg?`<br><small>"${h(a.ask.msg)}"</small>`:''}${fitTxt(me.department_id,a.ask.from,a.ask.to,a.ask.rest)}
+    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="primary sm" data-act="ptreply" data-v="${a.day}|1">Va bene</button><button class="ghost sm" data-act="ptreply" data-v="${a.day}|0">No, mi serve tutto il giorno</button></div></div>`).join('');
+  const pub=isPublished(me.department_id,m),nP=EMP.av.filter(a=>a.member_id===me.id&&a.kind==='part'&&a.day.startsWith(m)).length;
+  h0=h0.replace(/(<h3>Disponibilità per [^<]*<\/h3>)/,`$1${ak}`);
+  if(!pub)h0=h0.replace(/<\/div>$/,`<div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><button class="ghost sm" data-act="avpart">Non posso solo qualche ora…</button><span class="tipi" data-tip="Per una visita, un esame o un impegno: scegli il giorno e le ore. Il resto del giorno puoi lavorare. Non conta nel limite dei 'non posso'. Utile anche a chi fa le notti: con il riposo niente notte prima e niente mattina dopo.">i</span>${nP?`<small class="muted">${nP} a orario</small>`:''}</div></div>`);
+  return h0};
+// responsabile: richieste lunghe e periodi difficili → chiedi di accorciare
+const _me=mgrEmpCard;mgrEmpCard=function(){let h0=_me();if(!EMP.ok)return h0;const ts=editableTeams().map(d=>d.id),m=EMP.next;
+  const by={};EMP.av.filter(a=>a.day.startsWith(m)&&a.kind==='no'&&a.status!=='rejected'&&ts.includes((mem(a.member_id)||{}).department_id)).forEach(a=>(by[a.member_id]||=[]).push(a));
+  const rows=Object.entries(by).map(([id,l])=>{l.sort((a,b)=>a.day<b.day?-1:1);let run=1,best=1;for(let i=1;i<l.length;i++){run=(Date.parse(l[i].day)-Date.parse(l[i-1].day)===864e5)?run+1:1;best=Math.max(best,run)}return{id,l,best}}).sort((a,b)=>b.best-a.best||b.l.length-a.l.length);
+  const part=EMP.av.filter(a=>a.day.startsWith(m)&&a.kind==='part'&&ts.includes((mem(a.member_id)||{}).department_id)).length;
+  if(!rows.length&&!part)return h0;
+  const box=`<details style="margin:8px 0"><summary style="cursor:pointer"><b>Richieste da accorciare</b> <small class="muted">${rows.filter(r=>r.best>=3).length?rows.filter(r=>r.best>=3).length+' lunghe · ':''}${part?part+' a orario':''}</small> <span class="tipi" data-tip="Nei periodi difficili (poco personale, un evento) puoi chiedere a chi ha segnato 'non posso' se un giorno può lavorare almeno in parte, per esempio la notte che inizia alle 23. Decide la persona con un tocco; se dice sì, il generatore lo usa da solo.">i</span></summary>
+    ${rows.map(r=>`<div style="margin:8px 0"><b>${h(name(r.id))}</b> <small class="muted">${r.l.length} giorni${r.best>=3?` · ${r.best} di fila`:''}</small><div class="runs">${r.l.map(a=>`<button class="chip" data-act="ptask" data-v="${r.id}|${a.day}">${a.ask?'⏳ ':''}${+a.day.slice(8)} ${MESI[+a.day.slice(5,7)-1].slice(0,3)}${a.ask_answer==='no'?' ✕':''}</button>`).join('')}</div></div>`).join('')}
+    <small class="muted">Tocca un giorno per proporre le ore. ⏳ = in attesa di risposta, ✕ = ha detto che gli serve tutto il giorno.</small></details>`;
+  return h0.replace(/(Il generatore le rispetta da solo\.<\/p>)/,`$1${box}`)};
+})();
 (function(){const st=document.createElement('style');st.textContent=`.draftbar{padding:10px 14px;border-radius:14px;margin:0 0 12px;background:rgba(255,159,10,.16);font-size:14px}`;document.head.appendChild(st)})();
 </script>
 
