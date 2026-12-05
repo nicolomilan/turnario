@@ -15,20 +15,30 @@ Un archivio riservato alla **direzione** in cui registrare gli errori e le manca
 6. **Consegna**: la ricevuta nell'app è una **prova di supporto**. Per un licenziamento la contestazione va consegnata anche **a mano con firma per ricevuta**, **PEC** o **raccomandata A/R**: l'app prepara la lettera da stampare con lo spazio per la firma.
 7. **Privacy (GDPR e art. 4 Statuto)**: solo dati pertinenti; niente controlli occulti o a distanza non autorizzati; foto e documenti devono riguardare i fatti; accesso solo alla direzione; il dipendente ha diritto di accedere ai propri dati; conservazione limitata (vedi sotto).
 
+## Come si notifica (metodi validi)
+La legge chiede la **forma scritta** e una **data certa di ricezione**, da cui partono i 5 giorni. Metodi usati nella pratica:
+- **Consegna a mano** con data e **firma per ricevuta** del dipendente sulla copia.
+- **Rifiuto di firmare o di ricevere**: la lettera viene letta al dipendente davanti a **due testimoni** che firmano un verbale; il rifiuto non impedisce che la comunicazione si consideri ricevuta. Spesso si aggiunge anche una raccomandata.
+- **Raccomandata A/R**: vale la data dell'avviso di ricevimento. Se il dipendente non la ritira, si considera conosciuta a **compiuta giacenza** (salvo prova contraria del lavoratore).
+- **PEC**: se il dipendente ha una casella PEC; valgono le ricevute di accettazione e di consegna.
+- Email normale, WhatsApp o avviso nell'app **non bastano da soli**.
+
+L'**avviso nell'app** serve solo come **avviso di notificazione**: chiede al dipendente di confermare di aver ricevuto la contestazione con il metodo formale ("Confermo di averla ricevuta" / "Non l'ho ricevuta"). È una prova in più, non la notifica.
+
 ## Come funziona nell'app
-- **Dove**: menu › Direzione › *Registro provvedimenti* (solo ruolo direzione). Lo sviluppatore con "Vedi come" NON vi accede se l'accesso alle note riservate è spento.
-- **Scheda di un episodio**: persona, data e ora del fatto, categoria (ritardo, assenza ingiustificata, errore operativo, danno, comportamento, sicurezza, altro), titolo, descrizione dettagliata, **costo stimato in €**, **prove** (foto, PDF, documenti; si possono **incollare** immagini e testo), testimoni.
-- **Prove**: ogni file viene salvato in uno spazio privato, con **impronta SHA-256** e ora di caricamento: chi la verifica può dimostrare che il file non è stato cambiato. Le foto vengono ridotte per stare nel piano gratuito.
-- **Stati**: *Bozza* (modificabile o eliminabile) → *Contestato* (non si modifica più; si possono aggiungere prove, segnate "aggiunte dopo") → *Giustificazioni ricevute* → *Chiuso* con esito (archiviato, rimprovero verbale, richiamo scritto, multa, sospensione, licenziamento).
-- **Contestazione**: la direzione rivede il testo della lettera (preparato dall'app con i fatti, la data e i 5 giorni), la invia; il dipendente riceve notifica e una pagina *Comunicazioni della direzione* dove la legge, vede le prove condivise, tocca **"Ho letto"** (ricevuta con data, ora e dispositivo) e scrive le **giustificazioni** o chiede di essere **ascoltato**.
-- **Storico immutabile**: ogni passaggio (creazione, prove, invio, apertura, ricevuta, risposta, esito) viene registrato con data e autore e non si cancella.
-- **Fascicolo**: stampa o PDF per persona con tutti gli episodi, i costi, le prove (elenco con impronte) e lo storico; lettera di contestazione stampabile con firma per ricevuta.
-- **Costi**: totale per persona e per periodo, per valutare il danno.
-- **Conservazione**: episodi chiusi più vecchi di 2 anni vengono segnalati come "non più utilizzabili per la recidiva"; la cancellazione resta una scelta della direzione.
+- **Dove**: menu › Direzione › *Registro provvedimenti* (solo ruolo direzione). Lo sviluppatore con "Vedi come" non vi accede se l'accesso alle note riservate è spento.
+- **Registrare è libero**: si registra ogni episodio (persona, data e ora, categoria, titolo, descrizione, testimoni, **costo in €**, prove anche incollate). Registrare non avvisa nessuno e non obbliga a contestare.
+- **Niente si cancella**: un episodio sbagliato si **annulla** con il motivo (resta visibile, il costo esce dal totale) e si può **riaprire**. Le correzioni sono sempre possibili, ma ogni campo cambiato resta registrato con il valore prima e dopo; dopo la notifica la modifica è segnata "dopo la notifica".
+- **Movimenti** (come l'estratto conto di una banca): tutti i passaggi dal più recente, raggruppati per giorno, con la variazione del costo (+/−) e il **costo totale dopo ogni movimento**, anche per una sola persona. Toccando un movimento si apre l'episodio.
+- **Prove**: spazio privato, **impronta SHA-256**, ora di caricamento; le foto grandi vengono ridotte. Le prove della notifica (copia firmata, avviso di ricevimento, ricevute PEC, verbale dei testimoni) si allegano a parte. Ogni consultazione di un file da parte della direzione resta nei movimenti.
+- **Contestazione**: 1) prepara la lettera (modificabile, ogni versione resta); 2) stampala e consegnala con un metodo valido; 3) **registra la notifica** (metodo, data di ricezione, riferimento, prova): da qui i 5 giorni; 4) se vuoi, **avviso nell'app** con richiesta di conferma; 5) giustificazioni del dipendente; 6) **esito** (bloccato oltre il rimprovero verbale senza notifica o prima dei 5 giorni).
+- **Fascicolo** stampabile per persona con episodi, costi, documenti con impronte, lettere, notifiche, conferme, giustificazioni e tutti i movimenti.
+- **Storico protetto**: la tabella dei movimenti rifiuta modifiche e cancellazioni anche a livello di database.
+- **Conservazione**: episodi più vecchi di 2 anni sono segnati "oltre 2 anni" (non valgono per la recidiva).
 
 ## Comandi tecnici (per gli agenti)
 - Tabelle: `incidents`, `incident_files`, `incident_events` (RLS attiva, nessuna policy: si passa solo dalla funzione `api`). Spazio file privato: bucket `incidents`.
-- Azioni `api` direzione: `inc_list`, `inc_save`, `inc_delete` (solo bozze), `inc_upload_url`, `inc_file_done`, `inc_file_url`, `inc_contest`, `inc_close`, `inc_note`.
-- Azioni `api` dipendente: `inc_mine`, `inc_open`, `inc_ack`, `inc_reply`, `inc_file_url` (solo file condivisi di una contestazione propria).
+- Azioni `api` direzione: `inc_list`, `inc_ledger` (movimenti), `inc_save` (con differenze campo per campo), `inc_void`, `inc_reopen`, `inc_note`, `inc_upload_url`, `inc_file_done` (`kind` prova o notifica), `inc_file_url`, `inc_letter`, `inc_notice` (notifica formale), `inc_alert` (avviso nell'app), `inc_close`. `inc_delete` è disattivata.
+- Azioni `api` dipendente: `inc_mine` (solo episodi con avviso), `inc_open`, `inc_ack` (`received` true/false), `inc_reply`, `inc_file_url` (solo prove condivise).
 - Test: `tests/ui/t40.mjs`.
 - Regole: mai dati veri nel repository; mai cancellare `incident_events`; ogni modifica a questa funzione è "non banale" (serve il Direttore).
