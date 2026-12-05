@@ -847,7 +847,7 @@ async function incGet(me: any, id: string) {
 async function incEvent(inc: any, me: any, kind: string, detail = '', delta = 0, data: any = null) {
   await db.from('incident_events').insert({ incident_id: inc.id, business_id: inc.business_id, member_id: inc.member_id, actor: me?.id || null, actor_name: me?.name || null, kind, detail: String(detail).slice(0, 2000), delta_eur: Math.round(delta * 100) / 100, data });
 }
-const LBL: Record<string, string> = { member_id: 'persona', occurred_at: 'data del fatto', category: 'categoria', title: 'titolo', description: 'descrizione', witnesses: 'testimoni', cost_eur: 'costo', letter: 'lettera' };
+const LBL: Record<string, string> = { member_id: 'persona', occurred_at: 'data del fatto', category: 'categoria', title: 'titolo', description: 'descrizione', witnesses: 'testimoni', cost_eur: 'costo effettivo', cost_potential_eur: 'costo potenziale', cost_note: 'nota sui costi', letter: 'lettera' };
 H.inc_list = async (me, p) => {
   await needIncMgr(me);
   let qq = db.from('incidents').select('*').eq('business_id', me.business_id).order('occurred_at', { ascending: false }).limit(1000);
@@ -875,12 +875,13 @@ H.inc_save = async (me, p) => {
   if (+when > Date.now() + 3600e3) fail(400, 'La data del fatto è nel futuro.');
   const row: any = { member_id: m.id, occurred_at: when.toISOString(), category: INC_CAT.includes(p.category) ? p.category : 'altro', title,
     description: String(p.description || '').slice(0, 8000), witnesses: String(p.witnesses || '').slice(0, 500) || null,
-    cost_eur: Math.max(0, Math.min(1e7, Math.round(Number(p.cost_eur || 0) * 100) / 100)) };
+    cost_eur: Math.max(0, Math.min(1e7, Math.round(Number(p.cost_eur || 0) * 100) / 100)),
+    cost_potential_eur: Math.max(0, Math.min(1e7, Math.round(Number(p.cost_potential_eur || 0) * 100) / 100)), cost_note: String(p.cost_note || '').trim().slice(0, 500) || null };
   if (p.id) {
     const inc = await incGet(me, p.id);
     if (inc.status === 'void') fail(409, 'Episodio annullato: non si modifica.');
     const diff: Record<string, [any, any]> = {};
-    for (const k of Object.keys(row)) { const a = k === 'occurred_at' ? new Date(inc[k]).toISOString() : k === 'cost_eur' ? Number(inc[k]) : (inc[k] ?? null), b = row[k] ?? null; if (String(a ?? '') !== String(b ?? '')) diff[k] = [a, b]; }
+    for (const k of Object.keys(row)) { const a = k === 'occurred_at' ? new Date(inc[k]).toISOString() : (k === 'cost_eur' || k === 'cost_potential_eur') ? Number(inc[k] || 0) : (inc[k] ?? null), b = row[k] ?? null; if (String(a ?? '') !== String(b ?? '')) diff[k] = [a, b]; }
     if (!Object.keys(diff).length) return { ok: true, id: inc.id, message: 'Nessuna modifica.' };
     await q(db.from('incidents').update({ ...row, updated_at: new Date().toISOString() }).eq('id', inc.id));
     const delta = diff.cost_eur ? Number(diff.cost_eur[1]) - Number(diff.cost_eur[0]) : 0;
