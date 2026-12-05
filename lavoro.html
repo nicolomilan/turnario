@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Lavora nel turismo · primo lavoro, apprendistato, studenti</title>
+<meta name="description" content="Annunci di hotel per chi inizia: junior, apprendisti, alternanza scuola-lavoro, studenti, contratti a chiamata. Niente curriculum: rispondi a poche domande.">
+<meta name="theme-color" content="#0b0b0f">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--ink:#111;--muted:#6b6b73;--hair:rgba(0,0,0,.1);--accent:#0a63d6;--soft:rgba(10,99,214,.1);--ok:#0f8a5f;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0f;--card:#1c1c22;--ink:#f2f2f7;--muted:#a1a1aa;--hair:rgba(255,255,255,.12);--accent:#4d9bff;--soft:rgba(77,155,255,.15)}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}h1{font-size:30px;margin:8px 0 4px}h2{font-size:20px;margin:0 0 4px}
+.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--hair);border-radius:18px;padding:16px;margin:12px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0}.chip{white-space:nowrap;border:1px solid var(--hair);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 12px;font-size:14px}
+.chip.on{background:var(--accent);color:#fff;border-color:transparent}.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent);margin-right:6px}
+.stars{color:#f5a524}button.primary{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:600;width:100%;margin-top:10px}
+button.ghost{background:none;border:1px solid var(--hair);color:var(--ink);border-radius:14px;padding:10px 14px;font-size:15px}
+label{display:block;margin:10px 0 4px;font-size:14px;color:var(--muted)}input,textarea,select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--hair);background:var(--bg);color:var(--ink)}
+.yn{display:flex;gap:8px}.yn label{flex:1;margin:0;border:1px solid var(--hair);border-radius:12px;padding:10px;text-align:center;color:var(--ink)}.yn input{width:auto}
+.check{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px}.check input{width:auto;margin-top:3px}
+.ok{background:rgba(15,138,95,.12);color:var(--ok);padding:12px;border-radius:12px}.err{color:#d33;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Lavora nel turismo</h1>
+  <p class="muted">Annunci di hotel per chi inizia: primo lavoro, apprendistato, alternanza scuola-lavoro, studenti che vogliono qualche ora, contratti a chiamata. <b>Niente curriculum</b>: rispondi a poche domande. Accanto a ogni hotel vedi come lo valuta chi ci lavora.</p>
+  <div class="chips" id="chips"></div>
+  <div id="list"><p class="muted">Carico gli annunci…</p></div>
+  <p class="muted" style="font-size:13px;margin-top:30px">Pagina gestita da Turnario. I tuoi dati vanno solo all'hotel a cui ti candidi, per la selezione. Se hai meno di 18 anni serve il consenso di un genitore; l'alternanza scuola-lavoro si fa sempre con una convenzione della tua scuola.</p>
+</main>
+<script>
+const API='https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f';
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api=(action,p={})=>fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({action,...p})}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||j.message||'Errore');return j});
+let DATA=null,KIND='',OPEN=null;
+const stars=v=>'★★★★★'.slice(0,Math.round(v))+'☆☆☆☆☆'.slice(0,5-Math.round(v));
+function draw(){const L=document.getElementById('list'),C=document.getElementById('chips');if(!DATA)return;
+  C.innerHTML=[['','Tutti'],...Object.entries(DATA.kinds)].map(([k,l])=>`<button class="chip ${KIND===k?'on':''}" onclick="KIND='${k}';draw()">${h(l)}</button>`).join('');
+  const P=DATA.posts.filter(x=>!KIND||x.kind===KIND);
+  L.innerHTML=P.length?P.map(x=>`<div class="card"><span class="tag">${h(DATA.kinds[x.kind]||x.kind)}</span>${x.city?`<span class="muted" style="font-size:13px">${h(x.city)}</span>`:''}
+   <h2 style="margin-top:8px">${h(x.title)}</h2><div class="muted" style="font-size:14px">${h(x.business)}${x.rating&&x.rating.overall!=null?` · <span class="stars">${stars(x.rating.overall)}</span> ${x.rating.overall} (${x.rating.count} lavoratori)`:''}</div>
+   ${x.role||x.hours||x.period?`<p style="margin:8px 0 0;font-size:14px">${[x.role,x.hours,x.period].filter(Boolean).map(h).join(' · ')}</p>`:''}
+   ${x.description?`<p style="white-space:pre-wrap">${h(x.description)}</p>`:''}
+   ${OPEN===x.id?form(x):`<button class="primary" onclick="OPEN='${x.id}';draw()">Candidati in 2 minuti</button>`}</div>`).join(''):'<div class="card muted">Nessun annuncio per ora. Torna a guardare presto!</div>'}
+function form(x){return`<div id="f-${x.id}"><label>Nome e cognome</label><input id="n" autocomplete="name"><label>Telefono o email</label><input id="c" autocomplete="tel">
+  <label>Età</label><select id="a" onchange="document.getElementById('gw').style.display=this.value==='meno di 18'?'':'none'"><option>meno di 18</option><option selected>18-20</option><option>21-25</option><option>26-35</option><option>oltre 35</option></select>
+  <div id="gw" style="display:none" class="check"><input type="checkbox" id="g"><span>Un genitore (o chi ne fa le veci) è d'accordo con questa candidatura</span></div>
+  ${(x.questions||[]).map((q,i)=>q.type==='yesno'?`<label>${h(q.q)}</label><div class="yn"><label><input type="radio" name="q${i}" value="Sì"> Sì</label><label><input type="radio" name="q${i}" value="No"> No</label></div>`:`<label>${h(q.q)}</label><textarea id="q${i}" rows="2"></textarea>`).join('')}
+  <label>Quando sei disponibile? (facoltativo)</label><input id="v" placeholder="Es. sabato e domenica, dalle 7">
+  <div class="check"><input type="checkbox" id="pr"><span>Acconsento che l'hotel usi questi dati solo per valutare la mia candidatura e contattarmi.</span></div>
+  <div id="e" class="err"></div><button class="primary" onclick="send('${x.id}')">Invia la candidatura</button> <button class="ghost" style="margin-top:8px;width:100%" onclick="OPEN=null;draw()">Annulla</button></div>`}
+async function send(id){const x=DATA.posts.find(p=>p.id===id),g=k=>(document.getElementById(k)||{}).value||'';
+  const answers=(x.questions||[]).map((q,i)=>q.type==='yesno'?((document.querySelector(`input[name=q${i}]:checked`)||{}).value||''):g('q'+i));
+  try{const r=await api('job_apply',{post_id:id,name:g('n'),contact:g('c'),age_band:g('a'),guardian_ok:document.getElementById('g').checked,answers,availability:g('v'),privacy:document.getElementById('pr').checked});
+    document.getElementById('f-'+id).innerHTML=`<div class="ok">✅ ${h(r.message)}</div>`}catch(e){document.getElementById('e').textContent=e.message}}
+api('jobs_list').then(r=>{DATA=r;draw()}).catch(e=>{document.getElementById('list').innerHTML=`<div class="card">Non riesco a caricare gli annunci: ${h(e.message)}</div>`});
+</script>
+</body>
+</html>

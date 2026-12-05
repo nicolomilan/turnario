@@ -3774,6 +3774,100 @@ const _cd=V.comdir;V.comdir=()=>{if(ui.incMine==null){setTimeout(()=>{if(ui.incM
 const _rp=A.increply;A.increply=function(id){if(!confirm('Inviare la risposta alla direzione? Ha valore ufficiale e poi non si può modificare.'))return;ui['dr_r-'+id]='';return _rp.call(this,id)};
 })();
 </script>
+<script>
+/* ===== Direzione: valuta un'assunzione · annunci di lavoro per chi inizia · valutazione del posto di lavoro ===== */
+(function(){
+const eur=n=>Number(n||0).toLocaleString('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const st=document.createElement('style');st.textContent=`.hs{width:100%;border-collapse:collapse;font-size:13px}.hs th,.hs td{padding:6px 4px;border-bottom:1px solid var(--hair);text-align:right;white-space:nowrap}.hs th:first-child,.hs td:first-child{text-align:left;white-space:normal}.hs tr.best td{background:var(--ok-soft)}.hs tr.sel td{outline:2px solid var(--accent);outline-offset:-2px}
+.hwrap{overflow-x:auto;margin:0 -4px}.hmini{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.hmini div{text-align:center;padding:6px 0;border-radius:8px;font-size:12px;background:var(--glass-soft,rgba(127,127,127,.1))}.hmini div.w{background:var(--accent-soft);font-weight:700}
+.jp{cursor:pointer}.stars{color:#F5A524;letter-spacing:1px}.app{padding:10px 0;border-top:1px solid var(--hair)}.app dl{display:grid;grid-template-columns:minmax(90px,40%) 1fr;gap:2px 8px;margin:6px 0;font-size:13px}.app dt{color:var(--muted)}.app dd{margin:0}
+.rate-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}.rate-row .st5 button{min-width:34px;padding:4px 6px;font-size:18px;background:none;border:0;color:var(--muted)}.rate-row .st5 button.on{color:#F5A524}`;document.head.appendChild(st);
+const starTxt=v=>v==null?'—':'★★★★★'.slice(0,Math.round(v))+'☆☆☆☆☆'.slice(0,5-Math.round(v));
+// --- menu
+const _nj=navItems;navItems=function(){if(!D||!D.me)return[];const it=_nj();
+  if(isMgr()){if(!it.some(x=>x.id==='assumi'))it.push({id:'assumi',mod:'Direzione',label:'Valuta un\'assunzione',key:'',show:true});if(!it.some(x=>x.id==='lavoro'))it.push({id:'lavoro',mod:'Direzione',label:'Annunci di lavoro',key:'',show:true})}
+  const O=['Home','I miei turni','Richieste','Turni','Da gestire','Oggi in struttura','Persone e regole','Direzione','Report','Aiuto'],oi=x=>{const i=O.indexOf(x.mod);return i<0?99:i};
+  return it.map((x,i)=>[x,i]).sort((a,b)=>oi(a[0])-oi(b[0])||a[1]-b[1]).map(x=>x[0])};
+// ================= VALUTA UN'ASSUNZIONE =================
+const OPTS=[['base','Situazione di oggi',null],['ft','Tempo pieno (5 giorni)',{days_per_week:5}],['pt4','Part time 4 giorni',{days_per_week:4}],['pt3','Part time 3 giorni',{days_per_week:3}],['we','Solo fine settimana (ven-sab-dom)',{days_per_week:3,part_days:[5,6,0]}],['call','A chiamata (circa 2 giorni)',{days_per_week:2}]];
+const nextMonth=()=>{const d=new Date();d.setMonth(d.getMonth()+1);return d.toISOString().slice(0,7)};
+V.assumi=()=>{if(!isMgr())return'<h2>Valuta un\'assunzione</h2><div class="card empty">Riservato alla direzione.</div>';const S=ui.hs||{};const teams=D.departments.filter(d=>D.shifts.some(s=>s.department_id===d.id));
+  const team=S.dept||(teams[0]||{}).id,month=S.month||nextMonth();
+  return`<h2>Valuta un'assunzione</h2><p class="muted">Prova come sarebbero i turni con una persona in più, quanto costerebbe e quale contratto copre meglio. Non cambia nulla: è solo una simulazione.</p>
+  <div class="card"><div class="two"><label class="f">Team<select id="hs-d">${teams.map(d=>`<option value="${d.id}" ${d.id===team?'selected':''}>${h(d.name)}</option>`).join('')}</select></label><label class="f">Mese<input type="month" id="hs-m" value="${month}"></label></div>
+   <div class="two"><label class="f">Paga oraria lorda (€)<input id="hs-c" type="number" min="0" step="0.5" inputmode="decimal" value="${S.hourly??''}" placeholder="es. 10"></label><label class="f">Costo azienda = lordo ×<input id="hs-k" type="number" min="1" max="2" step="0.05" value="${S.factor||1.4}"></label></div>
+   <small class="muted">1,4 è una stima di contributi, TFR e ratei. Per il dato preciso chiedi al consulente del lavoro.</small>
+   <div style="margin-top:10px"><button class="primary" data-act="hsrun">${S.busy?'Calcolo… (circa '+OPTS.length*5+' secondi)':'Calcola'}</button></div></div>
+  ${S.res?result(S):''}`};
+function hoursOf(rows,shifts){let m=0;for(const[,,c]of rows){const s=shifts.find(x=>x.code===c);if(s)m+=netMin(s)}return m/60}
+function result(S){const R=S.res,base=R.base;if(!base)return'';const rows=OPTS.slice(1).filter(([k])=>R[k]).map(([k,l])=>{const r=R[k],hrs=hoursOf(r.rows,R.shifts),cost=hrs*(S.hourly||0)*(S.factor||1.4),gain=base.uncovered-r.uncovered,days=new Set(r.rows.map(x=>x[1])).size;return{k,l,r,hrs,cost,gain,days,per:gain>0&&cost>0?cost/gain:null}});
+  const best=(()=>{const g=rows.filter(x=>x.gain>0);if(!g.length)return null;return g.sort((a,b)=>(a.per??1e9)-(b.per??1e9)||b.gain-a.gain)[0].k})();
+  const sel=rows.find(x=>x.k===S.sel)||rows.find(x=>x.k===best)||rows[0];
+  const cell=(v,b,low=true)=>{const d=v-b;return`${v}${d?` <small style="color:${(low?d<0:d>0)?'var(--ok)':'var(--bad)'}">(${d>0?'+':''}${d})</small>`:''}`};
+  const advice=base.uncovered===0?'La copertura è già completa: una persona in più serve solo a migliorare riposi e comodità (vedi le colonne).':best?`Il contratto che copre meglio spendendo meno è <b>${h(rows.find(x=>x.k===best).l)}</b>.`:'Nessuna opzione riduce i turni scoperti: il problema non è il numero di persone (controlla competenze richieste e regole).';
+  return`<div class="card"><h3>Risultato · ${h(dept(S.dept).name)} · ${h(monthLabel(S.month))}</h3><p style="margin-top:0">${advice}</p>
+  <div class="hwrap"><table class="hs"><tr><th>Opzione</th><th>Scoperti</th><th>6° di fila</th><th>Isolati</th><th>Riposi mancati</th><th>Giorni</th><th>Ore</th><th>Costo/mese</th></tr>
+  <tr><td>Situazione di oggi</td><td>${base.uncovered}</td><td>${base.exceptions}</td><td>${base.isolated}</td><td>${base.comfortMisses}</td><td>—</td><td>—</td><td>—</td></tr>
+  ${rows.map(x=>`<tr class="${x.k===best?'best':''} ${x.k===sel.k?'sel':''}" data-act="hssel" data-v="${x.k}" style="cursor:pointer"><td>${x.k===best?'⭐ ':''}${h(x.l)}</td><td>${cell(x.r.uncovered,base.uncovered)}</td><td>${cell(x.r.exceptions,base.exceptions)}</td><td>${cell(x.r.isolated,base.isolated)}</td><td>${cell(x.r.comfortMisses,base.comfortMisses)}</td><td>${x.days}</td><td>${Math.round(x.hrs)}</td><td>${S.hourly?eur(x.cost):'—'}</td></tr>`).join('')}</table></div>
+  ${S.hourly?'':'<small class="muted">Inserisci la paga oraria per vedere i costi.</small>'}
+  <h3 style="margin-top:14px">I turni della persona nuova · ${h(sel.l)}</h3><div class="hmini">${['L','M','M','G','V','S','D'].map(x=>`<div style="background:none;font-weight:700">${x}</div>`).join('')}${(()=>{const n=daysIn(S.month),f=(new Date(S.month+'-01').getDay()+6)%7;let o='';for(let i=0;i<f;i++)o+='<div style="background:none"></div>';const by={};sel.r.rows.forEach(r=>by[r[1]]=r[2]);for(let d=0;d<n;d++)o+=`<div class="${by[d]?'w':''}">${d+1}${by[d]?`<br>${h(by[d])}`:''}</div>`;return o})()}</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="ghost" data-act="hsjob" data-v="${sel.k}">Cerca questo profilo con un annuncio</button></div></div>`}
+Object.assign(A,{
+ async hsrun(){const g=k=>(document.getElementById(k)||{}).value;const S=ui.hs=Object.assign(ui.hs||{},{dept:g('hs-d'),month:g('hs-m'),hourly:Number(g('hs-c'))||0,factor:Number(g('hs-k'))||1.4,busy:true,res:null,sel:null});render();
+   try{const call=c=>api('generate',{month:S.month,department_id:S.dept,simulate:{exclude:[],extra:c?1:0,contract:c||undefined}});const res={};
+     const out=await Promise.all(OPTS.map(([,,c])=>call(c).catch(e=>({error:e.message}))));
+     OPTS.forEach(([k],i)=>{const o=out[i];if(o&&o.variants&&o.variants[0]){res[k]={...o.variants[0].metrics,rows:o.variants[0].rows||[]};res.shifts=res.shifts||o.shifts;if(!S.hourly&&o.hourlyCost)S.hourly=o.hourlyCost}});
+     if(!res.base)throw new Error((out[0]&&out[0].error)||'Calcolo non riuscito');S.res=res}catch(e){toast(e.message)}S.busy=false;render()},
+ hssel(k){ui.hs.sel=k;render()},
+ hsjob(k){const m={ft:'junior',pt4:'junior',pt3:'studente',we:'studente',call:'chiamata'}[k]||'junior';const S=ui.hs;ui.tab='lavoro';ui.jobDraft={kind:m,title:`${dept(S.dept).name}: cerchiamo ${({ft:'una persona a tempo pieno',pt4:'una persona part time',pt3:'una persona part time',we:'una persona per i fine settimana',call:'una persona a chiamata'})[k]}`,hours:({ft:'5 giorni a settimana',pt4:'4 giorni a settimana',pt3:'3 giorni a settimana',we:'venerdì, sabato e domenica',call:'quando serve, circa 2 giorni a settimana'})[k],period:monthLabel(S.month)};render();setTimeout(()=>A.jobnew(),50)}});
+// ================= ANNUNCI DI LAVORO =================
+const QPRE={junior:['Perché vorresti lavorare in hotel?','Hai già lavorato a contatto con il pubblico? (anche volontariato, sport, eventi)','Che lingue parli e quanto bene?','?Sei disponibile nei fine settimana?','Che cosa vorresti imparare nei primi tre mesi?'],
+ apprendista:['Che scuola o corso hai frequentato?','Che mestiere vorresti imparare (cucina, sala, ricevimento, piani)?','?Hai già compiuto 18 anni?','Quanti mesi saresti disponibile?'],
+ pcto:['Che scuola frequenti e che classe?','In che periodo la scuola prevede l\'alternanza?','Che reparto ti interessa di più?','?La scuola ha già una convenzione con un hotel?'],
+ studente:['Che cosa studi?','Quante ore a settimana puoi lavorare e in che giorni?','?Puoi lavorare la sera o nei fine settimana?','Hai esperienza anche minima (eventi, bar, volontariato)?'],
+ chiamata:['In che giorni e orari sei di solito libero?','Con quanto preavviso puoi venire?','?Hai un mezzo per arrivare in hotel?','Che mansioni semplici ti senti di fare (colazioni, piani, facchinaggio, eventi)?'],
+ esperienza:['Che lavoro fai o hai fatto finora?','Perché vuoi entrare nel turismo?','Che cosa hai provato a fare per entrare nel settore?','?Saresti disponibile a iniziare con un periodo di prova o affiancamento?']};
+const loadJobs=f=>{if(ui.jobBusy||(ui.jobs&&!f))return;ui.jobBusy=true;api('job_mine').then(r=>{ui.jobs={posts:(r.posts||[]).map(x=>({...x,apps:x.apps||[],questions:x.questions||[]})),rating:r.rating||{},kinds:r.kinds||{}};ui.jobBusy=false;render()}).catch(e=>{ui.jobBusy=false;ui.jobs={posts:[],kinds:{}};toast(e.message)})};
+const pubUrl=()=>location.origin+location.pathname.replace(/[^/]*$/,'')+'lavoro.html';
+V.lavoro=()=>{if(!isMgr())return'<h2>Annunci di lavoro</h2><div class="card empty">Riservato alla direzione.</div>';loadJobs();const J=ui.jobs;if(!J)return'<h2>Annunci di lavoro</h2><div class="card empty">Carico…</div>';const r=J.rating||{};
+ return`<h2>Annunci di lavoro</h2><p class="muted">Per chi inizia: junior, apprendisti, alternanza scuola-lavoro, studenti che vogliono qualche ora, contratti a chiamata, chi vuole entrare nel settore. Niente curriculum: chi si candida risponde a poche domande. Gli annunci compaiono nella pagina pubblica <a href="${pubUrl()}" target="_blank" rel="noopener">Lavora nel turismo</a>.</p>
+ <div class="card"><b>Come vi valuta chi lavora da voi</b><p style="margin:6px 0 0">${r.overall!=null?`<span class="stars" style="font-size:20px">${starTxt(r.overall)}</span> <b>${r.overall}</b> su 5 · ${r.count} valutazioni<br><small>${Object.entries(r.by||{}).map(([k,v])=>`${k} ${v}`).join(' · ')}</small>`:`<small class="muted">${r.count||0} valutazioni: la media compare da 3 in su, per proteggere l'anonimato. Appare anche negli annunci.</small>`}</p></div>
+ <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="primary" data-act="jobnew">+ Nuovo annuncio</button><button class="ghost" data-act="jobshare">Condividi la pagina pubblica</button></div>
+ ${J.posts.length?J.posts.map(x=>{const nw=x.apps.filter(a=>a.status==='new').length,open=ui.jobOpen===x.id;return`<div class="card"><div class="jp" data-act="jobopen" data-v="${x.id}" style="display:flex;justify-content:space-between;gap:8px"><div><b>${h(x.title)}</b><br><small>${h(J.kinds[x.kind]||x.kind)}${x.hours?' · '+h(x.hours):''}${x.period?' · '+h(x.period):''} · ${x.status==='open'?'aperto':'chiuso'}</small></div><div style="text-align:right"><b>${x.apps.length}</b><br><small>${nw?nw+' nuove':'candidature'}</small></div></div>
+  ${open?`<div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button class="ghost sm" data-act="jobedit" data-v="${x.id}">Modifica</button><button class="ghost sm" data-act="jobtoggle" data-v="${x.id}">${x.status==='open'?'Chiudi l\'annuncio':'Riapri'}</button></div>${x.apps.map(a=>`<div class="app"><b>${h(a.name)}</b> · <small>${h(a.age_band||'')}${a.is_minor?' · minorenne (consenso del genitore: '+(a.guardian_ok?'sì':'no')+')':''} · ${new Date(a.created_at).toLocaleDateString('it-IT')}</small><br>
+   <a href="${/@/.test(a.contact)?'mailto:':'tel:'}${h(a.contact.replace(/\s/g,''))}">${h(a.contact)}</a><dl>${(a.answers||[]).map(q=>`<dt>${h(q.q)}</dt><dd>${h(q.a||'—')}</dd>`).join('')}${a.availability?`<dt>Disponibilità</dt><dd>${h(a.availability)}</dd>`:''}</dl>
+   <div class="row" style="gap:6px;flex-wrap:wrap">${[['seen','Vista'],['contacted','Contattata'],['hired','Assunta'],['rejected','Non adatta']].map(([k,l])=>`<button class="${a.status===k?'primary':'ghost'} sm" data-act="jobst" data-v="${a.id}|${k}">${l}</button>`).join('')}</div></div>`).join('')||'<p class="muted">Ancora nessuna candidatura.</p>'}`:''}</div>`}).join(''):'<div class="card empty">Nessun annuncio. Creane uno: in un minuto è pubblicato.</div>'}
+ <p class="muted" style="font-size:13px">Le candidature contengono dati personali: tienile solo il tempo necessario e usale solo per la selezione. Per i minorenni l'alternanza scuola-lavoro passa sempre da una convenzione con la scuola.</p>`};
+function jobForm(x){x=x||ui.jobDraft||{};ui.jobDraft=null;const K=(ui.jobs||{}).kinds||{junior:'Junior / primo lavoro'};const qs=(x.questions&&x.questions.length?x.questions.map(q=>(q.type==='yesno'?'?':'')+q.q):QPRE[x.kind||'junior']).join('\n');
+ modal(`<h3>${x.id?'Modifica annuncio':'Nuovo annuncio'}</h3>
+  <label class="f">Per chi<select id="j-k">${Object.entries(K).map(([k,l])=>`<option value="${k}" ${x.kind===k?'selected':''}>${h(l)}</option>`).join('')}</select></label>
+  <label class="f">Titolo<input id="j-t" maxlength="120" value="${h(x.title||'')}" placeholder="Es. Aiuto colazioni il fine settimana"></label>
+  <div class="two"><label class="f">Mansione<input id="j-r" value="${h(x.role||'')}" placeholder="Es. sala colazioni"></label><label class="f">Città<input id="j-ci" value="${h(x.city||'')}"></label></div>
+  <div class="two"><label class="f">Orario / impegno<input id="j-h" value="${h(x.hours||'')}" placeholder="Es. sab e dom 7-11"></label><label class="f">Periodo<input id="j-p" value="${h(x.period||'')}" placeholder="Es. da gennaio"></label></div>
+  <label class="f">Descrizione<textarea id="j-d" rows="4" placeholder="Cosa si fa, cosa si impara, chi affianca, cosa offrite">${h(x.description||'')}</textarea></label>
+  <label class="f">Domande del questionario (una per riga; inizia con ? per le domande sì/no)<textarea id="j-q" rows="6">${h(qs)}</textarea></label><small class="muted">Cambiando "Per chi" le domande si aggiornano con quelle consigliate.</small>`,`<button class="primary" data-act="jobsave" data-v="${x.id||''}">${x.id?'Salva':'Pubblica'}</button>`);
+ setTimeout(()=>{const k=document.getElementById('j-k');if(k)k.onchange=()=>{document.getElementById('j-q').value=QPRE[k.value].join('\n')}},30)}
+Object.assign(A,{
+ jobnew(){jobForm()},jobedit(id){jobForm(ui.jobs.posts.find(x=>x.id===id))},jobopen(id){ui.jobOpen=ui.jobOpen===id?null:id;render()},
+ async jobsave(id){const g=k=>(document.getElementById(k)||{}).value||'';const questions=g('j-q').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l.startsWith('?')?{q:l.slice(1).trim(),type:'yesno'}:{q:l,type:'text'});
+   try{await api('job_save',{id:id||undefined,kind:g('j-k'),title:g('j-t'),role:g('j-r'),city:g('j-ci'),hours:g('j-h'),period:g('j-p'),description:g('j-d'),questions});closeModal();toast(id?'Salvato':'Annuncio pubblicato');loadJobs(true)}catch(e){toast(e.message)}},
+ async jobtoggle(id){const x=ui.jobs.posts.find(y=>y.id===id);try{await api('job_save',{...x,questions:x.questions,status:x.status==='open'?'closed':'open'});loadJobs(true)}catch(e){toast(e.message)}},
+ async jobst(v){const[id,s]=v.split('|');try{await api('job_app_status',{id,status:s});loadJobs(true)}catch(e){toast(e.message)}},
+ jobshare(){const u=pubUrl();if(navigator.share)navigator.share({title:'Lavora nel turismo',url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);toast('Link copiato')}}});
+// ================= VALUTAZIONE DEL POSTO DI LAVORO (dipendente) =================
+const RK=[['rispetto','Rispetto e modi'],['formazione','Ti hanno insegnato il lavoro'],['orari','Orari e turni chiari'],['paga','Paga giusta e puntuale'],['ambiente','Ambiente e colleghi']];
+const _dr=V.dashboard;V.dashboard=()=>{const html=_dr();if(isMgr()||ui.rateDone||ui.rateHide)return html;if(ui.myRate===undefined){ui.myRate=null;api('my_rating').then(r=>{ui.myRate=r.rating||null;ui.rateDone=!!r.rating;if(!r.rating)render()}).catch(()=>{ui.rateDone=true});return html}
+  const card=`<div class="card"><b>Com'è lavorare qui?</b><br><small>Valuta in modo anonimo rispetto, formazione, orari, paga e ambiente. Si vede solo la media quando ci sono almeno 3 valutazioni, e aiuta chi cerca il primo lavoro.</small><div class="row" style="gap:8px;margin-top:8px"><button class="ghost sm" data-act="rateopen">Valuta</button><button class="link" data-act="ratehide">Non ora</button></div></div>`;
+  return html+card};
+Object.assign(A,{
+ ratehide(){ui.rateHide=true;render()},
+ rateopen(){ui.rateS=Object.assign({},(ui.myRate||{}).scores||{});const row=([k,l])=>`<div class="rate-row"><span>${l}</span><span class="st5">${[1,2,3,4,5].map(n=>`<button data-act="rateset" data-v="${k}|${n}" class="${(ui.rateS[k]||0)>=n?'on':''}" aria-label="${n}">★</button>`).join('')}</span></div>`;
+   modal(`<h3>Com'è lavorare qui?</h3><p class="muted" style="margin-top:0">Anonimo: la direzione vede solo la media di almeno 3 persone. Puoi cambiarla quando vuoi.</p><div id="rate-rows">${RK.map(row).join('')}</div><label class="f">Un consiglio a chi inizia (facoltativo, non pubblico)<textarea id="rate-c" rows="2" maxlength="500">${h((ui.myRate||{}).comment||'')}</textarea></label>`,`<button class="primary" data-act="ratesave">Invia</button>`,true)},
+ rateset(v){const[k,n]=v.split('|');ui.rateS[k]=+n;document.querySelectorAll(`[data-act=rateset][data-v^="${k}|"]`).forEach(b=>b.classList.toggle('on',+b.dataset.v.split('|')[1]<=+n))},
+ async ratesave(){try{const r=await api('rate_workplace',{scores:ui.rateS,comment:(document.getElementById('rate-c')||{}).value});closeModal();ui.rateDone=true;toast(r.message||'Grazie');render()}catch(e){toast(e.message)}}});
+})();
+</script>
+
 
 
 

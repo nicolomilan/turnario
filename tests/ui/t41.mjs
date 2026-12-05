@@ -1,0 +1,27 @@
+// Valuta un'assunzione, annunci di lavoro, valutazione del posto di lavoro
+import {boot} from './h.mjs';
+let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x);if(!c)bad++};
+{const {w,errs,click}=await boot({role:'manager'});
+ w.eval(`window.__a=api;api=async(a,p)=>{window.__c=(window.__c||[]).concat([{a,p}]);
+  if(a==='generate'&&p.simulate){const c=p.simulate.contract;const d=c?c.days_per_week:0;const rows=[];for(let i=0;i<d*4;i++)rows.push(['00000000-0000-0000-0000-000000000001',i,'M',null]);
+    return{ok:true,variants:[{key:'bal',metrics:{uncovered:Math.max(0,8-d*2),exceptions:3,isolated:2,comfortMisses:c?0:2},rows}],shifts:[{code:'M',start_time:'07:00',end_time:'15:00'}],hourlyCost:0}}
+  if(a==='job_mine')return{posts:[{id:'j1',title:'Colazioni weekend',kind:'studente',status:'open',questions:[{q:'Che cosa studi?',type:'text'}],apps:[{id:'a1',name:'Candidato Uno',contact:'333 000',age_band:'18-20',answers:[{q:'Che cosa studi?',a:'Turismo'}],status:'new',created_at:'2026-12-05T10:00:00Z'}]}],rating:{count:4,overall:4.2,by:{rispetto:4.5}},kinds:{junior:'Junior / primo lavoro',studente:'Studenti: qualche ora extra'}};
+  if(a==='job_save'||a==='job_app_status')return{ok:true,id:'j2'};return window.__a(a,p)}`);
+ ok('voci Direzione: assunzione e annunci',w.eval("navItems().some(x=>x.id==='assumi'&&x.mod==='Direzione')&&navItems().some(x=>x.id==='lavoro')"));
+ w.eval("ui.tab='assumi';render()");w.document.getElementById('hs-c').value='10';await click('hsrun');await new Promise(r=>setTimeout(r,300));
+ let t=w.document.querySelector('main').textContent;ok('calcola tutte le opzioni di contratto',w.eval("window.__c.filter(x=>x.a==='generate').length")===6);
+ ok('tabella con scoperti e costo',/Tempo pieno/.test(t)&&/Costo\/mese/.test(t)&&/€/.test(t),t.slice(0,300));ok('consiglio del contratto migliore',/copre meglio spendendo meno/.test(t));
+ ok('calendario della persona nuova',w.document.querySelectorAll('.hmini div.w').length>0);
+ w.eval("A.hsjob('call')");await new Promise(r=>setTimeout(r,200));ok('dall\'assunzione all\'annuncio precompilato',/chiamata/.test((w.document.getElementById('j-t')||{}).value||''),(w.document.getElementById('j-t')||{}).value);
+ await click('jobsave','');ok('annuncio pubblicato con questionario',w.eval("window.__c.some(x=>x.a==='job_save'&&x.p.questions.length>2)"));
+ w.eval("ui.tab='lavoro';ui.jobs=null;render()");await new Promise(r=>setTimeout(r,200));t=w.document.querySelector('main').textContent;
+ ok('annunci con valutazione dei lavoratori',/4.2/.test(t)&&/Colazioni weekend/.test(t));await click('jobopen','j1');ok('candidatura con le risposte',/Turismo/.test(w.document.querySelector('main').textContent));
+ await click('jobst','a1|contacted');ok('stato della candidatura',w.eval("window.__c.some(x=>x.a==='job_app_status'&&x.p.status==='contacted')"));
+ ok('nessun errore',errs.length===0,errs)}
+{const {w,errs,click}=await boot({role:'emp'});
+ w.eval(`window.__a=api;api=async(a,p)=>{window.__c=(window.__c||[]).concat([{a,p}]);if(a==='my_rating')return{rating:null};if(a==='rate_workplace')return{ok:true,message:'Grazie'};if(a==='inc_mine')return{items:[]};return window.__a(a,p)}`);
+ w.eval("ui.myRate=undefined;ui.tab='dashboard';render()");await new Promise(r=>setTimeout(r,200));w.eval("render()");
+ ok('invito a valutare il posto di lavoro',/Com'è lavorare qui/.test(w.document.querySelector('main').textContent));
+ await click('rateopen');['rispetto','formazione','orari','paga','ambiente'].forEach(k=>w.eval(`A.rateset('${k}|4')`));await click('ratesave');
+ ok('valutazione inviata con 5 voci',w.eval("window.__c.some(x=>x.a==='rate_workplace'&&Object.keys(x.p.scores).length===5)"));ok('nessun errore (dipendente)',errs.length===0,errs)}
+console.log(bad?`ASSUNZIONI E LAVORO: ${bad} PROBLEMI`:'ASSUNZIONI E LAVORO: TUTTO OK');process.exit(bad?1:0)
