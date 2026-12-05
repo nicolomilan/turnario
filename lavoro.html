@@ -25,37 +25,46 @@ label{display:block;margin:10px 0 4px;font-size:14px;color:var(--muted)}input,te
 <body>
 <main>
   <h1>Lavora nel turismo</h1>
-  <p class="muted">Annunci di hotel per chi inizia: primo lavoro, apprendistato, alternanza scuola-lavoro, studenti che vogliono qualche ora, contratti a chiamata. <b>Niente curriculum</b>: rispondi a poche domande. Accanto a ogni hotel vedi come lo valuta chi ci lavora.</p>
+  <p class="muted">Per chi inizia: primo lavoro, apprendistato, alternanza scuola-lavoro, studenti che vogliono qualche ora, contratti a chiamata. <b>Niente curriculum</b>: rispondi a poche domande. Gli hotel restano anonimi finché non ti scelgono: allora scopri chi sono e come li valuta chi ci ha lavorato.</p>
+  <div id="track"></div>
   <div class="chips" id="chips"></div>
-  <div id="list"><p class="muted">Carico gli annunci…</p></div>
-  <p class="muted" style="font-size:13px;margin-top:30px">Pagina gestita da Turnario. I tuoi dati vanno solo all'hotel a cui ti candidi, per la selezione. Se hai meno di 18 anni serve il consenso di un genitore; l'alternanza scuola-lavoro si fa sempre con una convenzione della tua scuola.</p>
+  <div id="list"><p class="muted">Carico…</p></div>
+  <details class="card" style="font-size:14px"><summary style="cursor:pointer"><b>Come funziona</b></summary>
+   <ol style="padding-left:18px"><li>Scegli la città e il tipo di lavoro: vedi quanti hotel cercano.</li><li>Rispondi alle domande: sono quelle di un colloquio, semplificate.</li><li>Ricevi un <b>codice</b>: con quello controlli la risposta.</li><li>Se un hotel ti sceglie, il codice ti mostra il nome dell'hotel, il suo messaggio e il voto dato da chi ci lavora. Poi ti contattano.</li></ol></details>
+  <p class="muted" style="font-size:13px;margin-top:30px">Pagina gestita da Turnario. I tuoi dati vanno solo all'hotel a cui ti candidi, per la selezione. Se hai meno di 18 anni serve il consenso di un genitore; l'alternanza scuola-lavoro si fa sempre con una convenzione della tua scuola. Nessun hotel può chiederti di famiglia, figli, salute, età, religione, opinioni o origine.</p>
 </main>
 <script>
 const API='https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f';
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const api=(action,p={})=>fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({action,...p})}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||j.message||'Errore');return j});
-let DATA=null,KIND='',OPEN=null;
+let DATA=null,CITY='',KIND='',OPEN=null;
 const stars=v=>'★★★★★'.slice(0,Math.round(v))+'☆☆☆☆☆'.slice(0,5-Math.round(v));
+const STATUS={new:'Inviata: l\'hotel non l\'ha ancora letta',seen:'L\'hotel l\'ha letta',contacted:'L\'hotel l\'ha letta',rejected:'Per ora l\'hotel ha scelto altre persone. Prova con un\'altra ricerca!',accepted:'🎉 Un hotel ti ha scelto!',hired:'🎉 Sei stato assunto!'};
 function draw(){const L=document.getElementById('list'),C=document.getElementById('chips');if(!DATA)return;
-  C.innerHTML=[['','Tutti'],...Object.entries(DATA.kinds)].map(([k,l])=>`<button class="chip ${KIND===k?'on':''}" onclick="KIND='${k}';draw()">${h(l)}</button>`).join('');
-  const P=DATA.posts.filter(x=>!KIND||x.kind===KIND);
-  L.innerHTML=P.length?P.map(x=>`<div class="card"><span class="tag">${h(DATA.kinds[x.kind]||x.kind)}</span>${x.city?`<span class="muted" style="font-size:13px">${h(x.city)}</span>`:''}
-   <h2 style="margin-top:8px">${h(x.title)}</h2><div class="muted" style="font-size:14px">${h(x.business)}${x.rating&&x.rating.overall!=null?` · <span class="stars">${stars(x.rating.overall)}</span> ${x.rating.overall} (${x.rating.count} lavoratori)`:''}</div>
-   ${x.role||x.hours||x.period?`<p style="margin:8px 0 0;font-size:14px">${[x.role,x.hours,x.period].filter(Boolean).map(h).join(' · ')}</p>`:''}
-   ${x.description?`<p style="white-space:pre-wrap">${h(x.description)}</p>`:''}
-   ${OPEN===x.id?form(x):`<button class="primary" onclick="OPEN='${x.id}';draw()">Candidati in 2 minuti</button>`}</div>`).join(''):'<div class="card muted">Nessun annuncio per ora. Torna a guardare presto!</div>'}
+  if(!CITY){C.innerHTML='';L.innerHTML=DATA.cities.length?`<h2 style="margin-top:14px">Dove cercano</h2>`+DATA.cities.map(c=>`<div class="card" style="cursor:pointer" onclick="CITY=${JSON.stringify(c.city).replace(/"/g,'&quot;')};KIND='';draw()"><b style="font-size:18px">${h(c.city)}</b><br><span>${c.hotels} ${c.hotels===1?'hotel cerca':'hotel cercano'}</span><br><small class="muted">${Object.entries(c.kinds).map(([k,n])=>`${h(DATA.kinds[k]||k)}: ${n}`).join(' · ')}</small></div>`).join(''):'<div class="card muted">Per ora nessun hotel sta cercando. Torna presto!</div>';return}
+  const O=DATA.offers.filter(x=>x.city===CITY&&(!KIND||x.kind===KIND));const ks=[...new Set(DATA.offers.filter(x=>x.city===CITY).map(x=>x.kind))];
+  C.innerHTML=`<button class="chip" onclick="CITY='';OPEN=null;draw()">‹ Tutte le città</button>`+[['','Tutti'],...ks.map(k=>[k,DATA.kinds[k]||k])].map(([k,l])=>`<button class="chip ${KIND===k?'on':''}" onclick="KIND='${k}';draw()">${h(l)}</button>`).join('');
+  L.innerHTML=`<h2 style="margin-top:6px">${h(CITY)}</h2>`+O.map(x=>`<div class="card"><span class="tag">${h(DATA.kinds[x.kind]||x.kind)}</span><h2 style="margin-top:8px">Un hotel a ${h(x.city)}${x.role?' cerca: '+h(x.role):''}</h2>
+   ${x.hours||x.period?`<p style="margin:6px 0 0;font-size:14px">${[x.hours,x.period].filter(Boolean).map(h).join(' · ')}</p>`:''}
+   ${OPEN===x.id?form(x):`<button class="primary" onclick="OPEN='${x.id}';draw()">Candidati in 2 minuti</button>`}</div>`).join('')}
 function form(x){return`<div id="f-${x.id}"><label>Nome e cognome</label><input id="n" autocomplete="name"><label>Telefono o email</label><input id="c" autocomplete="tel">
-  <label>Età</label><select id="a" onchange="document.getElementById('gw').style.display=this.value==='meno di 18'?'':'none'"><option>meno di 18</option><option selected>18-20</option><option>21-25</option><option>26-35</option><option>oltre 35</option></select>
+  <label>Fascia d'età (serve solo per le regole sui minorenni)</label><select id="a" onchange="document.getElementById('gw').style.display=this.value==='meno di 18'?'':'none'"><option>meno di 18</option><option selected>18-20</option><option>21-25</option><option>26-35</option><option>oltre 35</option></select>
   <div id="gw" style="display:none" class="check"><input type="checkbox" id="g"><span>Un genitore (o chi ne fa le veci) è d'accordo con questa candidatura</span></div>
   ${(x.questions||[]).map((q,i)=>q.type==='yesno'?`<label>${h(q.q)}</label><div class="yn"><label><input type="radio" name="q${i}" value="Sì"> Sì</label><label><input type="radio" name="q${i}" value="No"> No</label></div>`:`<label>${h(q.q)}</label><textarea id="q${i}" rows="2"></textarea>`).join('')}
   <label>Quando sei disponibile? (facoltativo)</label><input id="v" placeholder="Es. sabato e domenica, dalle 7">
   <div class="check"><input type="checkbox" id="pr"><span>Acconsento che l'hotel usi questi dati solo per valutare la mia candidatura e contattarmi.</span></div>
   <div id="e" class="err"></div><button class="primary" onclick="send('${x.id}')">Invia la candidatura</button> <button class="ghost" style="margin-top:8px;width:100%" onclick="OPEN=null;draw()">Annulla</button></div>`}
-async function send(id){const x=DATA.posts.find(p=>p.id===id),g=k=>(document.getElementById(k)||{}).value||'';
+async function send(id){const x=DATA.offers.find(p=>p.id===id),g=k=>(document.getElementById(k)||{}).value||'';
   const answers=(x.questions||[]).map((q,i)=>q.type==='yesno'?((document.querySelector(`input[name=q${i}]:checked`)||{}).value||''):g('q'+i));
   try{const r=await api('job_apply',{post_id:id,name:g('n'),contact:g('c'),age_band:g('a'),guardian_ok:document.getElementById('g').checked,answers,availability:g('v'),privacy:document.getElementById('pr').checked});
-    document.getElementById('f-'+id).innerHTML=`<div class="ok">✅ ${h(r.message)}</div>`}catch(e){document.getElementById('e').textContent=e.message}}
-api('jobs_list').then(r=>{DATA=r;draw()}).catch(e=>{document.getElementById('list').innerHTML=`<div class="card">Non riesco a caricare gli annunci: ${h(e.message)}</div>`});
+    try{const L=JSON.parse(localStorage.getItem('lavoro:codici')||'[]');L.unshift(r.token);localStorage.setItem('lavoro:codici',JSON.stringify(L.slice(0,10)))}catch(_){}
+    const link=location.origin+location.pathname+'?c='+r.token;
+    document.getElementById('f-'+id).innerHTML=`<div class="ok">✅ ${h(r.message)}<br><br>Il tuo codice: <b>${h(r.token)}</b><br><a href="${h(link)}">Segui la tua candidatura</a> (salvalo nei preferiti)</div>`}catch(e){document.getElementById('e').textContent=e.message}}
+async function track(){const q=new URLSearchParams(location.search).get('c');let codes=[];try{codes=JSON.parse(localStorage.getItem('lavoro:codici')||'[]')}catch(_){}if(q&&!codes.includes(q))codes.unshift(q);if(!codes.length)return;
+  const T=document.getElementById('track');T.innerHTML='<h2 style="margin-top:14px">Le tue candidature</h2>';
+  for(const c of codes.slice(0,5)){try{const r=await api('job_status',{token:c});T.innerHTML+=`<div class="card"><small class="muted">${h(r.kind||'')} · ${h(r.city||'')} · inviata il ${new Date(r.created_at).toLocaleDateString('it-IT')}</small><p style="margin:6px 0"><b>${h(STATUS[r.status]||r.status)}</b></p>
+    ${r.hotel?`<p style="margin:0"><b style="font-size:18px">${h(r.hotel)}</b>${r.rating&&r.rating.overall!=null?`<br><span class="stars">${stars(r.rating.overall)}</span> ${r.rating.overall} su 5 · voto di ${r.rating.count} persone che ci lavorano`:'<br><small class="muted">Ancora poche valutazioni da chi ci lavora.</small>'}</p>${r.rating&&r.rating.by?`<small class="muted">${Object.entries(r.rating.by).map(([k,v])=>`${h(k)} ${v}`).join(' · ')}</small>`:''}${r.message?`<p style="white-space:pre-wrap">💬 ${h(r.message)}</p>`:''}`:''}</div>`}catch(_){}}}
+api('jobs_list').then(r=>{DATA=r;draw()}).catch(e=>{document.getElementById('list').innerHTML=`<div class="card">Non riesco a caricare: ${h(e.message)}</div>`});track();
 </script>
 </body>
 </html>

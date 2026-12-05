@@ -1050,11 +1050,15 @@ async function ratingOf(b: string) {
   const avg = (k: string) => Math.round((r.reduce((a, x) => a + Number(x.scores?.[k] || 0), 0) / r.length) * 10) / 10;
   return { count: r.length, overall: Math.round((r.reduce((a, x) => a + Number(x.overall), 0) / r.length) * 10) / 10, by: Object.fromEntries(RATE_KEYS.map((k) => [k, avg(k)])) };
 }
+const FORBIDDEN = /(incint|gravid|matern|figli|bambin|sposat|matrimon|fidanzat|convivent|separat|divorz|religio|chiesa|moschea|preghier|fede\b|politic|partito|vot[io]\b|sindacat|orientament|sessual|omosess|etero|razz|etnia|etnic|colore della pelle|origin[ei] etnic|malatt|disabil|invalid|handicap|salute|farmac|psicolog|depress|peso\b|altezza|aspetto fisico|bell[ao]\b|età\b|quanti anni|anno di nascita|patrimon|debit|precedenti penali|casellario)/i;
+const badQuestion = (t: string) => FORBIDDEN.test(t);
 const cleanQ = (qs: any) => (Array.isArray(qs) ? qs : []).slice(0, 15).map((x: any) => ({ q: String(x.q || x || '').slice(0, 200), type: ['text', 'yesno', 'choice'].includes(x.type) ? x.type : 'text', options: Array.isArray(x.options) ? x.options.slice(0, 8).map((o: any) => String(o).slice(0, 60)) : undefined })).filter((x: any) => x.q);
 H.job_save = async (me, p) => {
   needManager(me);
   const title = String(p.title || '').trim().slice(0, 120); if (!title) fail(400, 'Scrivi il titolo dell\'annuncio.');
   const kind = JOB_KINDS[p.kind] ? p.kind : 'junior';
+  const bad = cleanQ(p.questions).find((x: any) => badQuestion(x.q));
+  if (bad) fail(400, `Questa domanda non si può fare a chi si candida (riguarda la vita privata, la salute, la famiglia, l'età, le opinioni o l'origine): "${bad.q}". Toglila o riformulala sul lavoro.`);
   const biz = await q(db.from('businesses').select('name,rules').eq('id', me.business_id).single()) as any;
   const row = { title, kind, role: String(p.role || '').slice(0, 80) || null, description: String(p.description || '').slice(0, 3000), hours: String(p.hours || '').slice(0, 120) || null, period: String(p.period || '').slice(0, 120) || null, city: String(p.city || biz.rules?.city || '').slice(0, 80) || null, questions: cleanQ(p.questions), updated_at: new Date().toISOString() };
   if (p.id) { const ok = (await q(db.from('job_posts').select('id').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!ok) fail(404, 'Annuncio non trovato.'); await q(db.from('job_posts').update({ ...row, status: p.status === 'closed' ? 'closed' : 'open' }).eq('id', p.id)); return { ok: true, id: p.id }; }
@@ -1070,19 +1074,21 @@ H.job_mine = async (me) => {
 };
 H.job_app_status = async (me, p) => {
   needManager(me);
-  const st = ['new', 'seen', 'contacted', 'rejected', 'hired'].includes(p.status) ? p.status : null; if (!st) fail(400, 'Stato non valido.');
-  await q(db.from('job_applications').update({ status: st, note: p.note != null ? String(p.note).slice(0, 500) : undefined, updated_at: new Date().toISOString() }).eq('id', String(p.id || '')).eq('business_id', me.business_id));
+  const st = ['new', 'seen', 'contacted', 'accepted', 'rejected', 'hired'].includes(p.status) ? p.status : null; if (!st) fail(400, 'Stato non valido.');
+  const upd: any = { status: st, updated_at: new Date().toISOString() };
+  if (p.note != null) upd.note = String(p.note).slice(0, 500);
+  if (st === 'accepted') { upd.accepted_at = new Date().toISOString(); upd.hotel_message = String(p.message || '').slice(0, 600) || null; }
+  await q(db.from('job_applications').update(upd).eq('id', String(p.id || '')).eq('business_id', me.business_id));
   return { ok: true };
 };
 // pubblico (senza login): elenco annunci aperti con la valutazione di chi ci ha lavorato
 H.jobs_list = async (_me, p) => {
-  let qq = db.from('job_posts').select('id,business_id,title,kind,role,description,hours,period,city,questions,created_at').eq('status', 'open').order('created_at', { ascending: false }).limit(100);
-  if (p.kind && JOB_KINDS[p.kind]) qq = qq.eq('kind', p.kind);
-  const posts = await q(qq) as any[];
-  const bIds = [...new Set(posts.map((x) => x.business_id))];
-  const bz = bIds.length ? await q(db.from('businesses').select('id,name').in('id', bIds)) as any[] : [];
-  const rt: Record<string, any> = {}; for (const id of bIds) rt[id] = await ratingOf(id);
-  return { kinds: JOB_KINDS, posts: posts.map((x) => ({ ...x, business: (bz.find((b) => b.id === x.business_id) || {}).name || '', rating: rt[x.business_id] })) };
+  // ANONIMO: chi guarda da fuori vede solo quanti hotel cercano in una città e che cosa, mai quale hotel
+  const posts = await q(db.from('job_posts').select('id,business_id,kind,role,hours,period,city,questions,created_at').eq('status', 'open').order('created_at', { ascending: false }).limit(300)) as any[];
+  const byCity: Record<string, any> = {};
+  for (const x of posts) { const c = (x.city || 'Altre zone').trim(); const e = byCity[c] ||= { city: c, hotels: new Set(), kinds: {} as Record<string, number> }; e.hotels.add(x.business_id); e.kinds[x.kind] = (e.kinds[x.kind] || 0) + 1; }
+  return { kinds: JOB_KINDS, cities: Object.values(byCity).map((e: any) => ({ city: e.city, hotels: e.hotels.size, kinds: e.kinds })).sort((a, b) => b.hotels - a.hotels),
+    offers: posts.map((x) => ({ id: x.id, kind: x.kind, role: x.role, hours: x.hours, period: x.period, city: x.city || 'Altre zone', questions: x.questions })) };
 };
 H.job_apply = async (_me, p) => {
   const post = (await q(db.from('job_posts').select('*').eq('id', String(p.post_id || '')).eq('status', 'open')) as any[])[0];
@@ -1093,10 +1099,22 @@ H.job_apply = async (_me, p) => {
   const minor = p.age_band === 'meno di 18'; if (minor && !p.guardian_ok) fail(400, 'Se hai meno di 18 anni serve il consenso di un genitore.');
   const qs = post.questions || [];
   const answers = qs.map((x: any, i: number) => ({ q: x.q, a: String((Array.isArray(p.answers) ? p.answers[i] : '') ?? '').slice(0, 1000) }));
-  await q(db.from('job_applications').insert({ post_id: post.id, business_id: post.business_id, name, contact, age_band: String(p.age_band || '').slice(0, 20) || null, is_minor: minor, guardian_ok: !!p.guardian_ok, answers, availability: String(p.availability || '').slice(0, 500) || null }));
+  const token = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  await q(db.from('job_applications').insert({ post_id: post.id, business_id: post.business_id, name, contact, age_band: String(p.age_band || '').slice(0, 20) || null, is_minor: minor, guardian_ok: !!p.guardian_ok, answers, availability: String(p.availability || '').slice(0, 500) || null, token }));
   const mgrs = await q(db.from('members').select('*').eq('business_id', post.business_id).eq('role', 'manager').eq('active', true)) as any[];
   for (const mg of mgrs) await notify(mg, `Nuova candidatura per "${post.title}" (Direzione › Annunci di lavoro).`);
-  return { ok: true, message: 'Candidatura inviata! L\'hotel ti contatterà se il profilo va bene.' };
+  return { ok: true, token, message: 'Candidatura inviata! Se l\'hotel ti sceglie, con il tuo codice vedrai chi è e come lo valuta chi ci ha lavorato.' };
+};
+H.job_status = async (_me, p) => {
+  const t = String(p.token || '').replace(/[^a-f0-9]/gi, ''); if (t.length < 16) fail(400, 'Codice non valido.');
+  const a = (await q(db.from('job_applications').select('*').eq('token', t)) as any[])[0]; if (!a) fail(404, 'Candidatura non trovata.');
+  const post = (await q(db.from('job_posts').select('kind,role,hours,period,city').eq('id', a.post_id)) as any[])[0] || {};
+  const out: any = { status: a.status, created_at: a.created_at, kind: JOB_KINDS[post.kind] || post.kind, role: post.role, city: post.city, hours: post.hours, period: post.period };
+  if (a.status === 'accepted' || a.status === 'hired') {
+    const b = await q(db.from('businesses').select('name').eq('id', a.business_id).single()) as any;
+    Object.assign(out, { hotel: b.name, message: a.hotel_message, rating: await ratingOf(a.business_id), accepted_at: a.accepted_at });
+  }
+  return out;
 };
 // valutazione anonima del posto di lavoro: solo chi ci lavora davvero, una per persona (si può aggiornare)
 H.rate_workplace = async (me, p) => {
@@ -3306,6 +3324,7 @@ Deno.serve(async (req) => {
     if (body.action === 'code_login') { await limit('code:ip:' + ip, 10, 600, true); await limit('code:all', 300, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'ping') return json({ ok: true, at: new Date().toISOString() });
     if (body.action === 'jobs_list') { await limit('jobs:ip:' + ip, 120, 3600); return json(await fn(null, body)); }
+    if (body.action === 'job_status') { await limit('jobst:ip:' + ip, 60, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'job_apply') { await limit('apply:ip:' + ip, 8, 3600, true); await limit('apply:all', 400, 86400, true); return json(await fn(null, body)); }
     if (body.action === 'dev_notify') {
       await limit('devnotify', 120, 3600);
