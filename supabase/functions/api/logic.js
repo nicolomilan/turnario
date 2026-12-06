@@ -621,3 +621,14 @@ export function matchBug(r, bugs = []) {
   if (msg.length < 12) return null;
   return bugs.filter((b) => String(b.text || '').includes(msg)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
 }
+
+// Segnalazioni (bug_reports): chiude da sola quelle dei robot già risolte. Quelle scritte dalle persone le chiude solo un umano.
+// Ritorna { status, note } se va chiusa, altrimenti null.
+export function bugAutoFix(b, { version = '', collaudoGreenAt = null, now = Date.now() } = {}) {
+  if (b.status === 'fixed' || b.kind === 'user') return null;
+  const last = Date.parse(b.last_at || b.created_at), H = 3600e3;
+  if (b.page === 'collaudo') return collaudoGreenAt && Date.parse(collaudoGreenAt) > last ? { status: 'fixed', note: b.dev_note || 'Collaudo di nuovo verde' } : null;
+  if (now - last > 72 * H && verNum(version) > verNum(b.app_version)) return { status: 'fixed', note: b.dev_note || `Non si è più ripetuto dopo la ${b.app_version || 'versione di allora'}` };
+  if (b.dev_note && b.status === 'seen' && now - last > 24 * H) return { status: 'fixed', note: b.dev_note };
+  return null;
+}

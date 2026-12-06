@@ -2986,7 +2986,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v61';
+const APP_V='v62';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3070,9 +3070,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='as-q'
 const _renderDevB=renderDev;
 renderDev=function(){_renderDevB.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('bug-card'))return;
   main.insertAdjacentHTML('beforeend',`<div class="card" id="bug-card"><h3>Segnalazioni</h3><div id="bug-list" class="muted">Carico…</div></div>`);
-  api('dev_bugs').then(r=>{const L=document.getElementById('bug-list');if(!L)return;const ST={new:'Nuova',seen:'Vista',fixed:'Risolta'};
-    L.classList.remove('muted');L.innerHTML=r.items.length?r.items.map(b=>`<div class="bprow" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${ST[b.status]}</b> · ${b.kind==='auto'?'🚨 automatica'+(b.count>1?` ×${b.count}`:'')+' · ':b.kind==='test'?'🧪 collaudo · ':'💬 '}<small class="muted">${new Date(b.created_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${h(b.business||'—')} · ${h(b.member||'')} ${h(b.role||'')} · pagina ${h(b.page||'—')}</small>${bugText(b.text)}<small class="muted">${h((b.ua||'').slice(0,90))}</small></div>
-      <div style="display:flex;flex-direction:column;gap:4px">${b.status!=='seen'?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|seen">Vista</button>`:''}${b.status!=='fixed'?`<button class="primary sm" data-act="bugst" data-v="${b.id}|fixed">Risolta</button>`:''}</div></div>`).join(''):'Nessuna segnalazione.'}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
+  api('dev_bugs',{v:typeof APP_V!=='undefined'?APP_V:''}).then(r=>{const L=document.getElementById('bug-list');if(!L)return;L.classList.remove('muted');
+    // due gruppi: scritte dalle persone e trovate dai robot (errori automatici e collaudo); le risolte chiuse in fondo
+    const ppl=r.items.filter(b=>b.kind==='user'),bot=r.items.filter(b=>b.kind!=='user');
+    const when=d=>new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    const row=b=>{const fx=b.status==='fixed';return`<div class="bprow" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${fx?'✅ Risolta':b.status==='seen'?'🟡 Presa in carico':'🔴 Da guardare'}</b>${b.count>1?` · ${b.count} volte`:''} · <small class="muted">${when(b.last_at||b.created_at)}${b.kind==='user'?` · ${h(b.business||'—')} · ${h(b.member||'')} ${h(b.role||'')}`:''} · pagina ${h(b.page||'—')}</small>${b.dev_note?`<div class="muted" style="font-size:13px;margin-top:2px">${fx?'✅':'🔧'} ${h(b.dev_note)}</div>`:''}${bugText(b.text)}${b.kind==='user'&&b.ua?`<small class="muted">${h(b.ua.slice(0,90))}</small>`:''}</div>
+      <div style="display:flex;flex-direction:column;gap:4px">${fx?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|new">Riapri</button>`:`${b.status==='new'?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|seen">Presa in carico</button>`:''}<button class="primary sm" data-act="bugst" data-v="${b.id}|fixed">Risolta</button>`}</div></div>`};
+    const grp=(t,sub,L)=>{const open=L.filter(b=>b.status!=='fixed'),done=L.filter(b=>b.status==='fixed');
+      return`<h4 style="margin:14px 0 2px">${t} <small class="muted" style="font-weight:500">· ${open.length?open.length+' da guardare':'tutto risolto'}</small></h4><small class="muted">${sub}</small>${open.map(row).join('')||'<p class="muted" style="margin:6px 0">Niente da guardare.</p>'}${done.length?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer">Risolte (${done.length}) ▾</summary>${done.map(row).join('')}</details>`:''}`};
+    L.innerHTML=grp('💬 Dalle persone','Scritte da chi usa l\'app con "Segnala un problema".',ppl)+grp('🤖 Dai robot','Errori automatici dell\'app e collaudo. Si chiudono da soli quando il collaudo torna verde o l\'errore non si ripete dopo una versione nuova.',bot)}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
 // testi lunghi (es. errori con l'elenco delle righe): prime righe in vista, il resto in una tendina; mai più larghi dello schermo
 function bugText(t){const L=String(t||'').split('\n'),W='white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin-top:4px';
   if(L.length<=3&&String(t||'').length<=300)return`<div style="${W}">${h(t||'')}</div>`;
@@ -4195,6 +4201,11 @@ const _vd2=V.direzione;V.direzione=function(){let html=_vd2.apply(this,arguments
   return html.replace('<button class="ghost sm" data-act="habits">Apri</button>',`<button class="ghost sm" data-act="habits">Apri</button>${extra}`)};
 const _hb=A.habits;A.habits=async function(){await _hb.apply(this,arguments);const b=[...document.querySelectorAll('#modal .box > .row [data-act="mclose"]')].pop();
   if(b&&!document.querySelector('#modal [data-act="informativa"]')){const x=document.createElement('button');x.className='ghost';x.dataset.act='informativa';x.textContent='Informativa ai dipendenti';b.parentNode.insertBefore(x,b)}};
+// messaggio di stato: si aggiorna da solo (ogni 2 minuti e quando si torna sull'app), anche quando viene tolto
+(function(){let last=null;const key=x=>x?[x.level,x.message||'',x.updated_at||''].join('|'):'';
+  async function refreshStatus(){if(document.hidden||typeof sb==='undefined')return;try{const{data}=await sb.from('app_status').select('*').eq('id',1).maybeSingle();const nx=data||{level:'ok'};
+    if(last===null){last=key(ui.st||nx)}if(key(nx)!==last){last=key(nx);ui.st=nx;if(typeof render==='function'&&!document.querySelector('#modal .box'))render()}}catch(_){}}
+  window.__refreshStatus=refreshStatus;setInterval(refreshStatus,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStatus()});})();
 })();
 </script>
 </body>

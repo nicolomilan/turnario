@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -3272,8 +3272,14 @@ D.dev_mark = async (user, p) => {
   return { ok: true };
 };
 D.dev_bugs = async (user, p) => { await needDev(user);
-  if (p.id && p.status) { await q(db.from('bug_reports').update({ status: ['new', 'seen', 'fixed'].includes(p.status) ? p.status : 'seen' }).eq('id', p.id)); return { ok: true }; }
+  if (p.id && p.status) { const st = ['new', 'seen', 'fixed'].includes(p.status) ? p.status : 'seen';
+    // "presa in carico" non riapre mai una segnalazione già risolta
+    let qq = db.from('bug_reports').update({ status: st, ...(st === 'fixed' && p.note ? { dev_note: String(p.note).slice(0, 300) } : {}) }).eq('id', p.id); if (st === 'seen') qq = qq.eq('status', 'new');
+    await q(qq); return { ok: true }; }
   const rows = await q(db.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(100)) as any[];
+  // chiude da sola le segnalazioni dei robot già risolte (collaudo tornato verde, errore non più ripetuto dopo una versione nuova)
+  const green = await collaudoGreenAt();
+  for (const b of rows) { const f = bugAutoFix(b, { version: String(p.v || ''), collaudoGreenAt: green }); if (f) { await q(db.from('bug_reports').update({ status: 'fixed', dev_note: f.note }).eq('id', b.id)); b.status = 'fixed'; b.dev_note = f.note; b.auto_fixed = true; } }
   const bs = await q(db.from('businesses').select('id,name')) as any[], ms = rows.length ? await q(db.from('members').select('id,name').in('id', rows.map((r: any) => r.member_id).filter(Boolean).concat(['00000000-0000-0000-0000-000000000000']))) as any[] : [];
   return { items: rows.map((r: any) => ({ ...r, business: bs.find((b: any) => b.id === r.business_id)?.name || '', member: ms.find((m: any) => m.id === r.member_id)?.name || '' })) }; };
 D.dev_bootstrap = async (_u, p) => {
