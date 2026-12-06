@@ -24,3 +24,6 @@ await click('wzinstall');await new Promise(r=>setTimeout(r,300));
 const C=calls.find(c=>c.action==='dev_setup_apply').config;
 console.log(JSON.stringify({name:C.name,rooms:C.totalRooms,depts:C.departments.map(d=>[d.name,d.scheduler,d.shifts.map(s=>s.code+':'+s.start_time+'-'+s.end_time+(s.start2?'/'+s.start2+'-'+s.end2:'')+' '+s.need+'/'+s.needWeekend)]),people:C.people.map(p=>[p.name,p.dept,p.job,p.part,p.weekly_hours]),dir:C.direction,seasons:C.seasons,att:C.attendance,acc:C.createAccounts,rep:C.directorReport.fields.length},null,0));
 console.log('errori',errs);
+
+// il controllo periodico del messaggio di stato terrebbe acceso il processo: si chiude qui
+process.exit(0);

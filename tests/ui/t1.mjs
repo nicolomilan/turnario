@@ -14,3 +14,6 @@ await click('history');console.log('storico:',/Piano applicato/.test(text()));aw
 await click('publish');await new Promise(r=>setTimeout(r,200));await click('pubgo');await new Promise(r=>setTimeout(r,200));console.log('pubblica:',calls.some(c=>c.action==='publish_month'));
 w.eval("ui.tab='report';render()");await new Promise(r=>setTimeout(r,300));console.log('report equità:',/equità nel tempo/.test(text()),/Festivi 12 mesi/.test(text()));
 console.log('errori:',errs);
+
+// il controllo periodico del messaggio di stato terrebbe acceso il processo: si chiude qui
+process.exit(0);
