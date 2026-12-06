@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v55';
+const APP_V='v56';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3398,7 +3398,7 @@ V.reporthub=()=>{const it=navItems().filter(x=>x.hub);return`<h2>Report ed expor
 // menu unico con ricerca (sostituisce il "lancio rapido")
 function simpleMenu(){const it=navItems().filter(x=>!x.hub&&!x.hidden),mods=[...new Set(it.map(x=>x.mod))];
   modal(`<h3>Menu</h3><input id="ql-q" placeholder="Cerca… (es. ferie, export, oggi)" autocomplete="off" style="margin-bottom:6px">
-  <div id="ql-list">${mods.map(m=>`<div class="menu-mod">${h(m)}</div>${it.filter(x=>x.mod===m).map(x=>`<button class="menu-item ${ui.tab===x.id?'on':''}" data-act="go2" data-v="${x.id}" data-l="${h(norm(x.label+' '+x.mod+' '+(x.id==='reporthub'?navItems().filter(y=>y.hub).map(y=>y.label).join(' '):'')))}" data-k="${x.key||''}">${h(x.label)}${x.key?`<kbd>${x.key}</kbd>`:''}</button>`).join('')}`).join('')}</div>
+  <div id="ql-list">${mods.map(m=>`<div class="menu-mod">${h(m)}</div>${it.filter(x=>x.mod===m).map(x=>`<button class="menu-item ${ui.tab===x.id?'on':''}" data-act="go2" data-v="${x.id}" data-l="${h(norm(x.label+' '+x.mod+' '+({flex:'chiusura apertura eccezioni piegare regole percentuale',provv:'errori contestazione prove licenziamento',lavoro:'candidati annunci studenti apprendisti',assumi:'nuovo dipendente costo part time',regole:'riposi weekend notti ore'}[x.id]||'')+' '+(x.id==='reporthub'?navItems().filter(y=>y.hub).map(y=>y.label).join(' '):'')))}" data-k="${x.key||''}">${h(x.label)}${x.key?`<kbd>${x.key}</kbd>`:''}</button>`).join('')}`).join('')}</div>
   ${ui.dev?`<div class="menu-mod">Toolbox</div><button class="menu-item" data-act="devhome">Strutture e mappa</button><button class="menu-item" data-act="impchoose">Vedi come…</button>`:''}`,`<button class="primary" data-act="mclose">Chiudi</button>`);
   setTimeout(()=>{const q=document.getElementById('ql-q');if(!q)return;if(matchMedia('(hover:hover)').matches)q.focus();
     q.addEventListener('input',()=>{const v=norm(q.value.trim());document.querySelectorAll('#ql-list .menu-item').forEach(b=>{b.style.display=!v||b.dataset.l.includes(v)||b.dataset.k.toLowerCase()===v?'':'none'});
@@ -3466,7 +3466,7 @@ function dirCard(){const main=document.querySelector('#app main');if(!main||docu
     P.insertAdjacentHTML('beforeend',`<p class="muted" style="font-size:13px;margin:8px 0 0">Sul telefono arrivano solo: segnalazioni scritte dalle persone, decisioni che spettano a te, errori che si ripetono molto, collaudo rosso da 3 giri, e il riepilogo del lunedì. Al massimo 5 al giorno (decisioni e segnalazioni passano sempre). Il resto lo sistemano gli agenti.</p><button class="link" style="margin-top:4px" data-act="dirall">${all?'Mostra solo gli importanti':'Mostra anche il lavoro degli agenti'}</button>`);
     L.innerHTML=items.length?items.map((x,i)=>`<details class="bprow" style="display:block" ${i===0?'open':''}><summary style="cursor:pointer"><b>${KIND[x.kind]||x.kind}</b> · ${h(x.title)} <small class="muted">${fmtD(x.created_at)}</small></summary><div style="white-space:pre-wrap;font-size:14px;margin-top:6px">${h(x.body)}</div>${x.answered_at?`<div class="dq-a">✅ Hai risposto: <b>${h(x.answer)}</b></div>`:''}${x.kind==='alarm'||x.kind==='report'||x.kind==='decision'||x.kind==='info'?`<div class="cl-row"><button class="cl-b" data-act="clfix" data-v="${x.id}">✨ Fai sistemare a Claude</button><button class="link" data-act="clchat" data-v="${x.id}">Manda alla mia chat</button></div>`:''}</details>`).join('')
       :'<span class="muted">Nessun report ancora: il primo arriva domani mattina.</span>'}).catch(e=>{const L=document.getElementById('dir-list');if(L)L.textContent=e.message})}
-const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);dirCard();if(ui.dirScroll){ui.dirScroll=false;setTimeout(()=>{const c=document.getElementById('dir-card');if(c)c.scrollIntoView({block:'start'})},50)}};
+const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);(window.dirCard2||dirCard)();if(ui.dirScroll){ui.dirScroll=false;setTimeout(()=>{const c=document.getElementById('dir-card');if(c)c.scrollIntoView({block:'start'})},50)}};
 (function(){const st=document.createElement('style');st.textContent=`.cl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}.cl-b{background:linear-gradient(135deg,#d97757,#c2603f);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}#dir-card,#dir-card *{overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%}#dir-card summary{display:block}.cl-all{padding:12px 14px;border-radius:16px;background:var(--bad-soft,rgba(220,60,60,.08));border:1px solid var(--hair);margin:0 0 12px}`;document.head.appendChild(st)})();
 function clPrompt(v){const all=v==='*';const L=(window.__dirItems||[]).filter(x=>all?(x.kind==='alarm'&&Date.now()-new Date(x.created_at)<3*864e5):String(x.id)===String(v));
   return `Progetto Turnario (repo GitHub nicolomilan/turnario, sito https://nicolomilan.github.io/turnario/, app ${typeof APP_V!=='undefined'?APP_V:''}). Il Direttore (agente automatico) ha segnalato:\n\n`+L.map(x=>`• [${x.kind}] ${x.title} (${new Date(x.created_at).toLocaleString('it-IT')})\n${(x.body||'').slice(0,1500)}`).join('\n\n')+`\n\nTrova la causa, correggila nel codice, verifica con i test e pubblica. Rispondimi in italiano, in modo semplice. Non mettere dati personali nel repo (è pubblico).`}
@@ -3483,14 +3483,14 @@ Object.assign(A,{
   async diron(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: riattivalo dalle impostazioni del telefono');
     const reg=await navigator.serviceWorker.ready;const{key}=await api('dev_push_key');if(!key)return toast('Notifiche non configurate sul server');
     const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
-    await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
-  async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su questo telefono');const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}catch(e){toast(e.message)}},
+    await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
+  async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su questo telefono');const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
   async dirtest(){try{const r=await api('dev_push_test');toast(r.sent?'Inviata: arriva tra pochi secondi':'Nessun telefono iscritto')}catch(e){toast(e.message)}},
   dirgo(){ui.dirScroll=true;closeModal();A.devhome()},
-  async dirans(v){const i=v.indexOf('|'),id=v.slice(0,i),ans=v.slice(i+1);try{await api('dev_answer',{id,answer:ans});toast('Risposta inviata al Direttore');const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}catch(e){toast(e.message)}},
+  async dirans(v){const i=v.indexOf('|'),id=v.slice(0,i),ans=v.slice(i+1);try{await api('dev_answer',{id,answer:ans});toast('Risposta inviata al Direttore');const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
   dirother(id){modal(`<h3>La tua risposta</h3><textarea id="dq-t" rows="4" placeholder="Scrivi cosa vuoi fare"></textarea>`,`<button class="primary" data-act="dirsend" data-v="${id}">Invia</button>`)},
   async dirsend(id){const t=(document.getElementById('dq-t')||{}).value||'';if(!t.trim())return toast('Scrivi la risposta');closeModal();A.dirans(id+'|'+t.trim())},
-  dirall(){ui.dirAll=!ui.dirAll;const c=document.getElementById('dir-card');if(c)c.remove();dirCard()}});
+  dirall(){ui.dirAll=!ui.dirAll;const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}});
 // voce nel menu dello sviluppatore
 const _sm=A.menu;A.menu=function(){_sm.apply(this,arguments);if(!ui.dev)return;const b=[...document.querySelectorAll('#modal .menu-item[data-act="devhome"]')][0];if(b&&!document.querySelector('#modal [data-act="dirgo"]'))b.insertAdjacentHTML('beforebegin','<button class="menu-item" data-act="dirgo">Report del Direttore</button>')};
 // la notifica apre direttamente i report
@@ -4009,5 +4009,63 @@ Object.assign(A,{
 
 
 
+<script>
+/* ===== Pagina sviluppatore più snella: Direttore compatto con "Nascondi", e ricerca delle funzioni dell'hotel ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`#dir-card .dh{display:flex;align-items:center;justify-content:space-between;gap:8px}#dir-card .dh h3{margin:0}
+#dir-card .dl{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--hair);cursor:pointer;list-style:none}#dir-card .dl::-webkit-details-marker{display:none}
+#dir-card .dl .t{flex:1;font-weight:600;font-size:15px;line-height:1.3}#dir-card .dl small{white-space:nowrap}#dir-card .db{white-space:pre-wrap;font-size:14px;color:var(--ink2);padding:0 0 8px}
+#dir-card .acts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding-bottom:10px}#dir-card .acts .cl-b{padding:6px 12px;font-size:13px}
+#dir-card .alr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--bad-soft,rgba(220,60,60,.1));margin:10px 0}#dir-card .alr b{flex:1;min-width:150px}
+#dir-card details.set{margin-top:10px;border-top:1px solid var(--hair);padding-top:8px}#dir-card details.set>summary{cursor:pointer;color:var(--muted);font-size:14px}
+.devfind{position:relative}.devfind .res{display:flex;flex-direction:column;gap:2px;margin-top:6px}.devfind .res button{text-align:left}`;document.head.appendChild(st);
+const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}},SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+const hidden=()=>new Set(LS('dir:hidden',[]).map(String));
+const redraw=()=>{const c=document.getElementById('dir-card');if(c)c.remove();window.dirCard2()};
+const fmtD=d=>new Date(d).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const KIND={daily:'📋',weekly:'🗓️',alarm:'⚠️',info:'ℹ️',decision:'🟡',report:'🛠'};
+window.dirCard2=function(){const main=document.querySelector('#app main');if(!main||document.getElementById('dir-card'))return;
+  const small=LS('dir:small',false);
+  main.insertAdjacentHTML('afterbegin',`<div class="card" id="dir-card"><div class="dh"><h3>Il Direttore</h3><button class="link" data-act="dirsmall">${small?'Apri':'Riduci'}</button></div><div id="dir-body" class="muted">Carico…</div></div>`);
+  api('dev_reports',{read:true}).then(r=>{const B=document.getElementById('dir-body');if(!B)return;B.classList.remove('muted');window.__dirItems=r.items;
+    const H=hidden(),since=LS('dir:alarmsSeen',0),all=ui.dirAll;
+    const Q=r.items.filter(x=>x.kind==='decision'&&!x.answered_at);
+    const AL=r.items.filter(x=>x.kind==='alarm'&&!H.has(String(x.id))&&Date.now()-new Date(x.created_at)<3*864e5&&new Date(x.created_at)>since);
+    const items=r.items.filter(x=>!H.has(String(x.id))&&(all||x.notify||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision'));
+    const nH=r.items.filter(x=>H.has(String(x.id))).length;
+    // decisioni: sempre in vista (spettano a te)
+    const dq=Q.length?`<div class="dq-wrap">${Q.map(x=>`<div class="dq"><div class="dq-k">🟡 Serve la tua decisione</div><b>${h(x.title)}</b><div class="dq-b">${h(x.body)}</div><div class="dq-o">${(Array.isArray(x.options)?x.options:[]).map(o=>`<button class="ghost" data-act="dirans" data-v="${x.id}|${h(String(o))}">${h(String(o))}</button>`).join('')}<button class="ghost" data-act="dirother" data-v="${x.id}">Altro…</button></div></div>`).join('')}</div>`:'';
+    const alr=AL.length?`<div class="alr"><b>⚠️ ${AL.length} ${AL.length>1?'allarmi':'allarme'} da sistemare</b><button class="cl-b" data-act="clfix" data-v="*" title="Apre Claude con il messaggio già scritto: premi solo Invia">✨ Sistema con Claude</button><button class="link" data-act="dirhideal">Nascondi</button></div>`:'';
+    if(small){B.innerHTML=dq+(alr||(!Q.length?`<p class="muted" style="margin:6px 0 0">Tutto tranquillo.${items[0]?` Ultimo: ${h(items[0].title)}`:''}</p>`:''));return}
+    const show=ui.dirMore?items:items.slice(0,3);
+    const row=x=>`<details><summary class="dl"><span>${KIND[x.kind]||''}</span><span class="t">${h(x.title)}</span><small class="muted">${fmtD(x.created_at)}</small></summary>
+      <div class="db">${h((x.body||'').length>700&&!ui['dirfull'+x.id]?x.body.slice(0,700)+'…':x.body||'')}</div>${(x.body||'').length>700&&!ui['dirfull'+x.id]?`<button class="link" data-act="dirfull" data-v="${x.id}">Leggi tutto</button>`:''}
+      ${x.answered_at?`<div class="dq-a">✅ Hai risposto: <b>${h(x.answer)}</b></div>`:''}
+      <div class="acts">${x.kind!=='daily'&&x.kind!=='weekly'?`<button class="cl-b" data-act="clfix" data-v="${x.id}">✨ Sistema con Claude</button><button class="link" data-act="clchat" data-v="${x.id}">Mia chat</button>`:''}<button class="link" data-act="dirhide" data-v="${x.id}">Nascondi</button></div></details>`;
+    B.innerHTML=dq+alr+(show.length?show.map(row).join(''):'<p class="muted">Nessun report da leggere.</p>')
+      +`<div class="acts" style="padding-top:6px">${items.length>3?`<button class="link" data-act="dirmore">${ui.dirMore?'Mostra meno':`Mostra altri ${items.length-3}`}</button>`:''}${nH?`<button class="link" data-act="dirunhide">Rimetti i nascosti (${nH})</button>`:''}</div>`
+      +`<details class="set"><summary>Notifiche e impostazioni</summary><div style="padding-top:8px">${r.push?`Notifiche attive su ${r.push} ${r.push>1?'dispositivi':'dispositivo'}. <button class="link" data-act="dirtest">Prova</button> · <button class="link" data-act="diroff">Disattiva qui</button>`:`<button class="primary sm" data-act="diron">Attiva le notifiche su questo telefono</button><br><small>Su iPhone serve Turnario nella schermata Home (Condividi › Aggiungi a Home).</small>`}
+        <p class="muted" style="font-size:13px;margin:8px 0 4px">Sul telefono arrivano solo: segnalazioni scritte dalle persone, decisioni tue, errori ripetuti, collaudo rosso da 3 giri, riepilogo del lunedì (max 5 al giorno). Il resto lo sistemano gli agenti.</p>
+        <button class="link" data-act="dirall">${all?'Mostra solo gli importanti':'Mostra anche il lavoro degli agenti'}</button></div></details>`;
+  }).catch(e=>{const B=document.getElementById('dir-body');if(B)B.textContent=e.message})};
+Object.assign(A,{
+  dirsmall(){SS('dir:small',!LS('dir:small',false));redraw()},
+  dirhide(id){const s=LS('dir:hidden',[]);s.push(String(id));SS('dir:hidden',s.slice(-300));toast('Nascosto');redraw()},
+  dirhideal(){SS('dir:alarmsSeen',Date.now());toast('Allarmi nascosti: ricompaiono solo se ne arrivano di nuovi');redraw()},
+  dirunhide(){SS('dir:hidden',[]);SS('dir:alarmsSeen',0);redraw()},
+  dirmore(){ui.dirMore=!ui.dirMore;redraw()},
+  dirfull(id){ui['dirfull'+id]=true;redraw()}});
+// ricerca delle funzioni dell'hotel dalla pagina sviluppatore: entra nel primo hotel come direzione e apre la pagina
+const FEAT=[['dashboard','Home'],['turni','Planning turni','generare crea turni'],['settimana','Settimana'],['oggi','Oggi'],['richieste','Richieste','cambi ferie'],['ferie','Ferie e permessi'],['corsi','Corsi'],['annunci','Bacheca'],['calendario','Calendario','eventi'],['staff','Persone','dipendenti team'],['regole','Regole','riposi weekend'],['flex','Regole flessibili','chiusura apertura eccezioni percentuale piegare'],['provv','Registro provvedimenti','errori prove contestazione'],['lavoro','Cerca personale','ricerca anonima candidati'],['assumi','Valuta un\'assunzione','simulazione costo part time'],['lavpub','Pagina per chi cerca lavoro'],['direzione','Direzione'],['costi','Costi'],['paghe','Paghe'],['presenze','Presenze'],['reporthub','Report ed export'],['guida','Guida']];
+const nrm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const _rd2=renderDev;renderDev=function(){_rd2.apply(this,arguments);const m=document.querySelector('#app main');if(!m||document.getElementById('devfind'))return;
+  const dc=document.getElementById('dir-card');(dc||m).insertAdjacentHTML(dc?'afterend':'afterbegin',`<div class="card devfind" id="devfind"><h3 style="margin-top:0">Cerca una funzione</h3><input id="df-q" placeholder="Es. regole flessibili, provvedimenti, turni" autocomplete="off"><div class="res" id="df-r"></div><small class="muted">Apre il tuo primo hotel come direzione, direttamente su quella pagina.</small></div>`);
+  const q=document.getElementById('df-q');q.addEventListener('input',()=>{const v=nrm(q.value.trim());const R=document.getElementById('df-r');
+    R.innerHTML=v?FEAT.filter(f=>nrm(f.slice(1).join(' ')).includes(v)).slice(0,6).map(f=>`<button class="menu-item" data-act="devgo" data-v="${f[0]}">${h(f[1])}</button>`).join('')||'<small class="muted">Niente con questo nome.</small>':''})};
+A.devgo=async function(tab){const H=ui.hotels||[];if(!H.length)return toast('Prima aggiungi un hotel');
+  try{const ms=await sel(sb.from('members').select('id,role').eq('business_id',H[0].id).eq('active',true).eq('role','manager'));if(!ms.length)return toast('In questo hotel non c\'è nessuno della direzione');
+    await A.impset(ms[0].id);ui.tab=tab;render();scrollTo(0,0)}catch(e){toast(e.message)}};
+})();
+</script>
 </body>
 </html>
