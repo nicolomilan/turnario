@@ -15,26 +15,15 @@ test('diagnosi scorrimento', async ({ page }) => {
   await page.locator('#f-login input[name=password]').fill(PW);
   await page.locator('#f-login .primary').first().click();
   await page.waitForFunction(() => typeof D !== 'undefined' && D && D.me, null, { timeout: 45_000 });
-  for (const [tab, sel] of [['flex', '[data-act="flsave"]'], ['regole', '#app main [data-act="tab"]']]) {
-    await page.evaluate((t) => { closeModal(); ui.tab = t; render(); }, tab); await page.waitForTimeout(2500);
-    const r = await page.evaluate(async (sel) => {
-      const W = (ms) => new Promise((r) => setTimeout(r, ms)), out = [], cs = (e) => { const c = getComputedStyle(e); return `ov=${c.overflow}/${c.overflowY} h=${c.height} pos=${c.position} ob=${c.overscrollBehavior} touch=${c.touchAction}`; };
-      let renders = 0; const R = window.render; window.render = function () { renders++; return R.apply(this, arguments); };
-      out.push('scroller=' + (document.scrollingElement || {}).tagName + ' html[' + cs(document.documentElement) + '] body[' + cs(document.body) + '] main[' + cs(document.querySelector('#app main')) + ']');
-      out.push('sh=' + document.documentElement.scrollHeight + ' bodySH=' + document.body.scrollHeight + ' inner=' + innerHeight + ' y=' + scrollY);
-      // altezza delle parti più alte della pagina
-      out.push('alti: ' + [...document.querySelectorAll('#app main > *')].map((e) => e.tagName.toLowerCase() + '.' + String(e.className).slice(0, 12) + '=' + Math.round(e.getBoundingClientRect().height)).sort((a, b) => +b.split('=').pop() - +a.split('=').pop()).slice(0, 6).join(' '));
-      window.__log = [];
-      scrollTo(0, 800); out.push('dopo scrollTo(0,800): y=' + scrollY); await W(300); out.push('+300ms y=' + scrollY);
-      document.documentElement.scrollTop = 600; out.push('dopo html.scrollTop=600: y=' + scrollY + ' bodyTop=' + document.body.scrollTop);
-      const el = document.querySelector(sel); if (!el) return out.concat('pulsante non trovato');
-      scrollTo(0, 0); await W(200);
-      el.scrollIntoView({ block: 'center' }); const a = Math.round(el.getBoundingClientRect().top); out.push('scrollIntoView: y=' + scrollY + ' top=' + a);
-      for (const ms of [100, 400, 1500]) { await W(ms); out.push(`+${ms}ms y=${Math.round(scrollY)} top=${Math.round(el.getBoundingClientRect().top)}`); }
-      out.push('render chiamati in 2s: ' + renders); out.push('eventi: ' + window.__log.slice(0, 30).join(' | '));
-      window.render = R; return out; }, sel);
-    console.log(`DIAG2 ${tab}:\n  ` + r.join('\n  '));
-    const el = page.locator(sel).first(); const t0 = Date.now();
-    await el.click({ timeout: 5000, trial: true }).then(() => console.log(`DIAG2 ${tab}: prova di clic riuscita in ${Date.now() - t0}ms`)).catch((e) => console.log(`DIAG2 ${tab}: prova di clic fallita: ` + e.message.split('\n').slice(-6).join(' | ')));
-  }
+  const M = async (lab) => { const r = await page.evaluate(() => { const pad = document.createElement('div'); pad.style.height = '3000px'; document.body.appendChild(pad); const max = document.documentElement.scrollHeight - innerHeight; const y0 = scrollY; scrollTo(0, 1e7); const real = scrollY; pad.remove(); scrollTo(0, y0); const vv = visualViewport || {}; return `max=${max} reale=${real} deficit=${max - real} vv=${Math.round(vv.height)}@${vv.scale}+${Math.round(vv.offsetTop)} ih=${innerHeight}`; }); console.log(`DIAG3 ${lab}: ${r}`); };
+  const go = async (t) => { await page.evaluate((t) => { closeModal(); ui.tab = t; render(); }, t); await page.waitForTimeout(1500); };
+  await go('dashboard'); await M('inizio');
+  await page.evaluate(() => { A.notifs(); }); await page.waitForTimeout(800); await page.evaluate(() => closeModal()); await page.waitForTimeout(500); await M('dopo finestra aperta e chiusa da codice');
+  const bell = page.locator('#app main [data-act="notifs"], [data-act="notifs"]').first();
+  await bell.click({ timeout: 5000 }).catch((e) => console.log('DIAG3 campanella non premuta: ' + e.message.split('\n')[0])); await page.waitForTimeout(800); await M('finestra aperta col tocco');
+  await page.locator('#modal [data-act="mclose"]').first().click({ timeout: 5000 }).catch((e) => console.log('DIAG3 chiudi non premuto: ' + e.message.split('\n')[0])); await page.waitForTimeout(800); await M('chiusa col tocco su Chiudi');
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); await M('dopo scrollTo(0,0)');
+  await page.mouse.wheel(0, 200).catch(() => {}); await page.waitForTimeout(300); await M('dopo rotellina');
+  await go('flex'); await M('pagina flex');
+  await page.locator('[data-act="flsave"]').first().click({ timeout: 5000, trial: true }).then(() => console.log('DIAG3 flsave raggiungibile')).catch((e) => console.log('DIAG3 flsave NON raggiungibile: ' + e.message.split('\n').slice(-3).join(' | ')));
 });
