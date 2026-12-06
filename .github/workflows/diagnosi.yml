@@ -1,6 +1,8 @@
 # Diagnosi mirata su iPhone (solo a mano): non tocca dati, stampa il risultato nel registro dell'azione
 name: Diagnosi iPhone
-on: { workflow_dispatch: {} }
+on:
+  workflow_dispatch:
+    inputs: { what: { description: "quali prove", default: "diag" } }
 permissions: { contents: read }
 jobs:
   diag:
@@ -12,4 +14,4 @@ jobs:
         with: { node-version: 22 }
       - name: Diagnosi
         env: { COLLAUDO_PASSWORD: '${{ secrets.COLLAUDO_PASSWORD }}', DIAG: '1' }
-        run: cd e2e && npm install --no-audit --no-fund && npx playwright install --with-deps webkit && npx playwright test diag --project="iPhone (Safari)" --reporter=line || true
+        run: cd e2e && npm install --no-audit --no-fund && npx playwright install --with-deps webkit && npx playwright test ${{ github.event.inputs.what || 'diag' }} --project="iPhone (Safari)" --reporter=line || true
