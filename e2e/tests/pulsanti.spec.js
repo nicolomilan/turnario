@@ -90,8 +90,10 @@ for (const [role, email] of ROLES) {
         // come farebbe una persona si riprova una volta con calma (scorrimento esplicito, pausa), e solo se fallisce ancora è un problema
         const tryClick = async () => { await el.click({ timeout: 4000 }).catch(async (e1) => {
           await el.evaluate((b) => { const r = b.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 3), behavior: 'instant' }); }).catch(() => {});
-          await page.waitForTimeout(700);
-          await el.click({ timeout: 4000 }).then(() => console.log(`NOTA ${where}: premuto al secondo tentativo`)).catch(async () => {
+          // il Safari simulato senza schermo a volte non ridisegna la pagina e tiene una lunghezza vecchia: una foto dello schermo lo costringe a ridisegnare
+          await page.screenshot().catch(() => {}); await page.waitForTimeout(300);
+          await el.evaluate((b) => b.scrollIntoView({ block: 'center' })).catch(() => {}); await page.screenshot().catch(() => {});
+          await el.click({ timeout: 4000 }).then(() => console.log(`NOTA ${where}: premuto al secondo tentativo (dopo aver fatto ridisegnare la pagina)`)).catch(async () => {
             // limite noto del Safari simulato dal robot: lo scorrimento automatico a volte non arriva al pulsante (verificato: per una persona funziona).
             // Il pulsante si preme allora direttamente, se è davvero visibile e non coperto, così si controlla comunque che non dia errori.
             const ok = await el.evaluate((b) => { b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
