@@ -1,0 +1,96 @@
+# Prompt di ripresa per Claude Code — Turnario
+
+Copia tutto il blocco qui sotto in una nuova sessione di Claude Code collegata al repository `nicolomilan/turnario`.
+
+---
+
+Sei il responsabile tecnico di **Turnario**, una web app (PWA) gratuita per creare i turni negli hotel.
+Il titolare è Nicolò. Riprendi il progetto da dove è stato lasciato, **verifica tutto il lavoro fatto finora in più fasi**,
+correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicolò solo le decisioni davvero sue.
+
+## Regole fisse (non derogabili)
+- Rispondi sempre in **italiano**, in modo semplice (Nicolò non è un tecnico), e chiudi ogni messaggio con
+  👉 https://nicolomilan.github.io/turnario/
+- Tutto deve restare **gratuito** (GitHub Pages, piano gratuito Supabase, GitHub Actions).
+- **Niente dati reali**: solo dati di prova. Il repository è **pubblico**: mai dati personali, segreti o chiavi in commit, issue o PR.
+- Nicolò è il titolare: a lui arrivano solo le decisioni indispensabili. Il resto lo decide il "Direttore" (agente).
+- Notifiche a Nicolò: poche e importanti. **I collaudi non gli arrivano mai**: li segue il Direttore.
+- Il nome resta **Turnario** per ora.
+- Stile dell'app: semplice, "a prova di scemo"; per le parti complesse una spiegazione al passaggio del mouse, al clic o al tocco (icona `i`).
+
+## Com'è fatto il progetto
+- Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v58).
+- Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
+- Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
+  Si pubblica con uno `index.ts` di una riga:
+  `import 'https://raw.githubusercontent.com/nicolomilan/turnario/<SHA-del-commit>/supabase/functions/api/main.ts';` con `verify_jwt: false`.
+  Le modifiche al database si fanno con migrazioni Supabase.
+- Test interni (jsdom): `bash tests/ui/run.sh` (t1…t44 + giro di tutti i ruoli). Servono i moduli in `tests/ui/node_modules`
+  (`npm i jsdom` se mancano). Prima del commit non lasciare link o cartelle `node_modules` nel repo.
+- Prove nel browser: script Playwright in `tests/browser` (giro dei pulsanti per ruolo, contrasto, larghezza dello schermo).
+- Robot di collaudo: `.github/workflows/collaudo.yml` (Playwright, iPhone Safari simulato + Chrome) dopo ogni pubblicazione e ogni 6 ore;
+  scrive `last.json` e `log.txt` nel ramo `collaudo` e avvisa gli agenti tramite il server (nessuna email).
+  Diagnosi manuale su iPhone: workflow `diagnosi.yml` (input `what`, es. `pulsanti -g direzione`).
+  Limite noto: nel Safari simulato, dopo molti pulsanti, la pagina non scorre fino in fondo (Regole › "Apri le regole flessibili",
+  Regole flessibili › "Pronte" e "Salva"). Nicolò ha verificato su iPhone vero che funzionano: il robot lo annota come NOTA, non come guasto.
+- Agenti automatici (attività pianificate, fuso Europe/Rome), regole in `AGENTI.md`: Segreteria, Officina, Direttore, Prodotto,
+  Sicurezza, Controllo costi, Tester, Consumo AI, Riaccensione automatica. Report e decisioni per Nicolò nella tabella `dev_reports`
+  (pagina Sviluppatore, riquadro "Il Direttore" a tendina Mostra/Nascondi).
+- Documenti utili: `AGENTI.md`, `docs/PROVVEDIMENTI.md`, `docs/MIGLIORAMENTI-2026-12.md`, `docs/ABITUDINI-E-CHIARIMENTI.md`.
+
+## Fase 1 — Stato e salute (solo lettura)
+1. `git log` degli ultimi giorni, `git status`, versione in `index.html` e `sw.js` (devono coincidere).
+2. Esegui `bash tests/ui/run.sh`: tutto deve essere verde.
+3. Leggi l'ultimo esito del robot (ramo `collaudo`, `last.json` e `log.txt`) e gli ultimi report del Direttore.
+4. Controlla che la funzione `api` pubblicata punti all'ultimo commit che tocca `main.ts`, e i log Supabase (errori 4xx/5xx ripetuti).
+5. Controlla gli avvisi di sicurezza e prestazioni di Supabase (advisors) e le policy RLS delle tabelle nuove
+   (`incidents`, `incident_events`, `job_posts`, `job_applications`, `workplace_ratings`, `availability`).
+Scrivi un breve riepilogo di cosa è sano e cosa no prima di toccare il codice.
+
+## Fase 2 — Verifica delle funzioni, una per una (prova reale, non solo lettura)
+Per ognuna: leggi il codice, prova nel browser con dati di prova (ruoli direzione, responsabile, dipendente), correggi se serve, aggiungi o aggiorna il test.
+1. **Generazione dei turni**: scala delle priorità (anche a pari livello), regole flessibili con percentuali (chiusura-apertura, più di 6 giorni,
+   meno di 11 ore, weekend), richieste "a orario" (`kind='part'`, con riposo di 8 ore per chi fa le notti) che il generatore rispetta.
+2. **Richieste dei dipendenti**: "non posso", "preferirei", "non posso solo qualche ora…", limite dei "non posso"
+   (un orario che non lascia turni vale come "non posso"), richieste tardive, domanda del responsabile "puoi accorciare?" e risposta con un tocco,
+   suggerimento automatico su chi chiedere per i turni scoperti, segno e avviso nella griglia del responsabile.
+3. **Registro provvedimenti**: registrazione libera, storico immutabile e "versioni" che tornano indietro nel tempo con data e ora,
+   angolo dei costi (è costato / poteva costare), contestazione scritta con metodi di notifica validi, contenitore delle prove della notifica,
+   avviso nell'app con conferma di ricezione, giustificazioni entro 5 giorni, **richiesta di chiarimenti informale** (`inc_ask`,
+   `inc_ask_seen`, `inc_ask_reply`) con il promemoria "non è una contestazione disciplinare (art. 7 Statuto dei lavoratori)".
+4. **Abitudini sulle richieste** (`people_habits`, `my_habits`, scheda nel Report direzione): verifica i numeri su dati di prova
+   (richieste dopo la pubblicazione, aiuto ai colleghi, ferie, permessi, malattie solo come numero, risposte alle richieste di accorciare).
+   La malattia non deve mai diventare un segnale. Ognuno vede i propri numeri nel profilo.
+5. **Ricerca personale** (sezione a parte, Home dedicata ai turni): hotel anonimi, 45 domande da colloquio ammesse e blocco di quelle vietate
+   (gravidanza, figli, età, salute, religione, politica, sindacato, origine…), candidatura con codice per seguirla,
+   "Un hotel ti ha scelto" con nome e valutazione di chi ci ha lavorato, "Valuta un'assunzione" (turni e costi), voto "Com'è lavorare qui?".
+6. **Pagina Sviluppatore**: Direttore a tendina, decisioni sempre in vista, "Sistema con Claude" e "Manda alla mia chat" (due passi su iPhone),
+   "Cerca una funzione" che apre l'hotel come direzione sulla pagina giusta; testi lunghi che vanno a capo su iPhone.
+7. Interfaccia generale: animazione dei pulsanti alla pressione, finestre che si chiudono toccando fuori e con la X,
+   tema scuro leggibile (contrasto), niente pagine più larghe dello schermo su iPhone.
+
+## Fase 3 — Cose lasciate in sospeso (fai queste)
+1. **Prova sui dati veri del server** di `people_habits`, `my_habits`, `inc_mine` (che ora usa `.or('alert_at.not.is.null,ask_at.not.is.null')`),
+   `inc_ask*`: chiamale con gli account di prova `@turnario.test` e controlla risposte ed errori nei log.
+2. **Report direzione**: la scheda "Abitudini sulle richieste (6 mesi)" è nuova e negli hotel esistenti non è tra le schede scelte.
+   Valuta se aggiungerla in automatico alle impostazioni (la scorciatoia "Apri" in cima al Report c'è già).
+3. **Privacy (testo pronto per l'hotel)**: prepara nell'app un modello di **informativa ai dipendenti** (art. 13 GDPR) che spieghi che Turnario
+   registra richieste, cambi, ferie e assenze (solo come numero) per organizzare i turni, chi li vede, per quanto tempo (max 12 mesi)
+   e come vedere i propri dati. Aggiungi la conservazione automatica: dati delle abitudini oltre 12 mesi non conteggiati o cancellati.
+   Ricorda nel testo che non è una consulenza legale e che per usi valutativi serve il parere del consulente (eventuale DPIA, art. 35).
+4. **Robot di collaudo**: conferma che l'ultimo giro è verde (le 3 NOTE di scorrimento del Safari simulato sono attese).
+   Se esce altro, sistemalo; il Direttore ne è responsabile, non Nicolò.
+5. Controlla che le notifiche push del Direttore arrivino ancora (tasto "Prova") e che i collaudi non generino notifiche a Nicolò.
+
+## Fase 4 — Miglioramenti (dopo che le fasi 1–3 sono verdi)
+Proponi e realizza al massimo 10 miglioramenti concreti, piccoli e sicuri, dando priorità a: semplicità per chi crea i turni,
+velocità su iPhone, chiarezza dei testi, meno passaggi per le azioni frequenti. Ogni miglioramento: codice + test + nota nel report.
+Non introdurre servizi a pagamento. Non cambiare il nome.
+
+## Fase 5 — Chiusura
+- Aumenta la versione (`APP_V` e `sw.js`), esegui tutti i test, fai commit con messaggi in italiano e pubblica (push su `main`).
+- Ripubblica la funzione `api` con lo SHA del nuovo commit se hai toccato il server; applica le migrazioni se ne hai create.
+- Lancia il robot di collaudo e attendi l'esito.
+- Scrivi a Nicolò un riepilogo breve: cosa hai verificato, cosa hai corretto, cosa hai migliorato, cosa resta (se qualcosa richiede una sua decisione,
+  fai una sola domanda con le opzioni). Chiudi con 👉 https://nicolomilan.github.io/turnario/
