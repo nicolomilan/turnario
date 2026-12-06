@@ -15,15 +15,23 @@ test('diagnosi scorrimento', async ({ page }) => {
   await page.locator('#f-login input[name=password]').fill(PW);
   await page.locator('#f-login .primary').first().click();
   await page.waitForFunction(() => typeof D !== 'undefined' && D && D.me, null, { timeout: 45_000 });
-  const M = async (lab) => { const r = await page.evaluate(() => { const pad = document.createElement('div'); pad.style.height = '3000px'; document.body.appendChild(pad); const max = document.documentElement.scrollHeight - innerHeight; const y0 = scrollY; scrollTo(0, 1e7); const real = scrollY; pad.remove(); scrollTo(0, y0); const vv = visualViewport || {}; return `max=${max} reale=${real} deficit=${max - real} vv=${Math.round(vv.height)}@${vv.scale}+${Math.round(vv.offsetTop)} ih=${innerHeight}`; }); console.log(`DIAG3 ${lab}: ${r}`); };
-  const go = async (t) => { await page.evaluate((t) => { closeModal(); ui.tab = t; render(); }, t); await page.waitForTimeout(1500); };
-  await go('dashboard'); await M('inizio');
-  await page.evaluate(() => { A.notifs(); }); await page.waitForTimeout(800); await page.evaluate(() => closeModal()); await page.waitForTimeout(500); await M('dopo finestra aperta e chiusa da codice');
-  const bell = page.locator('#app main [data-act="notifs"], [data-act="notifs"]').first();
-  await bell.click({ timeout: 5000 }).catch((e) => console.log('DIAG3 campanella non premuta: ' + e.message.split('\n')[0])); await page.waitForTimeout(800); await M('finestra aperta col tocco');
-  await page.locator('#modal [data-act="mclose"]').first().click({ timeout: 5000 }).catch((e) => console.log('DIAG3 chiudi non premuto: ' + e.message.split('\n')[0])); await page.waitForTimeout(800); await M('chiusa col tocco su Chiudi');
-  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); await M('dopo scrollTo(0,0)');
-  await page.mouse.wheel(0, 200).catch(() => {}); await page.waitForTimeout(300); await M('dopo rotellina');
-  await go('flex'); await M('pagina flex');
-  await page.locator('[data-act="flsave"]').first().click({ timeout: 5000, trial: true }).then(() => console.log('DIAG3 flsave raggiungibile')).catch((e) => console.log('DIAG3 flsave NON raggiungibile: ' + e.message.split('\n').slice(-3).join(' | ')));
+  const M = async () => page.evaluate(() => { const pad = document.createElement('div'); pad.style.height = '3000px'; document.body.appendChild(pad); const max = document.documentElement.scrollHeight - innerHeight; const y0 = scrollY; scrollTo(0, 1e7); const real = scrollY; pad.remove(); scrollTo(0, y0); return max - real; });
+  const FIX = {
+    nessuna: () => {},
+    senza_has: () => { for (const sh of document.styleSheets) { try { for (let k = sh.cssRules.length - 1; k >= 0; k--) if ((sh.cssRules[k].selectorText || '').includes(':has(')) sh.deleteRule(k); } catch (_) {} } },
+    senza_animazioni: () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; document.head.appendChild(st); },
+    senza_sfocatura: () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(st); },
+    senza_fixed_box: () => { const st = document.createElement('style'); st.textContent = '#modal .box{max-height:85vh;overflow:auto;position:static!important}'; document.head.appendChild(st); },
+    senza_observer: () => { window.__noobs = true; },
+    senza_tutto: () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(st); for (const sh of document.styleSheets) { try { for (let k = sh.cssRules.length - 1; k >= 0; k--) if ((sh.cssRules[k].selectorText || '').includes(':has(')) sh.deleteRule(k); } catch (_) {} } },
+  };
+  for (const [name, fn] of Object.entries(FIX)) {
+    await page.reload(); await page.waitForFunction(() => typeof D !== 'undefined' && D && D.me, null, { timeout: 45_000 }).catch(() => {});
+    await page.evaluate(`(${fn.toString()})()`); await page.evaluate(() => { closeModal(); ui.tab = 'dashboard'; render(); }); await page.waitForTimeout(1200);
+    const d0 = await M();
+    await page.evaluate(() => A.notifs()); await page.waitForTimeout(900); const d1 = await M();
+    await page.evaluate(() => closeModal()); await page.waitForTimeout(600); const d2 = await M();
+    await page.evaluate(() => { const st = document.createElement('style'); st.id = 'xx'; st.textContent = 'html{outline:0}'; document.head.appendChild(st); document.documentElement.offsetHeight; st.remove(); }); const d3 = await M();
+    console.log(`DIAG4 ${name}: deficit prima=${d0} con finestra=${d1} dopo chiusura=${d2} dopo ricalcolo=${d3}`);
+  }
 });
