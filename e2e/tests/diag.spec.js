@@ -16,22 +16,20 @@ test('diagnosi scorrimento', async ({ page }) => {
   await page.locator('#f-login .primary').first().click();
   await page.waitForFunction(() => typeof D !== 'undefined' && D && D.me, null, { timeout: 45_000 });
   const M = async () => page.evaluate(() => { const pad = document.createElement('div'); pad.style.height = '3000px'; document.body.appendChild(pad); const max = document.documentElement.scrollHeight - innerHeight; const y0 = scrollY; scrollTo(0, 1e7); const real = scrollY; pad.remove(); scrollTo(0, y0); return max - real; });
-  const FIX = {
-    nessuna: () => {},
-    senza_has: () => { for (const sh of document.styleSheets) { try { for (let k = sh.cssRules.length - 1; k >= 0; k--) if ((sh.cssRules[k].selectorText || '').includes(':has(')) sh.deleteRule(k); } catch (_) {} } },
-    senza_animazioni: () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; document.head.appendChild(st); },
-    senza_sfocatura: () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(st); },
-    senza_fixed_box: () => { const st = document.createElement('style'); st.textContent = '#modal .box{max-height:85vh;overflow:auto;position:static!important}'; document.head.appendChild(st); },
-    senza_observer: () => { window.__noobs = true; },
-    senza_tutto: () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(st); for (const sh of document.styleSheets) { try { for (let k = sh.cssRules.length - 1; k >= 0; k--) if ((sh.cssRules[k].selectorText || '').includes(':has(')) sh.deleteRule(k); } catch (_) {} } },
+  const CASES = {
+    niente: () => {},
+    finestra_generica: () => { modal('<p>prova</p>', ''); },
+    strato_fisso: () => { const d = document.createElement('div'); d.id = 'zz'; d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:50'; document.body.appendChild(d); },
+    modal_non_fisso: () => { document.getElementById('modal').innerHTML = '<div style="height:50px">x</div>'; },
+    notifiche: () => { A.notifs(); },
   };
-  for (const [name, fn] of Object.entries(FIX)) {
+  for (const [name, fn] of Object.entries(CASES)) {
     await page.reload(); await page.waitForFunction(() => typeof D !== 'undefined' && D && D.me, null, { timeout: 45_000 }).catch(() => {});
-    await page.evaluate(`(${fn.toString()})()`); await page.evaluate(() => { closeModal(); ui.tab = 'dashboard'; render(); }); await page.waitForTimeout(1200);
-    const d0 = await M();
-    await page.evaluate(() => A.notifs()); await page.waitForTimeout(900); const d1 = await M();
-    await page.evaluate(() => closeModal()); await page.waitForTimeout(600); const d2 = await M();
-    await page.evaluate(() => { const st = document.createElement('style'); st.id = 'xx'; st.textContent = 'html{outline:0}'; document.head.appendChild(st); document.documentElement.offsetHeight; st.remove(); }); const d3 = await M();
-    console.log(`DIAG4 ${name}: deficit prima=${d0} con finestra=${d1} dopo chiusura=${d2} dopo ricalcolo=${d3}`);
+    await page.evaluate(() => { closeModal(); ui.tab = 'flex'; render(); }); await page.waitForTimeout(1200);
+    await page.evaluate(`(${fn.toString()})()`); await page.waitForTimeout(800);
+    await page.evaluate(() => { closeModal(); const z = document.getElementById('zz'); if (z) z.remove(); }); await page.waitForTimeout(500);
+    const d = await M(); const se = await page.evaluate(() => { const e = document.scrollingElement; e.scrollTop = 1e7; const r = e.scrollTop; e.scrollTop = 0; return r + '/' + (e.scrollHeight - e.clientHeight); });
+    const ok = await page.locator('[data-act="flsave"]').first().click({ timeout: 4000, trial: true }).then(() => 'Salva raggiungibile').catch(() => 'Salva NON raggiungibile');
+    console.log(`DIAG5 ${name}: deficit=${d} scrollingElement=${se} → ${ok}`);
   }
 });
