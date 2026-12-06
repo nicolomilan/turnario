@@ -86,26 +86,11 @@ for (const [role, email] of ROLES) {
         // come una persona: porta il pulsante al centro dello schermo, poi lo preme
         await el.evaluate((b) => b.scrollIntoView({ block: 'center' })).catch(() => {});
         await page.waitForTimeout(150);
-        // su Safari, dopo molti pulsanti di fila, lo scorrimento automatico a volte non arriva in tempo:
-        // come farebbe una persona si riprova una volta con calma (scorrimento esplicito, pausa), e solo se fallisce ancora è un problema
-        const tryClick = async () => { await el.click({ timeout: 4000 }).catch(async (e1) => {
-          await el.evaluate((b) => { const r = b.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 3), behavior: 'instant' }); }).catch(() => {});
-          // il Safari simulato senza schermo a volte non ridisegna la pagina e tiene una lunghezza vecchia: una foto dello schermo lo costringe a ridisegnare
-          await page.screenshot().catch(() => {}); await page.waitForTimeout(300);
-          await el.evaluate((b) => b.scrollIntoView({ block: 'center' })).catch(() => {}); await page.screenshot().catch(() => {});
-          await el.click({ timeout: 4000 }).then(() => console.log(`NOTA ${where}: premuto al secondo tentativo (dopo aver fatto ridisegnare la pagina)`)).catch(async () => {
-            // limite noto del Safari simulato dal robot: lo scorrimento automatico a volte non arriva al pulsante (verificato: per una persona funziona).
-            // Il pulsante si preme allora direttamente, se è davvero visibile e non coperto, così si controlla comunque che non dia errori.
-            const ok = await el.evaluate((b) => { b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-              if (!t || !(b === t || b.contains(t))) return false; b.click(); return true; }).catch(() => false);
-            if (!ok) throw e1; console.log(`NOTA ${where}: premuto direttamente (scorrimento automatico del Safari simulato)`); }); }); };
-        await tryClick().catch(async (e) => {
+        await el.click({ timeout: 4000 }).catch(async (e) => {
           // dati per capire il perché: posizione del pulsante, finestra visibile, zoom, cosa c'è sopra
           const diag = await el.evaluate((b) => { const r = b.getBoundingClientRect(), vv = window.visualViewport || {}; const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y);
             const anc = []; let p = b.parentElement; while (p && p !== document.body) { const cs = getComputedStyle(p); if (cs.overflow !== 'visible' || cs.transform !== 'none' || cs.position !== 'static' || cs.contain !== 'none') anc.push(p.tagName.toLowerCase() + '.' + String(p.className).slice(0, 20) + '[' + cs.overflow + ',' + cs.position + ',' + (cs.transform !== 'none' ? 't' : '') + ',' + cs.contain + ']'); p = p.parentElement; }
-            const y0 = scrollY; window.scrollTo(0, y0 + 300); const y1 = scrollY; window.scrollTo(0, y0); const ae = document.activeElement; const fx = [...document.querySelectorAll('body *')].filter((e) => { const c = getComputedStyle(e); return c.position === 'fixed' && e.getBoundingClientRect().height > 200; }).map((e) => e.tagName.toLowerCase() + '#' + e.id + '.' + String(e.className).slice(0, 15)).slice(0, 5);
-            const extra = ` prova-scroll=${y0}->${y1} focus=${ae ? ae.tagName.toLowerCase() + '.' + String(ae.className).slice(0, 15) + (ae.type ? '[' + ae.type + ']' : '') : '-'} htmlStyle="${document.documentElement.getAttribute('style') || ''}" bodyStyle="${document.body.getAttribute('style') || ''}" htmlCls="${document.documentElement.className}" bodyCls="${document.body.className}" fissi=${fx.join(',')} dialog=${document.querySelectorAll('dialog[open]').length} modal=${(document.getElementById('modal') || {}).innerHTML ? 'aperto' : 'vuoto'} scrollTo=${String(window.scrollTo).slice(0, 40)} siv=${String(Element.prototype.scrollIntoView).slice(0, 40)}`;
-            return extra + ` rect=${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)} inner=${innerWidth}x${innerHeight} vv=${Math.round(vv.width)}x${Math.round(vv.height)}@${vv.scale}+${Math.round(vv.offsetTop)} scrollY=${Math.round(scrollY)}/${document.documentElement.scrollHeight} sw=${document.documentElement.scrollWidth} top=${top ? top.tagName.toLowerCase() + '.' + String(top.className).slice(0, 20) : '-'} anc=${anc.join('>')}`; }).catch(() => '');
+            return `rect=${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)} inner=${innerWidth}x${innerHeight} vv=${Math.round(vv.width)}x${Math.round(vv.height)}@${vv.scale}+${Math.round(vv.offsetTop)} scrollY=${Math.round(scrollY)}/${document.documentElement.scrollHeight} sw=${document.documentElement.scrollWidth} top=${top ? top.tagName.toLowerCase() + '.' + String(top.className).slice(0, 20) : '-'} anc=${anc.join('>')}`; }).catch(() => '');
           console.log(`DIAG ${where}: ${diag}`); const cover = (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0];
           const why = e.message.split('\n').filter((l) => /not visible|not enabled|not stable|outside of the viewport|detached|disabled|intercepts|retrying/.test(l)).slice(-2).map((l) => l.trim()).join(' | ').slice(0, 220);
           problems.push(`${where}: non si riesce a premere${cover ? ' — coperto da ' + cover.replace(/ intercepts pointer events/, '') : ' — ' + (why || e.message.split('\n')[0])}`); });
