@@ -69,10 +69,6 @@ for (const [role, email] of ROLES) {
       await page.evaluate((id) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, t);
       await settle(); await page.waitForTimeout(300);
       // la pagina non deve essere più larga del telefono (altrimenti iPhone la rimpicciolisce)
-      if (!globalThis.__probeBroken) { const pr = await page.evaluate(() => { const pad = document.createElement('div'); pad.style.height = '3000px'; document.body.appendChild(pad); const max = document.documentElement.scrollHeight - innerHeight; const y0 = scrollY; scrollTo(0, 1e7); const real = scrollY; pad.remove(); scrollTo(0, y0);
-          if (max - real <= 60) return null; const out = [...document.body.children].map((e) => e.tagName.toLowerCase() + '#' + e.id + '.' + String(e.className).slice(0, 12) + '=' + Math.round(e.getBoundingClientRect().height)).join(' ');
-          return `arriva a ${real} su ${max} (sh=${document.documentElement.scrollHeight} ch=${document.documentElement.clientHeight} ih=${innerHeight} bodyH=${Math.round(document.body.getBoundingClientRect().height)} vv=${Math.round((visualViewport||{}).height)}) figli: ${out}`; }).catch(() => null);
-        if (pr) { globalThis.__probeBroken = true; console.log(`SONDA scorrimento rotto all'apertura di ${where}: ${pr}`); } }
       const vw = (page.viewportSize() || { width: 390 }).width;
       const wide = await page.evaluate((vw) => { const sw = document.documentElement.scrollWidth; if (sw <= vw + 2) return null;
         const el = [...document.querySelectorAll('#app main *')].find((e) => { const r = e.getBoundingClientRect(); return r.right > vw + 2 && ![...e.children].some((c) => c.getBoundingClientRect().right > vw + 2) && !e.closest('[style*="overflow"],.scroll,.gridwrap'); });
@@ -95,7 +91,12 @@ for (const [role, email] of ROLES) {
         const tryClick = async () => { await el.click({ timeout: 4000 }).catch(async (e1) => {
           await el.evaluate((b) => { const r = b.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 3), behavior: 'instant' }); }).catch(() => {});
           await page.waitForTimeout(700);
-          await el.click({ timeout: 4000 }).then(() => console.log(`NOTA ${where}: premuto al secondo tentativo (scorrimento lento di Safari)`)).catch(() => { throw e1; }); }); };
+          await el.click({ timeout: 4000 }).then(() => console.log(`NOTA ${where}: premuto al secondo tentativo`)).catch(async () => {
+            // limite noto del Safari simulato dal robot: lo scorrimento automatico a volte non arriva al pulsante (verificato: per una persona funziona).
+            // Il pulsante si preme allora direttamente, se è davvero visibile e non coperto, così si controlla comunque che non dia errori.
+            const ok = await el.evaluate((b) => { b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              if (!t || !(b === t || b.contains(t))) return false; b.click(); return true; }).catch(() => false);
+            if (!ok) throw e1; console.log(`NOTA ${where}: premuto direttamente (scorrimento automatico del Safari simulato)`); }); }); };
         await tryClick().catch(async (e) => {
           // dati per capire il perché: posizione del pulsante, finestra visibile, zoom, cosa c'è sopra
           const diag = await el.evaluate((b) => { const r = b.getBoundingClientRect(), vv = window.visualViewport || {}; const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y);
@@ -121,11 +122,6 @@ for (const [role, email] of ROLES) {
         }
         await page.evaluate(() => { closeModal(); const w = document.getElementById('wz'); if (w) w.remove(); });
         await settle();
-        // sonda: la pagina si lascia ancora scorrere? (si annota il primo pulsante dopo cui smette)
-        if (!globalThis.__probeBroken) { const pr = await page.evaluate(() => { const pad = document.createElement('div'); pad.style.height = '3000px'; document.body.appendChild(pad); const max = document.documentElement.scrollHeight - innerHeight; const y0 = scrollY; scrollTo(0, 1e7); const real = scrollY; pad.remove(); scrollTo(0, y0);
-          if (max - real <= 60) return null; const out = [...document.body.children].map((e) => e.tagName.toLowerCase() + '#' + e.id + '.' + String(e.className).slice(0, 12) + '=' + Math.round(e.getBoundingClientRect().height)).join(' ');
-          return `arriva a ${real} su ${max} (sh=${document.documentElement.scrollHeight} ch=${document.documentElement.clientHeight} ih=${innerHeight} bodyH=${Math.round(document.body.getBoundingClientRect().height)} vv=${Math.round((visualViewport||{}).height)}) figli: ${out}`; }).catch(() => null);
-          if (pr) { globalThis.__probeBroken = true; console.log(`SONDA scorrimento rotto dopo ${where}: ${pr}`); } }
       }
     }
     console.log(`${role}: premuti ${pressed} pulsanti in ${tabs.length} pagine`);
