@@ -264,7 +264,7 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.92)}}
 
-.impbar{position:sticky;top:calc(max(8px,env(safe-area-inset-top)) + 64px);z-index:19;margin:8px 12px 0;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:999px;background:rgba(255,159,10,.18);border:1px solid rgba(255,159,10,.35);font-size:13.5px}
+.impbar{position:sticky;top:calc(max(8px,env(safe-area-inset-top)) + 64px);z-index:19;margin:8px 12px 0;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:999px;background:#3b2c12;background:color-mix(in srgb,#ff9f0a 22%,var(--bg,#0b0b0f));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,159,10,.35);font-size:13.5px}
 .impbar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #map{height:380px;border-radius:var(--r-lg);overflow:hidden;margin-bottom:12px;z-index:1}
 .leaflet-popup-content-wrapper{border-radius:14px}
@@ -2982,7 +2982,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v56';
+const APP_V='v57';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3483,14 +3483,14 @@ Object.assign(A,{
   async diron(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: riattivalo dalle impostazioni del telefono');
     const reg=await navigator.serviceWorker.ready;const{key}=await api('dev_push_key');if(!key)return toast('Notifiche non configurate sul server');
     const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
-    await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
-  async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su questo telefono');const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
+    await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
+  async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su questo telefono');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
   async dirtest(){try{const r=await api('dev_push_test');toast(r.sent?'Inviata: arriva tra pochi secondi':'Nessun telefono iscritto')}catch(e){toast(e.message)}},
   dirgo(){ui.dirScroll=true;closeModal();A.devhome()},
-  async dirans(v){const i=v.indexOf('|'),id=v.slice(0,i),ans=v.slice(i+1);try{await api('dev_answer',{id,answer:ans});toast('Risposta inviata al Direttore');const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
+  async dirans(v){const i=v.indexOf('|'),id=v.slice(0,i),ans=v.slice(i+1);try{await api('dev_answer',{id,answer:ans});toast('Risposta inviata al Direttore');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
   dirother(id){modal(`<h3>La tua risposta</h3><textarea id="dq-t" rows="4" placeholder="Scrivi cosa vuoi fare"></textarea>`,`<button class="primary" data-act="dirsend" data-v="${id}">Invia</button>`)},
   async dirsend(id){const t=(document.getElementById('dq-t')||{}).value||'';if(!t.trim())return toast('Scrivi la risposta');closeModal();A.dirans(id+'|'+t.trim())},
-  dirall(){ui.dirAll=!ui.dirAll;const c=document.getElementById('dir-card');if(c)c.remove();(window.dirCard2||dirCard)()}});
+  dirall(){ui.dirAll=!ui.dirAll;['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}});
 // voce nel menu dello sviluppatore
 const _sm=A.menu;A.menu=function(){_sm.apply(this,arguments);if(!ui.dev)return;const b=[...document.querySelectorAll('#modal .menu-item[data-act="devhome"]')][0];if(b&&!document.querySelector('#modal [data-act="dirgo"]'))b.insertAdjacentHTML('beforebegin','<button class="menu-item" data-act="dirgo">Report del Direttore</button>')};
 // la notifica apre direttamente i report
@@ -4020,39 +4020,34 @@ const st=document.createElement('style');st.textContent=`#dir-card .dh{display:f
 #dir-card details.set{margin-top:10px;border-top:1px solid var(--hair);padding-top:8px}#dir-card details.set>summary{cursor:pointer;color:var(--muted);font-size:14px}
 .devfind{position:relative}.devfind .res{display:flex;flex-direction:column;gap:2px;margin-top:6px}.devfind .res button{text-align:left}`;document.head.appendChild(st);
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}},SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
-const hidden=()=>new Set(LS('dir:hidden',[]).map(String));
-const redraw=()=>{const c=document.getElementById('dir-card');if(c)c.remove();window.dirCard2()};
+const redraw=()=>{['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});window.dirCard2()};
 const fmtD=d=>new Date(d).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const KIND={daily:'📋',weekly:'🗓️',alarm:'⚠️',info:'ℹ️',decision:'🟡',report:'🛠'};
 window.dirCard2=function(){const main=document.querySelector('#app main');if(!main||document.getElementById('dir-card'))return;
-  const small=LS('dir:small',false);
-  main.insertAdjacentHTML('afterbegin',`<div class="card" id="dir-card"><div class="dh"><h3>Il Direttore</h3><button class="link" data-act="dirsmall">${small?'Apri':'Riduci'}</button></div><div id="dir-body" class="muted">Carico…</div></div>`);
+  const open=LS('dir:open',false);
+  main.insertAdjacentHTML('afterbegin',`<div id="dir-dq"></div><div class="card" id="dir-card"><details id="dir-det" ${open?'open':''}><summary class="dh" style="cursor:pointer;list-style:none"><h3>Il Direttore <small class="muted" id="dir-cnt" style="font-weight:500"></small></h3><span class="link" id="dir-tg">${open?'Nascondi ▲':'Mostra ▼'}</span></summary><div id="dir-body" class="muted">Carico…</div></details></div>`);
+  const det=document.getElementById('dir-det');det.addEventListener('toggle',()=>{SS('dir:open',det.open);const t=document.getElementById('dir-tg');if(t)t.textContent=det.open?'Nascondi ▲':'Mostra ▼'});
   api('dev_reports',{read:true}).then(r=>{const B=document.getElementById('dir-body');if(!B)return;B.classList.remove('muted');window.__dirItems=r.items;
-    const H=hidden(),since=LS('dir:alarmsSeen',0),all=ui.dirAll;
-    const Q=r.items.filter(x=>x.kind==='decision'&&!x.answered_at);
-    const AL=r.items.filter(x=>x.kind==='alarm'&&!H.has(String(x.id))&&Date.now()-new Date(x.created_at)<3*864e5&&new Date(x.created_at)>since);
-    const items=r.items.filter(x=>!H.has(String(x.id))&&(all||x.notify||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision'));
-    const nH=r.items.filter(x=>H.has(String(x.id))).length;
-    // decisioni: sempre in vista (spettano a te)
-    const dq=Q.length?`<div class="dq-wrap">${Q.map(x=>`<div class="dq"><div class="dq-k">🟡 Serve la tua decisione</div><b>${h(x.title)}</b><div class="dq-b">${h(x.body)}</div><div class="dq-o">${(Array.isArray(x.options)?x.options:[]).map(o=>`<button class="ghost" data-act="dirans" data-v="${x.id}|${h(String(o))}">${h(String(o))}</button>`).join('')}<button class="ghost" data-act="dirother" data-v="${x.id}">Altro…</button></div></div>`).join('')}</div>`:'';
-    const alr=AL.length?`<div class="alr"><b>⚠️ ${AL.length} ${AL.length>1?'allarmi':'allarme'} da sistemare</b><button class="cl-b" data-act="clfix" data-v="*" title="Apre Claude con il messaggio già scritto: premi solo Invia">✨ Sistema con Claude</button><button class="link" data-act="dirhideal">Nascondi</button></div>`:'';
-    if(small){B.innerHTML=dq+(alr||(!Q.length?`<p class="muted" style="margin:6px 0 0">Tutto tranquillo.${items[0]?` Ultimo: ${h(items[0].title)}`:''}</p>`:''));return}
+    // i collaudi li segue il Direttore: al titolare non si mostrano (restano nei report di lavoro degli agenti)
+    const mine=x=>x.kind==='decision'||!/collaudo/i.test(x.title||'')||(x.kind==='daily'||x.kind==='weekly');
+    const all=ui.dirAll,Q=r.items.filter(x=>x.kind==='decision'&&!x.answered_at);
+    const AL=r.items.filter(x=>x.kind==='alarm'&&mine(x)&&Date.now()-new Date(x.created_at)<3*864e5);
+    const items=r.items.filter(x=>all?true:mine(x)&&(x.notify||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision'));
+    // decisioni: sempre in vista, fuori dalla tendina (spettano a te)
+    const D0=document.getElementById('dir-dq');if(D0)D0.innerHTML=Q.length?`<div class="card"><div class="dq-wrap">${Q.map(x=>`<div class="dq"><div class="dq-k">🟡 Serve la tua decisione</div><b>${h(x.title)}</b><div class="dq-b">${h(x.body)}</div><div class="dq-o">${(Array.isArray(x.options)?x.options:[]).map(o=>`<button class="ghost" data-act="dirans" data-v="${x.id}|${h(String(o))}">${h(String(o))}</button>`).join('')}<button class="ghost" data-act="dirother" data-v="${x.id}">Altro…</button></div></div>`).join('')}</div></div>`:'';
+    const C=document.getElementById('dir-cnt');if(C)C.textContent=AL.length?`· ${AL.length} ${AL.length>1?'allarmi':'allarme'}`:items.length?`· ${items.length} report`:'';
     const show=ui.dirMore?items:items.slice(0,3);
     const row=x=>`<details><summary class="dl"><span>${KIND[x.kind]||''}</span><span class="t">${h(x.title)}</span><small class="muted">${fmtD(x.created_at)}</small></summary>
       <div class="db">${h((x.body||'').length>700&&!ui['dirfull'+x.id]?x.body.slice(0,700)+'…':x.body||'')}</div>${(x.body||'').length>700&&!ui['dirfull'+x.id]?`<button class="link" data-act="dirfull" data-v="${x.id}">Leggi tutto</button>`:''}
       ${x.answered_at?`<div class="dq-a">✅ Hai risposto: <b>${h(x.answer)}</b></div>`:''}
-      <div class="acts">${x.kind!=='daily'&&x.kind!=='weekly'?`<button class="cl-b" data-act="clfix" data-v="${x.id}">✨ Sistema con Claude</button><button class="link" data-act="clchat" data-v="${x.id}">Mia chat</button>`:''}<button class="link" data-act="dirhide" data-v="${x.id}">Nascondi</button></div></details>`;
-    B.innerHTML=dq+alr+(show.length?show.map(row).join(''):'<p class="muted">Nessun report da leggere.</p>')
-      +`<div class="acts" style="padding-top:6px">${items.length>3?`<button class="link" data-act="dirmore">${ui.dirMore?'Mostra meno':`Mostra altri ${items.length-3}`}</button>`:''}${nH?`<button class="link" data-act="dirunhide">Rimetti i nascosti (${nH})</button>`:''}</div>`
+      ${x.kind==='alarm'||x.kind==='info'?`<div class="acts"><button class="cl-b" data-act="clfix" data-v="${x.id}">✨ Sistema con Claude</button><button class="link" data-act="clchat" data-v="${x.id}">Mia chat</button></div>`:''}</details>`;
+    B.innerHTML=(show.length?show.map(row).join(''):'<p class="muted">Niente di nuovo.</p>')
+      +(items.length>3?`<div class="acts" style="padding-top:6px"><button class="link" data-act="dirmore">${ui.dirMore?'Mostra meno':`Mostra altri ${items.length-3}`}</button></div>`:'')
       +`<details class="set"><summary>Notifiche e impostazioni</summary><div style="padding-top:8px">${r.push?`Notifiche attive su ${r.push} ${r.push>1?'dispositivi':'dispositivo'}. <button class="link" data-act="dirtest">Prova</button> · <button class="link" data-act="diroff">Disattiva qui</button>`:`<button class="primary sm" data-act="diron">Attiva le notifiche su questo telefono</button><br><small>Su iPhone serve Turnario nella schermata Home (Condividi › Aggiungi a Home).</small>`}
-        <p class="muted" style="font-size:13px;margin:8px 0 4px">Sul telefono arrivano solo: segnalazioni scritte dalle persone, decisioni tue, errori ripetuti, collaudo rosso da 3 giri, riepilogo del lunedì (max 5 al giorno). Il resto lo sistemano gli agenti.</p>
+        <p class="muted" style="font-size:13px;margin:8px 0 4px">Sul telefono arrivano solo: segnalazioni scritte dalle persone, decisioni tue, errori che si ripetono molto e il riepilogo del lunedì (max 5 al giorno). Collaudi e correzioni li segue il Direttore con gli agenti.</p>
         <button class="link" data-act="dirall">${all?'Mostra solo gli importanti':'Mostra anche il lavoro degli agenti'}</button></div></details>`;
   }).catch(e=>{const B=document.getElementById('dir-body');if(B)B.textContent=e.message})};
 Object.assign(A,{
-  dirsmall(){SS('dir:small',!LS('dir:small',false));redraw()},
-  dirhide(id){const s=LS('dir:hidden',[]);s.push(String(id));SS('dir:hidden',s.slice(-300));toast('Nascosto');redraw()},
-  dirhideal(){SS('dir:alarmsSeen',Date.now());toast('Allarmi nascosti: ricompaiono solo se ne arrivano di nuovi');redraw()},
-  dirunhide(){SS('dir:hidden',[]);SS('dir:alarmsSeen',0);redraw()},
   dirmore(){ui.dirMore=!ui.dirMore;redraw()},
   dirfull(id){ui['dirfull'+id]=true;redraw()}});
 // ricerca delle funzioni dell'hotel dalla pagina sviluppatore: entra nel primo hotel come direzione e apre la pagina

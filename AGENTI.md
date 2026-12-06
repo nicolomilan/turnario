@@ -42,8 +42,8 @@ Il **titolare (Nicolò)** è il proprietario: decide solo spese, dati delle pers
 Regola d'oro: al telefono di Nicolò arriva solo ciò che **richiede lui**. Tutto ciò che un agente può risolvere, lo risolvono gli agenti.
 - Colonna `notify`: `true` = notifica sul telefono; `false` = solo nello storico (menu › Report del Direttore). Default `false`.
 - Le notifiche partono a qualsiasi ora (il titolare è spesso sveglio di notte), al massimo 5 al giorno (le decisioni e le segnalazioni delle persone passano comunque); più avvisi insieme diventano una sola notifica.
-- **Arrivano da sole (le genera il server):** segnalazione scritta da una persona ("Segnala un problema") · stesso errore 25 volte · collaudo rosso per 3 giri di fila.
-- **Non arrivano mai a Nicolò:** errori automatici nuovi, collaudo rosso una volta, problemi di stile o testo → `notify false`, li prende la Segreteria e li sistema l'Officina; il Direttore controlla.
+- **Arrivano da sole (le genera il server):** segnalazione scritta da una persona ("Segnala un problema") · stesso errore 25 volte. (Il collaudo NON arriva mai a Nicolò, nemmeno rosso per 3 giri: lo segue il Direttore con gli agenti. Decisione del titolare, 6 dic 2026.)
+- **Non arrivano mai a Nicolò:** errori automatici nuovi, collaudo (sempre), problemi di stile o testo → `notify false`, li prende la Segreteria e li sistema l'Officina; il Direttore controlla.
 - **Direttore, ogni mattina:** report del giorno SEMPRE con `notify false`:
   `insert into dev_reports(kind,title,body,notify) values ('daily','<titolo>','<testo>',false);`
 - **Direttore, quando serve una decisione di Nicolò** (scheda `serve-nicolo`: soldi, dati delle persone, regole di sicurezza, cambi che cambiano il modo di lavorare degli hotel): UNA riga per decisione, chiara e chiusa (cosa scegliere, opzioni, cosa consigli):

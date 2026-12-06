@@ -1729,7 +1729,7 @@ H.error_report = async (ctx: any, p) => {
     const c = (ex.count || 1) + 1;
     await db.from('bug_reports').update({ count: c, last_at: new Date().toISOString() }).eq('id', ex.id);
     try {
-      if (p.source === 'collaudo' && c === 3) await devAlarm('Il collaudo fallisce da 3 giri', `Gli agenti non sono ancora riusciti a sistemarlo: ${msg.slice(0, 160)}`, true);
+      if (p.source === 'collaudo' && c === 3) await devAlarm('Il collaudo fallisce da 3 giri (lo segue il Direttore)', `Gli agenti non sono ancora riusciti a sistemarlo: ${msg.slice(0, 160)}`, false, 'report'); // al titolare no: se ne occupa il Direttore
       else if (p.source !== 'collaudo' && p.source !== 'test' && c === 25) await devAlarm('Un errore si ripete molto', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 160)} (25 volte). Gli agenti ci stanno lavorando.`, true);
     } catch (_) { /* non blocca */ }
     return { ok: true };
