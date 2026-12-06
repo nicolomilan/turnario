@@ -41,8 +41,8 @@
   --glass:rgba(255,255,255,.58);--glass-strong:rgba(255,255,255,.78);--glass-soft:rgba(255,255,255,.38);
   --edge:rgba(255,255,255,.75);--edge-low:rgba(255,255,255,.25);
   --shadow:0 1px 1px rgba(0,0,0,.03),0 8px 24px rgba(17,24,39,.06),0 24px 48px -12px rgba(17,24,39,.10);
-  --accent:#007AFF;--accent-ink:#fff;--accent-soft:rgba(0,122,255,.12);
-  --ok:#248A3D;--ok-soft:rgba(52,199,89,.16);--warn:#9A5B00;--warn-soft:rgba(255,159,10,.18);--bad:#D70015;--bad-soft:rgba(255,59,48,.14);--info:#0058B8;--info-soft:rgba(0,122,255,.12);
+  --accent:#007AFF;--accent-text:#0060D0;--accent-ink:#fff;--accent-soft:rgba(0,122,255,.12);
+  --ok:#1E7A35;--ok-soft:rgba(52,199,89,.16);--warn:#9A5B00;--warn-soft:rgba(255,159,10,.18);--bad:#D70015;--bad-soft:rgba(255,59,48,.14);--info:#0058B8;--info-soft:rgba(0,122,255,.12);
   --r-xl:28px;--r-lg:22px;--r-md:16px;--r-sm:12px;
   --blur:saturate(180%) blur(28px);
   --ease:cubic-bezier(.2,.8,.2,1);
@@ -55,7 +55,7 @@
   --glass:rgba(38,38,44,.55);--glass-strong:rgba(44,44,50,.82);--glass-soft:rgba(255,255,255,.06);
   --edge:rgba(255,255,255,.16);--edge-low:rgba(255,255,255,.04);
   --shadow:0 1px 1px rgba(0,0,0,.2),0 12px 32px rgba(0,0,0,.35);
-  --accent:#0A84FF;--accent-soft:rgba(10,132,255,.2);
+  --accent-text:#0A84FF;--accent:#0A84FF;--accent-soft:rgba(10,132,255,.2);
   --ok:#30D158;--ok-soft:rgba(48,209,88,.16);--warn:#FFB340;--warn-soft:rgba(255,159,10,.18);--bad:#FF6961;--bad-soft:rgba(255,69,58,.18);--info:#64D2FF;--info-soft:rgba(10,132,255,.2);
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -104,9 +104,9 @@ main{max-width:980px;margin:0 auto;padding:12px 16px calc(180px + env(safe-area-
 .sm{min-height:36px;padding:0 14px;font-size:14px}
 .primary,.ghost{white-space:nowrap}
 .who>span{max-width:34vw}
-.day .ghost.sm{background:none;border:0;box-shadow:none;color:var(--accent);padding:0 6px;font-size:14px}
+.day .ghost.sm{background:none;border:0;box-shadow:none;color:var(--accent-text,var(--accent));padding:0 6px;font-size:14px}
 .ghost.danger,.danger{color:var(--bad)}
-.link{color:var(--accent);padding:12px 4px;font-size:15px;font-weight:500;min-height:44px}
+.link{color:var(--accent-text,var(--accent));padding:12px 4px;font-size:15px;font-weight:500;min-height:44px}
 .link.danger{color:var(--bad)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{flex:0 0 auto}.grow{flex:1 1 auto!important}
@@ -166,7 +166,7 @@ nav.bottom .badge{position:absolute;top:2px;left:calc(50% + 6px)}
 .dd small{text-transform:uppercase;font-size:11px;font-weight:600;letter-spacing:.04em}
 .day.we .dd small{color:var(--bad)}
 .ds{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
-.pill{color:#fff;font-weight:600;font-size:13.5px;padding:5px 12px;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.pill{color:#fff;font-weight:700;font-size:14px;text-shadow:0 1px 1px rgba(0,0,0,.25);padding:5px 12px;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
 .rest{color:var(--muted);font-weight:500;font-size:15px}
 .tag{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--info-soft);color:var(--info);white-space:nowrap}
 .tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.warn{background:var(--warn-soft);color:var(--warn)}.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.cov{background:var(--info-soft);color:var(--info)}
@@ -341,7 +341,7 @@ nav.bottom .rocket span{color:#fff}
 @media (hover:none){input,select,textarea{font-size:16px!important}}
 
 /* tema scuro: niente testi chiari su sfondi chiari */
-@media (prefers-color-scheme:dark){.crtag{color:#A5A4FF}}
+@media (prefers-color-scheme:dark){.crtag,.card .crtag{color:#A5A4FF}}
 /* la linguetta dell'assistente non copre le finestre aperte */
 body:has(#modal .back) .asfab,body:has(#wz) .asfab{display:none}
 </style>
@@ -2628,7 +2628,7 @@ if(_ctOpenC)A.lvbal=function(v){const r=_ctOpenC.apply(this,arguments);setTimeou
   const el=document.createElement('label');el.className='f';el.innerHTML=`Costo orario aziendale (€, vuoto = quello generale)<input type="number" id="c-cost" min="0" max="500" step="0.5" value="${c.hourly_cost??''}">`;fe.closest('.two').after(el)},20);return r};
 const _ctSaveC=A.ctsave;
 A.ctsave=async function(v){const c=document.getElementById('c-cost');if(c){const val=c.value;const _api=api;api=async(a,b)=>{if(a==='set_contract')b={...b,hourly_cost:val};return _api(a,b)};try{return await _ctSaveC.call(this,v)}finally{api=_api}}return _ctSaveC.call(this,v)};
-(function(){const st=document.createElement('style');st.textContent=`table.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.85;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.75}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
+(function(){const st=document.createElement('style');st.textContent=`table.wk{border-collapse:collapse;width:100%;font-size:12px;min-width:640px}.wk th,.wk td{text-align:center;padding:4px 3px;border-bottom:1px solid var(--line,#eee)}.wk th{cursor:pointer;position:relative}.wk th small{display:block;opacity:.85;font-weight:400}.wk th.wt{color:var(--accent,#0a84ff)}.wk th.we{background:rgba(0,0,0,.03)}.wk .wn{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card,#fff);max-width:140px;overflow:hidden;text-overflow:ellipsis}.wk .wr{opacity:.35}.wk .wx{opacity:.25}.wk .wteam td{text-align:left;font-weight:700;padding-top:12px;background:transparent}.wk .wsum td{font-weight:600;opacity:.9}.wk .wc{display:block;font-size:10px}.wk .code{display:inline-block;min-width:22px;padding:2px 4px;border-radius:6px;color:#fff;font-weight:600}`;document.head.appendChild(st)})();
 </script>
 
 <script>
@@ -2983,7 +2983,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v58';
+const APP_V='v59';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4109,7 +4109,54 @@ const _pf=A.profile;A.profile=function(){_pf.apply(this,arguments);if(isMgr())re
   const el=document.createElement('details');el.id='myhb';el.style.margin='10px 0';el.innerHTML='<summary style="cursor:pointer"><b>I miei numeri</b> <small class="muted">ultimi 6 mesi</small></summary><div id="myhb-b" class="muted" style="font-size:14px;padding-top:6px">Carico…</div>';
   const row=[...box.children].filter(c=>c.classList.contains('row')).pop();box.insertBefore(el,row||null);
   el.addEventListener('toggle',async()=>{if(!el.open||el.dataset.ok)return;el.dataset.ok=1;try{const r=await api('my_habits');const x=r.me,B=document.getElementById('myhb-b');if(!B)return;if(!x){B.textContent='Ancora nessun dato.';return}
-   B.innerHTML=`<table class="hbt"><tr><td>Richieste di cambio o giorno libero</td><td>${x.requests}</td></tr><tr><td>…fatte dopo la pubblicazione dei turni</td><td>${x.afterPub}</td></tr><tr><td>Richieste dei colleghi ricevute</td><td>${x.asked}</td></tr><tr><td>…che hai accettato</td><td>${x.accepted} (${pct(x.helpRate)})</td></tr><tr><td>Ferie chieste</td><td>${x.ferie}</td></tr><tr><td>Giorni "non posso"</td><td>${x.no}${x.part?` + ${x.part} a orario`:''}</td></tr></table><small>Sono gli stessi numeri che vede la direzione per organizzare i turni. Le assenze per malattia sono registrate solo come numero, mai il motivo.</small>`}catch(e){const B=document.getElementById('myhb-b');if(B)B.textContent=e.message}})};
+   B.innerHTML=`<table class="hbt"><tr><td>Richieste di cambio o giorno libero</td><td>${x.requests}</td></tr><tr><td>…fatte dopo la pubblicazione dei turni</td><td>${x.afterPub}</td></tr><tr><td>Richieste dei colleghi ricevute</td><td>${x.asked}</td></tr><tr><td>…che hai accettato</td><td>${x.accepted} (${pct(x.helpRate)})</td></tr><tr><td>Ferie chieste</td><td>${x.ferie}${x.ferieDays?` · ${String(x.ferieDays).replace('.',',')} gg approvati`:''}</td></tr>${x.permessoHours?`<tr><td>Permessi approvati</td><td>${String(x.permessoHours).replace('.',',')} ore</td></tr>`:''}<tr><td>Assenze per malattia (solo il numero)</td><td>${x.sickEpisodes||0}${x.sickEpisodes?` · ${String(x.sickDays).replace('.',',')} gg`:''}</td></tr><tr><td>Giorni "non posso"</td><td>${x.no}${x.part?` + ${x.part} a orario`:''}${x.late?` · ${x.late} in ritardo`:''}</td></tr></table><small>Sono gli stessi numeri che vede la direzione per organizzare i turni. Le assenze per malattia sono registrate solo come numero, mai il motivo.</small>`}catch(e){const B=document.getElementById('myhb-b');if(B)B.textContent=e.message}})};
+// informativa ai dipendenti (art. 13 GDPR): modello da completare, non è una consulenza legale
+const HBF='Abitudini sulle richieste (6 mesi)';
+const infoText=()=>{const b=(D&&D.business)||{};return `INFORMATIVA AI DIPENDENTI SULL'USO DI TURNARIO
+(art. 13 del Regolamento UE 2016/679 - GDPR)
+Modello da completare e far verificare al proprio consulente: non è una consulenza legale.
+
+Titolare del trattamento: ${b.name||'[nome dell\'hotel]'}${b.address?', '+b.address:', [indirizzo]'}
+Contatto per la privacy: [nome, email o telefono]
+
+1. Quali dati
+Per organizzare i turni Turnario registra: turni assegnati e pubblicati; richieste di cambio, scambio o giorno libero e le relative risposte; disponibilità ("non posso", "preferirei", richieste a orario); ferie e permessi; assenze per malattia solo come date e numero, mai il motivo o la diagnosi; risposte alle richieste dei colleghi e della direzione.
+
+2. Perché
+Per organizzare i turni in modo equo, rispettare riposi, contratto e leggi sull'orario, gestire ferie, permessi e coperture. Base giuridica: esecuzione del contratto di lavoro e obblighi di legge (art. 6, par. 1, lett. b e c GDPR; per le assenze per malattia art. 9, par. 2, lett. b).
+
+3. Riepiloghi ("abitudini sulle richieste")
+L'app calcola alcuni numeri riassuntivi: richieste fatte dopo la pubblicazione dei turni, richieste dei colleghi accettate, ferie, permessi, giorni "non posso". Servono solo per organizzare meglio il lavoro e per parlarne insieme. Non producono decisioni automatiche (art. 22 GDPR). La malattia è solo un numero e non viene mai usata come segnale.
+
+4. Chi li vede
+Tu vedi i tuoi dati e i tuoi numeri. Il responsabile del tuo team vede quelli del team per fare i turni. La direzione (e le persone da lei indicate: [nomi o ruoli]) vede i riepiloghi. Turnario è il fornitore del servizio e tratta i dati per conto dell'hotel.
+
+5. Per quanto tempo
+I riepiloghi considerano al massimo gli ultimi 12 mesi: i dati più vecchi non vengono conteggiati. Gli altri dati restano per il tempo necessario alla gestione del rapporto di lavoro e agli obblighi di legge: [indicare].
+
+6. I tuoi diritti
+Puoi chiedere accesso, rettifica, cancellazione (nei limiti di legge), limitazione e opposizione (artt. 15-21 GDPR) scrivendo al contatto per la privacy, e puoi presentare reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it).
+Per vedere i tuoi numeri: nell'app apri il tuo profilo, poi "I miei numeri".
+
+7. Nota per la direzione (da togliere prima della consegna)
+Se vuoi usare i riepiloghi per valutare le persone (premi, rinnovi, provvedimenti), chiedi prima al tuo consulente: può servire una valutazione d'impatto (DPIA, art. 35 GDPR) e vanno rispettate le regole sui controlli a distanza (art. 4 dello Statuto dei lavoratori).
+
+Data ____________
+
+Firma del dipendente per presa visione ____________________`};
+A.informativa=function(){modal(`<h3>Informativa ai dipendenti</h3><p class="muted" style="margin-top:0">Testo pronto da completare (le parti tra [ ]) e consegnare a ogni dipendente. <b>Non è una consulenza legale</b>: fallo controllare al tuo consulente.</p><textarea id="infot" readonly rows="14" style="width:100%;font-size:13px;line-height:1.4">${h(infoText())}</textarea>`,
+  '<button class="ghost" data-act="mclose">Chiudi</button><button class="ghost" data-act="infoprint">Stampa / PDF</button><button class="primary" data-act="infocopy">Copia il testo</button>')};
+A.infocopy=async function(){try{await navigator.clipboard.writeText(infoText());toast('Testo copiato: incollalo in un documento e completalo')}catch(e){const t=document.getElementById('infot');if(t){t.focus();t.select()}toast('Seleziona il testo e copialo')}};
+A.infoprint=function(){const P=document.getElementById('print');if(!P)return;P.innerHTML=`<div style="white-space:pre-wrap;font:12pt/1.45 serif">${h(infoText())}</div>`;setTimeout(()=>window.print(),50)};
+// aggiunge la scheda delle abitudini al report mensile con un tocco (scelta consapevole della direzione)
+A.hbadd=async function(){const S=(ui.dr&&ui.dr.settings)||{},all=(ui.dr&&ui.dr.allFields)||[];const F=S.fields&&S.fields.length?S.fields:all.slice(0,8);if(F.includes(HBF))return toast('Già nel report');
+  await run(()=>api('director_settings',{fields:[...F,HBF],hourlyCost:S.hourlyCost??0,notify:S.notify!==false,viewers:S.viewers||[]}),'Aggiunta al report mensile');ui.dr=null;render()};
+const _vd2=V.direzione;V.direzione=function(){let html=_vd2.apply(this,arguments);if(!canDir())return html;
+  const S=(ui.dr&&ui.dr.settings)||{},all=(ui.dr&&ui.dr.allFields)||[],F=S.fields&&S.fields.length?S.fields:all.slice(0,8);
+  const extra=`${isMgr()&&all.includes(HBF)&&!F.includes(HBF)?'<button class="ghost sm" data-act="hbadd">Aggiungi al report</button>':''}<button class="ghost sm" data-act="informativa">Informativa ai dipendenti</button>`;
+  return html.replace('<button class="ghost sm" data-act="habits">Apri</button>',`<button class="ghost sm" data-act="habits">Apri</button>${extra}`)};
+const _hb=A.habits;A.habits=async function(){await _hb.apply(this,arguments);const b=[...document.querySelectorAll('#modal .box > .row [data-act="mclose"]')].pop();
+  if(b&&!document.querySelector('#modal [data-act="informativa"]')){const x=document.createElement('button');x.className='ghost';x.dataset.act='informativa';x.textContent='Informativa ai dipendenti';b.parentNode.insertBefore(x,b)}};
 })();
 </script>
 </body>

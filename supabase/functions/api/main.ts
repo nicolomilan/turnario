@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -1589,43 +1589,26 @@ H.att_answer = async (me, p) => {
 const DR_FIELDS = ['Giorni lavorati per team', 'Costo del personale stimato', 'Personale per camera occupata', 'Giorni sopra o sotto organico', 'Turni scoperti e chi li ha coperti', 'Ferie non godute per team', 'Ferie estive', 'Malattie del mese', 'Permessi ROL', 'Notti, weekend e festivi per persona', 'Weekend liberi e riposi garantiti', 'Sesti giorni e giorni isolati', 'Scambi e coperture', 'Richieste rifiutate o scadute', 'Presa visione dei turni', 'Modifiche dopo la pubblicazione', 'Puntualità dei responsabili nel pubblicare', 'Qualità dei piani', 'Eventi e stagioni: previsto contro effettivo', 'Copertura dei responsabili', 'Abitudini sulle richieste (6 mesi)'];
 // abitudini sulle richieste, persona per persona (ultimi N mesi). Solo numeri: mai il motivo di un'assenza.
 // Base: organizzazione dei turni (legittimo interesse/contratto), dati minimi, visibili solo alla direzione e alla persona stessa.
+// legge tutte le righe (il database ne dà al massimo 1000 per volta)
+async function qAll(mk: () => any): Promise<any[]> {
+  const out: any[] = [];
+  for (let i = 0; ; i += 1000) { const part = await q(mk().range(i, i + 999)) as any[]; out.push(...part); if (part.length < 1000) break; }
+  return out;
+}
 async function habitsFor(b: string, months = 6, only?: string) {
+  months = Math.min(12, Math.max(1, months)); // conservazione: mai oltre 12 mesi
   const since = new Date(Date.now() - months * 30.5 * 864e5).toISOString().slice(0, 10);
-  const [ms, reqs, rds, offs, lvs, av, pubs] = await Promise.all([
+  const own = (x: any, col = 'member_id') => only ? x.eq(col, only) : x;
+  const [members, reqs, rds, offs, lvs, av, pubs] = await Promise.all([
     q(db.from('members').select('id,name,department_id,active').eq('business_id', b).eq('active', true)),
-    q(db.from('requests').select('id,member_id,kind,date_from,created_at').eq('business_id', b).gte('created_at', since)),
-    q(db.from('request_days').select('request_id,member_id,status').eq('business_id', b).gte('created_at', since)),
-    q(db.from('offers').select('to_member,from_member,status,created_at').eq('business_id', b).gte('created_at', since)),
-    q(db.from('leaves').select('member_id,kind,days,hours,status,date_from,created_at').eq('business_id', b).gte('date_from', since)),
-    q(db.from('availability').select('member_id,kind,late,ask_answer,day').eq('business_id', b).gte('day', since)),
-    q(db.from('publications').select('department_id,month,published_at').eq('business_id', b)),
+    qAll(() => own(db.from('requests').select('id,member_id,kind,date_from,created_at').eq('business_id', b).gte('created_at', since)).order('id')),
+    qAll(() => own(db.from('request_days').select('id,request_id,member_id,status').eq('business_id', b).gte('created_at', since)).order('id')),
+    qAll(() => own(db.from('offers').select('id,to_member,from_member,status,created_at').eq('business_id', b).gte('created_at', since), 'to_member').order('id')),
+    qAll(() => own(db.from('leaves').select('id,member_id,kind,days,hours,status,date_from,date_to,created_at').eq('business_id', b).gte('date_from', since)).order('id')),
+    qAll(() => own(db.from('availability').select('member_id,kind,late,ask_answer,day').eq('business_id', b).gte('day', since)).order('day').order('member_id')),
+    qAll(() => db.from('publications').select('department_id,month,published_at').eq('business_id', b).order('month').order('department_id')),
   ]) as any[];
-  const pubAt = new Map(pubs.map((x: any) => [x.department_id + '|' + String(x.month).slice(0, 7), x.published_at]));
-  const rows = ms.filter((m: any) => m.department_id && (!only || m.id === only)).map((m: any) => {
-    const R = reqs.filter((r: any) => r.member_id === m.id && r.kind !== 'malattia');
-    const afterPub = R.filter((r: any) => { const pa = pubAt.get(m.department_id + '|' + String(r.date_from).slice(0, 7)); return pa && r.created_at > pa; }).length;
-    const myDays = rds.filter((d: any) => d.member_id === m.id), okDays = myDays.filter((d: any) => d.status === 'approved').length;
-    const got = offs.filter((o: any) => o.to_member === m.id && o.status !== 'invalid' && o.status !== 'pending');
-    const acc = got.filter((o: any) => o.status === 'accepted').length, dec = got.filter((o: any) => o.status === 'declined').length, noAns = got.length - acc - dec;
-    const L = lvs.filter((l: any) => l.member_id === m.id);
-    const sick = L.filter((l: any) => l.kind === 'malattia' && l.status === 'approved');
-    const A = av.filter((a: any) => a.member_id === m.id);
-    const flags: string[] = [];
-    if (afterPub >= 3) flags.push('cambia spesso dopo la pubblicazione');
-    if (got.length >= 4 && acc === 0) flags.push('non accetta mai le richieste dei colleghi');
-    else if (got.length >= 5 && acc / got.length < 0.2) flags.push('accetta raramente le richieste dei colleghi');
-    if (R.length >= 4 && acc === 0 && got.length >= 2) flags.push('chiede ma non ricambia');
-    if (noAns >= 5 && noAns / Math.max(1, got.length) > 0.6) flags.push('spesso non risponde');
-    return { id: m.id, name: m.name, department_id: m.department_id,
-      requests: R.length, afterPub, granted: okDays, refusedForMe: myDays.filter((d: any) => d.status === 'rejected' || d.status === 'failed').length,
-      asked: got.length, accepted: acc, declined: dec, noAnswer: noAns, helpRate: got.length ? Math.round((acc / got.length) * 100) : null,
-      ferie: L.filter((l: any) => l.kind === 'ferie').length, ferieDays: Math.round(L.filter((l: any) => l.kind === 'ferie' && l.status === 'approved').reduce((t: number, l: any) => t + Number(l.days || 0), 0) * 10) / 10,
-      permessoHours: Math.round(L.filter((l: any) => l.kind === 'permesso' && l.status === 'approved').reduce((t: number, l: any) => t + (l.hours != null ? Number(l.hours) : Number(l.days || 0) * 8), 0) * 10) / 10,
-      sickEpisodes: sick.length, sickDays: Math.round(sick.reduce((t: number, l: any) => t + Number(l.days || 0), 0) * 10) / 10,
-      no: A.filter((a: any) => a.kind === 'no').length, part: A.filter((a: any) => a.kind === 'part').length, late: A.filter((a: any) => a.late).length,
-      shortenYes: A.filter((a: any) => a.ask_answer === 'yes').length, shortenNo: A.filter((a: any) => a.ask_answer === 'no').length, flags };
-  });
-  return { months, since, rows };
+  return { months, since, rows: habitsRows({ members, reqs, rds, offs, lvs, av, pubs, only: only || null }) };
 }
 H.people_habits = async (me, p) => {
   await needDirection(me);

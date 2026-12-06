@@ -559,3 +559,35 @@ export function netMinutes(s, a) {
   if (!s) return 0;
   return Math.max(0, one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0));
 }
+
+// Abitudini sulle richieste (solo numeri). La malattia resta un conteggio: non diventa mai un segnale.
+// I giorni di malattia si contano dalle date (le assenze segnalate al momento hanno days = 0).
+export const leaveDays = (l) => Number(l.days) > 0 ? Number(l.days) : (l.date_from && l.date_to ? Math.max(1, Math.round((Date.parse(l.date_to) - Date.parse(l.date_from)) / 864e5) + 1) : 0);
+export function habitsRows({ members = [], reqs = [], rds = [], offs = [], lvs = [], av = [], pubs = [], only = null }) {
+  const pubAt = new Map(pubs.map((x) => [x.department_id + '|' + String(x.month).slice(0, 7), x.published_at]));
+  const r1 = (x) => Math.round(x * 10) / 10;
+  return members.filter((m) => m.department_id && (!only || m.id === only)).map((m) => {
+    const R = reqs.filter((r) => r.member_id === m.id && r.kind !== 'malattia');
+    const afterPub = R.filter((r) => { const pa = pubAt.get(m.department_id + '|' + String(r.date_from).slice(0, 7)); return pa && Date.parse(r.created_at) > Date.parse(pa); }).length;
+    const myDays = rds.filter((d) => d.member_id === m.id), okDays = myDays.filter((d) => d.status === 'approved').length;
+    const got = offs.filter((o) => o.to_member === m.id && o.status !== 'invalid' && o.status !== 'pending');
+    const acc = got.filter((o) => o.status === 'accepted').length, dec = got.filter((o) => o.status === 'declined').length, noAns = got.length - acc - dec;
+    const L = lvs.filter((l) => l.member_id === m.id);
+    const sick = L.filter((l) => l.kind === 'malattia' && l.status === 'approved');
+    const A = av.filter((a) => a.member_id === m.id);
+    const flags = [];
+    if (afterPub >= 3) flags.push('cambia spesso dopo la pubblicazione');
+    if (got.length >= 4 && acc === 0) flags.push('non accetta mai le richieste dei colleghi');
+    else if (got.length >= 5 && acc / got.length < 0.2) flags.push('accetta raramente le richieste dei colleghi');
+    if (R.length >= 4 && acc === 0 && got.length >= 2) flags.push('chiede ma non ricambia');
+    if (noAns >= 5 && noAns / Math.max(1, got.length) > 0.6) flags.push('spesso non risponde');
+    return { id: m.id, name: m.name, department_id: m.department_id,
+      requests: R.length, afterPub, granted: okDays, refusedForMe: myDays.filter((d) => d.status === 'rejected' || d.status === 'failed').length,
+      asked: got.length, accepted: acc, declined: dec, noAnswer: noAns, helpRate: got.length ? Math.round((acc / got.length) * 100) : null,
+      ferie: L.filter((l) => l.kind === 'ferie').length, ferieDays: r1(L.filter((l) => l.kind === 'ferie' && l.status === 'approved').reduce((t, l) => t + leaveDays(l), 0)),
+      permessoHours: r1(L.filter((l) => l.kind === 'permesso' && l.status === 'approved').reduce((t, l) => t + (l.hours != null ? Number(l.hours) : Number(l.days || 0) * 8), 0)),
+      sickEpisodes: sick.length, sickDays: r1(sick.reduce((t, l) => t + leaveDays(l), 0)),
+      no: A.filter((a) => a.kind === 'no').length, part: A.filter((a) => a.kind === 'part').length, late: A.filter((a) => a.late).length,
+      shortenYes: A.filter((a) => a.ask_answer === 'yes').length, shortenNo: A.filter((a) => a.ask_answer === 'no').length, flags };
+  });
+}
