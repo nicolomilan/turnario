@@ -1015,12 +1015,50 @@ H.inc_reopen = async (me, p) => {
 // lato dipendente: solo ciò per cui la direzione ha chiesto la conferma
 H.inc_mine = async (me) => {
   needMember(me);
-  const items = await q(db.from('incidents').select('id,occurred_at,category,title,letter,status,notice_method,notified_at,deadline_at,alert_at,opened_at,ack_at,ack_kind,reply,reply_at,wants_hearing,outcome,closed_at').eq('member_id', me.id).not('alert_at', 'is', null).neq('status', 'void').order('alert_at', { ascending: false })) as any[];
-  const ids = items.map((x) => x.id);
+  const items0 = await q(db.from('incidents').select('id,occurred_at,category,title,letter,status,notice_method,notified_at,deadline_at,alert_at,opened_at,ack_at,ack_kind,reply,reply_at,wants_hearing,outcome,closed_at,ask_at,ask_text,ask_seen_at,ask_reply,ask_reasons,ask_reply_at').eq('member_id', me.id).or('alert_at.not.is.null,ask_at.not.is.null').neq('status', 'void')) as any[];
+  // una richiesta di chiarimenti da sola non mostra nulla della parte formale (lettera, notifica, esito)
+  const items = items0.map((x) => x.alert_at ? x : { id: x.id, occurred_at: x.occurred_at, category: x.category, title: x.title, status: 'ask', ask_at: x.ask_at, ask_text: x.ask_text, ask_seen_at: x.ask_seen_at, ask_reply: x.ask_reply, ask_reasons: x.ask_reasons, ask_reply_at: x.ask_reply_at, closed_at: x.closed_at })
+    .sort((a, b) => String(b.alert_at || b.ask_at).localeCompare(String(a.alert_at || a.ask_at)));
+  const ids = items.filter((x) => x.alert_at).map((x) => x.id);
   const files = ids.length ? await q(db.from('incident_files').select('id,incident_id,name,mime,size,sha256,uploaded_at').in('incident_id', ids).eq('shared', true).eq('kind', 'prova')) as any[] : [];
   return { items: items.map((x) => ({ ...x, method_label: INC_METHOD[x.notice_method] || '', files: files.filter((f) => f.incident_id === x.id) })) };
 };
 const incMine = async (me: any, id: string) => { const r = (await q(db.from('incidents').select('*').eq('id', String(id || '')).eq('member_id', me.id).not('alert_at', 'is', null)) as any[])[0]; if (!r) fail(404, 'Comunicazione non trovata.'); return r; };
+// richiesta di chiarimenti: informale, prima (o al posto) di una contestazione. Non è una contestazione disciplinare.
+const ASK_MEMO = 'Richiesta di chiarimenti informale: NON è una contestazione disciplinare (art. 7 Statuto dei lavoratori), non fa partire i 5 giorni per le difese e non è una sanzione. Serve solo a capire cosa è successo, anche se l\'azienda non ha dato le informazioni giuste. Rispondere è facoltativo.';
+const ASK_REASONS = ['Non conoscevo la procedura', 'Nessuno mi aveva avvisato del cambiamento', 'Mi mancavano informazioni o strumenti', 'Troppo lavoro o poco personale in quel momento', 'Le istruzioni erano poco chiare o diverse tra colleghi', 'È andata diversamente da come è scritto'];
+H.inc_ask = async (me, p) => {
+  await needIncMgr(me);
+  const inc = await incGet(me, p.id);
+  if (inc.status === 'void' || inc.status === 'closed') fail(409, 'L\'episodio è chiuso.');
+  const t = String(p.text || '').trim().slice(0, 2000); if (t.length < 10) fail(400, 'Scrivi in poche righe cosa vuoi capire.');
+  const now = new Date().toISOString();
+  await q(db.from('incidents').update({ ask_at: now, ask_text: t, ask_seen_at: null, ask_reply: null, ask_reasons: null, ask_reply_at: null, updated_at: now }).eq('id', inc.id));
+  await incEvent(inc, me, 'richiesta di chiarimenti', `${t.slice(0, 600)} — ${ASK_MEMO}`, 0, { prev: { ask_at: inc.ask_at, ask_text: inc.ask_text, ask_reply: inc.ask_reply }, set: { ask_at: now, ask_text: t } });
+  const m = (await q(db.from('members').select('*').eq('id', inc.member_id)) as any[])[0];
+  await notify(m, 'La direzione vorrebbe sentire la tua versione su un episodio. Non è una contestazione: apri Comunicazioni della direzione.', 'Comunicazione della direzione');
+  return { ok: true, message: 'Richiesta inviata: vedrai qui la sua risposta.' };
+};
+H.inc_ask_seen = async (me, p) => {
+  needMember(me); if (me._imp) return { ok: true };
+  const r = (await q(db.from('incidents').select('*').eq('id', String(p.id || '')).eq('member_id', me.id).not('ask_at', 'is', null)) as any[])[0]; if (!r) fail(404, 'Non trovata.');
+  if (!r.ask_seen_at) { await q(db.from('incidents').update({ ask_seen_at: new Date().toISOString() }).eq('id', r.id)); await incEvent({ ...r, _d: 1 }, me, 'chiarimenti: letta', 'Il dipendente ha aperto la richiesta di chiarimenti'); }
+  return { ok: true };
+};
+H.inc_ask_reply = async (me, p) => {
+  needMember(me); if (me._imp) fail(403, 'Solo il dipendente può rispondere.');
+  const r = (await q(db.from('incidents').select('*').eq('id', String(p.id || '')).eq('member_id', me.id).not('ask_at', 'is', null)) as any[])[0]; if (!r) fail(404, 'Non trovata.');
+  if (r.status === 'void' || r.status === 'closed') fail(409, 'L\'episodio è chiuso.');
+  const reasons = (Array.isArray(p.reasons) ? p.reasons : []).map(String).filter((x: string) => ASK_REASONS.includes(x)).slice(0, 6);
+  const t = String(p.text || '').trim().slice(0, 8000); if (!t && !reasons.length) fail(400, 'Scegli un motivo o scrivi la tua versione.');
+  const now = new Date().toISOString();
+  await q(db.from('incidents').update({ ask_reply: t || null, ask_reasons: reasons, ask_reply_at: now, ask_seen_at: r.ask_seen_at || now }).eq('id', r.id));
+  await incEvent({ ...r, _d: 1 }, me, 'chiarimenti: risposta', `${reasons.length ? '[' + reasons.join(' · ') + '] ' : ''}${t.slice(0, 1500)}`, 0, { prev: { ask_reply: r.ask_reply, ask_reasons: r.ask_reasons }, set: { ask_reply: t, ask_reasons: reasons } });
+  const mgrs = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('role', 'manager').eq('active', true)) as any[];
+  const org = reasons.some((x: string) => /avvisato|informazioni|procedura|poco chiare/.test(x));
+  for (const mg of mgrs) await notify(mg, `${me.name} ha spiegato la sua versione di un episodio${org ? ' (segnala un problema di informazioni o procedure)' : ''}. Registro provvedimenti.`);
+  return { ok: true, message: 'Grazie: la tua versione è arrivata alla direzione.' };
+};
 H.inc_open = async (me, p) => {
   needMember(me); if (me._imp) return { ok: true };
   const inc = await incMine(me, p.id);
@@ -1548,7 +1586,53 @@ H.att_answer = async (me, p) => {
 };
 
 /* ---------- Report della direzione: le 20 voci del mese ---------- */
-const DR_FIELDS = ['Giorni lavorati per team', 'Costo del personale stimato', 'Personale per camera occupata', 'Giorni sopra o sotto organico', 'Turni scoperti e chi li ha coperti', 'Ferie non godute per team', 'Ferie estive', 'Malattie del mese', 'Permessi ROL', 'Notti, weekend e festivi per persona', 'Weekend liberi e riposi garantiti', 'Sesti giorni e giorni isolati', 'Scambi e coperture', 'Richieste rifiutate o scadute', 'Presa visione dei turni', 'Modifiche dopo la pubblicazione', 'Puntualità dei responsabili nel pubblicare', 'Qualità dei piani', 'Eventi e stagioni: previsto contro effettivo', 'Copertura dei responsabili'];
+const DR_FIELDS = ['Giorni lavorati per team', 'Costo del personale stimato', 'Personale per camera occupata', 'Giorni sopra o sotto organico', 'Turni scoperti e chi li ha coperti', 'Ferie non godute per team', 'Ferie estive', 'Malattie del mese', 'Permessi ROL', 'Notti, weekend e festivi per persona', 'Weekend liberi e riposi garantiti', 'Sesti giorni e giorni isolati', 'Scambi e coperture', 'Richieste rifiutate o scadute', 'Presa visione dei turni', 'Modifiche dopo la pubblicazione', 'Puntualità dei responsabili nel pubblicare', 'Qualità dei piani', 'Eventi e stagioni: previsto contro effettivo', 'Copertura dei responsabili', 'Abitudini sulle richieste (6 mesi)'];
+// abitudini sulle richieste, persona per persona (ultimi N mesi). Solo numeri: mai il motivo di un'assenza.
+// Base: organizzazione dei turni (legittimo interesse/contratto), dati minimi, visibili solo alla direzione e alla persona stessa.
+async function habitsFor(b: string, months = 6, only?: string) {
+  const since = new Date(Date.now() - months * 30.5 * 864e5).toISOString().slice(0, 10);
+  const [ms, reqs, rds, offs, lvs, av, pubs] = await Promise.all([
+    q(db.from('members').select('id,name,department_id,active').eq('business_id', b).eq('active', true)),
+    q(db.from('requests').select('id,member_id,kind,date_from,created_at').eq('business_id', b).gte('created_at', since)),
+    q(db.from('request_days').select('request_id,member_id,status').eq('business_id', b).gte('created_at', since)),
+    q(db.from('offers').select('to_member,from_member,status,created_at').eq('business_id', b).gte('created_at', since)),
+    q(db.from('leaves').select('member_id,kind,days,hours,status,date_from,created_at').eq('business_id', b).gte('date_from', since)),
+    q(db.from('availability').select('member_id,kind,late,ask_answer,day').eq('business_id', b).gte('day', since)),
+    q(db.from('publications').select('department_id,month,published_at').eq('business_id', b)),
+  ]) as any[];
+  const pubAt = new Map(pubs.map((x: any) => [x.department_id + '|' + String(x.month).slice(0, 7), x.published_at]));
+  const rows = ms.filter((m: any) => m.department_id && (!only || m.id === only)).map((m: any) => {
+    const R = reqs.filter((r: any) => r.member_id === m.id && r.kind !== 'malattia');
+    const afterPub = R.filter((r: any) => { const pa = pubAt.get(m.department_id + '|' + String(r.date_from).slice(0, 7)); return pa && r.created_at > pa; }).length;
+    const myDays = rds.filter((d: any) => d.member_id === m.id), okDays = myDays.filter((d: any) => d.status === 'approved').length;
+    const got = offs.filter((o: any) => o.to_member === m.id && o.status !== 'invalid' && o.status !== 'pending');
+    const acc = got.filter((o: any) => o.status === 'accepted').length, dec = got.filter((o: any) => o.status === 'declined').length, noAns = got.length - acc - dec;
+    const L = lvs.filter((l: any) => l.member_id === m.id);
+    const sick = L.filter((l: any) => l.kind === 'malattia' && l.status === 'approved');
+    const A = av.filter((a: any) => a.member_id === m.id);
+    const flags: string[] = [];
+    if (afterPub >= 3) flags.push('cambia spesso dopo la pubblicazione');
+    if (got.length >= 4 && acc === 0) flags.push('non accetta mai le richieste dei colleghi');
+    else if (got.length >= 5 && acc / got.length < 0.2) flags.push('accetta raramente le richieste dei colleghi');
+    if (R.length >= 4 && acc === 0 && got.length >= 2) flags.push('chiede ma non ricambia');
+    if (noAns >= 5 && noAns / Math.max(1, got.length) > 0.6) flags.push('spesso non risponde');
+    return { id: m.id, name: m.name, department_id: m.department_id,
+      requests: R.length, afterPub, granted: okDays, refusedForMe: myDays.filter((d: any) => d.status === 'rejected' || d.status === 'failed').length,
+      asked: got.length, accepted: acc, declined: dec, noAnswer: noAns, helpRate: got.length ? Math.round((acc / got.length) * 100) : null,
+      ferie: L.filter((l: any) => l.kind === 'ferie').length, ferieDays: Math.round(L.filter((l: any) => l.kind === 'ferie' && l.status === 'approved').reduce((t: number, l: any) => t + Number(l.days || 0), 0) * 10) / 10,
+      permessoHours: Math.round(L.filter((l: any) => l.kind === 'permesso' && l.status === 'approved').reduce((t: number, l: any) => t + (l.hours != null ? Number(l.hours) : Number(l.days || 0) * 8), 0) * 10) / 10,
+      sickEpisodes: sick.length, sickDays: Math.round(sick.reduce((t: number, l: any) => t + Number(l.days || 0), 0) * 10) / 10,
+      no: A.filter((a: any) => a.kind === 'no').length, part: A.filter((a: any) => a.kind === 'part').length, late: A.filter((a: any) => a.late).length,
+      shortenYes: A.filter((a: any) => a.ask_answer === 'yes').length, shortenNo: A.filter((a: any) => a.ask_answer === 'no').length, flags };
+  });
+  return { months, since, rows };
+}
+H.people_habits = async (me, p) => {
+  await needDirection(me);
+  const r = await habitsFor(me.business_id, Math.min(12, Math.max(1, Number(p.months) || 6)));
+  return { ...r, privacy: 'Solo numeri, mai il motivo di un\'assenza. Li vede solo la direzione; ognuno vede i propri. Dati degli ultimi 12 mesi al massimo.' };
+};
+H.my_habits = async (me) => { needMember(me); const r = await habitsFor(me.business_id, 6, me.id); const x = r.rows[0] || null; if (x) delete (x as any).flags; return { months: 6, me: x }; };
 async function needDirection(me: Me) {
   needMember(me);
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
@@ -1695,6 +1779,8 @@ H.director_report = async (me, p) => {
   const noLeader: string[] = []; for (let i = 0; i < n; i++) if (![...leaders].some((id) => seq[id] && seq[id][i] !== 'R')) noLeader.push(dateOf(month, i));
   const wk = weekendsOf(n, dow);
   S.leaders = { noLeaderDays: noLeader, weekends: [...leaders].filter((id) => seq[id]).map((id) => ({ name: nm(id), weekends: wk.filter(([a, c]) => seq[id][a] !== 'R' || seq[id][c] !== 'R').length })) };
+  // 20. abitudini sulle richieste (6 mesi): solo chi ha segnali, senza malattie tra i segnali
+  try { const hb = await habitsFor(b, 6); S.habits = { flagged: hb.rows.filter((x: any) => x.flags.length).map((x: any) => ({ name: x.name, flags: x.flags, afterPub: x.afterPub, helpRate: x.helpRate, requests: x.requests })).slice(0, 8), people: hb.rows.length }; } catch (_) { S.habits = { flagged: [], people: 0 }; }
   return { month, generatedAt: new Date().toISOString(), settings: { ...(rules.directorReport || { fields: DR_FIELDS.slice(0, 8), notify: true }), hourlyCost: baseHourly(rules) }, allFields: DR_FIELDS, data: S, generated: asg.length > 0, future: from > today };
 };
 
