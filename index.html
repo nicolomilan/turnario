@@ -16,8 +16,11 @@
 /* Sentinella: registra in automatico gli errori dell'app (niente dati personali: messaggio, pagina, dispositivo) */
 (function(){var URL_='https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f',sent=0,seen={};
   function tok(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k));return v&&v.access_token}}}catch(e){}return null}
-  function report(source,message,stack){try{if(window.__COLLAUDO)return;message=String(message||'').slice(0,500);if(!message||sent>=8||seen[message])return;
-    if(/ResizeObserver loop|^Script error\.?$|Load failed|NetworkError|Failed to fetch|AbortError/i.test(message))return;seen[message]=1;sent++;
+  function scrub(x){return String(x||'').replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g,'[email]').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g,'[token]').replace(/(^|[^\d:])\+?\d[\d ]{7,}\d/g,'$1[numero]')}
+  // al massimo 20 errori al giorno per telefono (oltre alle 8 per sessione)
+  function daily(){try{var d=new Date().toISOString().slice(0,10),v=JSON.parse(localStorage.getItem('tn_sent')||'{}');if(v.d!==d)v={d:d,n:0};if(v.n>=20)return false;v.n++;localStorage.setItem('tn_sent',JSON.stringify(v))}catch(e){}return true}
+  function report(source,message,stack){try{if(window.__COLLAUDO)return;message=scrub(String(message||'').slice(0,500));stack=scrub(stack);if(!message||sent>=8||seen[message])return;
+    if(/ResizeObserver loop|^Script error\.?$|Load failed|NetworkError|Failed to fetch|AbortError/i.test(message))return;seen[message]=1;if(!daily())return;sent++;
     var U=typeof ui!=='undefined'&&ui||{},DD=typeof D!=='undefined'?D:null,role='';try{role=!DD?'':isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente'}catch(e){}
     var t=tok(),h={'Content-Type':'application/json',apikey:KEY};if(t)h.Authorization='Bearer '+t;
     (window.__origFetch||fetch)(URL_,{method:'POST',headers:h,keepalive:true,body:JSON.stringify({action:'error_report',source:source,message:message,stack:String(stack||'').slice(0,2000),page:(U.tab||U.view||location.hash||'').toString(),role:role,ua:navigator.userAgent,version:typeof APP_V!=='undefined'?APP_V:''})}).catch(function(){})}catch(e){}}
@@ -2467,8 +2470,8 @@ function pollsCard(){const me=D.me,ps=EMP.polls.filter(p=>p.department_id===me.d
   <p class="muted" style="font-size:12px">Il sorteggio favorisce chi vuole lavorare e, a parità, chi ha fatto meno festivi negli ultimi 12 mesi.</p></div>`}
 function hoursCard(){if(ui.hb===undefined){ui.hb=null;api('hours_balance',{}).then(r=>{ui.hb=r;render()}).catch(()=>{ui.hb=false})}
   const r=ui.hb;if(!r)return'';const p=r.people[0];if(!p)return'';const cm=todayStr().slice(0,7);
-  const ms=p.months.filter(x=>x.month<=monthAdd(cm,2)&&(x.planned||x.month===cm));const sg=x=>x==null?'—':(x>0?'+':'')+String(x).replace('.',',');
-  return`<div class="card"><h3>Saldo ore ${r.year}</h3><div class="big" style="font-size:26px;font-weight:700;color:${p.total<-4?'var(--danger)':p.total>4?'var(--warn)':'inherit'}">${sg(p.total)} h</div><p class="muted" style="font-size:13px">Ore dei turni contro ore del contratto (ferie e permessi esclusi), dall'inizio dell'anno, compresi i turni già pianificati dei prossimi mesi.</p>
+  const ms=p.months.filter(x=>x.month<=monthAdd(cm,2)&&(x.planned||x.balance!=null||x.month===cm));const sg=x=>x==null?'—':(x>0?'+':'')+String(x).replace('.',',');
+  return`<div class="card"><h3>Saldo ore ${r.year}</h3><div class="big" style="font-size:26px;font-weight:700;color:${p.total<-4?'var(--danger)':p.total>4?'var(--warn)':'inherit'}">${sg(p.total)} h</div><p class="muted" style="font-size:13px">Ore dei turni contro ore del contratto (ferie e permessi esclusi), dall'inizio dell'anno, compresi i turni già pianificati dei prossimi mesi. Un mese senza turni conta solo se il tuo team ha pubblicato i turni.</p>
   <table class="hb"><tr><th>Mese</th><th>Turni</th><th>Contratto</th><th>Saldo</th></tr>${ms.map(x=>`<tr><td>${MESI[+x.month.slice(5)-1].slice(0,3)}</td><td>${String(x.planned).replace('.',',')}</td><td>${String(x.expected).replace('.',',')}</td><td><b>${sg(x.balance)}</b></td></tr>`).join('')}</table></div>`}
 const _meseEmp=V.mese;
 V.mese=()=>{let html=_meseEmp();const me=D.me;if(!me.department_id||ui.preview)return html;if(!EMP.ok){loadEmp();return html}
@@ -2983,7 +2986,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v59';
+const APP_V='v60';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3125,6 +3128,18 @@ availCard=function(){let h0=_availCardPub();const me=D.me,m=EMP.next,dl=Number(r
   if(maxNo)h0=h0.replace(/(\d+) non posso · /,`${nNo}/${maxNo} "non posso" nel mese · `);
   if(isPublished(me.department_id,m))h0=h0.replace(/data-act="avtap"/g,'disabled data-act="avtap"').replace('<div class="avg">',`<p class="tag" style="display:block;margin:6px 0">I turni di ${monthLabel(m)} sono pubblicati: per cambiare un giorno chiedi un cambio.</p><div class="avg">`);
   return h0};
+// contatore settimanale: limite del contratto letto dal server; settimana dell'ultimo giorno toccato (o la più piena)
+['avtap','avpref','avleave'].forEach(k=>{const f=A[k];A[k]=function(v){ui.avLast=String(v).slice(0,10);return f.apply(this,arguments)}});
+const _availCardWk=availCard;
+availCard=function(){let h0=_availCardWk();const me=D.me,m=EMP.next;
+  if(ui.avLim===undefined){ui.avLim=null;api('availability_limits',{}).then(r=>{ui.avLim=r;render()}).catch(()=>{ui.avLim=false})}
+  const L=ui.avLim;if(!L||L.week==null)return h0;
+  const mon=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7);return t.toISOString().slice(0,10)};
+  const nos=EMP.av.filter(a=>a.member_id===me.id&&a.kind==='no'&&a.status!=='rejected'),cnt=w=>nos.filter(a=>mon(a.day)===w).length;
+  let w=ui.avLast&&ui.avLast.startsWith(m)?mon(ui.avLast):null;
+  if(!w){const ws=[...new Set(nos.filter(a=>a.day.startsWith(m)).map(a=>mon(a.day)))].sort((a,b)=>cnt(b)-cnt(a));w=ws[0]||null}
+  const txt=w?`${cnt(w)}/${L.week} nella settimana del ${fmtS(w)}`:`massimo ${L.week} a settimana`;
+  return h0.replace(/("non posso" nel mese) · /,`$1, ${txt} · `)};
 /* ===== Richieste a orario ("spezza il giorno") e richiesta del responsabile di accorciare una richiesta ===== */
 (function(){
 const st=document.createElement('style');st.textContent=`.avd.part{background:repeating-linear-gradient(135deg,rgba(229,72,77,.85) 0 6px,rgba(229,72,77,.35) 6px 12px);color:#fff;border-color:#e5484d}.avd small{display:block;font-size:9px;line-height:1.1}.avk.part{background:repeating-linear-gradient(135deg,#e5484d 0 4px,#f19a9c 4px 8px)}
