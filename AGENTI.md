@@ -11,7 +11,8 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
 | Collaudo | a ogni pubblicazione e ogni 6 ore (GitHub Actions) | prova il sito vero per direzione, responsabile e dipendente su iPhone e Chrome; esito nel ramo `collaudo` (`last.json`); se fallisce apre la scheda con etichetta `collaudo` |
 | Segreteria | ogni mattina | legge segnalazioni (`bug_reports` con status `new`), errori automatici ed esito del collaudo; unisce i doppioni; apre una scheda GitHub per ogni problema |
 | Officina | dopo la Segreteria | corregge le schede `officina`; banali = pubblica da sola; le altre = pull request per il Direttore |
-| Direttore | dopo l'Officina | controlla le pull request, rifà i test, pubblica (merge + deploy) o rimanda indietro; coordina tutti |
+| Vicedirettore | ogni mattina 9:10, dopo l'Officina | ruolo operativo: controlla le pull request, rifà i test, pubblica (merge + deploy) o rimanda indietro; coordina tutti; aggiorna lo **stato** delle voci (`dev_reports.status`: todo / doing / done + `status_note`). Non scrive mai al titolare (`notify false`, `author 'vicedirettore'`) |
+| Direttore | 10:41 e 18:41 | sopra il Vicedirettore: legge le voci nuove (`reviewed_at is null`), scarta il superfluo, approva o decide le domande e manda a Nicolò **un solo** messaggio chiaro quando serve (`kind 'brief'`, `author 'direttore'`). È l'unico che scrive al titolare |
 | Prodotto | il lunedì | legge richieste e domande, propone i 5 miglioramenti più utili, arricchisce l'assistente (`KB` in index.html) |
 | Sicurezza e privacy | il mercoledì | permessi del database (RLS), chiavi esposte, dati personali, azioni pubbliche; corregge il piccolo, apre schede per il resto |
 | Controllo costi | il giovedì | verifica che Supabase, GitHub e notifiche restino gratuiti (dimensione database, crescita tabelle, collaudo in loop) |
@@ -19,7 +20,7 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
 | Consumo AI | ogni sera 22:47 | misura i minuti di lavoro di ogni agente (tabelle `ai_usage`, `ai_actions`), rispetta un budget settimanale, rallenta o mette in pausa gli agenti riducibili, misura anche se stesso e si spegne se consuma troppo |
 | Riaccensione automatica | domenica e mercoledì 21:13 | riaccende il Consumo AI se spento e annulla le pause scadute (minimo lavoro possibile) |
 
-Il **titolare (Nicolò)** è il proprietario: decide solo spese, dati delle persone, sicurezza e privacy, assunzioni o licenziamenti di agenti, cambi al modo di lavorare degli hotel. Tutto il resto lo decide il **Direttore**.
+Il **titolare (Nicolò)** è il proprietario: decide solo spese, dati delle persone, sicurezza e privacy, assunzioni o licenziamenti di agenti, cambi al modo di lavorare degli hotel. Tutto il resto lo decidono il **Direttore** (filtro e scelte) e il **Vicedirettore** (lavoro operativo).
 
 ## Etichette delle schede (GitHub Issues)
 - `bug` problema · `idea` richiesta di miglioramento · `domanda` dubbio d'uso
@@ -39,6 +40,9 @@ Il **titolare (Nicolò)** è il proprietario: decide solo spese, dati delle pers
 8. Se un compito supera le tue regole o è rischioso, fermati: etichetta `serve-nicolo` e spiega in due righe.
 
 ## Report e avvisi al titolare (tabella `dev_reports`) — POCHI E IMPORTANTI
+**Dal 6 dic 2026 al telefono di Nicolò arriva solo ciò che ha scritto o esaminato il Direttore** (il server invia solo righe con `author='direttore'` o `reviewed_at` valorizzato). Tutti gli altri scrivono con `notify false` e il proprio `author` (`vicedirettore`, `agente`, `sistema`); le domande per Nicolò si propongono con `kind 'decision'`, `notify false`: il Direttore le gira o le decide.
+Stato di ogni voce (pagina Sviluppatore): se `status` è vuoto il server lo calcola da solo (errore risolto o non più ripetuto dopo una versione nuova = fatto; collaudo tornato verde = fatto; domanda con risposta = fatta; report = da leggere). Chi risolve qualcosa scrive `status='done'` e una `status_note` breve. "Letto" lo decide Nicolò (aprire una voce, tasto ⋯).
+Le regole sotto valgono ancora, ma "Direttore" per il lavoro quotidiano ora significa **Vicedirettore**.
 Regola d'oro: al telefono di Nicolò arriva solo ciò che **richiede lui**. Tutto ciò che un agente può risolvere, lo risolvono gli agenti.
 - Colonna `notify`: `true` = notifica sul telefono; `false` = solo nello storico (menu › Report del Direttore). Default `false`.
 - Le notifiche partono a qualsiasi ora (il titolare è spesso sveglio di notte), al massimo 5 al giorno (le decisioni e le segnalazioni delle persone passano comunque); più avvisi insieme diventano una sola notifica.

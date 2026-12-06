@@ -2986,7 +2986,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v60';
+const APP_V='v61';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4063,39 +4063,57 @@ const st=document.createElement('style');st.textContent=`#dir-card .dh{display:f
 #dir-card .dl .t{flex:1;font-weight:600;font-size:15px;line-height:1.3}#dir-card .dl small{white-space:nowrap}#dir-card .db{white-space:pre-wrap;font-size:14px;color:var(--ink2);padding:0 0 8px}
 #dir-card .acts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding-bottom:10px}#dir-card .acts .cl-b{padding:6px 12px;font-size:13px}
 #dir-card .alr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--bad-soft,rgba(220,60,60,.1));margin:10px 0}#dir-card .alr b{flex:1;min-width:150px}
+#dir-card .udot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:middle}#dir-card .stl{display:block;font-weight:500;font-size:12.5px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}#dir-card .stl em{font-style:normal;opacity:.75}#dir-card .st-todo{color:var(--bad)}#dir-card .st-doing{color:var(--warn)}#dir-card .st-done{color:var(--ok)}#dir-card .dsec{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:12px 0 2px}#dir-card .dots{font-size:20px;line-height:1;padding:0 8px;min-height:36px}#dir-card details.done{margin-top:6px}#dir-card details.done>summary{list-style:none}#dir-card .dmeta{display:block;font-weight:400;font-size:12px;margin-top:2px;white-space:normal}
 #dir-card details.set{margin-top:10px;border-top:1px solid var(--hair);padding-top:8px}#dir-card details.set>summary{cursor:pointer;color:var(--muted);font-size:14px}
 .devfind{position:relative}.devfind .res{display:flex;flex-direction:column;gap:2px;margin-top:6px}.devfind .res button{text-align:left}`;document.head.appendChild(st);
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}},SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
 const redraw=()=>{['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});window.dirCard2()};
 const fmtD=d=>new Date(d).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const fmtS2=d=>new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const KIND={daily:'📋',weekly:'🗓️',alarm:'⚠️',info:'ℹ️',decision:'🟡',report:'🛠'};
 window.dirCard2=function(){const main=document.querySelector('#app main');if(!main||document.getElementById('dir-card'))return;
   const open=LS('dir:open',false);
   main.insertAdjacentHTML('afterbegin',`<div id="dir-dq"></div><div class="card" id="dir-card"><details id="dir-det" ${open?'open':''}><summary class="dh" style="cursor:pointer;list-style:none"><h3>Il Direttore <small class="muted" id="dir-cnt" style="font-weight:500"></small></h3><span class="link" id="dir-tg">${open?'Nascondi ▲':'Mostra ▼'}</span></summary><div id="dir-body" class="muted">Carico…</div></details><div id="dir-pn"></div></div>`);
   const det=document.getElementById('dir-det');det.addEventListener('toggle',()=>{SS('dir:open',det.open);const t=document.getElementById('dir-tg');if(t)t.textContent=det.open?'Nascondi ▲':'Mostra ▼'});
-  api('dev_reports',{read:true}).then(r=>{const B=document.getElementById('dir-body');if(!B)return;B.classList.remove('muted');window.__dirItems=r.items;
+  api('dev_reports',{v:typeof APP_V!=='undefined'?APP_V:''}).then(r=>{const B=document.getElementById('dir-body');if(!B)return;r.items.forEach(x=>{if(!x.state)x.state=x.kind==='decision'?(x.answered_at?'done':'todo'):x.kind==='alarm'?'todo':'info'});B.classList.remove('muted');window.__dirItems=r.items;
     // i collaudi li segue il Direttore: al titolare non si mostrano (restano nei report di lavoro degli agenti)
     const mine=x=>x.kind==='decision'||!/collaudo/i.test(x.title||'')||(x.kind==='daily'||x.kind==='weekly');
     const all=ui.dirAll,Q=r.items.filter(x=>x.kind==='decision'&&!x.answered_at);
     const AL=r.items.filter(x=>x.kind==='alarm'&&mine(x)&&Date.now()-new Date(x.created_at)<3*864e5);
-    const items=r.items.filter(x=>all?true:mine(x)&&(x.notify||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision'));
+    const items=r.items.filter(x=>all?true:mine(x)&&(x.notify||x.author==='direttore'||x.kind==='alarm'||x.kind==='daily'||x.kind==='weekly'||x.kind==='decision'));
     // decisioni: sempre in vista, fuori dalla tendina (spettano a te)
     const D0=document.getElementById('dir-dq');if(D0)D0.innerHTML=Q.length?`<div class="card"><div class="dq-wrap">${Q.map(x=>`<div class="dq"><div class="dq-k">🟡 Serve la tua decisione</div><b>${h(x.title)}</b><div class="dq-b">${h(x.body)}</div><div class="dq-o">${(Array.isArray(x.options)?x.options:[]).map(o=>`<button class="ghost" data-act="dirans" data-v="${x.id}|${h(String(o))}">${h(String(o))}</button>`).join('')}<button class="ghost" data-act="dirother" data-v="${x.id}">Altro…</button></div></div>`).join('')}</div></div>`:'';
-    const C=document.getElementById('dir-cnt');if(C)C.textContent=AL.length?`· ${AL.length} ${AL.length>1?'allarmi':'allarme'}`:items.length?`· ${items.length} report`:'';
-    const show=ui.dirMore?items:items.slice(0,3);
-    const row=x=>`<details><summary class="dl"><span>${KIND[x.kind]||''}</span><span class="t">${h(x.title)}</span><small class="muted">${fmtD(x.created_at)}</small></summary>
+    const TODO=items.filter(x=>x.state==='todo'||x.state==='doing'),READ=items.filter(x=>x.state==='info'&&!x.read_at),DONE=items.filter(x=>x.state==='done'||(x.state==='info'&&x.read_at));
+    const C=document.getElementById('dir-cnt');if(C)C.textContent=TODO.length?`· ${TODO.length} da fare`:READ.length?`· ${READ.length} da leggere`:'· tutto in ordine';
+    const SL={todo:['🔴','Da fare'],doing:['🟡','In corso'],done:['✅','Fatto'],info:['📄','Da leggere']},AU={direttore:'Direttore',vicedirettore:'Vicedirettore',sistema:'Automatico',agente:'Agente'};
+    const row=x=>`<details data-rid="${x.id}" class="${x.read_at?'':'unread'}"><summary class="dl"><span>${KIND[x.kind]||''}</span><span class="t">${x.read_at?'':'<i class="udot" aria-label="da leggere"></i>'}${h(x.title)}<span class="stl st-${x.state}">${SL[x.state][0]} ${x.state==='info'&&x.read_at?'Letto':SL[x.state][1]}${x.state_note?` · <span>${h(x.state_note)}</span>`:''}</span><small class="muted dmeta">${h(AU[x.author]||x.author||'')} · ${fmtS2(x.created_at)}</small></span><button class="ghost sm dots" data-act="dirmenu" data-v="${x.id}" aria-label="Opzioni">⋯</button></summary>
       <div class="db">${h((x.body||'').length>700&&!ui['dirfull'+x.id]?x.body.slice(0,700)+'…':x.body||'')}</div>${(x.body||'').length>700&&!ui['dirfull'+x.id]?`<button class="link" data-act="dirfull" data-v="${x.id}">Leggi tutto</button>`:''}
       ${x.answered_at?`<div class="dq-a">✅ Hai risposto: <b>${h(x.answer)}</b></div>`:''}
-      ${x.kind==='alarm'||x.kind==='info'?`<div class="acts"><button class="cl-b" data-act="clfix" data-v="${x.id}">✨ Sistema con Claude</button><button class="link" data-act="clchat" data-v="${x.id}">Mia chat</button></div>`:''}</details>`;
-    B.innerHTML=(show.length?show.map(row).join(''):'<p class="muted">Niente di nuovo.</p>')
-      +(items.length>3?`<div class="acts" style="padding-top:6px"><button class="link" data-act="dirmore">${ui.dirMore?'Mostra meno':`Mostra altri ${items.length-3}`}</button></div>`:'')
+      ${(x.state==='todo'||x.state==='doing')&&(x.kind==='alarm'||x.kind==='info')?`<div class="acts"><button class="cl-b" data-act="clfix" data-v="${x.id}">✨ Sistema con Claude</button><button class="link" data-act="clchat" data-v="${x.id}">Mia chat</button></div>`:''}</details>`;
+    const sec=(t,L,lim)=>L.length?`<div class="dsec">${t} (${L.length})</div>${(ui.dirMore?L:L.slice(0,lim)).map(row).join('')}${L.length>lim&&!ui.dirMore?`<div class="acts" style="padding-top:2px"><button class="link" data-act="dirmore">Mostra altri ${L.length-lim}</button></div>`:''}`:'';
+    B.innerHTML=(TODO.length||READ.length?sec('Da fare',TODO,5)+sec('Da leggere',READ,3):'<p class="muted" style="margin:10px 0">✅ Niente da fare: tutto è stato sistemato o letto.</p>')
+      +(DONE.length?`<details class="done"><summary class="dsec" style="cursor:pointer">Fatto e letto (${DONE.length}) ▾</summary>${DONE.slice(0,ui.dirMore?60:15).map(row).join('')}</details>`:'')
+      +(READ.length||TODO.some(x=>!x.read_at)?`<div class="acts" style="padding-top:8px"><button class="link" data-act="dirallread">Segna tutto come letto</button></div>`:'')
       +`<details class="set"><summary>Impostazioni delle notifiche</summary><div style="padding-top:8px">
-        <p class="muted" style="font-size:13px;margin:8px 0 4px">Sul telefono arrivano solo: segnalazioni scritte dalle persone, decisioni tue, errori che si ripetono molto e il riepilogo del lunedì (max 5 al giorno). Collaudi e correzioni li segue il Direttore con gli agenti.</p>
+        <p class="muted" style="font-size:13px;margin:8px 0 4px">Sul telefono ti scrive solo il <b>Direttore</b>: due volte al giorno legge quello che gli passa il <b>Vicedirettore</b> (che coordina gli agenti, corregge e pubblica) e ti avvisa solo per decisioni tue o novità importanti (max 5 al giorno). Lo stato di ogni voce (da fare, in corso, fatto) si aggiorna da solo; puoi cambiarlo dal tasto ⋯.</p>
         <button class="link" data-act="dirall">${all?'Mostra solo gli importanti':'Mostra anche il lavoro degli agenti'}</button></div></details>`;
+    // aprire una voce = averla letta (si può rimettere "da leggere" dal menu ⋯)
+    B.querySelectorAll('details[data-rid]').forEach(d=>d.addEventListener('toggle',()=>{if(!d.open||!d.classList.contains('unread'))return;d.classList.remove('unread');const u=d.querySelector('.udot');if(u)u.remove();const it=(window.__dirItems||[]).find(i=>String(i.id)===d.dataset.rid);if(it)it.read_at=new Date().toISOString();api('dev_mark',{id:+d.dataset.rid,read:true}).catch(()=>{})}));
     const PN=document.getElementById('dir-pn');if(PN)PN.innerHTML=`<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px">${r.push?`<span>🔔 Notifiche attive su ${r.push} ${r.push>1?'dispositivi':'dispositivo'}</span><button class="ghost sm" data-act="dirtest">Prova</button><button class="link" data-act="diroff">Disattiva qui</button>`:`<button class="primary sm" data-act="diron">Attiva le notifiche su questo telefono</button><small>Su iPhone serve Turnario nella schermata Home (Condividi › Aggiungi a Home).</small>`}</div>`;
   }).catch(e=>{const B=document.getElementById('dir-body');if(B)B.textContent=e.message})};
 Object.assign(A,{
   dirmore(){ui.dirMore=!ui.dirMore;redraw()},
+  // menu ⋯ di una voce: letto / da leggere, fatto / riapri / in corso
+  dirmenu(id,el,ev){if(ev)ev.stopPropagation();const x=(window.__dirItems||[]).find(i=>String(i.id)===String(id));if(!x)return;
+    const b=(v,t,c='ghost')=>`<button class="${c}" style="width:100%;margin:4px 0" data-act="dirset" data-v="${x.id}|${v}">${t}</button>`;
+    modal(`<h3 style="margin-bottom:4px">${h(x.title)}</h3><p class="muted" style="margin-top:0;font-size:13px">${x.state_note?h(x.state_note):''}</p>
+      ${x.read_at?b('unread','📩 Segna come da leggere'):b('read','✔️ Segna come letto')}
+      ${x.state==='done'?b('todo','↩️ Riapri (da fare)'):b('done','✅ Segna come fatto','primary')}
+      ${x.state!=='doing'&&x.state!=='done'?b('doing','🟡 In corso'):''}
+      ${x.status?b('auto','🤖 Lascia decidere al sistema'):''}`,'<button class="ghost" data-act="mclose">Chiudi</button>')},
+  async dirset(v){const[id,a]=v.split('|');const p={id};if(a==='read')p.read=true;else if(a==='unread')p.read=false;else if(a==='auto')p.status=null;else p.status=a;
+    closeModal();try{await api('dev_mark',p);toast(a==='read'?'Segnato come letto':a==='unread'?'Segnato da leggere':a==='done'?'Segnato come fatto':a==='todo'?'Riaperto':a==='auto'?'Ora decide il sistema':'In corso');redraw()}catch(e){toast(e.message)}},
+  async dirallread(){try{await api('dev_mark',{all_read:true});toast('Tutto segnato come letto');redraw()}catch(e){toast(e.message)}},
   dirfull(id){ui['dirfull'+id]=true;redraw()}});
 // ricerca delle funzioni dell'hotel dalla pagina sviluppatore: entra nel primo hotel come direzione e apre la pagina
 const FEAT=[['dashboard','Home'],['turni','Planning turni','generare crea turni'],['settimana','Settimana'],['oggi','Oggi'],['richieste','Richieste','cambi ferie'],['ferie','Ferie e permessi'],['corsi','Corsi'],['annunci','Bacheca'],['calendario','Calendario','eventi'],['staff','Persone','dipendenti team'],['regole','Regole','riposi weekend'],['flex','Regole flessibili','chiusura apertura eccezioni percentuale piegare'],['provv','Registro provvedimenti','errori prove contestazione'],['lavoro','Cerca personale','ricerca anonima candidati'],['assumi','Valuta un\'assunzione','simulazione costo part time'],['lavpub','Pagina per chi cerca lavoro'],['direzione','Direzione'],['costi','Costi'],['paghe','Paghe'],['presenze','Presenze'],['reporthub','Report ed export'],['guida','Guida']];

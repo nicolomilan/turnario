@@ -591,3 +591,33 @@ export function habitsRows({ members = [], reqs = [], rds = [], offs = [], lvs =
       shortenYes: A.filter((a) => a.ask_answer === 'yes').length, shortenNo: A.filter((a) => a.ask_answer === 'no').length, flags };
   });
 }
+
+// Stato di una voce del Direttore: todo (da fare), doing (in corso), done (fatto), info (solo da leggere).
+// Se un agente o il titolare lo ha deciso (status) vale quello; altrimenti si capisce dai fatti.
+export const verNum = (v) => { const m = String(v || '').match(/(\d+)/); return m ? Number(m[1]) : 0; };
+export function reportState(r, { bug = null, version = '', collaudoGreenAt = null, now = Date.now() } = {}) {
+  const H = 3600e3, age = now - Date.parse(r.created_at);
+  if (r.status) return { state: r.status, note: r.status_note || '', auto: false };
+  if (r.kind === 'decision') return r.answered_at ? { state: 'done', note: `Hai risposto: ${r.answer}`, auto: true } : { state: 'todo', note: 'Serve la tua risposta', auto: true };
+  const isCollaudo = /collaudo/i.test(r.title || '') || (bug && bug.page === 'collaudo');
+  const problem = r.kind === 'alarm' || !!bug || /errore|segnalazione|collaudo|fallisc/i.test(r.title || '');
+  if (!problem) return { state: 'info', note: '', auto: true };
+  if (isCollaudo && collaudoGreenAt && Date.parse(collaudoGreenAt) > Date.parse(r.created_at)) return { state: 'done', note: 'Il collaudo è tornato verde', auto: true };
+  if (bug) {
+    if (bug.status === 'fixed') return { state: 'done', note: bug.dev_note || 'Segnato come risolto', auto: true };
+    const last = Date.parse(bug.last_at || bug.created_at);
+    if (now - last > 72 * H && verNum(version) > verNum(bug.app_version)) return { state: 'done', note: `Non si è più ripetuto dopo la ${bug.app_version || 'versione di allora'} (ora ${version})`, auto: true };
+    if (bug.status === 'seen') return { state: 'doing', note: 'Gli agenti lo hanno preso in carico', auto: true };
+    return { state: 'todo', note: (bug.count || 1) > 1 ? `Si è ripetuto ${bug.count} volte` : 'Ancora da guardare', auto: true };
+  }
+  if (isCollaudo) return { state: 'doing', note: 'Il collaudo non è ancora tornato verde', auto: true };
+  if (age > 7 * 24 * H) return { state: 'done', note: 'Nessun nuovo segnale da 7 giorni', auto: true };
+  return { state: 'todo', note: 'Ancora da guardare', auto: true };
+}
+// trova l'errore a cui si riferisce un avviso vecchio (senza collegamento), dal testo del messaggio
+export function matchBug(r, bugs = []) {
+  if (r.bug_id) return bugs.find((b) => b.id === r.bug_id) || null;
+  const msg = String(r.body || '').replace(/^Pagina [^:]*:\s*/, '').replace(/\s*\(\d+ volte\).*$/, '').trim().slice(0, 60);
+  if (msg.length < 12) return null;
+  return bugs.filter((b) => String(b.text || '').includes(msg)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
+}

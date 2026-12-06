@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -124,10 +124,10 @@ async function devPush(title: string, text: string) {
 }
 // Avvisi al titolare: POCHI e IMPORTANTI. notify=true → notifica sul telefono (con orari di silenzio e tetto giornaliero);
 // notify=false → solo nello storico dei report, per gli agenti.
-async function devAlarm(title: string, body: string, notify = true, kind = 'alarm') {
+async function devAlarm(title: string, body: string, notify = true, kind = 'alarm', bugId: string | null = null) {
   const recent = await q(db.from('dev_reports').select('id').eq('notify', true).gte('created_at', new Date(Date.now() - 3600e3).toISOString())) as any[];
   if (notify && recent.length >= 6) notify = false; // valanga: il resto finisce solo nello storico
-  return await q(db.from('dev_reports').insert({ kind, title: title.slice(0, 120), body: body.slice(0, 2000), notify }).select('id').single());
+  return await q(db.from('dev_reports').insert({ kind, title: title.slice(0, 120), body: body.slice(0, 2000), notify, bug_id: bugId, author: 'sistema' }).select('id').single());
 }
 // ora di Roma (0-23.99) per gli orari di silenzio
 const romeHour = (d = new Date()) => { const p = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d); return Number(p.find((x) => x.type === 'hour')?.value || 0) + Number(p.find((x) => x.type === 'minute')?.value || 0) / 60; };
@@ -1774,9 +1774,10 @@ const normCode = (c: string) => String(c || '').toUpperCase().replace(/[^A-Z0-9]
 async function sha256(t: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 H.bug_report = async (me, p) => {
   const text = String(p.text || '').trim().slice(0, 3000); if (text.length < 5) fail(400, 'Scrivi cosa è successo.');
-  await q(db.from('bug_reports').insert({ business_id: me?.business_id || null, member_id: me?.id || null, user_id: me?.user_id || null, page: String(p.page || '').slice(0, 80), role: String(p.role || '').slice(0, 40),
-    text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }));
-  try { await devAlarm('Segnalazione di una persona', `${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`, true); } catch (_) { /* non blocca */ }
+  const br = await q(db.from('bug_reports').insert({ business_id: me?.business_id || null, member_id: me?.id || null, user_id: me?.user_id || null, page: String(p.page || '').slice(0, 80), role: String(p.role || '').slice(0, 40),
+    text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }).select('id').single()) as any;
+  // al titolare la passa il Direttore (filtro): qui niente notifica diretta
+  try { await devAlarm('Segnalazione di una persona', `${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`, false, 'alarm', br?.id || null); } catch (_) { /* non blocca */ }
   return { ok: true, message: 'Grazie! La segnalazione è arrivata allo sviluppatore.' };
 };
 // Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
@@ -1800,16 +1801,16 @@ H.error_report = async (ctx: any, p) => {
     const c = (ex.count || 1) + 1;
     await db.from('bug_reports').update({ count: c, last_at: new Date().toISOString() }).eq('id', ex.id);
     try {
-      if (p.source === 'collaudo' && c === 3) await devAlarm('Il collaudo fallisce da 3 giri (lo segue il Direttore)', `Gli agenti non sono ancora riusciti a sistemarlo: ${msg.slice(0, 160)}`, false, 'report'); // al titolare no: se ne occupa il Direttore
-      else if (p.source !== 'collaudo' && p.source !== 'test' && c === 25) await devAlarm('Un errore si ripete molto', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 160)} (25 volte). Gli agenti ci stanno lavorando.`, true);
+      if (p.source === 'collaudo' && c === 3) await devAlarm('Il collaudo fallisce da 3 giri (lo segue il Vicedirettore)', `Gli agenti non sono ancora riusciti a sistemarlo: ${msg.slice(0, 160)}`, false, 'report', ex.id); // al titolare no: se ne occupa il Direttore
+      else if (p.source !== 'collaudo' && p.source !== 'test' && c === 25) await devAlarm('Un errore si ripete molto', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 160)} (25 volte). Gli agenti ci stanno lavorando.`, false, 'alarm', ex.id);
     } catch (_) { /* non blocca */ }
     return { ok: true };
   }
   let m: any = null; if (ctx?._uid) m = (await q(db.from('members').select('id,business_id').eq('user_id', ctx._uid).limit(1)) as any[])[0] || null;
-  await q(db.from('bug_reports').insert({ kind: p.source === 'test' ? 'test' : 'auto', signature: sig, business_id: m?.business_id || null, member_id: m?.id || null, user_id: ctx?._uid || null,
-    page, role: String(p.role || '').slice(0, 40), text: `[${String(p.source || 'js')}] ${msg}${stack ? '\n' + stack : ''}`.slice(0, 3000), ua: String(p.ua || '').slice(0, 300), app_version: ver }));
+  const nb = await q(db.from('bug_reports').insert({ kind: p.source === 'test' ? 'test' : 'auto', signature: sig, business_id: m?.business_id || null, member_id: m?.id || null, user_id: ctx?._uid || null,
+    page, role: String(p.role || '').slice(0, 40), text: `[${String(p.source || 'js')}] ${msg}${stack ? '\n' + stack : ''}`.slice(0, 3000), ua: String(p.ua || '').slice(0, 300), app_version: ver }).select('id').single()) as any;
   // errore nuovo: lo vedono gli agenti (Segreteria → Officina); al titolare non arriva nessuna notifica
-  if (p.source !== 'test') { try { await devAlarm(p.source === 'collaudo' ? 'Collaudo: problema nuovo (agli agenti)' : 'Errore nuovo (agli agenti)', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 200)}`, false, 'report'); } catch (_) { /* non blocca */ } }
+  if (p.source !== 'test') { try { await devAlarm(p.source === 'collaudo' ? 'Collaudo: problema nuovo (agli agenti)' : 'Errore nuovo (agli agenti)', `${page ? 'Pagina ' + page + ': ' : ''}${msg.slice(0, 200)}`, false, 'report', nb?.id || null); } catch (_) { /* non blocca */ } }
   return { ok: true };
 };
 // modelli di esportazione nel formato "vecchio" dell'hotel
@@ -3241,12 +3242,34 @@ D.dev_answer = async (user, p) => {
   return { ok: true, message: 'Risposta inviata al Direttore.' };
 };
 D.dev_push_test = async (user) => { await needDev(user); const n = await devPush('Turnario · prova', 'Le notifiche del Direttore arrivano su questo telefono.'); return { ok: true, sent: n }; };
+// collaudo: quando è tornato verde l'ultima volta (ramo collaudo, last.json)
+let _cg: { at: number; v: string | null } = { at: 0, v: null };
+async function collaudoGreenAt() {
+  if (Date.now() - _cg.at < 5 * 60e3) return _cg.v;
+  try { const r = await fetch('https://raw.githubusercontent.com/nicolomilan/turnario/collaudo/last.json', { signal: AbortSignal.timeout(4000) }); const j = await r.json(); _cg = { at: Date.now(), v: j && j.ko === 0 ? j.at : null }; } catch (_) { _cg = { at: Date.now(), v: null }; }
+  return _cg.v;
+}
 D.dev_reports = async (user, p) => {
   await needDev(user);
-  if (p.read) await q(db.from('dev_reports').update({ read_at: new Date().toISOString() }).is('read_at', null));
-  const items = await q(db.from('dev_reports').select('*').order('created_at', { ascending: false }).limit(40)) as any[];
+  // il "letto" lo decide il titolare (tasto ⋯), non basta aprire la pagina
+  const items = await q(db.from('dev_reports').select('*').order('created_at', { ascending: false }).limit(60)) as any[];
+  const bugs = await q(db.from('bug_reports').select('id,page,text,status,dev_note,count,last_at,created_at,app_version').gte('created_at', new Date(Date.now() - 60 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(300)) as any[];
+  const green = await collaudoGreenAt(), version = String(p.v || '');
   const subs = await q(db.from('dev_push').select('endpoint').eq('user_id', user.id)) as any[];
-  return { items, push: subs.length };
+  return { items: items.map((r: any) => { const bug = matchBug(r, bugs); const s = reportState(r, { bug, version, collaudoGreenAt: green }); return { ...r, state: s.state, state_note: s.note, state_auto: s.auto, bug_count: bug?.count || null }; }), push: subs.length, collaudoGreenAt: green };
+};
+// letto / da leggere, fatto / riapri (dal menu ⋯); "tutto letto"
+D.dev_mark = async (user, p) => {
+  await needDev(user);
+  const now = new Date().toISOString();
+  if (p.all_read) { await q(db.from('dev_reports').update({ read_at: now }).is('read_at', null)); return { ok: true }; }
+  const id = Number(p.id); if (!id) fail(400, 'Voce mancante.');
+  const up: any = {};
+  if (p.read === true) up.read_at = now; else if (p.read === false) up.read_at = null;
+  if ('status' in p) { const st = p.status == null ? null : String(p.status); if (st && !['todo', 'doing', 'done'].includes(st)) fail(400, 'Stato non valido.'); up.status = st; up.status_at = st ? now : null; up.status_note = st ? (String(p.note || '').slice(0, 300) || (st === 'done' ? 'Segnato come fatto da Nicolò' : st === 'todo' ? 'Riaperto da Nicolò' : 'In corso')) : null; if (st === 'done') up.read_at = now; }
+  if (!Object.keys(up).length) fail(400, 'Niente da cambiare.');
+  await q(db.from('dev_reports').update(up).eq('id', id));
+  return { ok: true };
 };
 D.dev_bugs = async (user, p) => { await needDev(user);
   if (p.id && p.status) { await q(db.from('bug_reports').update({ status: ['new', 'seen', 'fixed'].includes(p.status) ? p.status : 'seen' }).eq('id', p.id)); return { ok: true }; }
@@ -3460,7 +3483,8 @@ Deno.serve(async (req) => {
       await limit('devnotify', 120, 3600);
       const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
       if (!k || body.key !== k) fail(403, 'No.');
-      const todo = await q(db.from('dev_reports').select('*').eq('notify', true).is('sent_at', null).order('created_at').limit(20)) as any[];
+      // al titolare arriva solo ciò che ha scritto o esaminato il Direttore (filtro): il resto aspetta il suo giro
+      const todo = await q(db.from('dev_reports').select('*').eq('notify', true).is('sent_at', null).or('author.eq.direttore,reviewed_at.not.is.null').order('created_at').limit(20)) as any[];
       if (!todo.length) return json({ ok: true, sent: 0 });
       const since = new Date(Date.now() - 20 * 3600e3).toISOString();
       const sentToday = (await q(db.from('dev_reports').select('id').eq('notify', true).gte('sent_at', since)) as any[]).length;
