@@ -1780,9 +1780,11 @@ H.bug_report = async (me, p) => {
   return { ok: true, message: 'Grazie! La segnalazione è arrivata allo sviluppatore.' };
 };
 // Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
+// niente dati personali nei messaggi d'errore: email, numeri lunghi (telefoni, codici) e token diventano segnaposto
+const scrubPII = (x: string) => x.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token]').replace(/(^|[^\d:])\+?\d[\d ]{7,}\d/g, '$1[numero]');
 H.error_report = async (ctx: any, p) => {
-  const msg = String(p.message || '').slice(0, 500).trim(); if (!msg) return { ok: true };
-  const stack = String(p.stack || '').slice(0, 2000), page = String(p.page || '').slice(0, 80), ver = String(p.version || '').slice(0, 20);
+  const msg = scrubPII(String(p.message || '').slice(0, 500).trim()); if (!msg) return { ok: true };
+  const stack = scrubPII(String(p.stack || '').slice(0, 2000)), page = String(p.page || '').slice(0, 80), ver = String(p.version || '').slice(0, 20);
   // collaudo: solo il robot (account di prova @turnario.test, accesso con la sua password) può segnalarlo o chiuderlo
   if (p.source === 'collaudo' || p.source === 'collaudo_ok') {
     let okBot = false;
@@ -2374,6 +2376,13 @@ function weeklyNoLimit(rules: any, ct: any) {
   if (ct?.kind === 'part') return (ct.part_days && ct.part_days.length) || Number(ct.days_per_week) < 5 ? W.partV : W.partO;
   return W.full;
 }
+// limiti dei "non posso" per il dipendente (per i contatori del telefono)
+H.availability_limits = async (me) => {
+  needMember(me);
+  const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any, R = biz.rules || {};
+  const ct = (await q(db.from('contracts').select('kind,part_days,days_per_week').eq('member_id', me.id)) as any[])[0];
+  return { month: ct?.kind === 'call' ? null : Number(R.availabilityMaxNo ?? 4), week: weeklyNoLimit(R, ct) };
+};
 H.set_availability = async (me, p) => {
   needMember(me);
   if (!isDate(p.day)) fail(400, 'Data non valida.');
@@ -2529,12 +2538,16 @@ H.hours_balance = async (me, p) => {
   let ms: any[];
   if (p.team) { const all = await editableMemberIds(me); ms = all; } else ms = [{ id: me.id, name: me.name, department_id: me.department_id }];
   const ids = ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
-  const [asg, shifts, cts, lv] = await Promise.all([
+  const dids = [...new Set(ms.map((m: any) => m.department_id).filter(Boolean))].concat(['00000000-0000-0000-0000-000000000000']);
+  const [asg, shifts, cts, lv, pubs] = await Promise.all([
     q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').in('member_id', ids).gte('day', `${year}-01-01`).lte('day', `${year}-12-31`)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('contracts').select('*').in('member_id', ids)),
     q(db.from('leaves').select('*').in('member_id', ids).eq('status', 'approved').lte('date_from', `${year}-12-31`).gte('date_to', `${year}-01-01`)),
+    q(db.from('publications').select('department_id,month').in('department_id', dids).gte('month', `${year}-01-01`).lte('month', `${year}-12-01`)),
   ]) as any[];
+  // mese senza turni della persona: conta (saldo negativo) solo se il suo team quel mese ha pubblicato i turni; altrimenti (hotel chiuso, app non ancora usata) resta fuori
+  const pubOf = new Set(pubs.map((x: any) => `${x.department_id}|${String(x.month).slice(0, 7)}`));
   const t = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), one = (a: string, z: string) => { let d = t(z) - t(a); if (d <= 0) d += 1440; return d; };
   const courseH = (await courseCells(b, `${year}-01-01`, `${year}-12-31`)).filter((x: any) => x.counts_hours && (x.mode === 'extra' || x.mode === 'dayoff') && ids.includes(x.member_id));
   const curM = thisY === year ? Number(today.slice(5, 7)) : year < thisY ? 12 : 0;
@@ -2549,7 +2562,7 @@ H.hours_balance = async (me, p) => {
       const extra = courseH.filter((x: any) => x.member_id === m.id && x.day.startsWith(mo)).reduce((tt: number, x: any) => tt + one(x.start, x.end) / 60, 0);
       const planned2 = planned + extra;
       const expected = (Number(c.weekly_hours) * n) / 7 - off;
-      return { month: mo, planned: Math.round(planned2 * 10) / 10, expected: Math.round(expected * 10) / 10, balance: planned2 ? Math.round((planned2 - expected) * 10) / 10 : null, course: Math.round(extra * 10) / 10 };
+      return { month: mo, planned: Math.round(planned2 * 10) / 10, expected: Math.round(expected * 10) / 10, balance: planned2 || (expected > 0 && pubOf.has(`${m.department_id}|${mo}`)) ? Math.round((planned2 - expected) * 10) / 10 : null, course: Math.round(extra * 10) / 10 };
     });
     const tot = months.slice(0, Math.max(curM, 0)).filter((x) => x.balance != null).reduce((tt, x) => tt + (x.balance || 0), 0);
     return { id: m.id, name: m.name, months, total: Math.round(tot * 10) / 10 };
