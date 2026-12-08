@@ -98,12 +98,20 @@ Deno.serve(async (req) => {
         `DESCRIPTION:${esc(`Turno ${all} · ${biz?.name || ''}`)}`,
         'TRANSP:OPAQUE',
         ...(i || tok.reminder === 'none' ? [] : tok.reminder === 'evening'
-          ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`Domani: ${s.name} alle ${st}`)}`, `TRIGGER;VALUE=DATE-TIME;TZID=Europe/Rome:${local(addDays(a.day, -1), '20:00')}`, 'END:VALARM']
+          ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`Domani: ${s.name} alle ${st}`)}`, `TRIGGER:-PT${240 + toMin(st)}M`, 'END:VALARM']
           : ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`Tra un'ora: ${s.name}`)}`, 'TRIGGER:-PT1H', 'END:VALARM']),
         'END:VEVENT',
       );
     });
   }
+  // riposi e ferie/permessi/malattia approvati: eventi di tutto il giorno, senza allarme
+  const offDay = (day: string, uid: string, title: string, to = addDays(day, 1)) => lines.push('BEGIN:VEVENT', `UID:${uid}@turnario`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${day.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${to.replace(/-/g, '')}`, `SUMMARY:${esc(title)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+  const { data: lv } = await db.from('leaves').select('id,kind,date_from,date_to').eq('member_id', m.id).eq('status', 'approved').lte('date_from', addDays(today, 120)).gte('date_to', addDays(today, -45));
+  const LV: Record<string, string> = { ferie: 'Ferie', permesso: 'Permesso', malattia: 'Malattia' };
+  const inLeave = (day: string) => (lv || []).some((l: any) => l.date_from <= day && l.date_to >= day);
+  for (const l of lv || []) if (l.kind !== 'malattia') offDay(String(l.date_from), `leave-${l.id}`, LV[l.kind] || 'Assenza', addDays(String(l.date_to), 1));
+  for (const a of asg) if (a.code === 'R' && !inLeave(a.day)) offDay(a.day, `${m.id}-${a.day}`, 'Riposo');
   // corsi fuori dal turno, durante il turno o nel giorno libero: evento a parte (quelli "al posto del turno" sono già nei turni)
   const { data: cp } = await db.from('course_people').select('course_id,session_id,status').eq('member_id', m.id);
   if (cp && cp.length) {
