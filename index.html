@@ -2996,7 +2996,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v71';
+const APP_V='v72';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4504,9 +4504,9 @@ async function upFiles(kind,ref,files){for(const f of files){const r=await api('
 (function(){const st=document.createElement('style');st.textContent=`.bugfab{position:fixed;z-index:250;bottom:calc(98px + env(safe-area-inset-bottom));right:66px;width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--glass,rgba(40,40,46,.9));font-size:20px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:.92;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 body:has(#modal .back) .bugfab,body:has(#wz) .bugfab{display:none}.asfiles{display:block;margin-top:10px;font-size:14px}.asfiles input{display:block;margin-top:6px;width:100%}.asfl{font-size:13px;margin-top:6px}`;document.head.appendChild(st)})();
 const _asPanelB=asPanel;asPanel=function(){let x=_asPanelB.apply(this,arguments);if(AS.tab!=='b')return x;
-  return x.replace('data-act="asbug">','data-act="asbug">').replace('<button class="primary" style="width:100%;margin-top:10px" data-act="asbug">',`<label class="asfiles">📎 Allega screenshot o video (dalla galleria, niente PDF)<input type="file" id="as-files" accept="image/*,video/*" multiple></label><div class="asfl muted" id="as-fl"></div><button class="primary" style="width:100%;margin-top:10px" data-act="asbug">`)};
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='as-files'){const fs=[...e.target.files],bad=fs.filter(f=>!/^(image|video)\//.test(f.type)||/pdf/i.test(f.type+f.name));
-  if(bad.length){e.target.value='';document.getElementById('as-fl').textContent='';return toast('Si possono allegare solo foto e video (niente PDF)')}
+  return x.replace('data-act="asbug">','data-act="asbug">').replace('<button class="primary" style="width:100%;margin-top:10px" data-act="asbug">',`<label class="asfiles">📎 Allega foto, screenshot o video (dalla galleria: JPEG, HEIC, PNG e ogni formato di immagine; niente PDF)<input type="file" id="as-files" accept="image/*,video/*,.jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.mov,.mp4" multiple></label><div class="asfl muted" id="as-fl"></div><button class="primary" style="width:100%;margin-top:10px" data-act="asbug">`)};
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='as-files'){const fs=[...e.target.files],bad=fs.filter(f=>!(/^(image|video)\//.test(f.type)||/\.(jpe?g|jfif|png|gif|webp|heic|heif|avif|bmp|tiff?|dng|mov|mp4|m4v|3gp|webm|avi|mkv)$/i.test(f.name))||/pdf/i.test(f.type+f.name));
+  if(bad.length){e.target.value='';document.getElementById('as-fl').textContent='';return toast('Si possono allegare solo foto (qualsiasi formato) e video, niente PDF')}
   if(fs.length>4){e.target.value='';return toast('Massimo 4 file')}if(fs.some(f=>f.size>50*1024*1024)){e.target.value='';return toast('Un file supera 50 MB: registra un video più corto')}
   document.getElementById('as-fl').textContent=fs.map(f=>f.name+' · '+Math.ceil(f.size/1024/1024)+' MB').join(' · ')}});
 A.asbug=async function(){const t=(document.getElementById('as-bug')||{}).value||'',fs=[...((document.getElementById('as-files')||{}).files||[])];if(t.trim().length<5)return toast('Scrivi cosa è successo');

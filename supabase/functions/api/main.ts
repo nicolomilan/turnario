@@ -3285,7 +3285,8 @@ D.upload_url = async (user, p) => {
   if (!isUuid(p.ref)) fail(400, 'Riferimento non valido.');
   let biz: string | null = null;
   if (kind === 'bug') {
-    if (!/^(image|video)\//.test(mime) || /pdf/.test(mime) || /\.pdf$/i.test(name)) fail(400, 'Si possono allegare solo foto e video (niente PDF).');
+    const media = /^(image|video)\//.test(mime) || /\.(jpe?g|jfif|png|gif|webp|heic|heif|avif|bmp|tiff?|dng|mov|mp4|m4v|3gp|webm|avi|mkv)$/i.test(name);
+    if (!media || /pdf/.test(mime) || /\.pdf$/i.test(name)) fail(400, 'Si possono allegare solo foto (qualsiasi formato) e video, niente PDF.');
     if (size > 50 * 1024 * 1024) fail(400, 'Il file supera 50 MB: registra un video più corto.');
     const br = (await q(db.from('bug_reports').select('id,user_id,business_id,created_at').eq('id', p.ref)) as any[])[0];
     if (!br || br.user_id !== user.id || Date.now() - Date.parse(br.created_at) > 3600e3) fail(403, 'Segnalazione non trovata.');
@@ -3600,9 +3601,12 @@ H.notify_prefs_save = async (me, p) => {
 H.agent_inbox = async (_me, p) => {
   const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
   if (!k || p.key !== k) fail(403, 'No.');
+  if (p.cleanup) p = { ...p, done: null };
   if (p.done) { await q(db.from('uploads').update({ processed_at: new Date().toISOString(), note: String(p.note || '').slice(0, 500) || null }).eq('ref_id', p.done).is('processed_at', null)); return { ok: true }; }
-  // conservazione: allegati cancellati dopo 90 giorni
-  const old = await q(db.from('uploads').select('id,path').lt('created_at', new Date(Date.now() - 90 * 864e5).toISOString()).limit(100)) as any[];
+  // conservazione: allegati cancellati 15 giorni dopo la chiusura (al massimo 90 giorni), segnalazioni delle persone chiuse da 15 giorni cancellate
+  const d15 = new Date(Date.now() - 15 * 864e5).toISOString();
+  const old = await q(db.from('uploads').select('id,path').or(`created_at.lt.${new Date(Date.now() - 90 * 864e5).toISOString()},processed_at.lt.${d15}`).limit(100)) as any[];
+  await db.from('bug_reports').delete().eq('status', 'fixed').lt('closed_at', d15).not('kind', 'in', '(auto,test)');
   if (old.length) { await db.storage.from('allegati').remove(old.map((x: any) => x.path)); await db.from('uploads').delete().in('id', old.map((x: any) => x.id)); }
   const ups = await q(db.from('uploads').select('*').eq('uploaded', true).is('processed_at', null).order('created_at').limit(30)) as any[];
   const files = [];

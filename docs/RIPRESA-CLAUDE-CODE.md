@@ -21,7 +21,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 
 ## Com'è fatto il progetto
 - Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
-  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v71).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v72).
 - Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
 - Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
   Si pubblica con uno `index.ts` di una riga:
@@ -97,7 +97,7 @@ Non introdurre servizi a pagamento. Non cambiare il nome.
   fai una sola domanda con le opzioni). Chiudi con 👉 https://nicolomilan.github.io/turnario/
 
 ## Segnalazioni con allegati e Pronto intervento (v71)
-- Tasto 🐞 accanto a "?": segnalazione con foto/video (niente PDF, max 4 × 50 MB). File nella cartella privata Storage `allegati`, righe in `public.uploads`, cancellati dopo 90 giorni.
+- Tasto 🐞 accanto a "?": segnalazione con foto/video (niente PDF, max 4 × 50 MB). File nella cartella privata Storage `allegati`, righe in `public.uploads`: cancellati 15 giorni dopo la chiusura (max 90); segnalazioni delle persone chiuse cancellate dopo 15 giorni (`closed_at`, pulizia giornaliera `turnario-allegati-cleanup`).
 - Alla creazione dell'hotel: "Genera già i turni di prova" (`demoShifts`, funzione `fillDemo`) e caricamento del planning esistente (kind `planning`).
 - Compito pianificato "Turnario · Pronto intervento" (ogni ora 8-22): legge le segnalazioni nuove e gli allegati (azione `agent_inbox`, chiave `agent_key`), corregge, pubblica e importa i planning. Ha bisogno del connettore Supabase sul compito.
 - Turni di prova a mano: azione `demo_fill` (chiave `agent_key`) con `months`.
