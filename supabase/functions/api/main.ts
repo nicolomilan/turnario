@@ -3539,9 +3539,15 @@ D.dev_update_hotel = async (u, p) => {
 };
 D.dev_delete_hotel = async (u, p) => {
   await needDev(u);
-  const ms = await q(db.from('members').select('user_id').eq('business_id', p.business_id)) as any[];
+  const biz = (await q(db.from('businesses').select('id,name').eq('id', p.business_id)) as any[])[0]; if (!biz) fail(404, 'Hotel non trovato.');
+  // più conferme: serve il nome dell'hotel scritto uguale
+  const norm = (x: any) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!p.confirm_name || norm(p.confirm_name) !== norm(biz.name)) fail(400, 'Per eliminare scrivi il nome dell\'hotel esattamente com\'è.');
+  const ms = await q(db.from('members').select('user_id,email').eq('business_id', p.business_id)) as any[];
+  if (ms.some((m: any) => /@turnario\.test$/i.test(m.email || ''))) fail(409, 'Questo hotel contiene gli account del collaudo automatico: non si può eliminare.');
+  const admins = new Set((await q(db.from('platform_admins').select('user_id')) as any[]).map((x: any) => x.user_id));
   await q(db.from('businesses').delete().eq('id', p.business_id));
-  for (const m of ms) if (m.user_id) await db.auth.admin.deleteUser(m.user_id);
+  for (const m of ms) if (m.user_id && !admins.has(m.user_id) && !(await q(db.from('members').select('id').eq('user_id', m.user_id)) as any[]).length) await db.auth.admin.deleteUser(m.user_id);
   // registro: chi e quando (senza nomi), solo nello storico degli agenti
   try { await devAlarm('Hotel eliminato', `Hotel ${String(p.business_id).slice(0, 8)}… eliminato dalla pagina Sviluppatore (${ms.length} persone, account chiusi).`, false, 'report'); } catch (_) { /* non blocca */ }
   return { ok: true };

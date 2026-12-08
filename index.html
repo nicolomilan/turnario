@@ -158,6 +158,7 @@ nav.bottom .badge{position:absolute;top:2px;left:calc(50% + 6px)}
 .next small{color:rgba(255,255,255,.8);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:12px}
 .next b{display:block;font-size:30px;font-weight:700;letter-spacing:-.03em;margin:6px 0 2px}
 .next span{font-size:16px;opacity:.92}
+.next.lt{color:#111}.next.lt small{color:rgba(0,0,0,.72)}.next.lt span{opacity:1}
 
 /* day list */
 .days{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.days>.day{flex-wrap:wrap;min-width:0}.days>.day>.row{flex-wrap:wrap;margin-left:auto}
@@ -561,6 +562,7 @@ const OST={pending:'in attesa',accepted:'ha accettato ✓',declined:'ha rifiutat
 
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('on'),3200)}
 function modal(html,actions,keep){const M=document.getElementById('modal'),box=keep&&M.querySelector('.box');if(box){const y=box.scrollTop;box.innerHTML=`<button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div>`;box.scrollTop=y;return}M.innerHTML=`<div class="back"><div class="box"><button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div></div></div>`}
+function lightCol(c){const m=/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(c||'').trim());if(!m)return false;let x=m[1];if(x.length===3)x=x.split('').map(k=>k+k).join('');const[r,g,b]=[0,2,4].map(i=>parseInt(x.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.45}
 function confirmBox(text,ok,fn,danger){modal(`<p>${text}</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mok" ${danger?'style="background:#B91C1C"':''}>${h(ok)}</button>`);confirmBox._fn=fn}
 const closeModal=()=>document.getElementById('modal').innerHTML='';
 
@@ -639,7 +641,7 @@ V.mese=()=>{
   const seq=seqOf(me.id),n=daysIn(),w=seq.filter(x=>x!=='R').length,today=todayStr();
   const chips=shiftsOf(me.department_id).map(s=>`<span class="chip"><i style="background:${s.color}"></i>${h(s.name)}: ${seq.filter(x=>x===s.code).length}</span>`).join('');
   const nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&sdef(me.department_id,seq[nx]);
-  const hero=ns?`<div class="next" style="--c:${ns.color}"><small>${dateOf(nx)===today?'Oggi':'Prossimo turno'}</small><b>${fmt(nx)}</b><span>${h(ns.name)} · ${shTimes(ns)}</span></div>`:'';
+  const hero=ns?`<div class="next${lightCol(ns.color)?' lt':''}" style="--c:${ns.color}"><small>${dateOf(nx)===today?'Oggi':'Prossimo turno'}</small><b>${fmt(nx)}</b><span>${h(ns.name)} · ${shTimes(ns)}</span></div>`:'';
   const W=winOf(me.department_id),WO=winOpen(W),mine=W?(D.keeps||[]).filter(k=>k.window_id===W.id&&k.member_id===me.id).length:0;
   const wbar=W?`<div class="card" style="background:var(--warn-soft)"><h3>Si rifanno i turni dal ${fmtS(W.from_day)}</h3><p class="muted" style="margin:0 0 6px">${W.reason?h(W.reason)+'. ':''}${WO?`Tocca <b>Tieni</b> sui giorni (riposi o turni) che non vuoi cambiare, entro <b>${new Date(W.closes_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</b>. Ferie e richieste approvate restano già bloccate.`:'La raccolta è chiusa: il responsabile sta preparando i nuovi turni.'}</p><small>Hai tenuto ${mine} ${mine===1?'giorno':'giorni'}${W.max_per_person!=null?` su ${W.max_per_person}`:''}.</small></div>`:'';
   const rows=seq.map((c,d)=>{const ds=dateOf(d),tag=dayTag(me.id,d),past=ds<today;
@@ -1146,7 +1148,17 @@ Object.assign(A,{
     if(p.demoShifts)toast('Creo l\'hotel e genero i turni di prova: ci vuole circa un minuto');
     run2(async()=>{const r=await api('dev_create_hotel',p);if(fl.length&&r.business_id){try{await upFiles('planning',r.business_id,fl);toast('Planning caricato: lo legge l\'assistente automatico')}catch(e){toast('Hotel creato, ma il planning non si è caricato: '+e.message)}}return r},'Hotel aggiunto')},
   locate(v){ui.locating=v;toast('Tocca la mappa nel punto dell\'hotel');scrollTo(0,0)},
-  delhotel(v){const b=(ui.hotels||[]).find(x=>x.id===v);confirmBox(`Eliminare <b>${h(b?.name)}</b> con tutto il personale, i turni e le note? Non si può annullare.`,'Elimina',()=>run2(()=>api('dev_delete_hotel',{business_id:v}),'Hotel eliminato'),true)},
+  delhotel(v){const b=(ui.hotels||[]).find(x=>x.id===v);if(!b)return;
+    modal(`<h3>Eliminare ${h(b.name)}?</h3><p>Si cancellano <b>per sempre</b>: personale e account di accesso, turni, ferie, richieste, chat, note e presenze. Non si può annullare e non c'è un cestino.</p><p class="muted">Se vuoi solo provare, usa l'Hotel Prova.</p>`,
+      `<button class="primary" data-act="mclose">No, tienilo</button><button class="ghost danger" data-act="delhotel2" data-v="${b.id}">Continua</button>`)},
+  delhotel2(v){const b=(ui.hotels||[]).find(x=>x.id===v);if(!b)return;
+    modal(`<h3>Ultima conferma</h3><p>Per eliminare scrivi il nome dell'hotel: <b>${h(b.name)}</b></p><label class="f">Nome dell'hotel<input id="dh-name" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="toggle"><input type="checkbox" id="dh-ok"><label for="dh-ok">Ho capito che i dati non si possono recuperare</label></div>`,
+      `<button class="primary" data-act="mclose">Annulla</button><button class="ghost danger" data-act="delhotel3" data-v="${b.id}">Elimina per sempre</button>`)},
+  delhotel3(v){const b=(ui.hotels||[]).find(x=>x.id===v),n=(document.getElementById('dh-name')||{}).value||'',ok=(document.getElementById('dh-ok')||{}).checked;
+    const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+    if(!b||norm(n)!==norm(b.name))return toast('Il nome non corrisponde: l\'hotel non è stato eliminato');if(!ok)return toast('Spunta la casella per confermare');
+    closeModal();run2(()=>api('dev_delete_hotel',{business_id:v,confirm_name:n}),'Hotel eliminato')},
   persodept(v){ui.perso={...ui.perso,dept:v,data:null,draft:null,err:''};render()},
   persoparse(){const t=document.getElementById('perso-text').value.trim();ui.perso.text=t;if(!t)return toast('Scrivi qualcosa');
     const ppl=ui.perso.dept===LEAD.id?leaders():employees(ui.perso.dept).filter(m=>m.id!==D.me.id);ui.perso.draft=parseNotes(t,ppl);render()},
@@ -1736,7 +1748,7 @@ V.regole=()=>{const html=_regole();if(!isMgr())return html;
 .grid td.c i.kp{position:absolute;bottom:2px;left:2px;width:7px;height:7px;border-radius:50%;background:var(--warn,#D97706);box-shadow:0 0 0 1.5px var(--card,#fff)}
 .rw .ppl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .rw .ppl span{font-size:12px;padding:4px 9px;border-radius:999px;background:var(--accent-soft)}
-.rw .ppl span.no{opacity:.5}
+.rw .ppl span.no{opacity:.75}
 .blk{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
 `;document.head.appendChild(st)})();
 function reworkCard(depId){
@@ -3000,7 +3012,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v73';
+const APP_V='v74';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4341,7 +4353,7 @@ const _rCh=render;render=function(){const who=D&&D.me?D.me.id:'';if(CH.who!==und
 <script>
 /* ===== scheda della cella: un tocco apre turni, blocco e orario in un posto solo (al posto dei tocchi in sequenza) ===== */
 (function(){
-const st=document.createElement('style');st.textContent=`.csg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}.csg button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:14px;min-height:56px}.csg button b{font-size:16px}.csg button small{font-size:12px;opacity:.85;color:inherit!important}.csx{display:flex;flex-direction:column;gap:6px;margin-top:6px}.csx button{width:100%;text-align:left}`;document.head.appendChild(st);
+const st=document.createElement('style');st.textContent=`.csg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}.csg button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:14px;min-height:56px}.csg button b{font-size:16px}.csg button small{font-size:12px;opacity:1;color:inherit!important}.csx{display:flex;flex-direction:column;gap:6px;margin-top:6px}.csx button{width:100%;text-align:left}`;document.head.appendChild(st);
 const _c=A.cell;
 A.cell=function(v,t,ev){if(ui.lockMode)return _c.apply(this,arguments);
   const[id,d]=String(v).split('|'),m=mem(id);if(!m)return;const ds=dateOf(+d),cur=seqOf(id)[+d]||'R',locked=D.locks&&D.locks.has(id+'|'+ds),pub=isPublished(m.department_id);
