@@ -14,7 +14,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 - Tutto deve restare **gratuito** (GitHub Pages, piano gratuito Supabase, GitHub Actions).
 - **Niente dati reali**: solo dati di prova. Il repository è **pubblico**: mai dati personali, segreti o chiavi in commit, issue o PR.
 - Nicolò è il titolare: a lui arrivano solo le decisioni indispensabili. Il resto lo decide il "Direttore" (agente).
-- Se a fine lavoro sei **bloccato** (serve una decisione o un permesso di Nicolò e non c'è un'opzione ovvia), **chiamalo al telefono** con agentring (strumento `call`, se disponibile), spiegando in modo semplice cosa serve. Se puoi andare avanti con un'opzione ovvia, vai avanti e **non** chiamare. Dopo la chiamata non mandare messaggi.
+- **Chiamate al telefono** (agentring, strumento `call`): **solo se Nicolò lo chiede** in quel messaggio. Altrimenti mai, nemmeno se sei bloccato: scegli l'opzione più prudente e scrivilo nel riepilogo. Dopo una chiamata non mandare messaggi.
 - Notifiche a Nicolò: poche e importanti. **I collaudi non gli arrivano mai**: li segue il Direttore.
 - Il nome resta **Turnario** per ora.
 - Stile dell'app: semplice, "a prova di scemo"; per le parti complesse una spiegazione al passaggio del mouse, al clic o al tocco (icona `i`).
