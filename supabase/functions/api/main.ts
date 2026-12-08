@@ -1859,6 +1859,9 @@ H.code_login = async (_me, p) => {
   const c = normCode(p.code); if (c.length !== 12) fail(400, 'Il codice ha 12 caratteri, es. ABCD-EFGH-JKLM.');
   const row = (await q(db.from('access_codes').select('*').eq('code_hash', await sha256(c))) as any[])[0];
   if (!row) { await new Promise((r) => setTimeout(r, 600)); fail(401, 'Codice non valido: chiedi al responsabile un codice nuovo.'); }
+  // scadenza: un codice mai usato vale 30 giorni; uno usato scade dopo 180 giorni senza accessi
+  const age = (t: string | null) => t ? (Date.now() - new Date(t).getTime()) / 864e5 : Infinity;
+  if (row.last_used ? age(row.last_used) > 180 : age(row.created_at) > 30) fail(401, 'Codice scaduto: chiedi al responsabile un codice nuovo.');
   const m = (await q(db.from('members').select('*').eq('id', row.member_id).eq('active', true)) as Member[])[0]; if (!m || !m.user_id) fail(401, 'Account non attivo.');
   const { data: u, error: ue } = await db.auth.admin.getUserById(m.user_id); if (ue || !u.user?.email) fail(400, 'Account non trovato.');
   const { data, error } = await db.auth.admin.generateLink({ type: 'magiclink', email: u.user.email });
@@ -3450,6 +3453,8 @@ D.dev_delete_hotel = async (u, p) => {
   const ms = await q(db.from('members').select('user_id').eq('business_id', p.business_id)) as any[];
   await q(db.from('businesses').delete().eq('id', p.business_id));
   for (const m of ms) if (m.user_id) await db.auth.admin.deleteUser(m.user_id);
+  // registro: chi e quando (senza nomi), solo nello storico degli agenti
+  try { await devAlarm('Hotel eliminato', `Hotel ${String(p.business_id).slice(0, 8)}… eliminato dalla pagina Sviluppatore (${ms.length} persone, account chiusi).`, false, 'report'); } catch (_) { /* non blocca */ }
   return { ok: true };
 };
 D.dev_add_admin_member = async (u, p) => {
