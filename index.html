@@ -465,14 +465,16 @@ function violFlags(seq,depId){const f=Array(seq.length).fill(false),N=nightSet(d
 /* ===== rete ===== */
 function busy(on){ui.busy+=on?1:-1;document.getElementById('busy').className=ui.busy>0?'loading':''}
 async function api(action,payload={}){
-  busy(true);
+  // aggiornamenti in sottofondo (chat, riepiloghi): niente barra di caricamento
+  const bg=/^(chat_list|chat_messages|notify_prefs_get|dev_push_subscribe|push_subscribe)$/.test(action)&&!payload.off;
+  if(!bg)busy(true);
   try{
     const s=session||(await sb.auth.getSession()).data.session;
     const r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body:JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})})});
     const j=await r.json().catch(()=>({error:'Risposta non valida dal server.'}));
     if(!r.ok)throw new Error(j.error||'Errore '+r.status);
     return j;
-  }finally{busy(false)}
+  }finally{if(!bg)busy(false)}
 }
 async function sel(p){const{data,error}=await p;if(error)throw new Error(error.message);return data}
 async function loadAll(){
@@ -1892,7 +1894,7 @@ A.lvbal=function(v){const p=ui.lv.people.find(x=>x.id===v),c=p.contract||{},pd=n
    <label class="f">Ore a settimana<input type="number" id="c-h" min="1" max="48" step="0.5" value="${c.weekly_hours??40}"></label></div>
    <div class="two"><label class="f">Giorni di lavoro a settimana<input type="number" id="c-d" min="1" max="6" step="0.5" value="${c.days_per_week??5}"></label>
    <label class="f">Assunto il (facoltativo)<input type="date" id="c-start" value="${c.start_date||''}"></label></div>
-   <div id="c-pd" style="${c.kind==='part'?'':'display:none'}"><label class="f">Giorni fissi del part time (vuoto = qualsiasi)</label><div class="row" style="flex-wrap:wrap;gap:6px">${[1,2,3,4,5,6,0].map(d=>`<label style="display:flex;gap:4px;align-items:center;font-weight:500"><input type="checkbox" class="c-day" value="${d}" style="width:auto" ${pd.has(d)?'checked':''}>${GGS[d]}</label>`).join('')}</div></div>
+   <div id="c-pd" style="${c.kind==='part'?'':'display:none'}"><label class="f">Giorni fissi del part time (vuoto = qualsiasi)</label><div class="row" style="flex-wrap:wrap;gap:6px">${[1,2,3,4,5,6,0].map(d=>`<label style="display:flex;gap:4px;align-items:center;font-weight:500"><input type="checkbox" class="c-day" value="${d}" ${pd.has(d)?'checked':''}>${GGS[d]}</label>`).join('')}</div></div>
    <div class="two"><label class="f">Ferie all'anno (giorni)<input type="number" id="c-fe" min="0" max="60" step="0.5" value="${c.leave_days_year??26}"></label>
    <label class="f">Permessi ROL + ex festività (ore/anno)<input type="number" id="c-rol" min="0" max="300" step="0.5" value="${c.rol_hours_year??104}"></label></div>
    <label class="f">Ferie residue dall'anno prima (giorni)<input type="number" id="b-car" min="0" max="99" step="0.5" value="${p.carried}"></label>
@@ -2987,7 +2989,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v67';
+const APP_V='v68';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3170,7 +3172,7 @@ function ptForm(o){// o: {day, from, to, rest, mode:'me'|'ask', member, days}
    ${o.days?`<label class="f">Giorno<select id="pt-d">${o.days.map(d=>`<option value="${d}" ${d===o.day?'selected':''}>${fmtS(d)}</option>`).join('')}</select></label>`:`<p style="margin:0"><b>${fmtS(o.day)}</b></p>`}
    <div class="pt-pre">${PRE.map(([l,f,t])=>`<button class="chip" data-act="ptpre" data-v="${f}|${t}">${o.mode==='ask'?'Impegnato: ':'Non posso: '}${l}</button>`).join('')}</div>
    <div class="two"><label class="f">${o.mode==='ask'?'Impegnato dalle':'Non posso dalle'}<input type="time" id="pt-f" value="${o.from||'08:00'}" step="900"></label><label class="f">alle<input type="time" id="pt-t" value="${o.to==='24:00'?'23:59':(o.to||'12:00')}" step="900"></label></div>
-   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pt-r" ${o.rest?'checked':''} style="width:auto"> Serve riposo prima e dopo (8 ore) <span class="tipi" data-tip="Per chi fa le notti o finisce tardi: niente turno che finisce meno di 8 ore prima dell'impegno e niente turno che inizia meno di 8 ore dopo.">i</span></label>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pt-r" ${o.rest?'checked':''}> Serve riposo prima e dopo (8 ore) <span class="tipi" data-tip="Per chi fa le notti o finisce tardi: niente turno che finisce meno di 8 ore prima dell'impegno e niente turno che inizia meno di 8 ore dopo.">i</span></label>
    ${o.mode==='ask'?'<label class="f">Messaggio (facoltativo)<textarea id="pt-m" rows="2" placeholder="Es. quel giorno c\'è il congresso, ci daresti una mano con la notte?"></textarea></label>':''}
    <div id="pt-fit">${fitTxt(dep,o.from||'08:00',o.to||'12:00',o.rest)}</div>`,
    `${o.mode==='me'&&o.existing?'<button class="ghost" data-act="ptdel">Togli</button>':''}<button class="primary" data-act="ptsave">${o.mode==='ask'?'Invia la domanda':'Salva'}</button>`);
@@ -4315,7 +4317,7 @@ const _nCh=navItems;navItems=function(){const it=_nCh();if(!D||!D.me||it.some(x=
 const _hCh=operaHeader;operaHeader=function(b){const x=_hCh(b);if(!D||!D.me)return x;const btn=`<button class="ghost icon" id="chat-hb" data-act="tab" data-v="chat" aria-label="Chat">${ICON}${CH.unread?`<i class="badge">${CH.unread}</i>`:''}</button>`;
   const k=x.indexOf('<button class="ghost icon bell"');return k>=0?x.slice(0,k)+btn+x.slice(k):x};
 // contatore: all'avvio, ogni 3 minuti e quando si torna sull'app (non serve la chat aperta)
-const _rCh=render;render=function(){_rCh.apply(this,arguments);try{if(!D||ui.view!=='app'||ui.asMember||CH.started)return;CH.started=true;loadList();
+const _rCh=render;render=function(){const who=D&&D.me?D.me.id:'';if(CH.who!==undefined&&CH.who!==who){Object.assign(CH,{list:null,err:'',open:null,openT:null,msgs:null,draft:'',reports:null,rmode:false,unread:0,at:0})}CH.who=who;_rCh.apply(this,arguments);try{if(!D||ui.view!=='app'||ui.asMember||CH.started)return;CH.started=true;loadList();
   setInterval(()=>{if(!document.hidden&&D&&ui.view==='app'&&!ui.asMember&&ui.tab!=='chat')loadList()},180000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&ui.view==='app'&&!ui.asMember){if(ui.tab==='chat')tick();else loadList()}})}catch(_){}};
 })();
@@ -4323,7 +4325,7 @@ const _rCh=render;render=function(){_rCh.apply(this,arguments);try{if(!D||ui.vie
 <script>
 /* ===== scheda della cella: un tocco apre turni, blocco e orario in un posto solo (al posto dei tocchi in sequenza) ===== */
 (function(){
-const st=document.createElement('style');st.textContent=`.csg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}.csg button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:14px;min-height:56px}.csg button b{font-size:16px}.csg button small{font-size:12px;opacity:.8}.csx{display:flex;flex-direction:column;gap:6px;margin-top:6px}.csx button{width:100%;text-align:left}`;document.head.appendChild(st);
+const st=document.createElement('style');st.textContent=`.csg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}.csg button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:14px;min-height:56px}.csg button b{font-size:16px}.csg button small{font-size:12px;opacity:.85;color:inherit!important}.csx{display:flex;flex-direction:column;gap:6px;margin-top:6px}.csx button{width:100%;text-align:left}`;document.head.appendChild(st);
 const _c=A.cell;
 A.cell=function(v,t,ev){if(ui.lockMode)return _c.apply(this,arguments);
   const[id,d]=String(v).split('|'),m=mem(id);if(!m)return;const ds=dateOf(+d),cur=seqOf(id)[+d]||'R',locked=D.locks&&D.locks.has(id+'|'+ds),pub=isPublished(m.department_id);
@@ -4347,12 +4349,12 @@ Object.assign(A,{
 const GD=[[1,'Lun'],[2,'Mar'],[3,'Mer'],[4,'Gio'],[5,'Ven'],[6,'Sab'],[0,'Dom']];
 const $=i=>document.getElementById(i);
 /* --- Profilo › Notifiche sul telefono › Non disturbare --- */
-function dndForm(P){return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)"><b>🌙 Non disturbare</b> <span class="tipi" data-tip="Nelle ore di silenzio il telefono non suona e non mostra avvisi. Le notifiche non si perdono: le trovi nell'app quando la apri, e alla fine del silenzio ricevi un solo riepilogo (es. 'Mentre dormivi: 3 avvisi').">i</span>
-  <label class="crrow" style="margin-top:6px"><input type="checkbox" id="dnd-on" ${P.quiet_on?'checked':''} style="width:auto"> Silenzio ogni giorno, in queste ore</label>
+function dndForm(P){return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)"><b>🌙 Non disturbare</b> <span class="tipi" data-tip="Nelle ore di silenzio il telefono non suona e non mostra avvisi. Le notifiche non si perdono: le trovi nell'app quando la apri, e alla fine del silenzio ricevi un solo riepilogo (es. 'Durante il silenzio: 3 avvisi').">i</span>
+  <label class="crrow" style="margin-top:6px"><input type="checkbox" id="dnd-on" ${P.quiet_on?'checked':''}> Silenzio ogni giorno, in queste ore</label>
   <div class="two" id="dnd-hrs" style="${P.quiet_on?'':'opacity:.5'}"><label class="f">Dalle<input type="time" id="dnd-from" value="${h(P.quiet_from||'22:00')}"></label><label class="f">Alle<input type="time" id="dnd-to" value="${h(P.quiet_to||'07:00')}"></label></div>
   <div style="margin:6px 0"><small>Silenzio tutto il giorno anche nei giorni (facoltativo): <span class="tipi" data-tip="Per esempio il tuo giorno libero fisso. Scegli i giorni della settimana in cui non vuoi notifiche per tutta la giornata.">i</span></small>
-   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${GD.map(([n,l])=>`<label class="crrow" style="margin:0"><input type="checkbox" data-dndday="${n}" ${(P.quiet_days||[]).includes(n)?'checked':''} style="width:auto">${l}</label>`).join('')}</div></div>
-  <label class="crrow"><input type="checkbox" id="dnd-urg" ${P.urgent_ok!==false?'checked':''} style="width:auto"> Lascia passare le urgenze <span class="tipi" data-tip="Passano anche di notte solo i cambi turno che riguardano oggi o domani (per esempio un collega malato che chiede una copertura). Tutto il resto aspetta la fine del silenzio.">i</span></label>
+   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${GD.map(([n,l])=>`<label class="crrow" style="margin:0"><input type="checkbox" data-dndday="${n}" ${(P.quiet_days||[]).includes(n)?'checked':''}>${l}</label>`).join('')}</div></div>
+  <label class="crrow"><input type="checkbox" id="dnd-urg" ${P.urgent_ok!==false?'checked':''}> Lascia passare le urgenze <span class="tipi" data-tip="Passano anche di notte solo i cambi turno che riguardano oggi o domani (per esempio un collega malato che chiede una copertura). Tutto il resto aspetta la fine del silenzio.">i</span></label>
   <small class="muted" style="display:block;margin:4px 0">Ora italiana. ${P.now?'<b>Adesso sei in silenzio.</b>':''}</small>
   <div class="row" style="margin-top:6px"><button class="primary sm" data-act="dndsave">Salva Non disturbare</button></div></div>`}
 const _pf=A.profile;
@@ -4370,7 +4372,7 @@ const pname=(L,id)=>(L.people.find(p=>p.id===id)||{}).name||'—';
 function lnTeam(L,t){const sel=new Set(t.chosen||t.def),def=new Set(t.def);
   const ord=[...L.people].sort((a,b)=>(sel.has(b.id)-sel.has(a.id))||((b.department_id===t.id)-(a.department_id===t.id))||((b.role==='manager')-(a.role==='manager'))||a.name.localeCompare(b.name));
   const top=ord.filter(p=>sel.has(p.id)||p.department_id===t.id||p.role==='manager'),rest=ord.filter(p=>!top.includes(p));
-  const row=p=>`<label class="crrow"><input type="checkbox" data-lnt="${t.id}" data-lnm="${p.id}" ${sel.has(p.id)?'checked':''} style="width:auto">${h(p.name)} <small class="muted">${h(p.job||(p.role==='manager'?'Direzione':''))}${def.has(p.id)?' · consigliato':''}</small></label>`;
+  const row=p=>`<label class="crrow"><input type="checkbox" data-lnt="${t.id}" data-lnm="${p.id}" ${sel.has(p.id)?'checked':''}>${h(p.name)} <small class="muted">${h(p.job||(p.role==='manager'?'Direzione':''))}${def.has(p.id)?' · consigliato':''}</small></label>`;
   return`<div class="card" style="padding:10px 12px;margin:8px 0"><b>${h(t.name)}</b> <small class="muted">${t.chosen?'scelta tua':'predefinito'}</small>${top.map(row).join('')}${rest.length?`<details><summary style="cursor:pointer"><small>Altre persone (${rest.length})</small></summary>${rest.map(row).join('')}</details>`:''}</div>`}
 async function lnLoad(){try{const r=await api('leave_notify_get');ui.lnData={teams:r.teams||[],people:r.people||[],confirmed:!!r.confirmed};return ui.lnData}catch(e){toast(e.message);return null}}
 Object.assign(A,{
@@ -4385,7 +4387,7 @@ Object.assign(A,{
   lndef(){const L=ui.lnData;if(!L)return;L.teams.forEach(t=>document.querySelectorAll(`[data-lnt="${t.id}"]`).forEach(x=>{x.checked=t.def.includes(x.dataset.lnm)}));L.teams.forEach(t=>{t.chosen=null})},
   async lnconfirm(){try{const r=await api('leave_notify_save',{teams:{},confirm:true});D.business.rules={...(D.business.rules||{}),leaveNotifyOk:true};toast(r.message);render()}catch(e){toast(e.message)}}});
 // scheda in Home per la direzione, finché la scelta non è confermata
-function lnCard(){if(!isMgr()||lnOk())return'';const L=ui.lnData;if(L===undefined){ui.lnData=null;lnLoad().then(x=>{if(x)render()});return''}
+function lnCard(){if(!isMgr()||lnOk())return'';if(ui.lnBiz!==D.business.id){ui.lnBiz=D.business.id;ui.lnData=undefined}const L=ui.lnData;if(L===undefined){ui.lnData=null;lnLoad().then(x=>{if(x)render();else setTimeout(()=>{if(ui.lnData===null)ui.lnData=undefined},60000)});return''}if(!L||!L.teams.length)return'';
   const sum=L?L.teams.map(t=>`<li><b>${h(t.name)}</b> → ${(t.chosen||t.def).map(id=>h(pname(L,id))).join(', ')||'<span class="muted">direzione</span>'}</li>`).join(''):'';
   return`<div class="card" id="ln-card"><h3>📨 Decidi chi riceve le ferie</h3><p class="muted" style="margin-top:0">Quando qualcuno chiede ferie o permessi, l'avviso arriva a queste persone. Proposta: <span class="tipi" data-tip="Di base: il responsabile del team e il suo vice; per il team Direzione, la direzione. Ricevere gli avvisi non dà il potere di approvare.">i</span></p>${sum?`<ul style="margin:6px 0">${sum}</ul>`:''}
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary sm" data-act="lnconfirm">Conferma</button><button class="ghost sm" data-act="lnopen">Modifica</button></div></div>`}

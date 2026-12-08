@@ -3531,7 +3531,7 @@ H.quiet_digest = async (_me, p) => {
   for (const r of rows) {
     if (inQuiet(r)) continue;
     await db.from('notify_prefs').update({ held: 0, held_since: null }).eq('member_id', r.member_id);
-    await sendPush(r.member_id, `Mentre dormivi: ${r.held} ${r.held === 1 ? 'avviso' : 'avvisi'}. Aprili in Turnario.`, { force: true }).catch((e) => console.warn('push', e?.message));
+    await sendPush(r.member_id, `Durante il silenzio: ${r.held} ${r.held === 1 ? 'avviso' : 'avvisi'}. Aprili in Turnario.`, { force: true }).catch((e) => console.warn('push', e?.message));
     sent++;
   }
   return { ok: true, sent };
@@ -3697,7 +3697,8 @@ H.chat_delete = async (me, p) => {
   const m = (await q(db.from('chat_messages').select('id,member_id,deleted_at').eq('id', String(p.message_id || '')).eq('business_id', me.business_id)) as any[])[0];
   if (!m) fail(404, 'Messaggio non trovato.');
   if (m.member_id !== me.id) fail(403, 'Puoi cancellare solo i tuoi messaggi.');
-  if (!m.deleted_at) await q(db.from('chat_messages').update({ deleted_at: new Date().toISOString() }).eq('id', m.id));
+  // decisione del titolare: il testo cancellato da chi l'ha scritto non resta nel database
+  if (!m.deleted_at) await q(db.from('chat_messages').update({ deleted_at: new Date().toISOString(), text: '-' }).eq('id', m.id));
   return { ok: true };
 };
 H.chat_report = async (me, p) => {

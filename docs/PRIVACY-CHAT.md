@@ -27,6 +27,10 @@ Quindi la regola è una sola: **la chat è uno strumento per lavorare, non per c
   tabelle chiuse a tutti tranne il server, e accesso solo per manutenzione o su richiesta formale dell'hotel (es. autorità giudiziaria).
 - "Segnala" su un messaggio: manda alla direzione **solo quel messaggio**, per molestie o abusi. È l'unico modo in cui la direzione vede un contenuto.
 
-## Decisioni che spettano al titolare
-1. **Cancellazione vera** dei messaggi scaduti (oggi spariscono dall'app ma restano nel database): consigliata, perché conservare meno è più sicuro.
-2. Accordo DPA da far firmare agli hotel prima di usare la chat con dipendenti veri.
+## Decisioni del titolare (8 dicembre 2026)
+1. **Messaggi scaduti**: si cancellano davvero dal database (ogni notte), non solo nascosti.
+2. **Messaggi cancellati da chi li ha scritti**: il testo viene cancellato subito anche dal database.
+3. **Copie dei messaggi segnalati**: restano 12 mesi, poi si cancellano.
+4. **Segnalazioni**: la direzione vede il nome di chi segnala.
+Resta da preparare l'accordo DPA da far firmare agli hotel prima di usare la chat con dipendenti veri.
+Pulizia notturna: `supabase/migrations/20261208150000_chat_conservazione.sql`.
