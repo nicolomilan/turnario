@@ -2906,7 +2906,7 @@ function loadQR(){return window.qrcode?Promise.resolve():new Promise((ok,ko)=>{s
 async function showCode(name,code,mid){const url=`${location.origin}${location.pathname}#code=${code}`;let svg='';try{await loadQR();const q=qrcode(0,'M');q.addData(url);q.make();svg=q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){svg=''}
   modal(`<h3>Accesso di ${h(name)}</h3><p class="muted">Fagli inquadrare il QR con la fotocamera, oppure dagli il codice da scrivere in "Entra con il codice". È personale: chi lo ha entra come ${h(name.split(' ')[0])}.</p>
   ${svg?`<div class="qrbox">${svg}</div>`:''}<div class="cred" style="text-align:center;font-size:22px;letter-spacing:3px">${h(code)}</div>
-  <p class="muted" style="font-size:12px">Se lo perde o lo dà a qualcuno, crea un codice nuovo: il vecchio smette di funzionare.</p>`,
+  <p class="muted" style="font-size:12px">Se lo perde o lo dà a qualcuno, crea un codice nuovo: il vecchio smette di funzionare. Va usato entro 30 giorni; dopo il primo accesso resta valido finché la persona lo usa almeno una volta ogni 6 mesi.</p>`,
   `<button class="ghost danger" data-act="coderev" data-v="${mid}">Disattiva</button><button class="ghost" data-act="codeprint" data-v="${h(name)}">Stampa</button><button class="primary" data-act="mclose">Fatto</button>`)}
 Object.assign(A,{
   async codenew(v){try{const r=await api('code_create',{member_id:v});if(!r||!r.code)return toast('Codice non creato, riprova');showCode(r.name||name(v)||'',r.code,v)}catch(e){toast(e.message)}},
@@ -2987,7 +2987,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v64';
+const APP_V='v65';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
