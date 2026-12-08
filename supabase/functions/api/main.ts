@@ -1894,7 +1894,8 @@ H.end_sessions = async (me, p) => {
 };
 // controlli automatici prima della pubblicazione
 async function prepublishChecks(me: Me, month: string, dp: any) {
-  const out: any[] = [], add = (level: string, text: string) => out.push({ level, text });
+  // cells: celle da evidenziare nella griglia ([id persona o null per tutto il giorno, indice del giorno]), al massimo 60
+  const out: any[] = [], add = (level: string, text: string, cells?: [string | null, number][]) => out.push(cells && cells.length ? { level, text, cells: cells.slice(0, 60) } : { level, text });
   const n = daysIn(month), a0 = `${month}-01`, z0 = dateOf(month, n - 1);
   // calendario: ultimo giorno giusto (28, 29, 30 o 31), date tutte valide
   const real = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
@@ -1909,21 +1910,21 @@ async function prepublishChecks(me: Me, month: string, dp: any) {
   ]) as any[];
   const ids = new Set(ms.map((m: any) => m.id)), mine = asg.filter((a: any) => ids.has(a.member_id)), codes = new Set(sh.map((s: any) => s.code));
   if (!mine.length) { add('error', 'Non ci sono turni da pubblicare'); return out; }
-  const bad = mine.filter((a: any) => !codes.has(a.code)); bad.length ? add('error', `${bad.length} celle con codici che non esistono (${[...new Set(bad.map((a: any) => a.code))].join(', ')})`) : add('ok', 'Tutti i codici dei turni esistono');
-  const onLeave = mine.filter((a: any) => lv.has(`${a.member_id}|${a.day}`)); onLeave.length ? add('warn', `${onLeave.length} turni assegnati a chi è in ferie o malattia`) : add('ok', 'Nessuno in turno durante ferie o malattia');
+  const bad = mine.filter((a: any) => !codes.has(a.code)); bad.length ? add('error', `${bad.length} celle con codici che non esistono (${[...new Set(bad.map((a: any) => a.code))].join(', ')})`, bad.map((a: any) => [a.member_id, idxOf(a.day)])) : add('ok', 'Tutti i codici dei turni esistono');
+  const onLeave = mine.filter((a: any) => lv.has(`${a.member_id}|${a.day}`)); onLeave.length ? add('warn', `${onLeave.length} turni assegnati a chi è in ferie o malattia`, onLeave.map((a: any) => [a.member_id, idxOf(a.day)])) : add('ok', 'Nessuno in turno durante ferie o malattia');
   const rules = biz.rules || {}, byM: Record<string, string[]> = {};
   for (const m of ms) byM[m.id] = Array(n).fill('R'); for (const a of mine) byM[a.member_id][idxOf(a.day)] = a.code;
   const work = sh.filter((s: any) => !s.is_course);
-  let rest = 0, long = 0; const longWho = new Set<string>();
+  let rest = 0, long = 0; const longWho = new Set<string>(), restC: [string, number][] = [], longC: [string, number][] = [];
   for (const [id, seq] of Object.entries(byM)) { let run = 0;
-    for (let d = 0; d < n; d++) { if (seq[d] !== 'R') { run++; if (run > (rules.maxConsecEx ?? (rules.maxConsec ?? 5) + 1)) { long++; longWho.add(ms.find((m: any) => m.id === id)?.name); } } else run = 0;
+    for (let d = 0; d < n; d++) { if (seq[d] !== 'R') { run++; if (run > (rules.maxConsecEx ?? (rules.maxConsec ?? 5) + 1)) { long++; longC.push([id, d]); longWho.add(ms.find((m: any) => m.id === id)?.name); } } else run = 0;
       if (d > 0 && seq[d] !== 'R' && seq[d - 1] !== 'R') { const s1 = work.find((s: any) => s.code === seq[d - 1]), s2 = work.find((s: any) => s.code === seq[d]);
-        if (s1 && s2) { let e = tmin(s1.end2 || s1.end_time); if (e <= tmin(s1.start_time)) e += 1440; if (1440 + tmin(s2.start_time) - e < (rules.minRest ?? 11) * 60) rest++; } } } }
-  rest ? add('warn', `${rest} volte meno di ${rules.minRest ?? 11} ore di riposo tra due turni`) : add('ok', 'Riposo minimo tra i turni rispettato');
-  long ? add('warn', `Troppi giorni di fila: ${[...longWho].join(', ')}`) : add('ok', 'Nessuno oltre il limite dei giorni di fila');
+        if (s1 && s2) { let e = tmin(s1.end2 || s1.end_time); if (e <= tmin(s1.start_time)) e += 1440; if (1440 + tmin(s2.start_time) - e < (rules.minRest ?? 11) * 60) { rest++; restC.push([id, d]); } } } } }
+  rest ? add('warn', `${rest} volte meno di ${rules.minRest ?? 11} ore di riposo tra due turni`, restC) : add('ok', 'Riposo minimo tra i turni rispettato');
+  long ? add('warn', `Troppi giorni di fila: ${[...longWho].join(', ')}`, longC) : add('ok', 'Nessuno oltre il limite dei giorni di fila');
   // copertura minima giorno per giorno
-  let holes = 0; for (let d = 0; d < n; d++) for (const s of work) { if (!s.need) continue; const have = Object.values(byM).filter((q2) => q2[d] === s.code).length; if (have < s.need) holes++; }
-  holes ? add('warn', `${holes} turni sotto il minimo di persone`) : add('ok', 'Tutti i turni hanno il minimo di persone');
+  let holes = 0; const holeC: [null, number][] = []; for (let d = 0; d < n; d++) for (const s of work) { if (!s.need) continue; const have = Object.values(byM).filter((q2) => q2[d] === s.code).length; if (have < s.need) { holes++; if (!holeC.some((x) => x[1] === d)) holeC.push([null, d]); } }
+  holes ? add('warn', `${holes} turni sotto il minimo di persone`, holeC) : add('ok', 'Tutti i turni hanno il minimo di persone');
   const none = ms.filter((m: any) => m.role !== 'manager' && byM[m.id].every((c) => c === 'R') && ![...Array(n).keys()].some((d) => lv.has(`${m.id}|${dateOf(month, d)}`)));
   none.length ? add('warn', `Senza turni nel mese: ${none.map((m: any) => m.name).join(', ')}`) : add('ok', 'Tutti hanno i loro turni');
   return out;
