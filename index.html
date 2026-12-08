@@ -2948,9 +2948,13 @@ const CKI={ok:'✅',warn:'⚠️',error:'⛔'};
 const _pubS=A.publish;
 A.publish=async function(){const dp=dept(ui.dept);let r;try{r=await api('prepublish_check',{month:ui.month,department_id:ui.dept})}catch(e){return _pubS.apply(this,arguments)}
   const errs=r.checks.filter(c=>c.level==='error'),warns=r.checks.filter(c=>c.level==='warn');
-  modal(`<h3>Controlli prima di pubblicare</h3><p class="muted">${h(dp.name)} · ${monthLabel(ui.month)}</p>${r.checks.map(c=>`<div class="ckrow ${c.level}"><span>${CKI[c.level]}</span><span>${h(c.text)}</span></div>`).join('')}
+  modal(`<h3>Controlli prima di pubblicare</h3><p class="muted">${h(dp.name)} · ${monthLabel(ui.month)}</p>${(ui.ckList=r.checks).map((c,i)=>`<div class="ckrow ${c.level}${c.cells?' ckgo':''}"${c.cells?` data-act="ckgo" data-v="${i}" role="button"`:''}><span>${CKI[c.level]}</span><span>${h(c.text)}${c.cells?' <u>Mostra</u>':''}</span></div>`).join('')}
     <p class="muted" style="font-size:13px;margin-top:10px">${errs.length?'Ci sono errori da correggere: non si può pubblicare.':warns.length?'Ci sono avvisi: puoi pubblicare lo stesso o sistemarli prima.':'Tutto a posto.'}</p>`,
     `<button class="ghost" data-act="mclose">${errs.length?'Chiudi':'Annulla'}</button>${errs.length?'':`<button class="primary" data-act="pubgo">${warns.length?'Pubblica lo stesso':'Pubblica'}</button>`}`)};
+/* tocco su un controllo: chiude la finestra ed evidenzia le celle interessate nella griglia */
+A.ckgo=function(v){const c=(ui.ckList||[])[+v];if(!c||!c.cells)return;closeModal();document.querySelectorAll('.ckhit').forEach(x=>x.classList.remove('ckhit'));
+  const td=c.cells.flatMap(([id,d])=>[...document.querySelectorAll(id?`td[data-v="${id}|${d}"]`:'td[data-v]')].filter(x=>id||x.dataset.v.split('|')[1]===String(d)));
+  td.forEach(x=>x.classList.add('ckhit'));if(td[0])td[0].scrollIntoView({block:'center',inline:'center',behavior:'smooth'});toast(td.length?'Celle da controllare evidenziate in rosso':'Nessuna cella da mostrare in questa vista')};
 A.pubgo=function(){closeModal();run(()=>api('publish_month',{month:ui.month,department_id:ui.dept}),'Turni pubblicati')};
 /* --- 49 stato del servizio --- */
 function loadStatus(){if(ui.st!==undefined)return;ui.st=null;sb.from('app_status').select('*').eq('id',1).maybeSingle().then(({data})=>{ui.st=data||{level:'ok'};if(ui.st.level!=='ok')render()},()=>{ui.st={level:'ok'}})}
@@ -2991,12 +2995,12 @@ document.addEventListener('input',e=>{if(e.target.id==='faq-q'){ui.faqQ=e.target
 const _navS=navItems;
 navItems=function(){const it=_navS();if(!it.some(x=>x.id==='guida'))it.push({id:'guida',mod:'Report',label:'Guida e domande',key:'Q',show:!!D});return it};
 const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(this,arguments);try{if(D&&!ui.asMember&&!localStorage.getItem('turnario:tour:'+roleKey())&&!document.querySelector('#modal .box'))setTimeout(()=>{if(!document.querySelector('#modal .box'))tourShow(0)},900)}catch(_){}return r};
-(function(){const st=document.createElement('style');st.textContent=`.qrbox{display:flex;justify-content:center;margin:8px auto 10px;max-width:220px}.qrbox svg{width:100%;height:auto;background:#fff;border-radius:12px}.ckrow{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#eee);font-size:14px}.ckrow.error{color:#B91C1C;font-weight:600}.stbar{padding:8px 14px;font-size:13px;text-align:center}.stbar.info{background:rgba(10,132,255,.12)}.stbar.maintenance{background:rgba(255,159,10,.18)}.stbar a{margin-left:6px}.tourdots{display:flex;gap:6px;justify-content:center;margin-top:10px}.tourdots i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.18)}.tourdots i.on{background:var(--accent,#0a84ff)}.faq{border-bottom:1px solid var(--line,#eee);padding:8px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{margin:6px 0 0;font-size:14px}`;document.head.appendChild(st)})();
+(function(){const st=document.createElement('style');st.textContent=`.qrbox{display:flex;justify-content:center;margin:8px auto 10px;max-width:220px}.qrbox svg{width:100%;height:auto;background:#fff;border-radius:12px}.ckrow{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#eee);font-size:14px}.ckrow.error{color:#B91C1C;font-weight:600}.ckrow.ckgo{cursor:pointer}.ckrow.ckgo u{color:var(--accent,#0a84ff);font-weight:600;margin-left:4px}td.ckhit{outline:3px solid #E5484D;outline-offset:-3px}.stbar{padding:8px 14px;font-size:13px;text-align:center}.stbar.info{background:rgba(10,132,255,.12)}.stbar.maintenance{background:rgba(255,159,10,.18)}.stbar a{margin-left:6px}.tourdots{display:flex;gap:6px;justify-content:center;margin-top:10px}.tourdots i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.18)}.tourdots i.on{background:var(--accent,#0a84ff)}.faq{border-bottom:1px solid var(--line,#eee);padding:8px 0}.faq summary{cursor:pointer;font-weight:600}.faq p{margin:6px 0 0;font-size:14px}`;document.head.appendChild(st)})();
 </script>
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v72';
+const APP_V='v73';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
