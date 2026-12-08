@@ -95,3 +95,9 @@ Non introdurre servizi a pagamento. Non cambiare il nome.
 - Lancia il robot di collaudo e attendi l'esito.
 - Scrivi a Nicolò un riepilogo breve: cosa hai verificato, cosa hai corretto, cosa hai migliorato, cosa resta (se qualcosa richiede una sua decisione,
   fai una sola domanda con le opzioni). Chiudi con 👉 https://nicolomilan.github.io/turnario/
+
+## Segnalazioni con allegati e Pronto intervento (v71)
+- Tasto 🐞 accanto a "?": segnalazione con foto/video (niente PDF, max 4 × 50 MB). File nella cartella privata Storage `allegati`, righe in `public.uploads`, cancellati dopo 90 giorni.
+- Alla creazione dell'hotel: "Genera già i turni di prova" (`demoShifts`, funzione `fillDemo`) e caricamento del planning esistente (kind `planning`).
+- Compito pianificato "Turnario · Pronto intervento" (ogni ora 8-22): legge le segnalazioni nuove e gli allegati (azione `agent_inbox`, chiave `agent_key`), corregge, pubblica e importa i planning. Ha bisogno del connettore Supabase sul compito.
+- Turni di prova a mano: azione `demo_fill` (chiave `agent_key`) con `months`.
