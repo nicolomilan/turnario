@@ -832,6 +832,7 @@ H.save_settings = async (me, p) => {
     availabilityWeekly: { full: int(r.availabilityWeekly?.full ?? 3, 0, 7, 3), partV: int(r.availabilityWeekly?.partV ?? 4, 0, 7, 4), partO: int(r.availabilityWeekly?.partO ?? 3, 0, 7, 3) } };
   (rules as any).offerExpiryMode = r.offerExpiryMode === 'auto' ? 'auto' : 'fixed'; (rules as any).offerExpiryH = int(r.offerExpiryH, 1, 168, 12);
   if (r.directionEvents != null) (rules as any).directionEvents = !!r.directionEvents;
+  if (r.dirNoLimit != null) (rules as any).dirNoLimit = !!r.dirNoLimit;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
   await q(db.from('businesses').update({ rules: { ...old, ...rules }, ...(p.name ? { name: String(p.name).trim() } : {}) }).eq('id', me.business_id));
@@ -2394,10 +2395,19 @@ function weeklyNoLimit(rules: any, ct: any) {
   if (ct?.kind === 'part') return (ct.part_days && ct.part_days.length) || Number(ct.days_per_week) < 5 ? W.partV : W.partO;
   return W.full;
 }
+// la direzione (ruolo direzione o team "Direzione") non ha limiti sui "non posso", se l'hotel lo prevede (di base sì)
+async function isDirFree(me: Member, R: any) {
+  if (R?.dirNoLimit === false) return false;
+  if (me.role === 'manager') return true;
+  if (!me.department_id) return false;
+  const d = (await q(db.from('departments').select('name').eq('id', me.department_id)) as any[])[0];
+  return /direzion/i.test(d?.name || '');
+}
 // limiti dei "non posso" per il dipendente (per i contatori del telefono)
 H.availability_limits = async (me) => {
   needMember(me);
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any, R = biz.rules || {};
+  if (await isDirFree(me, R)) return { month: null, week: null, dir: true };
   const ct = (await q(db.from('contracts').select('kind,part_days,days_per_week').eq('member_id', me.id)) as any[])[0];
   return { month: ct?.kind === 'call' ? null : Number(R.availabilityMaxNo ?? 4), week: weeklyNoLimit(R, ct) };
 };
@@ -2424,7 +2434,8 @@ H.set_availability = async (me, p) => {
   const wasPart = p.kind === 'part' && kind === 'no';
   const ct = (await q(db.from('contracts').select('kind,part_days,days_per_week').eq('member_id', me.id)) as any[])[0];
   const toLeave = async (why: string) => { const r = await H.request_leave(me, { kind: 'ferie', from: p.day, to: p.day, note: `Dalle disponibilità (${why})` }); return { ok: true, leave: true, message: r.message }; };
-  if (kind === 'no' && ct?.kind !== 'call') {
+  const dirFree = await isDirFree(me, R);
+  if (kind === 'no' && ct?.kind !== 'call' && !dirFree) {
     // limite del mese
     const inMonth = await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').neq('status', 'rejected').gte('day', `${m}-01`).lte('day', dateOf(m, daysIn(m) - 1)).neq('day', p.day)) as any[];
     if (inMonth.length >= maxNo) {
@@ -2450,7 +2461,25 @@ H.set_availability = async (me, p) => {
   if (kind === 'pref') part = { busy_from: null, busy_to: null, rest: false };
   await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, late, status, ...part, ask: null, note: String(p.note || '').slice(0, 200) || null }));
   if (status === 'pending') for (const a of await approversOf(me)) await notify(a, `${me.name} chiede in ritardo di non lavorare il ${fmt(p.day)}: decidi in Planning turni › Dai dipendenti.`);
-  return { ok: true, kind, status, late, message: msg };
+  // direzione: più giorni "non posso" di fila diventano ferie (proposta automatica)
+  let leave_hint: any;
+  if (dirFree && kind === 'no') {
+    const near = new Set((await q(db.from('availability').select('day').eq('member_id', me.id).eq('kind', 'no').neq('status', 'rejected').gte('day', addDays(p.day, -31)).lte('day', addDays(p.day, 31))) as any[]).map((x: any) => x.day));
+    let from = p.day, to = p.day;
+    while (near.has(addDays(from, -1))) from = addDays(from, -1);
+    while (near.has(addDays(to, 1))) to = addDays(to, 1);
+    const n = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
+    if (n >= 3) leave_hint = { from, to, days: n };
+  }
+  return { ok: true, kind, status, late, message: msg, leave_hint };
+};
+// la direzione trasforma i "non posso" di fila in una richiesta di ferie
+H.availability_to_leave = async (me, p) => {
+  needMember(me);
+  if (!isDate(p.from) || !isDate(p.to) || p.to < p.from) fail(400, 'Date non valide.');
+  const r = await H.request_leave(me, { kind: 'ferie', from: p.from, to: p.to, note: 'Dalle disponibilità (più giorni di fila)' });
+  await q(db.from('availability').delete().eq('member_id', me.id).eq('kind', 'no').gte('day', p.from).lte('day', p.to));
+  return { ok: true, message: r.message };
 };
 H.decide_availability = async (me, p) => {
   needMember(me);
@@ -3030,8 +3059,10 @@ H.calendar_link = async (me, p) => {
   const https = `${URL_}/functions/v1/calendar?t=${row.token}`;
   return { ok: true, https, webcal: https.replace(/^https:/, 'webcal:'), reminder: row.reminder || '1h' };
 };
-H.mark_read = async (me) => {
+// come le email: p.id = una sola notifica (p.unread = rimettila "da leggere"); senza id = tutte lette
+H.mark_read = async (me, p = {}) => {
   needMember(me);
+  if (p.id) { await q(db.from('notifications').update({ read: !p.unread }).eq('member_id', me.id).eq('id', p.id)); return { ok: true }; }
   await q(db.from('notifications').update({ read: true }).eq('member_id', me.id).eq('read', false));
   return { ok: true };
 };
@@ -3320,7 +3351,7 @@ D.dev_create_hotel = async (u, p) => {
   await needDev(u);
   const name = String(p.name || '').trim().slice(0, 80); if (!name) fail(400, 'Nome mancante.');
   const lat = Number(p.lat), lng = Number(p.lng);
-  const biz = await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(lat) ? lat : null, lng: Number.isFinite(lng) ? lng : null, address: String(p.address || '').slice(0, 200) || null }).select().single()) as any;
+  const biz = await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(lat) ? lat : null, lng: Number.isFinite(lng) ? lng : null, address: String(p.address || '').slice(0, 200) || null, rules: { dirNoLimit: p.dirNoLimit !== false, ...(p.demo ? { demo: true } : {}) } }).select().single()) as any;
   const dep: Record<string, any> = {};
   let i = 0;
   for (const t of TEMPLATE_FULL) {
@@ -3370,7 +3401,7 @@ D.dev_setup_apply = async (u, p) => {
     restBlock: r.restBlock === false ? 0 : 3, freeWeekends: r.freeWeekends === false ? 0 : 1, noSingleDays: r.noSingleDays !== false,
     flex: Object.fromEntries(['minRest', 'maxConsec', 'restAfterNight', 'weekend', 'block', 'isolated'].filter((k) => r.flex && Number.isFinite(Number(r.flex[k]))).map((k) => [k, num(r.flex[k], 0, 100, 100)])),
     minRestFloor: num(r.minRestFloor, 8, 11, 8), maxConsecMax: num(r.maxConsecMax, 6, 8, 8), restAfterNightMin: num(r.restAfterNightMin, 0, 3, 1),
-    managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3,
+    managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3, dirNoLimit: c.dirNoLimit !== false,
     availabilityDeadline: num(r.availabilityDeadline, 1, 28, 20), availabilityMaxNo: num(r.availabilityMaxNo, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block',
     availabilityLate: ['no', 'pref', 'approve'].includes(r.availabilityLate) ? r.availabilityLate : 'pref', publishBy: num(r.publishBy, 1, 28, 25), draftShare: r.draftShare === 'auto' ? 'auto' : 'manual', availabilityWeekly: { full: 3, partV: 4, partO: 3 }, totalRooms: num(c.totalRooms, 0, 5000, 0),
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
@@ -3592,12 +3623,13 @@ H.leave_notify_save = async (me, p) => {
    in "Vedi come" la chat è chiusa. Messaggi oltre i giorni scelti dall'hotel (30/90/180, default 90) non si restituiscono. */
 const CHAT_MAX = 1000;
 const chatDaysOf = (rules: any) => ([30, 90, 180].includes(Number(rules?.chatDays)) ? Number(rules.chatDays) : 90);
+const isDemoBiz = async (b: string) => !!((await q(db.from('businesses').select('rules').eq('id', b).single()) as any)?.rules?.demo);
 async function chatCtx(me: Me) {
-  if (me._imp) fail(403, 'In "Vedi come" la chat non si apre: i messaggi sono privati.');
   const [biz, depts] = await Promise.all([
     q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
     q(db.from('departments').select('id,name,scheduler_id,deputy_id,delegate_id,delegate_from,delegate_to').eq('business_id', me.business_id)),
   ]) as any[];
+  if (me._imp && !biz?.rules?.demo) fail(403, 'In "Vedi come" la chat non si apre: i messaggi sono privati (solo negli hotel di prova sì).');
   const days = chatDaysOf(biz?.rules);
   return { days, cutoff: new Date(Date.now() - days * 864e5).toISOString(), depts: depts as any[] };
 }
@@ -3693,7 +3725,7 @@ H.chat_send = async (me, p) => {
   return { ok: true, item: chatOut(m, me) };
 };
 H.chat_delete = async (me, p) => {
-  needMember(me); if (me._imp) fail(403, 'In "Vedi come" la chat non si apre.');
+  needMember(me); if (me._imp && !(await isDemoBiz(me.business_id))) fail(403, 'In "Vedi come" la chat non si apre.');
   const m = (await q(db.from('chat_messages').select('id,member_id,deleted_at').eq('id', String(p.message_id || '')).eq('business_id', me.business_id)) as any[])[0];
   if (!m) fail(404, 'Messaggio non trovato.');
   if (m.member_id !== me.id) fail(403, 'Puoi cancellare solo i tuoi messaggi.');
@@ -3749,12 +3781,12 @@ H.chat_settings = async (me, p) => {
 };
 // direzione: solo i messaggi segnalati (nessun accesso alle conversazioni)
 H.chat_reports = async (me) => {
-  needManager(me); if (me._imp) fail(403, 'In "Vedi come" le segnalazioni della chat non si aprono.');
+  needManager(me); if (me._imp && !(await isDemoBiz(me.business_id))) fail(403, 'In "Vedi come" le segnalazioni della chat non si aprono.');
   const items = await q(db.from('chat_reports').select('id,reporter_id,author_id,message_text,message_at,reason,status,created_at,closed_at').eq('business_id', me.business_id).order('created_at', { ascending: false }).limit(100)) as any[];
   return { items };
 };
 H.chat_report_close = async (me, p) => {
-  needManager(me); if (me._imp) fail(403, 'Non disponibile in "Vedi come".');
+  needManager(me); if (me._imp && !(await isDemoBiz(me.business_id))) fail(403, 'Non disponibile in "Vedi come".');
   await q(db.from('chat_reports').update({ status: 'closed', closed_at: new Date().toISOString(), closed_by: me.id }).eq('id', String(p.id || '')).eq('business_id', me.business_id));
   return { ok: true };
 };
