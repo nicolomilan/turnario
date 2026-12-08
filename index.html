@@ -4210,6 +4210,117 @@ const _hb=A.habits;A.habits=async function(){await _hb.apply(this,arguments);con
 })();
 </script>
 <script>
+/* ===== chat aziendale: messaggi brevi tra colleghi (team, tutto l'hotel, diretti 1 a 1) =====
+   Privacy: la direzione non legge i messaggi diretti altrui, nessuna conferma di lettura visibile agli altri, solo testo (max 1000),
+   i messaggi spariscono dopo i giorni scelti dall'hotel. Aggiornamento ogni 8 secondi solo mentre la chat è aperta. */
+(function(){
+const CH={list:null,err:'',loading:false,open:null,msgs:null,muted:false,mloading:false,at:0,draft:'',reports:null,rmode:false,unread:0,started:false,timer:null};
+window.__CH=CH;
+const MAX=1000,ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>';
+const st=document.createElement('style');st.textContent=`.chat-row{display:flex;align-items:center;gap:10px;cursor:pointer}.chat-row .grow{min-width:0}.chat-row small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}.chat-head b{flex:1;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-msgs{max-height:58vh;overflow-y:auto;padding:6px 2px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
+.cm{max-width:82%;align-self:flex-start;position:relative}.cm.me{align-self:flex-end;text-align:right}.cm small{color:var(--muted);font-size:12px}
+.cm .cb{display:inline-block;text-align:left;padding:8px 12px;border-radius:16px;background:var(--glass-strong);border:1px solid var(--hair);white-space:pre-wrap;overflow-wrap:anywhere}.cm.me .cb{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.cm .cb i{opacity:.75}.cm .cmx{padding:0 6px;font-size:18px;line-height:1;vertical-align:middle}
+.chat-box{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.chat-box textarea{flex:1;min-height:44px;max-height:140px;resize:vertical;font:inherit}
+#chat-hb{position:relative}#chat-hb .badge{position:absolute;top:0;right:0}`;document.head.appendChild(st);
+const ackKey=()=>'turnario:chatinfo:'+(D&&D.me?D.me.id:'');
+const acked=()=>{try{return localStorage.getItem(ackKey())==='1'}catch(_){return false}};
+const days=()=>(CH.list&&CH.list.days)||90;
+const tName=t=>t?(t.title||((mem(t.other_id)||{}).name)||'Collega'):'';
+const fName=id=>id===(D&&D.me&&D.me.id)?'Tu':String((mem(id)||{}).name||'Ex collega').split(' ')[0];
+const when=iso=>{const d=new Date(iso),n=new Date(),hm=d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===n.toDateString()?hm:d.toLocaleDateString('it-IT',{day:'numeric',month:'short'})+' '+hm};
+const total=()=>((CH.list&&CH.list.threads)||[]).filter(t=>!t.muted).reduce((a,t)=>a+(t.unread||0),0);
+function paint(){CH.unread=total();const b=document.getElementById('chat-hb');if(!b)return;const i=b.querySelector('.badge');if(CH.unread){if(i)i.textContent=CH.unread;else b.insertAdjacentHTML('beforeend',`<i class="badge">${CH.unread}</i>`)}else if(i)i.remove()}
+const okList=r=>r&&Array.isArray(r.threads);
+async function loadList(){if(CH.loading||!D||ui.asMember)return;CH.loading=true;
+  try{const r=await api('chat_list');if(okList(r)){CH.list=r;CH.err=''}else if(!CH.list)CH.list={days:90,info_ack:false,threads:[]};CH.at=Date.now();paint();if(ui.tab==='chat'&&!CH.open)render()}
+  catch(e){CH.at=Date.now();if(!CH.list)CH.err=e.message||'Chat non disponibile';if(ui.tab==='chat'&&!CH.open)render()}finally{CH.loading=false}}
+function msgsHtml(){const L=CH.msgs||[];if(!L.length)return'<div class="muted" style="text-align:center;padding:16px">Nessun messaggio. Scrivi tu il primo!</div>';
+  return L.map(m=>`<div class="cm ${m.mine?'me':''}"><small>${h(fName(m.member_id))} · ${h(when(m.created_at))}</small><br><span class="cb">${m.deleted?'<i>Messaggio cancellato</i>':h(m.text)}</span>${m.deleted?'':`<button class="link cmx" data-act="chatmsg" data-v="${m.id}" aria-label="Opzioni del messaggio">⋯</button>`}</div>`).join('')}
+function paintMsgs(force){const box=document.getElementById('chat-msgs');if(!box){render();return}
+  const near=force||box.scrollHeight-box.scrollTop-box.clientHeight<80;box.innerHTML=msgsHtml();if(near)box.scrollTop=box.scrollHeight;
+  const mb=document.querySelector('[data-act="chatmute"]');if(mb)mb.textContent=CH.muted?'🔕 Silenziata':'🔔 Notifiche';}
+async function loadMsgs(first){if(CH.mloading||!CH.open)return;CH.mloading=true;const id=CH.open;
+  try{const r=await api('chat_messages',{thread_id:id});if(CH.open!==id||!r||!Array.isArray(r.messages))return;CH.msgs=r.messages;CH.muted=!!r.muted;CH.at=Date.now();
+    const t=CH.list&&CH.list.threads.find(x=>x.id===id);if(t){t.unread=0;t.muted=CH.muted;paint()}if(ui.tab==='chat')paintMsgs(first)}
+  catch(e){CH.at=Date.now();const gone=/non fai parte|non trovata/i.test(e.message||'');if(first||gone)toast(e.message);if(gone){CH.open=null;CH.msgs=null;render()}}finally{CH.mloading=false}}
+function tick(){if(!D||ui.view!=='app'||ui.tab!=='chat'||ui.asMember||document.hidden){clearInterval(CH.timer);CH.timer=null;return}if(CH.open)loadMsgs();else if(!CH.rmode)loadList()}
+window.__chatTick=tick;
+function poll(){if(!CH.timer)CH.timer=setInterval(tick,8000)}
+function info(){return`<h2>Chat</h2><div class="card"><h3 style="margin-top:0">Prima di iniziare</h3><p>La chat è per comunicazioni di lavoro. La direzione non legge i messaggi diretti. I messaggi spariscono dopo ${days()} giorni. Non usarla per dati sanitari o personali delicati.</p><button class="primary" data-act="chatok">Ho capito</button></div>`}
+function listView(){const T=CH.list.threads||[],ic={hotel:'🏨',team:'👥',dm:'💬'};
+  const row=t=>{const l=t.last;return`<div class="card chat-row" data-act="chatopen" data-v="${t.id}"><span style="font-size:22px">${ic[t.kind]||'💬'}</span><div class="grow"><b>${h(tName(t))}</b>${t.muted?' <span title="Notifiche spente">🔕</span>':''}<small>${l?h(fName(l.member_id)+': '+(l.deleted?'messaggio cancellato':l.text)):'Nessun messaggio'}</small></div>${t.unread?`<i class="badge">${t.unread}</i>`:''}</div>`};
+  const grp=T.filter(t=>t.kind!=='dm'),dm=T.filter(t=>t.kind==='dm');
+  return`<h2>Chat</h2><p class="muted">Messaggi brevi tra colleghi, solo per il lavoro.</p>${grp.map(row).join('')}
+  <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="margin:0">Messaggi diretti</h3><button class="primary sm" data-act="chatnew">+ Scrivi a un collega</button></div>
+  ${dm.length?dm.map(row).join(''):'<div class="card empty">Nessun messaggio diretto. Tocca "Scrivi a un collega".</div>'}
+  ${isMgr()?`<div class="card"><h4 style="margin:0 0 6px">Impostazioni della chat (direzione)</h4><label class="f">I messaggi restano visibili per<select id="chat-days">${[30,90,180].map(n=>`<option value="${n}" ${n===days()?'selected':''}>${n} giorni</option>`).join('')}</select></label>
+   <button class="ghost sm" data-act="chatreps">Messaggi segnalati</button><p class="muted" style="font-size:13px;margin:6px 0 0">La direzione vede solo i messaggi che qualcuno le segnala, mai le conversazioni dirette degli altri.</p></div>`:''}
+  <p class="muted" style="font-size:13px">La direzione non legge i messaggi diretti. Nessuno vede se hai letto un messaggio. I messaggi spariscono dopo ${days()} giorni.</p>`}
+function threadView(){const t=(CH.list.threads||[]).find(x=>x.id===CH.open)||CH.openT||{};
+  if(!CH.msgs)loadMsgs(true);
+  return`<div class="chat-head"><button class="link backlink" data-act="chatback">‹ Chat</button><b>${h(tName(t))}</b>${t.kind&&t.kind!=='dm'?`<button class="ghost sm" data-act="chatmute">${CH.muted?'🔕 Silenziata':'🔔 Notifiche'}</button>`:''}</div>
+  <div id="chat-msgs" class="chat-msgs card">${CH.msgs?msgsHtml():'<div class="muted" style="text-align:center;padding:16px">Carico…</div>'}</div>
+  <div class="chat-box"><textarea id="chat-t" maxlength="${MAX}" rows="2" placeholder="Scrivi un messaggio…" aria-label="Messaggio">${h(CH.draft)}</textarea><button class="primary" data-act="chatsend">Invia</button></div>
+  <p class="muted" style="font-size:12px;margin:4px 0 0"><span id="chat-n">${CH.draft.length}/${MAX}</span> · Solo testo · Sparisce dopo ${days()} giorni</p>`}
+function reportsView(){if(!CH.reports){api('chat_reports').then(r=>{CH.reports=(r&&r.items)||[];render()}).catch(e=>{toast(e.message);CH.rmode=false;render()});return'<h2>Messaggi segnalati</h2><div class="card empty">Carico…</div>'}
+  const L=CH.reports;return`<button class="link backlink" data-act="chatback">‹ Chat</button><h2>Messaggi segnalati</h2><p class="muted">Qui ci sono solo i singoli messaggi che qualcuno ha segnalato. Le conversazioni non sono visibili alla direzione.</p>
+  ${L.length?L.map(x=>`<div class="card"><small class="muted">Scritto da <b>${h((mem(x.author_id)||{}).name||'ex collega')}</b> il ${h(when(x.message_at))} · segnalato da ${h((mem(x.reporter_id)||{}).name||'ex collega')} il ${h(when(x.created_at))}</small>
+   <p style="white-space:pre-wrap;overflow-wrap:anywhere">${h(x.message_text)}</p>${x.reason?`<p class="muted">Motivo: ${h(x.reason)}</p>`:''}
+   ${x.status==='closed'?'<span class="muted">✓ Gestita</span>':`<button class="ghost sm" data-act="chatrepclose" data-v="${x.id}">Segna come gestita</button>`}</div>`).join(''):'<div class="card empty">Nessun messaggio segnalato.</div>'}`}
+V.chat=()=>{if(ui.asMember)return'<h2>Chat</h2><div class="card empty">In "Vedi come" la chat non si apre: i messaggi sono privati.</div>';
+  if(CH.err&&!CH.list)return`<h2>Chat</h2><div class="card empty">${h(CH.err)}<br><button class="ghost sm" data-act="chatretry">Riprova</button></div>`;
+  if(!CH.list){loadList();return'<h2>Chat</h2><div class="card empty">Carico…</div>'}
+  if(!CH.list.info_ack&&!acked())return info();
+  poll();if(Date.now()-CH.at>8000)setTimeout(tick,0);
+  if(CH.rmode&&isMgr())return reportsView();
+  if(CH.open)return threadView();
+  return listView()};
+const openT=(id,t)=>{CH.open=id;CH.openT=t||null;CH.msgs=null;CH.draft='';CH.muted=!!(t&&t.muted);ui.tab='chat';render();scrollTo(0,0)};
+Object.assign(A,{
+  chatretry(){CH.err='';loadList()},
+  async chatok(){try{localStorage.setItem(ackKey(),'1')}catch(_){}CH.list.info_ack=true;render();try{await api('chat_info_ack')}catch(_){}},
+  chatopen(v){const t=(CH.list.threads||[]).find(x=>x.id===v);openT(v,t)},
+  chatback(){CH.open=null;CH.msgs=null;CH.rmode=false;CH.reports=null;render();loadList()},
+  async chatsend(){const ta=document.getElementById('chat-t');if(!ta||!CH.open)return;const text=ta.value.trim();
+    if(!text)return toast('Scrivi un messaggio.');if(text.length>MAX)return toast(`Massimo ${MAX} caratteri.`);
+    const b=document.querySelector('[data-act="chatsend"]');if(b)b.disabled=true;
+    try{const r=await api('chat_send',{thread_id:CH.open,text});ta.value='';CH.draft='';const n=document.getElementById('chat-n');if(n)n.textContent=`0/${MAX}`;
+      if(r&&r.item){CH.msgs=(CH.msgs||[]).concat(r.item)}paintMsgs(true);ta.focus()}
+    catch(e){toast(e.message)}finally{if(b)b.disabled=false}},
+  async chatmute(){if(!CH.open)return;const m=!CH.muted;try{await api('chat_mute',{thread_id:CH.open,muted:m});CH.muted=m;const t=CH.list.threads.find(x=>x.id===CH.open);if(t)t.muted=m;paint();paintMsgs();toast(m?'Notifiche spente per questa conversazione':'Notifiche riattivate')}catch(e){toast(e.message)}},
+  chatmsg(v){const m=(CH.msgs||[]).find(x=>x.id===v);if(!m)return;
+    if(m.mine)return modal(`<h3>Il tuo messaggio</h3><p class="cb" style="white-space:pre-wrap;overflow-wrap:anywhere">${h(m.text)}</p><p class="muted">Se lo cancelli, gli altri vedranno "Messaggio cancellato".</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" style="background:#B91C1C" data-act="chatdel" data-v="${m.id}">Cancella</button>`);
+    modal(`<h3>Segnala alla direzione</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${h(m.text)}</p><p class="muted">La direzione vedrà solo questo messaggio, chi l'ha scritto e quando. Il resto della conversazione resta privato.</p><label class="f">Motivo (facoltativo)<input id="chat-why" maxlength="300" placeholder="Es. linguaggio offensivo"></label>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="chatrep" data-v="${m.id}">Segnala</button>`)},
+  async chatdel(v){closeModal();try{await api('chat_delete',{message_id:v});const m=(CH.msgs||[]).find(x=>x.id===v);if(m){m.deleted=true;m.text=''}paintMsgs();toast('Messaggio cancellato')}catch(e){toast(e.message)}},
+  async chatrep(v){const why=(document.getElementById('chat-why')||{}).value||'';closeModal();try{const r=await api('chat_report',{message_id:v,reason:why});toast((r&&r.message)||'Segnalato alla direzione')}catch(e){toast(e.message)}},
+  chatnew(){const L=D.members.filter(m=>m.active&&m.id!==D.me.id).sort((a,b)=>a.name.localeCompare(b.name));
+    modal(`<h3>Scrivi a un collega</h3><input id="chat-q" placeholder="Cerca un nome…" autocomplete="off"><div id="chat-pp" style="max-height:50vh;overflow:auto;margin-top:6px">${L.map(m=>`<button class="menu-item" data-act="chatdm" data-v="${m.id}" data-l="${h(norm(m.name+' '+(m.job||'')))}">${h(m.name)}${m.job?` <small class="muted">${h(m.job)}</small>`:''}</button>`).join('')||'<p class="muted">Nessun collega.</p>'}</div>`,`<button class="ghost" data-act="mclose">Chiudi</button>`)},
+  async chatdm(v){closeModal();try{const r=await api('chat_open_dm',{member_id:v});if(!r||!r.thread_id)return;let t=(CH.list.threads||[]).find(x=>x.id===r.thread_id);
+    if(!t){t={id:r.thread_id,kind:'dm',other_id:v,unread:0,muted:false,last:null};CH.list.threads.push(t)}openT(t.id,t)}catch(e){toast(e.message)}},
+  chatreps(){CH.rmode=true;CH.reports=null;render();scrollTo(0,0)},
+  async chatrepclose(v){try{await api('chat_report_close',{id:v});const x=(CH.reports||[]).find(y=>y.id===v);if(x)x.status='closed';render()}catch(e){toast(e.message)}}
+});
+document.addEventListener('input',e=>{const id=e.target&&e.target.id;
+  if(id==='chat-t'){CH.draft=e.target.value;const n=document.getElementById('chat-n');if(n)n.textContent=`${e.target.value.length}/${MAX}`}
+  if(id==='chat-q'){const v=norm(e.target.value.trim());document.querySelectorAll('#chat-pp .menu-item').forEach(b=>{b.style.display=!v||b.dataset.l.includes(v)?'':'none'})}});
+document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='chat-t'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();A.chatsend()}});
+document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='chat-days')return;try{const r=await api('chat_settings',{days:+e.target.value});CH.list.days=r&&r.days||+e.target.value;toast((r&&r.message)||'Salvato');render()}catch(x){toast(x.message);render()}});
+// voce "Chat" nel menu per tutti, subito dopo la Home, con i non letti
+const _nCh=navItems;navItems=function(){const it=_nCh();if(!D||!D.me||it.some(x=>x.id==='chat'))return it;const i=it.findIndex(x=>x.id==='dashboard');
+  it.splice(i>=0?i+1:0,0,{id:'chat',mod:i>=0?it[i].mod:'Home',label:CH.unread?`Chat (${CH.unread})`:'Chat',key:'',show:true});return it};
+// tasto Chat nella barra in alto, con il numero dei messaggi non letti
+const _hCh=operaHeader;operaHeader=function(b){const x=_hCh(b);if(!D||!D.me)return x;const btn=`<button class="ghost icon" id="chat-hb" data-act="tab" data-v="chat" aria-label="Chat">${ICON}${CH.unread?`<i class="badge">${CH.unread}</i>`:''}</button>`;
+  const k=x.indexOf('<button class="ghost icon bell"');return k>=0?x.slice(0,k)+btn+x.slice(k):x};
+// contatore: all'avvio, ogni 3 minuti e quando si torna sull'app (non serve la chat aperta)
+const _rCh=render;render=function(){_rCh.apply(this,arguments);try{if(!D||ui.view!=='app'||ui.asMember||CH.started)return;CH.started=true;loadList();
+  setInterval(()=>{if(!document.hidden&&D&&ui.view==='app'&&!ui.asMember&&ui.tab!=='chat')loadList()},180000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&ui.view==='app'&&!ui.asMember){if(ui.tab==='chat')tick();else loadList()}})}catch(_){}};
+})();
+</script>
+<script>
 /* ===== scheda della cella: un tocco apre turni, blocco e orario in un posto solo (al posto dei tocchi in sequenza) ===== */
 (function(){
 const st=document.createElement('style');st.textContent=`.csg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}.csg button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:14px;min-height:56px}.csg button b{font-size:16px}.csg button small{font-size:12px;opacity:.8}.csx{display:flex;flex-direction:column;gap:6px;margin-top:6px}.csx button{width:100%;text-align:left}`;document.head.appendChild(st);
