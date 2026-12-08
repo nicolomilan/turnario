@@ -1922,7 +1922,8 @@ H.push_subscribe = async (me, p) => {
   const s = p.sub || {}; if (!/^https:\/\//.test(s.endpoint || '') || !s.keys?.p256dh || !s.keys?.auth) fail(400, 'Iscrizione non valida.');
   if (p.off) { await db.from('push_subs').delete().eq('endpoint', s.endpoint).eq('member_id', me.id); return { ok: true }; }
   await q(db.from('push_subs').upsert({ endpoint: s.endpoint, member_id: me.id, business_id: me.business_id, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ua: String(p.ua || '').slice(0, 160) }));
-  await sendPush(me.id, 'Notifiche attive: qui arrivano turni, cambi e richieste.').catch((e) => console.warn('push', e?.message));
+  // quiet: riallineamento automatico all'avvio dell'app, senza mandare la notifica di conferma
+  if (!p.quiet) await sendPush(me.id, 'Notifiche attive: qui arrivano turni, cambi e richieste.').catch((e) => console.warn('push', e?.message));
   return { ok: true };
 };
 H.push_test = async (me) => { needMember(me); try { await sendPush(me.id, 'Prova: le notifiche funzionano 👍'); } catch (e: any) { fail(500, 'Invio non riuscito: ' + (e?.message || 'errore')); } return { ok: true }; };
@@ -3256,7 +3257,7 @@ D.dev_reports = async (user, p) => {
   const bugs = await q(db.from('bug_reports').select('id,page,text,status,dev_note,count,last_at,created_at,app_version').gte('created_at', new Date(Date.now() - 60 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(300)) as any[];
   const green = await collaudoGreenAt(), version = String(p.v || '');
   const subs = await q(db.from('dev_push').select('endpoint').eq('user_id', user.id)) as any[];
-  return { items: items.map((r: any) => { const bug = matchBug(r, bugs); const s = reportState(r, { bug, version, collaudoGreenAt: green }); return { ...r, state: s.state, state_note: s.note, state_auto: s.auto, bug_count: bug?.count || null }; }), push: subs.length, collaudoGreenAt: green };
+  return { items: items.map((r: any) => { const bug = matchBug(r, bugs); const s = reportState(r, { bug, version, collaudoGreenAt: green }); return { ...r, state: s.state, state_note: s.note, state_auto: s.auto, bug_count: bug?.count || null }; }), push: subs.length, push_eps: subs.map((x: any) => x.endpoint), collaudoGreenAt: green };
 };
 // letto / da leggere, fatto / riapri (dal menu ⋯); "tutto letto"
 D.dev_mark = async (user, p) => {

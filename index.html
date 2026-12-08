@@ -2987,7 +2987,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v63';
+const APP_V='v64';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4106,7 +4106,7 @@ window.dirCard2=function(){const main=document.querySelector('#app main');if(!ma
         <button class="link" data-act="dirall">${all?'Mostra solo gli importanti':'Mostra anche il lavoro degli agenti'}</button></div></details>`;
     // aprire una voce = averla letta (si può rimettere "da leggere" dal menu ⋯)
     B.querySelectorAll('details[data-rid]').forEach(d=>d.addEventListener('toggle',()=>{if(!d.open||!d.classList.contains('unread'))return;d.classList.remove('unread');const u=d.querySelector('.udot');if(u)u.remove();const it=(window.__dirItems||[]).find(i=>String(i.id)===d.dataset.rid);if(it)it.read_at=new Date().toISOString();api('dev_mark',{id:+d.dataset.rid,read:true}).catch(()=>{})}));
-    const PN=document.getElementById('dir-pn');if(PN)PN.innerHTML=`<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px">${r.push?`<span>🔔 Notifiche attive su ${r.push} ${r.push>1?'dispositivi':'dispositivo'}</span><button class="ghost sm" data-act="dirtest">Prova</button><button class="link" data-act="diroff">Disattiva qui</button>`:`<button class="primary sm" data-act="diron">Attiva le notifiche su questo telefono</button><small>Su iPhone serve Turnario nella schermata Home (Condividi › Aggiungi a Home).</small>`}</div>`;
+    if(window.pnDirLine)window.pnDirLine(r);
   }).catch(e=>{const B=document.getElementById('dir-body');if(B)B.textContent=e.message})};
 Object.assign(A,{
   dirmore(){ui.dirMore=!ui.dirMore;redraw()},
@@ -4207,6 +4207,50 @@ const _hb=A.habits;A.habits=async function(){await _hb.apply(this,arguments);con
   async function refreshStatus(){if(document.hidden||typeof sb==='undefined')return;try{const{data}=await sb.from('app_status').select('*').eq('id',1).maybeSingle();const nx=data||{level:'ok'};
     if(last===null){last=key(ui.st||nx)}if(key(nx)!==last){last=key(nx);ui.st=nx;if(typeof render==='function'&&!document.querySelector('#modal .box'))render()}}catch(_){}}
   window.__refreshStatus=refreshStatus;setInterval(refreshStatus,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStatus()});})();
+})();
+</script>
+<script>
+/* ===== notifiche: stato reale di QUESTO telefono, attivazione in un tocco, riparazione automatica =====
+   Se il collegamento sulla schermata Home viene eliminato, l'iscrizione di quel telefono muore ma sul server
+   resta finché il servizio push non la rifiuta: qui si guarda sempre il telefono in uso, non il conteggio. */
+(function(){
+const can=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!(isIOS()&&!isStandalone());
+async function localSub(){try{const r=await navigator.serviceWorker.getRegistration();return r?await r.pushManager.getSubscription():null}catch(e){return null}}
+async function getSub(ask){if(!can())return null;
+  if(ask){const p=await Notification.requestPermission();if(p!=='granted')return null}else if(Notification.permission!=='granted')return null;
+  const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s)return s;
+  const{key}=await api(ui.dev?'dev_push_key':'push_key');if(!key)throw new Error('Notifiche non configurate sul server');
+  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)})}
+// iscrive il telefono a tutto quello che serve a questa persona (sviluppatore e/o membro di un team)
+async function register(s,quiet){const j={sub:s.toJSON(),ua:navigator.userAgent},t=[];if(ui.dev)t.push(api('dev_push_subscribe',j));if(D&&D.me&&!ui.asMember)t.push(api('push_subscribe',{...j,quiet}));await Promise.all(t)}
+const redrawDir=()=>{['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});if(window.dirCard2)window.dirCard2()};
+// all'avvio: riallinea in silenzio (iscrizione presente o permesso già dato)
+let synced='';
+async function sync(){const who=(session&&session.user&&session.user.id)||'';if(!who||synced===who||(!D&&!ui.dev))return;synced=who;
+  try{let s=await localSub();if(!s&&Notification.permission==='granted')s=await getSub(false).catch(()=>null);if(s){await register(s,true);ui.pushHere=true}else ui.pushHere=false}catch(e){ui.pushHere=false}bar()}
+// barra in alto: notifiche spente su questo telefono → un tocco
+const LSK='pn:later';
+function bar(){const main=document.querySelector('#app main');const old=document.getElementById('pn-bar');
+  const later=+(localStorage.getItem(LSK)||0);
+  if(!main||ui.pushHere!==false||!can()||Notification.permission==='denied'||Date.now()<later||(!D&&!ui.dev)){if(old&&ui.pushHere!==false)old.remove();return}
+  if(old)return;main.insertAdjacentHTML('afterbegin',`<div id="pn-bar" class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px"><span style="flex:1 1 200px">🔕 <b>Notifiche spente su questo telefono.</b> ${ui.dev?'Report e allarmi del Direttore non ti arrivano.':'Turni, cambi e richieste non ti arrivano.'}</span><button class="primary sm" data-act="pnon">🔔 Attiva</button><button class="link" data-act="pnlater">Non ora</button></div>`)}
+const _r=render;render=function(){_r.apply(this,arguments);try{bar();sync()}catch(e){}};
+window.pnDirLine=async function(r){const PN=document.getElementById('dir-pn');if(!PN)return;const s=await localSub();const eps=r.push_eps||[],here=!!(s&&eps.includes(s.endpoint));
+  if(s&&!here){register(s,true).then(()=>{ui.pushHere=true}).catch(()=>{})}
+  const on=!!s,others=eps.length-(here?1:0);ui.pushHere=on;bar();
+  PN.innerHTML=`<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px">`+(on
+    ?`<span>🔔 Attive su questo telefono${others>0?` <small class="muted">(e su ${others} ${others>1?'altri dispositivi':'altro dispositivo'})</small>`:''}</span><button class="ghost sm" data-act="dirtest">Prova</button><button class="link" data-act="diroff">Disattiva qui</button>`
+    :!can()?`<small>🔕 Non attive qui. Su iPhone servono con Turnario aperto dalla schermata Home (Safari › Condividi › Aggiungi alla schermata Home).</small>`
+    :Notification.permission==='denied'?`<small>🔕 Bloccate dalle impostazioni del telefono: Impostazioni › Notifiche › Turnario › Consenti.</small>`
+    :`<span>🔕 Non attive su questo telefono${others>0?` <small class="muted">(risultano ancora su ${others} ${others>1?'altri dispositivi':'altro dispositivo'}: se hai eliminato l'app dalla Home, quella vecchia si spegne da sola)</small>`:''}</span><button class="primary sm" data-act="pnon">🔔 Attiva qui</button>`)+`</div>`};
+Object.assign(A,{
+  async pnon(){try{const s=await getSub(true);if(!s)return toast(Notification.permission==='denied'?'Bloccate: Impostazioni › Notifiche › Turnario › Consenti':'Permesso non dato');await register(s,false);ui.pushHere=true;const b=document.getElementById('pn-bar');if(b)b.remove();toast('🔔 Notifiche attive su questo telefono');if(ui.dev)redrawDir();if(document.getElementById('push-st'))A.profile()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
+  pnlater(){try{localStorage.setItem(LSK,String(Date.now()+(ui.dev?864e5:14*864e5)))}catch(e){}const b=document.getElementById('pn-bar');if(b)b.remove()},
+  diron(){return A.pnon()},pushon(){return A.pnon()}});
+// "Disattiva qui": spegne davvero questo telefono (sviluppatore e team), e la barra non insiste per un giorno
+const offHere=async()=>{const s=await localSub();if(s){const j={sub:s.toJSON(),off:true},t=[];if(ui.dev)t.push(api('dev_push_subscribe',j));if(D&&D.me&&!ui.asMember)t.push(api('push_subscribe',j));await Promise.all(t);await s.unsubscribe()}ui.pushHere=false;try{localStorage.setItem(LSK,String(Date.now()+864e5))}catch(e){}};
+A.diroff=async function(){try{await offHere();toast('Disattivate su questo telefono');redrawDir()}catch(e){toast(e.message)}};
+A.pushoff=async function(){try{await offHere();toast('Notifiche disattivate');A.profile()}catch(e){toast(e.message)}};
 })();
 </script>
 </body>
