@@ -3585,6 +3585,178 @@ H.leave_notify_save = async (me, p) => {
   await log(me.business_id, `${me.name} ha scelto chi riceve le richieste di ferie.`);
   return { ok: true, message: n ? 'Salvato: le prossime richieste di ferie arrivano alle persone scelte.' : 'Confermato: le richieste arrivano al responsabile di ogni team e al suo vice.' };
 };
+/* ---------- chat aziendale: messaggi brevi tra colleghi ----------
+   Conversazioni: una per team (membri attivi + responsabile/vice/delegato), "Tutto l'hotel", diretti 1 a 1.
+   Privacy: ognuno legge solo le conversazioni di cui fa parte (la direzione NON legge i messaggi diretti altrui),
+   niente ricerca né esportazione dei messaggi altrui, "letto" solo per il proprio contatore, solo testo (max 1000),
+   in "Vedi come" la chat è chiusa. Messaggi oltre i giorni scelti dall'hotel (30/90/180, default 90) non si restituiscono. */
+const CHAT_MAX = 1000;
+const chatDaysOf = (rules: any) => ([30, 90, 180].includes(Number(rules?.chatDays)) ? Number(rules.chatDays) : 90);
+async function chatCtx(me: Me) {
+  if (me._imp) fail(403, 'In "Vedi come" la chat non si apre: i messaggi sono privati.');
+  const [biz, depts] = await Promise.all([
+    q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
+    q(db.from('departments').select('id,name,scheduler_id,deputy_id,delegate_id,delegate_from,delegate_to').eq('business_id', me.business_id)),
+  ]) as any[];
+  const days = chatDaysOf(biz?.rules);
+  return { days, cutoff: new Date(Date.now() - days * 864e5).toISOString(), depts: depts as any[] };
+}
+const chatInTeam = (me: Me, dp: any) => !!dp && (me.department_id === dp.id || schedulesDept(me, dp));
+// la conversazione esiste e chi chiede ne fa parte? (dm: a/b; team: membro o responsabile/vice/delegato; hotel: stesso hotel)
+async function chatThread(me: Me, id: unknown, cx: any) {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) fail(400, 'Conversazione non valida.');
+  const t = (await q(db.from('chat_threads').select('*').eq('id', id as string).eq('business_id', me.business_id)) as any[])[0];
+  if (!t) fail(404, 'Conversazione non trovata.');
+  const ok = t.kind === 'hotel' || (t.kind === 'dm' && (t.a_member === me.id || t.b_member === me.id))
+    || (t.kind === 'team' && chatInTeam(me, cx.depts.find((d: any) => d.id === t.department_id)));
+  if (!ok) fail(403, 'Non fai parte di questa conversazione.');
+  return t;
+}
+// trova o crea (senza doppioni: indici unici; se due la creano insieme si rilegge)
+async function chatEnsure(row: any, match: (x: any) => any) {
+  const find = async () => (await q(match(db.from('chat_threads').select('*').eq('business_id', row.business_id).eq('kind', row.kind))) as any[])[0];
+  const t = await find(); if (t) return t;
+  const { data } = await db.from('chat_threads').insert(row).select().single();
+  return data || (await find()) || fail(500, 'Conversazione non disponibile.');
+}
+// destinatari delle push (attivi, non chi scrive, non chi ha silenziato)
+async function chatRecipients(me: Me, t: any, cx: any) {
+  let ids: string[] = [];
+  if (t.kind === 'dm') ids = [t.a_member === me.id ? t.b_member : t.a_member];
+  else {
+    const all = await q(db.from('members').select('id,department_id').eq('business_id', me.business_id).eq('active', true)) as any[];
+    if (t.kind === 'hotel') ids = all.map((m) => m.id);
+    else {
+      const dp = cx.depts.find((d: any) => d.id === t.department_id);
+      const leads = [dp?.scheduler_id, dp?.deputy_id, dp && delegActive(dp) ? dp.delegate_id : null].filter(Boolean);
+      ids = all.filter((m) => m.department_id === t.department_id || leads.includes(m.id)).map((m) => m.id);
+    }
+    const muted = (await q(db.from('chat_reads').select('member_id').eq('thread_id', t.id).eq('muted', true)) as any[]).map((r) => r.member_id);
+    ids = ids.filter((id) => !muted.includes(id));
+  }
+  if (t.kind === 'dm') ids = (await q(db.from('members').select('id').in('id', ids).eq('business_id', me.business_id).eq('active', true)) as any[]).map((m) => m.id);
+  return [...new Set(ids)].filter((id) => id !== me.id);
+}
+const chatOut = (m: any, me: Me) => ({ id: m.id, member_id: m.member_id, mine: m.member_id === me.id, created_at: m.created_at, deleted: !!m.deleted_at, text: m.deleted_at ? '' : m.text });
+
+H.chat_list = async (me) => {
+  needMember(me);
+  const cx = await chatCtx(me);
+  const hotel = await chatEnsure({ business_id: me.business_id, kind: 'hotel' }, (x) => x);
+  const teams = await Promise.all(cx.depts.filter((d) => chatInTeam(me, d)).map((d) => chatEnsure({ business_id: me.business_id, kind: 'team', department_id: d.id }, (x) => x.eq('department_id', d.id))));
+  const dms = await q(db.from('chat_threads').select('*').eq('business_id', me.business_id).eq('kind', 'dm').or(`a_member.eq.${me.id},b_member.eq.${me.id}`).gte('last_at', cx.cutoff).order('last_at', { ascending: false }).limit(50)) as any[];
+  const all = [hotel, ...teams, ...dms];
+  const [reads, pref] = await Promise.all([
+    q(db.from('chat_reads').select('thread_id,last_read_at,muted').eq('member_id', me.id).in('thread_id', all.map((t) => t.id))) as Promise<any[]>,
+    q(db.from('chat_prefs').select('info_ack_at').eq('member_id', me.id)) as Promise<any[]>,
+  ]);
+  const threads = await Promise.all(all.map(async (t) => {
+    const r = reads.find((x) => x.thread_id === t.id), since = r?.last_read_at && r.last_read_at > cx.cutoff ? r.last_read_at : cx.cutoff;
+    const [last, cnt] = await Promise.all([
+      q(db.from('chat_messages').select('member_id,text,created_at,deleted_at').eq('thread_id', t.id).gte('created_at', cx.cutoff).order('created_at', { ascending: false }).limit(1)) as Promise<any[]>,
+      db.from('chat_messages').select('id', { count: 'exact', head: true }).eq('thread_id', t.id).neq('member_id', me.id).is('deleted_at', null).gt('created_at', since),
+    ]);
+    const l = last[0];
+    return { id: t.id, kind: t.kind, department_id: t.department_id, title: t.kind === 'hotel' ? "Tutto l'hotel" : t.kind === 'team' ? (cx.depts.find((d) => d.id === t.department_id)?.name || 'Team') : null,
+      other_id: t.kind === 'dm' ? (t.a_member === me.id ? t.b_member : t.a_member) : null, muted: !!r?.muted, unread: cnt.count || 0,
+      last: l ? { member_id: l.member_id, at: l.created_at, text: l.deleted_at ? '' : String(l.text).slice(0, 80), deleted: !!l.deleted_at } : null };
+  }));
+  return { days: cx.days, info_ack: !!pref[0]?.info_ack_at, threads };
+};
+H.chat_messages = async (me, p) => {
+  needMember(me);
+  const cx = await chatCtx(me), t = await chatThread(me, p.thread_id, cx);
+  const rows = (await q(db.from('chat_messages').select('*').eq('thread_id', t.id).gte('created_at', cx.cutoff).order('created_at', { ascending: false }).limit(100)) as any[]).reverse();
+  const r = (await q(db.from('chat_reads').select('last_read_at,muted').eq('member_id', me.id).eq('thread_id', t.id)) as any[])[0];
+  const newest = rows.length ? rows[rows.length - 1].created_at : null;
+  if (newest && (!r?.last_read_at || r.last_read_at < newest)) await db.from('chat_reads').upsert({ member_id: me.id, thread_id: t.id, last_read_at: newest, muted: !!r?.muted });
+  return { thread_id: t.id, kind: t.kind, muted: !!r?.muted, days: cx.days, messages: rows.map((m) => chatOut(m, me)) };
+};
+H.chat_send = async (me, p) => {
+  needMember(me);
+  const cx = await chatCtx(me), t = await chatThread(me, p.thread_id, cx);
+  const text = String(p.text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+  if (!text) fail(400, 'Scrivi un messaggio.');
+  if (text.length > CHAT_MAX) fail(400, `Messaggio troppo lungo: massimo ${CHAT_MAX} caratteri.`);
+  if (t.kind === 'dm') {
+    const other = t.a_member === me.id ? t.b_member : t.a_member;
+    if (!((await q(db.from('members').select('id').eq('id', other).eq('business_id', me.business_id).eq('active', true)) as any[]).length)) fail(409, 'Questa persona non fa più parte dell\'hotel.');
+  }
+  await limit('chat:' + me.id, 20, 60); await limit('chatday:' + me.id, 400, 86400); await limit('chatbiz:' + me.business_id, 3000, 86400);
+  const m = await q(db.from('chat_messages').insert({ thread_id: t.id, business_id: me.business_id, member_id: me.id, text }).select().single()) as any;
+  await Promise.all([db.from('chat_threads').update({ last_at: m.created_at }).eq('id', t.id),
+    db.from('chat_reads').upsert({ member_id: me.id, thread_id: t.id, last_read_at: m.created_at }, { onConflict: 'member_id,thread_id', ignoreDuplicates: false })]);
+  // push breve "Nome: messaggio" (passa da sendPush, che rispetta le ore di silenzio); nessuna riga in notifications
+  const flat = text.replace(/\s+/g, ' '), push = `${first(me)}: ${flat.length > 90 ? flat.slice(0, 89) + '…' : flat}`;
+  const to = await chatRecipients(me, t, cx);
+  await Promise.all(to.map((id) => sendPush(id, push).catch((e) => console.warn('chat push', e?.message))));
+  return { ok: true, item: chatOut(m, me) };
+};
+H.chat_delete = async (me, p) => {
+  needMember(me); if (me._imp) fail(403, 'In "Vedi come" la chat non si apre.');
+  const m = (await q(db.from('chat_messages').select('id,member_id,deleted_at').eq('id', String(p.message_id || '')).eq('business_id', me.business_id)) as any[])[0];
+  if (!m) fail(404, 'Messaggio non trovato.');
+  if (m.member_id !== me.id) fail(403, 'Puoi cancellare solo i tuoi messaggi.');
+  if (!m.deleted_at) await q(db.from('chat_messages').update({ deleted_at: new Date().toISOString() }).eq('id', m.id));
+  return { ok: true };
+};
+H.chat_report = async (me, p) => {
+  needMember(me);
+  const cx = await chatCtx(me);
+  const m = (await q(db.from('chat_messages').select('*').eq('id', String(p.message_id || '')).eq('business_id', me.business_id).gte('created_at', cx.cutoff)) as any[])[0];
+  if (!m || m.deleted_at) fail(404, 'Messaggio non trovato.');
+  await chatThread(me, m.thread_id, cx);
+  if (m.member_id === me.id) fail(400, 'Non puoi segnalare un tuo messaggio: puoi cancellarlo.');
+  await limit('chatrep:' + me.id, 10, 3600);
+  const { error } = await db.from('chat_reports').insert({ business_id: me.business_id, message_id: m.id, reporter_id: me.id, author_id: m.member_id, message_text: m.text, message_at: m.created_at, reason: String(p.reason || '').trim().slice(0, 300) || null });
+  if (error) { if (/duplicate|unique/i.test(error.message)) return { ok: true, message: 'Avevi già segnalato questo messaggio.' }; fail(500, 'Segnalazione non riuscita: riprova.'); }
+  // alla direzione arriva solo l'avviso (senza testo né nomi, che compaiono sulla schermata bloccata)
+  const mgrs = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('active', true).eq('role', 'manager')) as Member[];
+  await Promise.all(mgrs.filter((x) => x.id !== m.member_id).map((x) => notify(x, 'Nuova segnalazione dalla chat: aprila in Chat › Segnalazioni.').catch(() => {})));
+  return { ok: true, message: 'Segnalato alla direzione. Vedrà solo questo messaggio.' };
+};
+H.chat_mute = async (me, p) => {
+  needMember(me);
+  const cx = await chatCtx(me), t = await chatThread(me, p.thread_id, cx);
+  if (t.kind === 'dm') fail(400, 'I messaggi diretti non si silenziano.');
+  const r = (await q(db.from('chat_reads').select('last_read_at').eq('member_id', me.id).eq('thread_id', t.id)) as any[])[0];
+  await q(db.from('chat_reads').upsert({ member_id: me.id, thread_id: t.id, last_read_at: r?.last_read_at || null, muted: !!p.muted }));
+  return { ok: true, muted: !!p.muted };
+};
+H.chat_open_dm = async (me, p) => {
+  needMember(me);
+  await chatCtx(me);
+  const other = (await q(db.from('members').select('id').eq('id', String(p.member_id || '')).eq('business_id', me.business_id).eq('active', true)) as any[])[0];
+  if (!other || other.id === me.id) fail(400, 'Scegli un collega dell\'hotel.');
+  const [a, b] = [me.id, other.id].sort();
+  const t = await chatEnsure({ business_id: me.business_id, kind: 'dm', a_member: a, b_member: b }, (x) => x.eq('a_member', a).eq('b_member', b));
+  return { ok: true, thread_id: t.id };
+};
+H.chat_info_ack = async (me) => {
+  needMember(me); if (me._imp) return { ok: true };
+  await q(db.from('chat_prefs').upsert({ member_id: me.id, business_id: me.business_id, info_ack_at: new Date().toISOString() }));
+  return { ok: true };
+};
+// direzione: per quanti giorni si vedono i messaggi (30 / 90 / 180)
+H.chat_settings = async (me, p) => {
+  needManager(me);
+  const days = Number(p.days); if (![30, 90, 180].includes(days)) fail(400, 'Scegli 30, 90 o 180 giorni.');
+  const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
+  await q(db.from('businesses').update({ rules: { ...old, chatDays: days } }).eq('id', me.business_id));
+  await log(me.business_id, `${me.name} ha impostato la conservazione dei messaggi della chat a ${days} giorni.`);
+  return { ok: true, days, message: `I messaggi restano visibili per ${days} giorni.` };
+};
+// direzione: solo i messaggi segnalati (nessun accesso alle conversazioni)
+H.chat_reports = async (me) => {
+  needManager(me); if (me._imp) fail(403, 'In "Vedi come" le segnalazioni della chat non si aprono.');
+  const items = await q(db.from('chat_reports').select('id,reporter_id,author_id,message_text,message_at,reason,status,created_at,closed_at').eq('business_id', me.business_id).order('created_at', { ascending: false }).limit(100)) as any[];
+  return { items };
+};
+H.chat_report_close = async (me, p) => {
+  needManager(me); if (me._imp) fail(403, 'Non disponibile in "Vedi come".');
+  await q(db.from('chat_reports').update({ status: 'closed', closed_at: new Date().toISOString(), closed_by: me.id }).eq('id', String(p.id || '')).eq('business_id', me.business_id));
+  return { ok: true };
+};
 
 /* ---------- server ---------- */
 Deno.serve(async (req) => {

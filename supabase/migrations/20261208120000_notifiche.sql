@@ -17,6 +17,7 @@ create table if not exists public.notify_prefs (
 create index if not exists notify_prefs_business_idx on public.notify_prefs(business_id);
 create index if not exists notify_prefs_held_idx on public.notify_prefs(held) where held > 0;
 alter table public.notify_prefs enable row level security;
+revoke all on public.notify_prefs from anon, authenticated;
 -- nessuna policy per anon/authenticated: accesso solo dalla funzione api
 
 -- 2) Chi riceve le notifiche delle ferie di ogni team (null = predefinito: responsabile e vice; Direzione = direttore)
