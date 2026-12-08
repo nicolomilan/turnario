@@ -218,6 +218,7 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12px}
 .cand{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--hair);font-size:14.5px}
 .cand .av{width:32px;height:32px;flex-basis:32px;font-size:12px}
 .notif{padding:12px 0;border-top:1px solid var(--hair);font-size:14.5px;color:var(--ink2)}
+.notif:not(.new){opacity:.62}
 .notif.new{color:var(--ink);font-weight:600}
 .notif.new::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px}
 .notif:first-of-type{border-top:0}
@@ -1319,7 +1320,7 @@ V.dashboard=()=>{
   if(E.length&&!notGenerated()){const r=comfortRows();const bad=r.filter(x=>x.badWk||x.badBlock).length,iso=r.reduce((a,x)=>a+x.isolated,0);
     tiles.push(`<div class="tile card" data-act="tab" data-v="report"><h4>Comodità dei turni</h4><div class="big" style="color:${bad?'var(--warn)':'var(--ok)'}">${bad?bad+' da rivedere':'OK'}</div><ul><li>${iso} giorni isolati</li><li>${r.filter(x=>x.badWk).length} senza weekend libero</li></ul></div>`)}
   const ns=D.notifs.slice(0,3);
-  tiles.push(`<div class="tile card" data-act="notifs"><h4>Notifiche</h4>${ns.length?`<ul>${ns.map(n=>`<li>${h(n.text)}</li>`).join('')}</ul>`:'<div class="muted">Nessuna notifica</div>'}</div>`);
+  const nun=D.notifs.filter(n=>!n.read).length;tiles.push(`<div class="tile card" data-act="notifs"><h4>Notifiche${nun?` · <span style="color:var(--accent)">${nun} da leggere</span>`:''}</h4>${ns.length?ns.map(n=>`<div class="notif ${n.read?'':'new'}">${h(n.text)} <small class="muted">· ${ago(n.created_at)}</small></div>`).join(''):'<div class="muted">Nessuna notifica</div>'}</div>`);
   return`<h2>Dashboard</h2><div class="tiles">${tiles.join('')}</div>`;
 };
 
@@ -2990,7 +2991,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v69';
+const APP_V='v70';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],

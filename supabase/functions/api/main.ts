@@ -2517,7 +2517,8 @@ H.share_draft = async (me, p) => {
   if (!p.on) { await q(db.from('draft_shares').delete().eq('department_id', dp.id).eq('month', `${p.month}-01`)); return { ok: true, message: 'Bozza nascosta al team.' }; }
   await q(db.from('draft_shares').upsert({ business_id: me.business_id, department_id: dp.id, month: `${p.month}-01`, shared_by: me.id, shared_at: new Date().toISOString() }));
   const team = await q(db.from('members').select('*').eq('department_id', dp.id).eq('active', true).neq('id', me.id)) as Member[];
-  for (const t of team) await notify(t, `La bozza dei turni di ${p.month} è visibile: può ancora cambiare prima della pubblicazione.`);
+  const [yy, mm] = p.month.split('-').map(Number);
+  for (const t of team) await notify(t, `${dp.name}: la bozza dei turni di ${MESI[mm - 1]} ${yy} è visibile in "I miei turni". Non è ancora pubblicata: può cambiare.`);
   return { ok: true, message: 'Bozza visibile al team.' };
 };
 H.board_post = async (me, p) => {
@@ -3554,6 +3555,26 @@ H.notify_prefs_save = async (me, p) => {
   return { ok: true, message: row.quiet_on || days.length ? `Non disturbare attivo${row.quiet_on ? ` dalle ${row.quiet_from} alle ${row.quiet_to}` : ''}.` : 'Non disturbare spento: le notifiche arrivano sempre.' };
 };
 // riepilogo alla fine del silenzio: lo chiama pg_cron ogni 15 minuti (con la chiave degli agenti)
+// solo hotel di prova: genera e applica i turni (bozza, non pubblicata) del mese in corso e del prossimo
+H.demo_fill = async (_me, p) => {
+  const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
+  if (!k || p.key !== k) fail(403, 'No.');
+  const out: any[] = [];
+  for (const b of await q(db.from('businesses').select('id,name,rules')) as any[]) {
+    if (!b.rules?.demo) continue;
+    const me = (await q(db.from('members').select('*').eq('business_id', b.id).eq('role', 'manager').eq('active', true).order('name').limit(1)) as any[])[0] as Member;
+    if (!me) continue;
+    const now = new Date(Date.now() + 3600e3), cur = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}`;
+    for (const month of (p.months || [cur, monthOf(addDays(`${cur}-01`, 40))])) {
+      if (!isMonth(month)) continue;
+      const g = await H.generate(me, { month, notify: false }) as any;
+      if (!g.draft_id || g.published || g.partial) { if (g.draft_id) await db.from('plan_drafts').delete().eq('id', g.draft_id); out.push({ month, skip: true }); continue; }
+      await H.apply_plan(me, { draft_id: g.draft_id, key: g.variants[0].key });
+      out.push({ month, ok: true, variant: g.variants[0].key });
+    }
+  }
+  return { ok: true, out };
+};
 H.quiet_digest = async (_me, p) => {
   const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
   if (!k || p.key !== k) fail(403, 'No.');
@@ -3831,6 +3852,7 @@ Deno.serve(async (req) => {
       else await devPush(`Turnario · ${todo.length} avvisi`, todo.map((r: any) => icon(r) + r.title).join(' · '));
       return json({ ok: true, sent: todo.length });
     }
+    if (body.action === 'demo_fill') { await limit('dfill', 10, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'quiet_digest') { await limit('qdigest', 30, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600, true); return json(await dfn(null, body)); }
     await limit('ip:' + ip, 600, 60);
