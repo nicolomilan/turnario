@@ -4231,6 +4231,60 @@ Object.assign(A,{
 })();
 </script>
 <script>
+/* ===== notifiche: "Non disturbare" nel Profilo e "Chi riceve le richieste di ferie" (direzione) ===== */
+(function(){
+const GD=[[1,'Lun'],[2,'Mar'],[3,'Mer'],[4,'Gio'],[5,'Ven'],[6,'Sab'],[0,'Dom']];
+const $=i=>document.getElementById(i);
+/* --- Profilo › Notifiche sul telefono › Non disturbare --- */
+function dndForm(P){return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)"><b>🌙 Non disturbare</b> <span class="tipi" data-tip="Nelle ore di silenzio il telefono non suona e non mostra avvisi. Le notifiche non si perdono: le trovi nell'app quando la apri, e alla fine del silenzio ricevi un solo riepilogo (es. 'Mentre dormivi: 3 avvisi').">i</span>
+  <label class="crrow" style="margin-top:6px"><input type="checkbox" id="dnd-on" ${P.quiet_on?'checked':''} style="width:auto"> Silenzio ogni giorno, in queste ore</label>
+  <div class="two" id="dnd-hrs" style="${P.quiet_on?'':'opacity:.5'}"><label class="f">Dalle<input type="time" id="dnd-from" value="${h(P.quiet_from||'22:00')}"></label><label class="f">Alle<input type="time" id="dnd-to" value="${h(P.quiet_to||'07:00')}"></label></div>
+  <div style="margin:6px 0"><small>Silenzio tutto il giorno anche nei giorni (facoltativo): <span class="tipi" data-tip="Per esempio il tuo giorno libero fisso. Scegli i giorni della settimana in cui non vuoi notifiche per tutta la giornata.">i</span></small>
+   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${GD.map(([n,l])=>`<label class="crrow" style="margin:0"><input type="checkbox" data-dndday="${n}" ${(P.quiet_days||[]).includes(n)?'checked':''} style="width:auto">${l}</label>`).join('')}</div></div>
+  <label class="crrow"><input type="checkbox" id="dnd-urg" ${P.urgent_ok!==false?'checked':''} style="width:auto"> Lascia passare le urgenze <span class="tipi" data-tip="Passano anche di notte solo i cambi turno che riguardano oggi o domani (per esempio un collega malato che chiede una copertura). Tutto il resto aspetta la fine del silenzio.">i</span></label>
+  <small class="muted" style="display:block;margin:4px 0">Ora italiana. ${P.now?'<b>Adesso sei in silenzio.</b>':''}</small>
+  <div class="row" style="margin-top:6px"><button class="primary sm" data-act="dndsave">Salva Non disturbare</button></div></div>`}
+const _pf=A.profile;
+A.profile=function(){_pf.apply(this,arguments);const box=$('push-box');if(!box||!D||!D.me||$('dnd-box'))return;
+  const el=document.createElement('div');el.id='dnd-box';el.innerHTML='<small class="muted">Non disturbare: controllo…</small>';box.appendChild(el);
+  api('notify_prefs_get').then(r=>{const b=$('dnd-box');if(!b)return;b.innerHTML=dndForm({...(r.prefs||{}),now:r.now});
+    const on=$('dnd-on');if(on)on.addEventListener('change',()=>{$('dnd-hrs').style.opacity=on.checked?'':'.5'})}).catch(()=>{const b=$('dnd-box');if(b)b.innerHTML=''})};
+A.dndsave=async function(){const on=$('dnd-on');if(!on)return;
+  const body={quiet_on:on.checked,quiet_from:$('dnd-from').value||'22:00',quiet_to:$('dnd-to').value||'07:00',quiet_days:[...document.querySelectorAll('[data-dndday]')].filter(x=>x.checked).map(x=>+x.dataset.dndday),urgent_ok:$('dnd-urg').checked};
+  if(body.quiet_on&&body.quiet_from===body.quiet_to)return toast('Scegli due orari diversi');
+  try{const r=await api('notify_prefs_save',body);toast(r.message||'Salvato')}catch(e){toast(e.message)}};
+/* --- Direzione: chi riceve le richieste di ferie --- */
+const lnOk=()=>!!(D&&D.business&&(D.business.rules||{}).leaveNotifyOk);
+const pname=(L,id)=>(L.people.find(p=>p.id===id)||{}).name||'—';
+function lnTeam(L,t){const sel=new Set(t.chosen||t.def),def=new Set(t.def);
+  const ord=[...L.people].sort((a,b)=>(sel.has(b.id)-sel.has(a.id))||((b.department_id===t.id)-(a.department_id===t.id))||((b.role==='manager')-(a.role==='manager'))||a.name.localeCompare(b.name));
+  const top=ord.filter(p=>sel.has(p.id)||p.department_id===t.id||p.role==='manager'),rest=ord.filter(p=>!top.includes(p));
+  const row=p=>`<label class="crrow"><input type="checkbox" data-lnt="${t.id}" data-lnm="${p.id}" ${sel.has(p.id)?'checked':''} style="width:auto">${h(p.name)} <small class="muted">${h(p.job||(p.role==='manager'?'Direzione':''))}${def.has(p.id)?' · consigliato':''}</small></label>`;
+  return`<div class="card" style="padding:10px 12px;margin:8px 0"><b>${h(t.name)}</b> <small class="muted">${t.chosen?'scelta tua':'predefinito'}</small>${top.map(row).join('')}${rest.length?`<details><summary style="cursor:pointer"><small>Altre persone (${rest.length})</small></summary>${rest.map(row).join('')}</details>`:''}</div>`}
+async function lnLoad(){try{const r=await api('leave_notify_get');ui.lnData={teams:r.teams||[],people:r.people||[],confirmed:!!r.confirmed};return ui.lnData}catch(e){toast(e.message);return null}}
+Object.assign(A,{
+  async lnopen(){const L=await lnLoad();if(!L)return;
+    modal(`<h3>Chi riceve le richieste di ferie</h3><p class="muted" style="margin-top:0">Per ogni team scegli chi riceve l'avviso quando arriva una richiesta di ferie o permesso, quando viene approvata o rifiutata da un altro e quando viene annullata. <span class="tipi" data-tip="Ricevere gli avvisi NON dà il potere di approvare: approva chi lo poteva già fare (responsabile del team, vice o direzione). Se togli tutti, gli avvisi vanno al responsabile del team come prima.">i</span></p>
+      ${L.teams.map(t=>lnTeam(L,t)).join('')||'<p class="muted">Nessun team.</p>'}`,
+      `<button class="ghost" data-act="lndef">Torna al consigliato</button><button class="primary" data-act="lnsave">Salva</button>`)},
+  async lnsave(){const L=ui.lnData;if(!L)return;const teams={};
+    L.teams.forEach(t=>{const ids=[...document.querySelectorAll(`[data-lnt="${t.id}"]`)].filter(x=>x.checked).map(x=>x.dataset.lnm);
+      const same=ids.length===t.def.length&&ids.every(x=>t.def.includes(x));teams[t.id]=same&&!t.chosen?null:ids});
+    try{const r=await api('leave_notify_save',{teams,confirm:true});closeModal();D.business.rules={...(D.business.rules||{}),leaveNotifyOk:true};toast(r.message);render()}catch(e){toast(e.message)}},
+  lndef(){const L=ui.lnData;if(!L)return;L.teams.forEach(t=>document.querySelectorAll(`[data-lnt="${t.id}"]`).forEach(x=>{x.checked=t.def.includes(x.dataset.lnm)}));L.teams.forEach(t=>{t.chosen=null})},
+  async lnconfirm(){try{const r=await api('leave_notify_save',{teams:{},confirm:true});D.business.rules={...(D.business.rules||{}),leaveNotifyOk:true};toast(r.message);render()}catch(e){toast(e.message)}}});
+// scheda in Home per la direzione, finché la scelta non è confermata
+function lnCard(){if(!isMgr()||lnOk())return'';const L=ui.lnData;if(L===undefined){ui.lnData=null;lnLoad().then(x=>{if(x)render()});return''}
+  const sum=L?L.teams.map(t=>`<li><b>${h(t.name)}</b> → ${(t.chosen||t.def).map(id=>h(pname(L,id))).join(', ')||'<span class="muted">direzione</span>'}</li>`).join(''):'';
+  return`<div class="card" id="ln-card"><h3>📨 Decidi chi riceve le ferie</h3><p class="muted" style="margin-top:0">Quando qualcuno chiede ferie o permessi, l'avviso arriva a queste persone. Proposta: <span class="tipi" data-tip="Di base: il responsabile del team e il suo vice; per il team Direzione, la direzione. Ricevere gli avvisi non dà il potere di approvare.">i</span></p>${sum?`<ul style="margin:6px 0">${sum}</ul>`:''}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary sm" data-act="lnconfirm">Conferma</button><button class="ghost sm" data-act="lnopen">Modifica</button></div></div>`}
+const _db=V.dashboard;V.dashboard=()=>{const h0=_db();const c=lnCard();if(!c)return h0;const i=h0.indexOf('</h2>');return i<0?c+h0:h0.slice(0,i+5)+c+h0.slice(i+5)};
+// in Regole: sempre raggiungibile dalla direzione
+const _rg=V.regole;V.regole=()=>{const html=_rg();if(!isMgr())return html;
+  return html+`<div class="card" id="ln-rule"><h3>Chi riceve le richieste di ferie <span class="tipi" data-tip="Scegli per ogni team chi riceve gli avvisi delle richieste di ferie e permesso. Non cambia chi può approvarle.">i</span></h3><p class="muted" style="margin-top:0">${lnOk()?'Scelta confermata.':'Da confermare: per ora ricevono il responsabile del team e il vice.'}</p><button class="ghost sm" data-act="lnopen">Apri</button></div>`};
+})();
+</script>
+<script>
 /* ===== notifiche: stato reale di QUESTO telefono, attivazione in un tocco, riparazione automatica =====
    Se il collegamento sulla schermata Home viene eliminato, l'iscrizione di quel telefono muore ma sul server
    resta finché il servizio push non la rifiuta: qui si guarda sempre il telefono in uso, non il conteggio. */

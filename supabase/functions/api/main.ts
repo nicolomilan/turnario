@@ -85,10 +85,10 @@ async function sendEmail(to: string, subject: string, text: string) {
   } catch (e) { console.warn('resend error', e); }
 }
 type Member = { id: string; business_id: string; user_id: string | null; department_id: string | null; name: string; email: string; role: string; job: string | null; active: boolean; skills: string[]; _dev?: boolean; _imp?: boolean };
-async function notify(m: Member | undefined, text: string, subject?: string) {
+async function notify(m: Member | undefined, text: string, subject?: string, opts?: PushOpts) {
   if (!m) return;
   await db.from('notifications').insert({ business_id: m.business_id, member_id: m.id, text });
-  await sendPush(m.id, text).catch((e) => console.warn('push', e?.message));
+  await sendPush(m.id, text, opts ?? { urgent: urgentText(text) }).catch((e) => console.warn('push', e?.message));
   if (subject) await sendEmail(m.email, subject, text);
 }
 // notifiche push sul telefono (Web Push, gratis): chiavi VAPID salvate nel database
@@ -101,8 +101,9 @@ async function webpush() {
   const mod: any = await import('npm:web-push@3.6.7'); const wp = mod.default || mod;
   wp.setVapidDetails('mailto:turnario@example.com', pub, prv); _wp = wp; return wp;
 }
-async function sendPush(memberId: string, text: string) {
+async function sendPush(memberId: string, text: string, opts: PushOpts = {}) {
   const subs = await q(db.from('push_subs').select('*').eq('member_id', memberId)) as any[]; if (!subs.length) return;
+  if (!opts.force && await quietHold(memberId, !!opts.urgent)) return; // "Non disturbare": resta solo nell'app
   const wp = await webpush(); if (!wp) return;
   const payload = JSON.stringify({ title: 'Turnario', body: text.slice(0, 240), url: './' });
   await Promise.all(subs.map(async (s: any) => {
@@ -1938,10 +1939,10 @@ H.push_subscribe = async (me, p) => {
   if (p.off) { await db.from('push_subs').delete().eq('endpoint', s.endpoint).eq('member_id', me.id); return { ok: true }; }
   await q(db.from('push_subs').upsert({ endpoint: s.endpoint, member_id: me.id, business_id: me.business_id, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ua: String(p.ua || '').slice(0, 160) }));
   // quiet: riallineamento automatico all'avvio dell'app, senza mandare la notifica di conferma
-  if (!p.quiet) await sendPush(me.id, 'Notifiche attive: qui arrivano turni, cambi e richieste.').catch((e) => console.warn('push', e?.message));
+  if (!p.quiet) await sendPush(me.id, 'Notifiche attive: qui arrivano turni, cambi e richieste.', { force: true }).catch((e) => console.warn('push', e?.message));
   return { ok: true };
 };
-H.push_test = async (me) => { needMember(me); try { await sendPush(me.id, 'Prova: le notifiche funzionano 👍'); } catch (e: any) { fail(500, 'Invio non riuscito: ' + (e?.message || 'errore')); } return { ok: true }; };
+H.push_test = async (me) => { needMember(me); try { await sendPush(me.id, 'Prova: le notifiche funzionano 👍', { force: true }); } catch (e: any) { fail(500, 'Invio non riuscito: ' + (e?.message || 'errore')); } return { ok: true }; };
 // annunci al team con conferma di lettura
 H.ann_create = async (me, p) => {
   needMember(me);
@@ -2844,7 +2845,7 @@ H.request_leave = async (me, p) => {
   const days = leaveCount(p.from, p.to);
   const hours = kind === 'permesso' && Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : null;
   await q(db.from('leaves').insert({ business_id: me.business_id, member_id: me.id, kind, date_from: p.from, date_to: p.to, days, hours, note: String(p.note || '').slice(0, 300) || null }));
-  for (const a of await approversOf(me)) await notify(a, `${me.name} chiede ${LK[kind]} dal ${fmt(p.from)} al ${fmt(p.to)} (${days} gg).`, `Turnario: richiesta di ${LK[kind]} da ${first(me)}`);
+  for (const a of await leaveWatchers(me)) await notify(a, `${me.name} chiede ${LK[kind]} dal ${fmt(p.from)} al ${fmt(p.to)} (${days} gg).`, `Turnario: richiesta di ${LK[kind]} da ${first(me)}`, { urgent: false });
   await log(me.business_id, `${me.name} ha chiesto ${LK[kind]} dal ${fmt(p.from)} al ${fmt(p.to)}.`);
   return { ok: true, message: `Richiesta inviata (${days} giorni).` };
 };
@@ -2854,7 +2855,7 @@ H.cancel_leave = async (me, p) => {
   if (!l || !['pending', 'approved'].includes(l.status)) fail(404, 'Richiesta non trovata.');
   if (l.status === 'approved' && l.date_from <= new Date().toISOString().slice(0, 10)) fail(400, 'Le ferie sono già iniziate: chiedi al responsabile.');
   await q(db.from('leaves').update({ status: 'cancelled' }).eq('id', l.id));
-  if (l.status === 'approved') for (const a of await approversOf(me)) await notify(a, `${me.name} ha annullato ${LK[l.kind]} dal ${fmt(l.date_from)} al ${fmt(l.date_to)}: puoi rigenerare quei giorni.`);
+  for (const a of await leaveWatchers(me)) await notify(a, l.status === 'approved' ? `${me.name} ha annullato ${LK[l.kind]} dal ${fmt(l.date_from)} al ${fmt(l.date_to)}: puoi rigenerare quei giorni.` : `${me.name} ha ritirato la richiesta di ${LK[l.kind]} dal ${fmt(l.date_from)} al ${fmt(l.date_to)}.`, undefined, { urgent: false });
   return { ok: true };
 };
 H.decide_leave = async (me, p) => {
@@ -2874,6 +2875,7 @@ H.decide_leave = async (me, p) => {
     for (const a of asg) { await setCode(me.business_id, m.id, a.day, 'R', null, { actor: me.id, source: 'ferie', batch }); holes++; }
   }
   await notify(m, ok ? `Approvate: ${LK[l.kind]} dal ${fmt(l.date_from)} al ${fmt(l.date_to)}.` : `Non approvate: ${LK[l.kind]} dal ${fmt(l.date_from)} al ${fmt(l.date_to)}.`, `Turnario: ${LK[l.kind]} ${ok ? 'approvate' : 'non approvate'}`);
+  for (const a of await leaveWatchers(m)) if (a.id !== me.id) await notify(a, `${me.name} ha ${ok ? 'approvato' : 'rifiutato'} ${LK[l.kind]} di ${m.name} (${fmt(l.date_from)} → ${fmt(l.date_to)}).`, undefined, { urgent: false });
   await log(me.business_id, `${me.name} ha ${ok ? 'approvato' : 'rifiutato'} ${LK[l.kind]} di ${m.name} (${fmt(l.date_from)} → ${fmt(l.date_to)}).`);
   return { ok: true, holes, from: l.date_from, message: ok ? (holes ? `Approvate. ${holes} turni ora scoperti: rigenera dal ${fmt(l.date_from)}.` : 'Approvate.') : 'Rifiutate.' };
 };
@@ -3480,6 +3482,110 @@ D.dev_add_admin_member = async (u, p) => {
   return { ok: true };
 };
 
+/* ===== Notifiche: "Non disturbare" (ore di silenzio) e chi riceve le richieste di ferie =====
+   Tabelle: notify_prefs (una riga per persona), departments.leave_notify (null = scelta predefinita),
+   businesses.rules.leaveNotifyOk (la direzione ha confermato la scelta). Migrazione: 20261208120000_notifiche.sql */
+type PushOpts = { force?: boolean; urgent?: boolean };
+const romeDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const qHM = (t: unknown, d: number) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Math.min(23, +m[1]) + Math.min(59, +m[2]) / 60 : d; };
+// urgente = cambio turno che riguarda oggi o domani (il testo nomina uno dei due giorni)
+function urgentText(text: string) { const t = romeDate(); return [t, addDays(t, 1)].some((d) => text.includes(fmt(d))); }
+const QDEF = { quiet_on: false, quiet_from: '22:00', quiet_to: '07:00', quiet_days: [] as number[], urgent_ok: true };
+// è in silenzio adesso? (ora e giorno di Roma)
+function inQuiet(pr: any, now = new Date()) {
+  if (!pr) return false;
+  const dow = new Date(romeDate(now) + 'T12:00:00Z').getUTCDay();
+  if ((pr.quiet_days || []).includes(dow)) return true;
+  if (!pr.quiet_on) return false;
+  const h = romeHour(now), f = qHM(pr.quiet_from, 22), t = qHM(pr.quiet_to, 7);
+  if (f === t) return false;
+  return f < t ? h >= f && h < t : h >= f || h < t;
+}
+// true = non mandare la notifica push adesso (si conta per il riepilogo del mattino)
+async function quietHold(memberId: string, urgent: boolean) {
+  const { data, error } = await db.from('notify_prefs').select('*').eq('member_id', memberId).maybeSingle();
+  if (error || !data || !inQuiet(data)) return false;
+  if (urgent && data.urgent_ok !== false) return false;
+  await db.from('notify_prefs').update({ held: (data.held || 0) + 1, held_since: data.held_since || new Date().toISOString() }).eq('member_id', memberId);
+  return true;
+}
+H.notify_prefs_get = async (me) => {
+  needMember(me);
+  const r = (await q(db.from('notify_prefs').select('*').eq('member_id', me.id)) as any[])[0];
+  return { prefs: r ? { quiet_on: !!r.quiet_on, quiet_from: String(r.quiet_from || '22:00').slice(0, 5), quiet_to: String(r.quiet_to || '07:00').slice(0, 5), quiet_days: r.quiet_days || [], urgent_ok: r.urgent_ok !== false } : QDEF, now: inQuiet(r) };
+};
+H.notify_prefs_save = async (me, p) => {
+  needMember(me);
+  const t = (v: unknown, d: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : d);
+  const days = [...new Set((Array.isArray(p.quiet_days) ? p.quiet_days : []).map(Number).filter((x: number) => Number.isInteger(x) && x >= 0 && x <= 6))];
+  const row = { member_id: me.id, business_id: me.business_id, quiet_on: !!p.quiet_on, quiet_from: t(p.quiet_from, '22:00'), quiet_to: t(p.quiet_to, '07:00'), quiet_days: days, urgent_ok: p.urgent_ok !== false, updated_at: new Date().toISOString() };
+  await q(db.from('notify_prefs').upsert(row));
+  return { ok: true, message: row.quiet_on || days.length ? `Non disturbare attivo${row.quiet_on ? ` dalle ${row.quiet_from} alle ${row.quiet_to}` : ''}.` : 'Non disturbare spento: le notifiche arrivano sempre.' };
+};
+// riepilogo alla fine del silenzio: lo chiama pg_cron ogni 15 minuti (con la chiave degli agenti)
+H.quiet_digest = async (_me, p) => {
+  const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
+  if (!k || p.key !== k) fail(403, 'No.');
+  const rows = await q(db.from('notify_prefs').select('*').gt('held', 0).limit(500)) as any[];
+  let sent = 0;
+  for (const r of rows) {
+    if (inQuiet(r)) continue;
+    await db.from('notify_prefs').update({ held: 0, held_since: null }).eq('member_id', r.member_id);
+    await sendPush(r.member_id, `Mentre dormivi: ${r.held} ${r.held === 1 ? 'avviso' : 'avvisi'}. Aprili in Turnario.`, { force: true }).catch((e) => console.warn('push', e?.message));
+    sent++;
+  }
+  return { ok: true, sent };
+};
+// chi riceve le notifiche delle ferie di un team: scelta della direzione, altrimenti responsabile e vice
+// (per il team Direzione, o se il team non ha responsabili: la direzione)
+const isDirTeam = (dp: any) => /direzion/i.test(dp?.name || '');
+function leaveDefault(dp: any, members: Member[]) {
+  const act = members.filter((m) => m.active);
+  const ids = isDirTeam(dp) ? [] : [dp?.scheduler_id, dp?.deputy_id].filter(Boolean);
+  const list = act.filter((m) => ids.includes(m.id));
+  return (list.length ? list : act.filter((m) => m.role === 'manager')).map((m) => m.id);
+}
+async function leaveWatchers(m: Member) {
+  const dp = m.department_id ? (await q(db.from('departments').select('*').eq('id', m.department_id)) as any[])[0] : null;
+  if (!dp) return approversOf(m);
+  const ms = await q(db.from('members').select('*').eq('business_id', m.business_id).eq('active', true)) as Member[];
+  const ids: string[] = Array.isArray(dp.leave_notify) ? dp.leave_notify : leaveDefault(dp, ms);
+  const list = ms.filter((x) => ids.includes(x.id) && x.id !== m.id);
+  return list.length ? list : approversOf(m); // nessuno scelto (o solo chi chiede): come prima
+}
+H.leave_notify_get = async (me) => {
+  needManager(me);
+  const [biz, ds, ms] = await Promise.all([
+    q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
+    q(db.from('departments').select('*').eq('business_id', me.business_id).order('position')),
+    q(db.from('members').select('*').eq('business_id', me.business_id).eq('active', true).order('name')),
+  ]) as any[];
+  return {
+    confirmed: !!biz?.rules?.leaveNotifyOk,
+    teams: ds.map((d: any) => ({ id: d.id, name: d.name, def: leaveDefault(d, ms), chosen: Array.isArray(d.leave_notify) ? d.leave_notify : null })),
+    people: ms.map((m: any) => ({ id: m.id, name: m.name, job: m.job, role: m.role, department_id: m.department_id })),
+  };
+};
+// p.teams = { idTeam: [id persone] | null (= predefinito) }; p.confirm = segna la scelta come fatta
+H.leave_notify_save = async (me, p) => {
+  needManager(me);
+  const [ds, ms, biz] = await Promise.all([
+    q(db.from('departments').select('id').eq('business_id', me.business_id)),
+    q(db.from('members').select('id').eq('business_id', me.business_id).eq('active', true)),
+    q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
+  ]) as any[];
+  const okD = new Set(ds.map((d: any) => d.id)), okM = new Set(ms.map((m: any) => m.id));
+  let n = 0;
+  for (const [id, v] of Object.entries(p.teams || {})) {
+    if (!okD.has(id)) continue;
+    const val = v === null ? null : [...new Set((Array.isArray(v) ? v : []).filter((x: any) => okM.has(x)))].slice(0, 30);
+    await q(db.from('departments').update({ leave_notify: val }).eq('id', id).eq('business_id', me.business_id)); n++;
+  }
+  if (p.confirm !== false) await q(db.from('businesses').update({ rules: { ...(biz?.rules || {}), leaveNotifyOk: true } }).eq('id', me.business_id));
+  await log(me.business_id, `${me.name} ha scelto chi riceve le richieste di ferie.`);
+  return { ok: true, message: n ? 'Salvato: le prossime richieste di ferie arrivano alle persone scelte.' : 'Confermato: le richieste arrivano al responsabile di ogni team e al suo vice.' };
+};
+
 /* ---------- server ---------- */
 Deno.serve(async (req) => {
   const CORS = corsFor(req.headers.get('origin') || '');
@@ -3520,6 +3626,7 @@ Deno.serve(async (req) => {
       else await devPush(`Turnario · ${todo.length} avvisi`, todo.map((r: any) => icon(r) + r.title).join(' · '));
       return json({ ok: true, sent: todo.length });
     }
+    if (body.action === 'quiet_digest') { await limit('qdigest', 30, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600, true); return json(await dfn(null, body)); }
     await limit('ip:' + ip, 600, 60);
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
