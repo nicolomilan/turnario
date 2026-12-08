@@ -21,13 +21,13 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 
 ## Com'è fatto il progetto
 - Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
-  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v65).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v66).
 - Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
 - Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
   Si pubblica con uno `index.ts` di una riga:
   `import 'https://raw.githubusercontent.com/nicolomilan/turnario/<SHA-del-commit>/supabase/functions/api/main.ts';` con `verify_jwt: false`.
   Le modifiche al database si fanno con migrazioni Supabase.
-- Test interni (jsdom): `bash tests/ui/run.sh` (t1…t44 + giro di tutti i ruoli). Servono i moduli in `tests/ui/node_modules`
+- Test interni (jsdom): `bash tests/ui/run.sh` (t1…t49 + giro di tutti i ruoli). Servono i moduli in `tests/ui/node_modules`
   (`npm i jsdom` se mancano). Prima del commit non lasciare link o cartelle `node_modules` nel repo.
 - Prove nel browser: script Playwright in `tests/browser` (giro dei pulsanti per ruolo, contrasto, larghezza dello schermo).
 - Robot di collaudo: `.github/workflows/collaudo.yml` (Playwright, iPhone Safari simulato + Chrome) dopo ogni pubblicazione e ogni 6 ore;

@@ -1,0 +1,25 @@
+// Scheda della cella: un tocco apre turni, blocco e orario; il cambio va al server con il codice scelto
+import {boot} from './h.mjs';
+let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x||'');if(!c)bad++};const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const {w,click,text,errs,calls}=await boot({published:false});
+w.eval("ui.month='2026-12'");await click('tab','turni');await wait(200);
+const cell=w.document.querySelector('[data-act=cell]');ok('griglia con celle',!!cell);
+const v=cell.dataset.v;await click('cell',v);await wait(100);
+const M=()=>w.document.getElementById('modal');
+ok('si apre la scheda con i turni',M()&&M().querySelectorAll('[data-act=cellset]').length>=2,text().slice(0,200));
+ok('c\'è il riposo',/Riposo/.test(M().textContent));
+ok('c\'è il blocco',!!M().querySelector('[data-act=celllock]'));
+const cur=w.eval(`seqOf('${v.split('|')[0]}')[${v.split('|')[1]}]`);
+const other=[...M().querySelectorAll('[data-act=cellset]')].map(b=>b.dataset.v).find(x=>x.split('|')[2]!==cur);
+const n0=calls.filter(c=>c.action==='set_cell').length;
+await click('cellset',other);await wait(200);
+const sc=calls.filter(c=>c.action==='set_cell');
+ok('un solo salvataggio con il codice scelto',sc.length===n0+1&&sc.at(-1).code===other.split('|')[2],JSON.stringify(sc.at(-1)));
+ok('la griglia mostra il nuovo turno',w.eval(`seqOf('${v.split('|')[0]}')[${v.split('|')[1]}]`)===other.split('|')[2]);
+ok('cella bloccata dopo la modifica',w.eval(`D.locks.has('${v.split('|')[0]}|'+dateOf(${v.split('|')[1]}))`));
+await click('cell',v);await wait(50);await click('celllock',v);await wait(150);
+ok('dal menu si sblocca',calls.some(c=>c.action==='toggle_lock'&&c.on===false),JSON.stringify(calls.filter(c=>c.action==='toggle_lock')));
+await click('lockmode','1');await click('cell',v);await wait(100);
+ok('in modalità Lucchetto il tocco blocca subito, senza scheda',calls.filter(c=>c.action==='toggle_lock').length>=2&&!(M()&&M().querySelector('[data-act=cellset]')));
+ok('nessun errore',!errs.length,errs.join(' | '));
+console.log(bad?`CELLA: ${bad} PROBLEMI`:'CELLA: TUTTO OK');process.exit(bad?1:0);

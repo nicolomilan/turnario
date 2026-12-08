@@ -2987,7 +2987,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v65';
+const APP_V='v66';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4207,6 +4207,27 @@ const _hb=A.habits;A.habits=async function(){await _hb.apply(this,arguments);con
   async function refreshStatus(){if(document.hidden||typeof sb==='undefined')return;try{const{data}=await sb.from('app_status').select('*').eq('id',1).maybeSingle();const nx=data||{level:'ok'};
     if(last===null){last=key(ui.st||nx)}if(key(nx)!==last){last=key(nx);ui.st=nx;if(typeof render==='function'&&!document.querySelector('#modal .box'))render()}}catch(_){}}
   window.__refreshStatus=refreshStatus;setInterval(refreshStatus,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStatus()});})();
+})();
+</script>
+<script>
+/* ===== scheda della cella: un tocco apre turni, blocco e orario in un posto solo (al posto dei tocchi in sequenza) ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`.csg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}.csg button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:14px;min-height:56px}.csg button b{font-size:16px}.csg button small{font-size:12px;opacity:.8}.csx{display:flex;flex-direction:column;gap:6px;margin-top:6px}.csx button{width:100%;text-align:left}`;document.head.appendChild(st);
+const _c=A.cell;
+A.cell=function(v,t,ev){if(ui.lockMode)return _c.apply(this,arguments);
+  const[id,d]=String(v).split('|'),m=mem(id);if(!m)return;const ds=dateOf(+d),cur=seqOf(id)[+d]||'R',locked=D.locks&&D.locks.has(id+'|'+ds),pub=isPublished(m.department_id);
+  const opt=[{code:'R',name:'Riposo'},...shiftsOf(m.department_id)];
+  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3>${pub?`<p class="muted" style="margin-top:0">Mese pubblicato: ${h((m.name||'').split(' ')[0])} riceve un avviso del cambio.</p>`:''}
+    <div class="csg">${opt.map(s=>`<button class="${s.code===cur?'primary':'ghost'}" data-act="cellset" data-v="${id}|${d}|${h(s.code)}"${s.code===cur?' aria-current="true"':''}><b>${h(s.code)}</b><small>${h(s.name||'')}${s.start_time?' · '+h(shTimes(s)):''}</small></button>`).join('')}</div>
+    <div class="csx"><button class="ghost" data-act="celllock" data-v="${id}|${d}">${locked?'🔓 Sblocca: la rigenerazione potrà cambiarla':'🔒 Blocca: la rigenerazione non la cambia'}</button>${cur!=='R'?`<button class="ghost" data-act="cellhrs" data-v="${id}|${d}">⏱ Orario diverso solo per questo giorno…</button>`:''}</div>`,
+    `<button class="ghost" data-act="mclose">Chiudi</button>`)};
+Object.assign(A,{
+  cellset(v){const[id,d,code]=v.split('|'),ds=dateOf(+d);closeModal();if((seqOf(id)[+d]||'R')===code)return;
+    const a=D.assignments.filter(x=>!(x.member_id===id&&x.day===ds));if(code!=='R')a.push({member_id:id,day:ds,code});D.assignments=a;if(D.locks)D.locks.add(id+'|'+ds);render();
+    api('set_cell',{member_id:id,day:ds,code}).then(()=>{if(isPublished((mem(id)||{}).department_id))toast('Salvato · avviso inviato')}).catch(e=>{toast(e.message);scheduleReload()});
+    try{if(typeof avConflicts==='function'){const c=avConflicts(id,ds);if(c.length)setTimeout(()=>toast('Attenzione: '+c[0]),600)}}catch(e){}},
+  celllock(v){closeModal();const o=ui.lockMode;ui.lockMode=true;try{_c(v)}finally{ui.lockMode=o}},
+  cellhrs(v){closeModal();const o=ui.lockMode;ui.lockMode='h';try{_c(v)}finally{ui.lockMode=o}}});
 })();
 </script>
 <script>

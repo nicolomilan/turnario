@@ -713,8 +713,13 @@ H.unpublish_month = async (me, p) => {
   const all = await q(db.from('departments').select('*').eq('business_id', me.business_id)) as any[];
   const depts = all.filter((d: any) => (me.role === 'manager' || schedulesDept(me, d)) && (!p.department_id || d.id === p.department_id));
   if (!depts.length) fail(403, 'Non gestisci i turni di nessun team.');
+  const was = new Set((await q(db.from('publications').select('department_id').eq('month', dateOf(p.month, 0)).in('department_id', depts.map((d: any) => d.id))) as any[]).map((x) => x.department_id));
   await q(db.from('publications').delete().eq('month', dateOf(p.month, 0)).in('department_id', depts.map((d: any) => d.id)));
   await log(me.business_id, `${me.name} ha riportato in bozza i turni di ${p.month}.`);
+  // avviso al team: i turni che aveva visto possono cambiare
+  if (was.size) { const [y, mo] = p.month.split('-').map(Number), label = `${MESI[mo - 1]} ${y}`;
+    const ms = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('active', true).in('department_id', [...was])) as Member[];
+    for (const m of ms) if (m.id !== me.id) await notify(m, `I turni di ${label} sono tornati in bozza: possono ancora cambiare. Ti avvisiamo quando vengono ripubblicati.`); }
   return { ok: true };
 };
 
@@ -801,7 +806,14 @@ H.set_cell = async (me, p) => {
     const nd = await q(db.from('shift_needs').select('skill').eq('shift_type_id', ok[0].id)) as any[];
     skill = (p.skill && (m.skills || []).includes(p.skill)) ? p.skill : (nd.map((x) => x.skill).find((sk) => sk && (m.skills || []).includes(sk) && sk !== 'manager') || nd.map((x) => x.skill).find((sk) => sk && (m.skills || []).includes(sk)) || null);
   }
+  const oldCode = ((await q(db.from('assignments').select('code').eq('member_id', m.id).eq('day', p.day)) as any[])[0]?.code) || 'R';
   await setCode(me.business_id, m.id, p.day, p.code, skill, { actor: me.id, source: 'manuale' });
+  // mese già pubblicato: la persona viene avvisata del cambio (p.quiet per i cambi in serie)
+  if (oldCode !== p.code && m.id !== me.id && !p.quiet && m.department_id) {
+    const pub = await q(db.from('publications').select('department_id').eq('department_id', m.department_id).eq('month', p.day.slice(0, 8) + '01')) as any[];
+    if (pub.length) { const st = p.code === 'R' ? null : (await q(db.from('shift_types').select('name,start_time,end_time').eq('department_id', m.department_id).eq('code', p.code)) as any[])[0];
+      const what = p.code === 'R' ? 'riposo' : `${st?.name || p.code}${st?.start_time ? ` (${String(st.start_time).slice(0, 5)}–${String(st.end_time || '').slice(0, 5)})` : ''}`;
+      await notify(m, `Turno cambiato: ${fmt(p.day)} ora sei di ${what}.`); } }
   // una cella messa a mano resta bloccata: la rigenerazione non la sposta
   if (p.lock !== false) await db.from('cell_locks').upsert({ business_id: me.business_id, member_id: m.id, day: p.day });
   await log(me.business_id, `Modifica manuale: ${m.name} ${fmt(p.day)} → ${p.code === 'R' ? 'Riposo' : p.code}.`);
