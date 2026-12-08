@@ -943,6 +943,9 @@ async function run2(fn,msg){try{const r=await fn();if(msg)toast(msg);await loadA
 function addHotelSheet(name,lat,lng,address){
   modal(`<h3>Aggiungi hotel</h3><label class="f">Nome<input id="nh-name" value="${h(name||'')}"></label><label class="f">Indirizzo<input id="nh-addr" value="${h(address||'')}"></label>
   <div class="toggle"><input type="checkbox" id="nh-demo" checked><label for="nh-demo">Crea organigramma e personale di prova (nomi finti)</label></div>
+  <div class="toggle"><input type="checkbox" id="nh-shifts" checked><label for="nh-shifts">Genera già i turni di prova (mese in corso e prossimo, non pubblicati)</label></div>
+  <label class="f">Hai già un planning? Allegalo (Excel, PDF, foto o qualsiasi file)<input type="file" id="nh-plan" multiple></label>
+  <p class="muted" style="font-size:13px;margin-top:-4px">Lo legge l'assistente automatico e prepara reparti, persone e turni come nel tuo file.</p>
   <div class="toggle"><input type="checkbox" id="nh-dir" checked><label for="nh-dir">La direzione non ha limiti sui giorni "non posso" (con più giorni di fila propongo le ferie)</label></div>
   <p class="muted"><b>Installazione guidata</b>: una serie di domande e configuro tutto io (reparti, turni, persone, regole, contratti, presenze, report). <b>Aggiunta rapida</b>: Direzione, Front Office e Ristorante con valori di base.</p>`,
   `<button class="ghost" data-act="mclose">Annulla</button><button class="ghost" data-act="addhotelok" data-v="${lat},${lng}">Aggiunta rapida</button><button class="primary" data-act="wzstart" data-v="${lat},${lng}">Installazione guidata</button>`);
@@ -1139,7 +1142,9 @@ Object.assign(A,{
   mapsearch:mapSearch, maphotels:mapHotels,
   mapadd(){const c=map.getCenter();addHotelSheet('',c.lat,c.lng,'')},
   addfound(v){const x=JSON.parse(decodeURIComponent(v));addHotelSheet(x.nm,x.la,x.lo,x.addr)},
-  addhotelok(v){const[la,lo]=v.split(',').map(Number);const p={name:document.getElementById('nh-name').value,address:document.getElementById('nh-addr').value,lat:la,lng:lo,demo:document.getElementById('nh-demo').checked,dirNoLimit:(document.getElementById('nh-dir')||{checked:true}).checked};closeModal();run2(()=>api('dev_create_hotel',p),'Hotel aggiunto')},
+  addhotelok(v){const[la,lo]=v.split(',').map(Number);const g=id=>document.getElementById(id)||{};const p={name:g('nh-name').value,address:g('nh-addr').value,lat:la,lng:lo,demo:g('nh-demo').checked,demoShifts:!!g('nh-shifts').checked&&!!g('nh-demo').checked,dirNoLimit:g('nh-dir').checked!==false};const fl=[...(g('nh-plan').files||[])];closeModal();
+    if(p.demoShifts)toast('Creo l\'hotel e genero i turni di prova: ci vuole circa un minuto');
+    run2(async()=>{const r=await api('dev_create_hotel',p);if(fl.length&&r.business_id){try{await upFiles('planning',r.business_id,fl);toast('Planning caricato: lo legge l\'assistente automatico')}catch(e){toast('Hotel creato, ma il planning non si è caricato: '+e.message)}}return r},'Hotel aggiunto')},
   locate(v){ui.locating=v;toast('Tocca la mappa nel punto dell\'hotel');scrollTo(0,0)},
   delhotel(v){const b=(ui.hotels||[]).find(x=>x.id===v);confirmBox(`Eliminare <b>${h(b?.name)}</b> con tutto il personale, i turni e le note? Non si può annullare.`,'Elimina',()=>run2(()=>api('dev_delete_hotel',{business_id:v}),'Hotel eliminato'),true)},
   persodept(v){ui.perso={...ui.perso,dept:v,data:null,draft:null,err:''};render()},
@@ -2343,7 +2348,7 @@ async function wzAI(s,A){if(!ui.wzAI||!A.other||!s.aiSchema)return;try{const r=a
   if(r.data&&r.data.people){const dp=wzDepts();A.aiPeople=r.data.people.map((p,i)=>({key:'p'+i,name:p.name,email:p.email||'',job:p.job||'',dept:(dp.find(d=>d.name.toLowerCase().includes(String(p.dept||'').toLowerCase().slice(0,5)))||{}).key||null,manager:/^direttore$/i.test(p.job||''),part:!!p.part,weekly_hours:p.weekly_hours}))}}catch(_){}}
 document.addEventListener('input',e=>{if(e.target.id!=='wz-o'||!ui.wz)return;const st=wzSteps()[ui.wz.i];if(!st||st.id!=='depts')return;wzA('depts').other=e.target.value;const el=document.getElementById('wz-dprev');
   if(el)el.innerHTML=`<b>Reparti che creo</b><div>${wzRawDepts().map(d=>h(d.name)+(d.custom?' <span class="muted">(ti chiedo il tipo)</span>':'')).join(', ')||'—'}</div>`});
-A.wzstart=function(v){const[la,lo]=String(v||'').split(',').map(Number);const nm=(document.getElementById('nh-name')||{}).value,ad=(document.getElementById('nh-addr')||{}).value,dn=(document.getElementById('nh-dir')||{checked:true}).checked;closeModal();wzOpen({name:nm,address:ad,lat:la,lng:lo,dirNoLimit:dn})};
+A.wzstart=function(v){const[la,lo]=String(v||'').split(',').map(Number);const nm=(document.getElementById('nh-name')||{}).value,ad=(document.getElementById('nh-addr')||{}).value,dn=(document.getElementById('nh-dir')||{checked:true}).checked,ds=!!(document.getElementById('nh-shifts')||{}).checked;ui.wzFiles=[...((document.getElementById('nh-plan')||{}).files||[])];closeModal();wzOpen({name:nm,address:ad,lat:la,lng:lo,dirNoLimit:dn,demoShifts:ds})};
 Object.assign(A,{
   wzpick(v){const W=wzState(),s=wzSteps()[W.i],X=wzA(s.id);const o=document.getElementById('wz-o');if(o)X.other=o.value.trim();
     if(s.type==='multi'){const cur=(X.multi||(s.def||[]).slice()).map(String);X.multi=cur.includes(v)?cur.filter(x=>x!==v):cur.concat([v])}else{X.choice=isNaN(+v)?v:+v;if(!s.otherFor)X.other=''}wzSave();wzRender()},
@@ -2362,8 +2367,8 @@ Object.assign(A,{
   wzback(){wzSave();wzState().i--;wzRender()},
   wzgo(v){const S=wzSteps(),i=S.findIndex(x=>x.id===v||x.id.startsWith(v));if(i>=0){wzState().i=i;wzRender()}},
   wzclose(){const W=wzState();const any=Object.keys(W.ans).some(k=>k!=='name'||Object.values((W.ans.name||{}).form||{}).some(Boolean));if(!any){A.wzquit();return}W.closing=true;wzSave();wzRender();document.getElementById('wz').scrollTop=0},
-  async wzinstall(){const W=wzState();if(W.installing)return;const C=wzConfig();if(!C.name)return toast('Manca il nome');C.dirNoLimit=(W.seed||{}).dirNoLimit!==false;W.installing=true;const ib=document.querySelector('[data-act=wzinstall]');if(ib){ib.disabled=true;ib.textContent='Installo…'}const O=C.departmentsOrg;C.departments=C.departments.map(d=>({...d,scheduler:O['s_'+d.key]||null,deputy:O['d_'+d.key]||null}));
-    try{busy(true);const r=await api('dev_setup_apply',{config:C});busy(false);const el=document.getElementById('wz');if(el)el.remove();ui.wz=null;
+  async wzinstall(){const W=wzState();if(W.installing)return;const C=wzConfig();if(!C.name)return toast('Manca il nome');C.dirNoLimit=(W.seed||{}).dirNoLimit!==false;C.demoShifts=!!(W.seed||{}).demoShifts;W.installing=true;const ib=document.querySelector('[data-act=wzinstall]');if(ib){ib.disabled=true;ib.textContent='Installo…'}const O=C.departmentsOrg;C.departments=C.departments.map(d=>({...d,scheduler:O['s_'+d.key]||null,deputy:O['d_'+d.key]||null}));
+    try{busy(true);const r=await api('dev_setup_apply',{config:C});const wf=ui.wzFiles||[];ui.wzFiles=null;if(wf.length&&r.business_id){try{await upFiles('planning',r.business_id,wf)}catch(e){toast('Il planning non si è caricato: '+e.message)}}busy(false);const el=document.getElementById('wz');if(el)el.remove();ui.wz=null;
       const cr=(r.credentials||[]).filter(x=>x.password);
       modal(`<h3>Installazione completata</h3><p class="muted">${h(C.name)}: ${C.departments.length} reparti, ${C.people.length} persone${cr.length?`, ${cr.length} accessi creati`:''}.</p>${(r.credentials||[]).filter(x=>x.error).map(x=>`<p class="muted" style="font-size:13px">${h(x.name)}: ${h(x.error)}</p>`).join('')}
        <p class="muted">Prossimo passo: entra con "Vedi come" il direttore, vai in Planning e genera il primo mese.</p>`,
@@ -2991,7 +2996,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v70';
+const APP_V='v71';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4491,6 +4496,27 @@ Object.assign(A,{
 /* --- v69 direzione senza limiti sui "non posso" --- */
 (function(){const _ac=availCard;availCard=function(){let h0=_ac.apply(this,arguments);const dir=(ui.avLim&&ui.avLim.dir)||(isMgr()&&rules().dirNoLimit!==false);if(!dir)return h0;
   return h0.replace(/, massimo \d+ "non posso"/,', nessun limite per la direzione (con più giorni di fila ti propongo le ferie)').replace(/(\d+)\/\d+ "non posso" nel mese/,'$1 "non posso" nel mese')}})();
+</script>
+<script>
+/* --- v70 allegati: segnalazioni con foto e video, planning all'installazione --- */
+async function upFiles(kind,ref,files){for(const f of files){const r=await api('upload_url',{kind,ref,name:f.name,type:f.type,size:f.size});
+  const{error}=await sb.storage.from('allegati').uploadToSignedUrl(r.path,r.token,f,{contentType:f.type||'application/octet-stream'});if(error)throw new Error('caricamento non riuscito');await api('upload_done',{path:r.path})}}
+(function(){const st=document.createElement('style');st.textContent=`.bugfab{position:fixed;z-index:250;bottom:calc(98px + env(safe-area-inset-bottom));right:66px;width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--glass,rgba(40,40,46,.9));font-size:20px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:.92;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body:has(#modal .back) .bugfab,body:has(#wz) .bugfab{display:none}.asfiles{display:block;margin-top:10px;font-size:14px}.asfiles input{display:block;margin-top:6px;width:100%}.asfl{font-size:13px;margin-top:6px}`;document.head.appendChild(st)})();
+const _asPanelB=asPanel;asPanel=function(){let x=_asPanelB.apply(this,arguments);if(AS.tab!=='b')return x;
+  return x.replace('data-act="asbug">','data-act="asbug">').replace('<button class="primary" style="width:100%;margin-top:10px" data-act="asbug">',`<label class="asfiles">📎 Allega screenshot o video (dalla galleria, niente PDF)<input type="file" id="as-files" accept="image/*,video/*" multiple></label><div class="asfl muted" id="as-fl"></div><button class="primary" style="width:100%;margin-top:10px" data-act="asbug">`)};
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='as-files'){const fs=[...e.target.files],bad=fs.filter(f=>!/^(image|video)\//.test(f.type)||/pdf/i.test(f.type+f.name));
+  if(bad.length){e.target.value='';document.getElementById('as-fl').textContent='';return toast('Si possono allegare solo foto e video (niente PDF)')}
+  if(fs.length>4){e.target.value='';return toast('Massimo 4 file')}if(fs.some(f=>f.size>50*1024*1024)){e.target.value='';return toast('Un file supera 50 MB: registra un video più corto')}
+  document.getElementById('as-fl').textContent=fs.map(f=>f.name+' · '+Math.ceil(f.size/1024/1024)+' MB').join(' · ')}});
+A.asbug=async function(){const t=(document.getElementById('as-bug')||{}).value||'',fs=[...((document.getElementById('as-files')||{}).files||[])];if(t.trim().length<5)return toast('Scrivi cosa è successo');
+  const b=document.querySelector('[data-act=asbug]');if(b){b.disabled=true;b.textContent=fs.length?'Invio e carico gli allegati…':'Invio…'}
+  try{const r=await api('bug_report',{text:t,page:ui.tab||ui.view||'',role:!D?'':isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente',ua:navigator.userAgent,version:APP_V});
+    let note='';if(fs.length&&r.id){try{await upFiles('bug',r.id,fs);note=` Allegati: ${fs.length}.`}catch(e){note=' Gli allegati non si sono caricati: '+e.message}}
+    AS.tab='q';AS.log.push({html:'✅ '+h(r.message+note)});asRender()}catch(e){toast(e.message);if(b){b.disabled=false;b.textContent='Invia la segnalazione'}}};
+A.bugopen=function(){AS.open=true;AS.tab='b';asRender();setTimeout(()=>{const i=document.getElementById('as-bug');if(i)i.focus()},50)};
+const _asRenderB=asRender;asRender=function(){_asRenderB.apply(this,arguments);const el=document.getElementById('assist');if(!el)return;
+  if(!AS.open&&el.querySelector('.asfab')&&!el.querySelector('.bugfab'))el.insertAdjacentHTML('beforeend','<button class="bugfab" data-act="bugopen" aria-label="Segnala un problema">🐞</button>')};
 </script>
 </body>
 </html>

@@ -54,6 +54,7 @@ async function ctxDays(b: string, from: string, to: string, ids: string[]) {
   return out;
 }
 const fmt = (date: string) => { const dt = new Date(date + 'T12:00:00Z'); return `${GG[dt.getUTCDay()]} ${dt.getUTCDate()} ${MESI[dt.getUTCMonth()].slice(0, 3)}`; };
+const isUuid = (x: unknown) => typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const isMonth = (m: unknown) => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m);
 const isDate = (d: unknown) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 
@@ -1792,7 +1793,7 @@ H.bug_report = async (me, p) => {
     text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }).select('id').single()) as any;
   // al titolare la passa il Direttore (filtro): qui niente notifica diretta
   try { await devAlarm('Segnalazione di una persona', `${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`, false, 'alarm', br?.id || null); } catch (_) { /* non blocca */ }
-  return { ok: true, message: 'Grazie! La segnalazione è arrivata allo sviluppatore.' };
+  return { ok: true, id: br?.id || null, message: 'Grazie! La segnalazione è arrivata: la controlla l\'assistente automatico.' };
 };
 // Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
 // niente dati personali nei messaggi d'errore: email, numeri lunghi (telefoni, codici) e token diventano segnaposto
@@ -3272,8 +3273,44 @@ D.bug_report = async (user, p) => {
   await limit('bug:' + user.id, 20, 3600);
   const rows = await q(db.from('members').select('*').eq('user_id', user.id).eq('active', true)) as Member[];
   const me = (p.business_id && rows.find((r) => r.business_id === p.business_id)) || rows[0] || null;
-  const r = await H.bug_report(me, p); if (!me) await db.from('bug_reports').update({ user_id: user.id }).is('member_id', null).eq('text', String(p.text || '').trim().slice(0, 3000));
+  const r = await H.bug_report(me, p) as any; if (r?.id) await db.from('bug_reports').update({ user_id: user.id }).eq('id', r.id);
   return r; };
+// Allegati: link firmato per caricare un file nella cartella privata "allegati"
+// segnalazioni: solo foto e video (niente PDF), max 4 · planning: qualsiasi file, solo lo sviluppatore alla creazione dell'hotel
+D.upload_url = async (user, p) => {
+  if (!user) fail(401, 'Accedi di nuovo.');
+  await limit('upl:' + user.id, 40, 3600);
+  const kind = p.kind === 'planning' ? 'planning' : 'bug', mime = String(p.type || '').toLowerCase().slice(0, 100), size = Number(p.size) || 0;
+  const name = String(p.name || 'file').replace(/[^\w.\- ]+/g, '_').slice(-80);
+  if (!isUuid(p.ref)) fail(400, 'Riferimento non valido.');
+  let biz: string | null = null;
+  if (kind === 'bug') {
+    if (!/^(image|video)\//.test(mime) || /pdf/.test(mime) || /\.pdf$/i.test(name)) fail(400, 'Si possono allegare solo foto e video (niente PDF).');
+    if (size > 50 * 1024 * 1024) fail(400, 'Il file supera 50 MB: registra un video più corto.');
+    const br = (await q(db.from('bug_reports').select('id,user_id,business_id,created_at').eq('id', p.ref)) as any[])[0];
+    if (!br || br.user_id !== user.id || Date.now() - Date.parse(br.created_at) > 3600e3) fail(403, 'Segnalazione non trovata.');
+    biz = br.business_id;
+  } else {
+    await needDev(user);
+    if (size > 20 * 1024 * 1024) fail(400, 'Il file supera 20 MB.');
+    if (!(await q(db.from('businesses').select('id').eq('id', p.ref)) as any[]).length) fail(404, 'Hotel non trovato.');
+    biz = p.ref;
+  }
+  const n = (await q(db.from('uploads').select('id').eq('ref_id', p.ref)) as any[]).length;
+  if (n >= (kind === 'bug' ? 4 : 6)) fail(400, 'Hai già allegato il numero massimo di file.');
+  const ext = (name.match(/\.([a-z0-9]{1,6})$/i)?.[1] || mime.split('/')[1] || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const path = `${kind}/${p.ref}/${crypto.randomUUID()}.${ext}`;
+  const { data, error } = await db.storage.from('allegati').createSignedUploadUrl(path);
+  if (error || !data) fail(500, 'Caricamento non disponibile ora: riprova.');
+  await q(db.from('uploads').insert({ kind, ref_id: p.ref, business_id: biz, path, name, mime, size }));
+  return { ok: true, path, token: data!.token };
+};
+D.upload_done = async (user, p) => {
+  if (!user) fail(401, 'Accedi di nuovo.');
+  const u = (await q(db.from('uploads').select('id,path').eq('path', String(p.path || ''))) as any[])[0]; if (!u) fail(404, 'File non trovato.');
+  await q(db.from('uploads').update({ uploaded: true }).eq('id', u.id));
+  return { ok: true };
+};
 D.dev_push_subscribe = async (user, p) => {
   await needDev(user);
   const s = p.sub; if (!s?.endpoint || !s?.keys?.p256dh || !s?.keys?.auth) fail(400, 'Iscrizione non valida.');
@@ -3383,7 +3420,9 @@ D.dev_create_hotel = async (u, p) => {
     await q(db.from('departments').update({ scheduler_id: roles['fb-scheduler'] }).eq('id', dep.fb.id));
   }
   await log(biz.id, `Hotel creato dallo sviluppatore${p.demo ? ' con personale di prova' : ''}.`);
-  return { ok: true, business_id: biz.id };
+  let shifts: any = null;
+  if (p.demoShifts) { try { shifts = await fillDemo(biz.id); } catch (e) { shifts = { error: String((e as any)?.message || e).slice(0, 200) }; } }
+  return { ok: true, business_id: biz.id, shifts };
 };
 // Installazione guidata: dalle risposte del questionario crea struttura, reparti, turni, persone, organigramma e impostazioni
 D.dev_setup_apply = async (u, p) => {
@@ -3471,7 +3510,9 @@ D.dev_setup_apply = async (u, p) => {
     await db.from('seasons').insert({ business_id: b, name: str(se.name, 60) || 'Stagione', from_md: se.from_md, to_md: se.to_md, closed: !!se.closed, adjustments: adj });
   }
   await log(b, `Struttura installata dallo sviluppatore con l'installazione guidata (${depts.length} reparti, ${ppl.length} persone).`);
-  return { ok: true, business_id: b, credentials: creds };
+  let shifts: any = null;
+  if (c.demoShifts) { try { shifts = await fillDemo(b); } catch (e) { shifts = { error: String((e as any)?.message || e).slice(0, 200) }; } }
+  return { ok: true, business_id: b, credentials: creds, shifts };
 };
 // Risposte aperte interpretate dall'IA di Claude (si attiva con la chiave ANTHROPIC_API_KEY nelle impostazioni delle funzioni)
 D.dev_setup_ai = async (u, p) => {
@@ -3555,17 +3596,33 @@ H.notify_prefs_save = async (me, p) => {
   return { ok: true, message: row.quiet_on || days.length ? `Non disturbare attivo${row.quiet_on ? ` dalle ${row.quiet_from} alle ${row.quiet_to}` : ''}.` : 'Non disturbare spento: le notifiche arrivano sempre.' };
 };
 // riepilogo alla fine del silenzio: lo chiama pg_cron ogni 15 minuti (con la chiave degli agenti)
+// assistente automatico (Claude, compito pianificato): segnalazioni delle persone e planning da leggere, con link temporanei agli allegati
+H.agent_inbox = async (_me, p) => {
+  const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
+  if (!k || p.key !== k) fail(403, 'No.');
+  if (p.done) { await q(db.from('uploads').update({ processed_at: new Date().toISOString(), note: String(p.note || '').slice(0, 500) || null }).eq('ref_id', p.done).is('processed_at', null)); return { ok: true }; }
+  // conservazione: allegati cancellati dopo 90 giorni
+  const old = await q(db.from('uploads').select('id,path').lt('created_at', new Date(Date.now() - 90 * 864e5).toISOString()).limit(100)) as any[];
+  if (old.length) { await db.storage.from('allegati').remove(old.map((x: any) => x.path)); await db.from('uploads').delete().in('id', old.map((x: any) => x.id)); }
+  const ups = await q(db.from('uploads').select('*').eq('uploaded', true).is('processed_at', null).order('created_at').limit(30)) as any[];
+  const files = [];
+  for (const u of ups) { const { data } = await db.storage.from('allegati').createSignedUrl(u.path, 3600); files.push({ kind: u.kind, ref: u.ref_id, business_id: u.business_id, name: u.name, mime: u.mime, size: u.size, url: data?.signedUrl || null }); }
+  return { ok: true, files };
+};
 // solo hotel di prova: genera e applica i turni (bozza, non pubblicata) del mese in corso e del prossimo
 H.demo_fill = async (_me, p) => {
   const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
   if (!k || p.key !== k) fail(403, 'No.');
+  return { ok: true, out: await fillDemo(null, p.months) };
+};
+async function fillDemo(only: string | null, months?: string[]) {
   const out: any[] = [];
   for (const b of await q(db.from('businesses').select('id,name,rules')) as any[]) {
-    if (!b.rules?.demo) continue;
+    if (only ? b.id !== only : !b.rules?.demo) continue;
     const me = (await q(db.from('members').select('*').eq('business_id', b.id).eq('role', 'manager').eq('active', true).order('name').limit(1)) as any[])[0] as Member;
     if (!me) continue;
     const now = new Date(Date.now() + 3600e3), cur = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}`;
-    for (const month of (p.months || [cur, monthOf(addDays(`${cur}-01`, 40))])) {
+    for (const month of (months || [cur, monthOf(addDays(`${cur}-01`, 40))])) {
       if (!isMonth(month)) continue;
       const g = await H.generate(me, { month, notify: false }) as any;
       if (!g.draft_id || g.published || g.partial) { if (g.draft_id) await db.from('plan_drafts').delete().eq('id', g.draft_id); out.push({ month, skip: true }); continue; }
@@ -3573,8 +3630,8 @@ H.demo_fill = async (_me, p) => {
       out.push({ month, ok: true, variant: g.variants[0].key });
     }
   }
-  return { ok: true, out };
-};
+  return out;
+}
 H.quiet_digest = async (_me, p) => {
   const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
   if (!k || p.key !== k) fail(403, 'No.');
@@ -3852,6 +3909,7 @@ Deno.serve(async (req) => {
       else await devPush(`Turnario · ${todo.length} avvisi`, todo.map((r: any) => icon(r) + r.title).join(' · '));
       return json({ ok: true, sent: todo.length });
     }
+    if (body.action === 'agent_inbox') { await limit('ainbox', 60, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'demo_fill') { await limit('dfill', 10, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'quiet_digest') { await limit('qdigest', 30, 3600, true); return json(await fn(null, body)); }
     if (body.action === 'dev_bootstrap') { await limit('boot:ip:' + ip, 5, 3600, true); return json(await dfn(null, body)); }
