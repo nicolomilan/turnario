@@ -300,6 +300,19 @@ async function createAuthUser(email: string, password: string, name: string, mus
 type Me = Member;
 const H: Record<string, (me: Me | null, p: any) => Promise<any>> = {};
 
+// "Contattaci per un preventivo" (sito e demo pubblica): nessun accesso richiesto
+H.lead = async (_me, p) => {
+  const str2 = (x: any, n: number) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+  if (p.website) return { ok: true, message: 'Grazie!' }; // trappola per i robot
+  const name = str2(p.name, 80), contact = str2(p.contact, 120), business = str2(p.business, 120), message = str2(p.message, 1500), source = str2(p.source, 30) || 'sito';
+  if (name.length < 2) fail(400, 'Scrivi il tuo nome.');
+  if (!/@.+\./.test(contact) && (contact.replace(/\D/g, '').length < 8)) fail(400, 'Scrivi un\'email o un numero di telefono valido.');
+  const staff = Math.max(0, Math.min(5000, Math.round(Number(p.staff) || 0))) || null;
+  await q(db.from('leads').insert({ name, contact, business: business || null, message: message || null, staff, source }));
+  try { await devAlarm('💼 Nuova richiesta di preventivo', `${business || 'Struttura'}${staff ? ' · ' + staff + ' persone' : ''} · da ${source}. Contatto nel pannello sviluppatore.`, true, 'report'); } catch (_) { /* no */ }
+  return { ok: true, message: 'Grazie! Ti ricontattiamo entro un giorno lavorativo con un preventivo su misura.' };
+};
+D.dev_leads = async (user) => { await needDev(user); return { items: await q(db.from('leads').select('*').order('created_at', { ascending: false }).limit(100)) }; };
 H.signup_business = async (_me, p) => {
   const email = cleanEmail(p.email), name = String(p.name || '').trim(), bname = String(p.business_name || '').trim();
   const kind = TEMPLATES[p.kind] ? p.kind : 'hotel';
@@ -4126,6 +4139,7 @@ Deno.serve(async (req) => {
     if (body.action === 'ping') return json({ ok: true, at: new Date().toISOString() });
     if (body.action === 'jobs_list') { await limit('jobs:ip:' + ip, 120, 3600); return json(await fn(null, body)); }
     if (body.action === 'job_status') { await limit('jobst:ip:' + ip, 60, 3600, true); return json(await fn(null, body)); }
+    if (body.action === 'lead') { await limit('lead:ip:' + ip, 5, 3600, true); await limit('lead:all', 200, 86400, true); return json(await fn(null, body)); }
     if (body.action === 'job_apply') { await limit('apply:ip:' + ip, 8, 3600, true); await limit('apply:all', 400, 86400, true); return json(await fn(null, body)); }
     if (body.action === 'dev_notify') {
       await limit('devnotify', 120, 3600);

@@ -171,7 +171,8 @@ footer a{text-decoration:none;padding:6px 0}
         <p class="lead" data-in style="--d:1">Turnario prepara i turni del mese di hotel e ristoranti rispettando riposi e contratti. Tu scegli la versione che preferisci e la pubblichi: ognuno la trova sul telefono.</p>
         <div class="cta" data-in style="--d:2">
           <a class="btn btn-act" href="./#crea">Crea la tua attività <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <a class="btn btn-line" href="#come">Come funziona</a>
+          <a class="btn btn-line" href="demo.html">Prova subito la demo</a>
+          <a class="btn btn-line" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
         <p class="note" data-in style="--d:3">Dal browser, sul computer e sul telefono. Niente da installare.</p>
       </div>
@@ -280,5 +281,6 @@ b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'da
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -12% 0px'});
 document.querySelectorAll('[data-stagger]').forEach(e=>io.observe(e))})();
 </script>
+<script src="preventivo.js?v=1" data-source="sito"></script>
 </body>
 </html>

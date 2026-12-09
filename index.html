@@ -3133,7 +3133,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v90';
+const APP_V='v91';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4922,6 +4922,14 @@ const _ruleaddok89=A.ruleaddok;A.ruleaddok=async function(v){const k=(document.g
 (function(){const st=document.createElement('style');st.textContent=`.cimgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:4px;margin-top:6px;max-width:320px}.cimgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .cvid{display:block;width:100%;max-width:320px;border-radius:12px;margin-top:6px}.cdoc{display:inline-block;margin-top:6px;padding:6px 10px;border-radius:10px;border:1px solid var(--hair);font-size:13px;text-decoration:none;color:inherit}
 .chat-att{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:12px;cursor:pointer;font-size:20px;border:1px solid var(--hair)}`;document.head.appendChild(st)})();
+</script>
+<script>
+/* --- v91 sviluppatore: richieste di preventivo (dal sito e dalla demo) --- */
+(function(){const _rd91=renderDev;renderDev=function(){_rd91.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('lead-card'))return;
+  const st=document.getElementById('st-card');const html=`<div class="card" id="lead-card"><h3>💼 Richieste di preventivo</h3><p class="muted" style="margin-top:0">Arrivano dal pulsante "Contattaci per un preventivo" del sito e della demo pubblica.</p><div id="lead-list"><button class="ghost sm" data-act="leadload">Mostra le richieste</button></div></div>`;
+  st?st.insertAdjacentHTML('afterend',html):main.insertAdjacentHTML('afterbegin',html)}})();
+A.leadload=async function(){const box=document.getElementById('lead-list');if(!box)return;box.textContent='Carico…';try{const r=await api('dev_leads');const L=r.items||[];
+  box.innerHTML=L.length?L.map(x=>`<div class="bprow" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${h(x.business||'Struttura senza nome')}</b> · ${h(x.name)}${x.staff?` · ${x.staff} persone`:''}<br><small class="muted">${new Date(x.created_at).toLocaleString('it-IT')} · da ${h(x.source||'sito')}</small><br><a href="${/@/.test(x.contact)?'mailto:':'tel:'}${h(String(x.contact).replace(/\s/g,''))}">${h(x.contact)}</a>${x.message?`<p style="margin:4px 0 0;white-space:pre-wrap">${h(x.message)}</p>`:''}</div></div>`).join(''):'<p class="muted">Nessuna richiesta per ora.</p>'}catch(e){box.textContent=e.message}};
 </script>
 </body>
 </html>

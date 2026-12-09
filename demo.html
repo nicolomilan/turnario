@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prova Turnario · genera i turni del tuo reparto</title>
+<meta name="description" content="Prova gratis il generatore di turni di Turnario: scegli il reparto, scrivi fino a 4 nomi e ottieni tre versioni dei turni del mese.">
+<meta name="robots" content="index,follow">
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg?v=69">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=69">
+<link rel="preload" href="sito/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="sito/fonts/plusjakartasans.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{var t=localStorage.getItem('sito-theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
+<style>
+@font-face{font-family:Newsreader;src:url(sito/fonts/newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Plus Jakarta Sans";src:url(sito/fonts/plusjakartasans.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--paper:#FAF7F2;--paper2:#F3EDE4;--card:#FFFDF9;--ink:#1A1416;--ink2:#4A3F42;--ink3:#76696C;--rule:#E3D9CC;--rule2:#D2C4B3;--act:#7A1B2E;--accent:#7A1B2E;
+  --head:Newsreader,Georgia,"Times New Roman",serif;--body:"Plus Jakarta Sans",-apple-system,system-ui,sans-serif;--ok:#0F7A4F;--warn:#A16207}
+[data-theme=dark]{--paper:#0E0709;--paper2:#150A0D;--card:#1A0D10;--ink:#F5EDEE;--ink2:#CDBCC0;--ink3:#9C8A8F;--rule:rgba(245,237,238,.10);--rule2:rgba(245,237,238,.18);--act:#C8364A;--accent:#F08A98;--ok:#4ADE9A;--warn:#F2B84B}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 18px 120px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 18px}
+header.top a.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700}
+header.top img{width:30px;height:30px}
+h1{font:500 clamp(36px,6vw,64px)/1.02 var(--head);letter-spacing:-.02em;margin:10px 0 10px}
+h1 i{color:var(--accent)}
+h2{font:500 28px/1.1 var(--head);margin:0 0 10px}
+.lead{font-size:18px;color:var(--ink2);max-width:60ch;margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:18px;padding:18px;margin:0 0 16px}
+.grid2{display:grid;gap:16px;grid-template-columns:1fr}.grid2>*{min-width:0}
+@media(min-width:860px){.grid2{grid-template-columns:360px 1fr}}
+label{display:block;font-size:14px;font-weight:650;margin:12px 0 6px}
+select,input{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--rule2);background:var(--paper);color:inherit;font:inherit;font-size:16px}
+.names{display:grid;gap:8px}
+.names .n{display:flex;gap:8px}
+.names .n button{flex:0 0 46px;min-height:46px;border-radius:12px;border:1px solid var(--rule2);background:transparent;color:inherit;font-size:18px;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 22px;border-radius:12px;border:1px solid transparent;font:650 16px/1 var(--body);cursor:pointer;text-decoration:none}
+.btn-act{background:var(--act);color:#fff}
+.btn-ghost{background:transparent;border-color:var(--rule2);color:inherit}
+.btn:disabled{opacity:.6;cursor:wait}
+.muted{color:var(--ink3);font-size:14px}
+.shifts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--rule2);font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.tabs button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--rule2);background:transparent;color:inherit;font:600 14px/1 var(--body);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--act);border-color:var(--act);color:#fff}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--rule);border-radius:14px}
+table{border-collapse:collapse;font-size:12px;min-width:100%}
+th,td{border-bottom:1px solid var(--rule);border-right:1px solid var(--rule);padding:6px 0;text-align:center;min-width:28px}
+th.n,td.n{position:sticky;left:0;background:var(--card);text-align:left;padding:6px 10px;min-width:96px;font-weight:650;z-index:1}
+th.we{background:var(--paper2)}
+td.R{color:var(--ink3)}
+td.s{font-weight:700}
+.kpi{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+.kpi div{flex:1 1 140px;border:1px solid var(--rule);border-radius:14px;padding:10px 12px}
+.kpi b{display:block;font-size:22px;font-family:var(--head)}
+.cta{border:1px solid var(--rule2);background:linear-gradient(135deg,var(--paper2),var(--card));}
+.cta ul{margin:8px 0 14px 18px;padding:0;color:var(--ink2)}
+.warn{color:var(--warn);font-weight:600}
+.empty{padding:40px 10px;text-align:center;color:var(--ink3)}
+@media (prefers-reduced-motion:no-preference){.fade{animation:f .35s ease both}@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><a class="brand" href="sito.html"><img src="icons/logo.svg?v=69" alt="">Turnario</a><a class="btn btn-ghost" href="sito.html">‹ Il sito</a></header>
+  <h1>Prova a fare i turni di <i>un reparto</i></h1>
+  <p class="lead">Scegli il reparto, scrivi fino a 4 nomi e premi "Genera". In pochi secondi ottieni tre versioni dei turni del mese, che rispettano riposi, notti e weekend. Nessuna registrazione: nulla viene salvato.</p>
+  <div class="grid2">
+    <form class="card" id="f" novalidate>
+      <h2>Il tuo reparto</h2>
+      <label for="dep">Reparto</label>
+      <select id="dep"></select>
+      <div class="shifts" id="shifts" aria-live="polite"></div>
+      <label for="mon">Mese</label>
+      <select id="mon"></select>
+      <label>Persone (massimo 4)</label>
+      <div class="names" id="names"></div>
+      <button type="button" class="btn btn-ghost" id="add" style="margin-top:8px;width:100%">+ Aggiungi una persona</button>
+      <p class="muted" style="margin:12px 0">Regole usate: 11 ore di riposo tra un turno e l'altro, al massimo 5 giorni di fila, 2 giorni liberi dopo le notti, almeno un weekend libero al mese. Nella versione completa le scegli tu, insieme alle preferenze di ogni persona.</p>
+      <button type="submit" class="btn btn-act" id="go" style="width:100%">Genera i turni</button>
+    </form>
+    <section aria-live="polite">
+      <div class="card" id="out"><div class="empty">Qui compariranno i turni del mese.</div></div>
+      <div class="card cta">
+        <h2>Ti piace? Questa è solo una piccola parte</h2>
+        <ul>
+          <li>Preferenze di ogni persona e note della direzione</li>
+          <li>Ferie, "non posso", scambi tra colleghi e approvazioni</li>
+          <li>App per i dipendenti con avvisi sul telefono</li>
+          <li>Tutti i reparti, occupazione dal gestionale, stampa e PDF</li>
+        </ul>
+        <button type="button" class="btn btn-act" data-preventivo>💬 Contattaci per un preventivo</button>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="preventivo.js?v=1" data-source="demo"></script>
+<script type="module">
+import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
+const MAX = 4;
+const PRESETS = {
+  fo: { name: 'Ricevimento (24 ore)', shifts: [['M', 'Mattina', '07:00', '15:00', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:00', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:00', 1, '#4C1D95']] },
+  hk: { name: 'Piani (housekeeping)', shifts: [['M', 'Mattina', '08:00', '14:00', 2, '#0F9F6E'], ['P', 'Pomeriggio', '14:00', '20:00', 0, '#0E7490']] },
+  rist: { name: 'Sala ristorante', shifts: [['L', 'Pranzo', '10:30', '15:30', 1, '#BE123C'], ['D', 'Cena', '18:00', '23:30', 1, '#A21CAF']] },
+  bar: { name: 'Bar e colazioni', shifts: [['C', 'Colazioni', '06:30', '11:30', 1, '#D97706'], ['B', 'Bar sera', '17:00', '24:00', 1, '#2563EB']] },
+};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+let names = ['Anna', 'Luca', 'Sara', 'Marco'], last = null, tab = 0;
+
+$('#dep').innerHTML = Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('');
+const now = new Date(), months = [0, 1, 2].map((k) => { const d = new Date(now.getFullYear(), now.getMonth() + k, 1); return { v: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, l: d.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }) }; });
+$('#mon').innerHTML = months.map((m, i) => `<option value="${m.v}" ${i === 1 ? 'selected' : ''}>${m.l}</option>`).join('');
+
+function paintShifts() { const p = PRESETS[$('#dep').value]; $('#shifts').innerHTML = p.shifts.map(([c, n, a, b, need, col]) => `<span class="chip"><span class="dot" style="background:${col}"></span><b>${c}</b> ${esc(n)} ${a}–${b}${need ? ` · ${need} al giorno` : ' · se serve'}</span>`).join(''); }
+function paintNames() {
+  $('#names').innerHTML = names.map((n, i) => `<div class="n"><input aria-label="Persona ${i + 1}" value="${esc(n)}" data-i="${i}" maxlength="24" autocomplete="off"><button type="button" data-del="${i}" aria-label="Togli ${esc(n || 'persona')}" ${names.length <= 1 ? 'disabled' : ''}>✕</button></div>`).join('');
+  $('#add').disabled = names.length >= MAX; $('#add').textContent = names.length >= MAX ? 'Massimo 4 persone nella prova' : '+ Aggiungi una persona';
+}
+$('#names').addEventListener('input', (e) => { const i = e.target.dataset.i; if (i != null) names[+i] = e.target.value; });
+$('#names').addEventListener('click', (e) => { const i = e.target.dataset.del; if (i != null && names.length > 1) { names.splice(+i, 1); paintNames(); } });
+$('#add').onclick = () => { if (names.length < MAX) { names.push(''); paintNames(); $('#names input:last-of-type') && $('#names .n:last-child input').focus(); } };
+$('#dep').onchange = () => { paintShifts(); last = null; };
+paintShifts(); paintNames();
+
+function render() {
+  if (!last) return;
+  const { V, ids, n, dow, shifts, month } = last, v = V[tab], r = v.result, col = Object.fromEntries(shifts.map((s) => [s.code, s.color]));
+  const met = planMetrics(r, ids, shifts, dow);
+  const free = ids.map((e) => r.seq[e].filter((c, d) => c === 'R').length);
+  const days = [...Array(n).keys()];
+  $('#out').innerHTML = `<div class="fade"><h2>Turni di ${esc(months.find((m) => m.v === month).l)}</h2>
+   <div class="tabs" role="tablist">${V.map((x, i) => `<button type="button" role="tab" aria-selected="${i === tab}" data-tab="${i}">${esc(x.label)}</button>`).join('')}</div>
+   <p class="muted" style="margin:0 0 10px">${esc(v.hint)}</p>
+   <div class="tw"><table><thead><tr><th class="n">Persona</th>${days.map((d) => `<th class="${[0, 6].includes(dow(d)) ? 'we' : ''}">${GG[dow(d)][0]}<br>${d + 1}</th>`).join('')}<th>Lib.</th></tr></thead>
+   <tbody>${ids.map((e, i) => `<tr><td class="n">${esc(last.labels[i])}</td>${r.seq[e].map((c, d) => c === 'R' ? `<td class="R ${[0, 6].includes(dow(d)) ? 'we' : ''}">·</td>` : `<td class="s" style="background:${col[c]}26;color:${col[c]}">${esc(c)}</td>`).join('')}<td>${free[i]}</td></tr>`).join('')}</tbody></table></div>
+   <div class="kpi"><div><b>${met.uncovered}</b>turni scoperti</div><div><b>${met.nightsSpread}</b>differenza di notti tra le persone</div><div><b>${met.weekendSpread}</b>differenza di weekend lavorati</div></div>
+   ${met.uncovered ? `<p class="warn" style="margin:12px 0 0">Con ${ids.length} ${ids.length === 1 ? 'persona' : 'persone'} non si coprono tutti i turni rispettando le regole: Turnario te lo dice subito e, nella versione completa, ti propone chi chiamare o quante persone servono.</p>` : `<p class="muted" style="margin:12px 0 0">Tutti i turni coperti rispettando le regole. · = giorno libero.</p>`}</div>`;
+}
+$('#out').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = +t.dataset.tab; render(); } });
+
+$('#f').onsubmit = (e) => {
+  e.preventDefault();
+  const labels = names.map((x, i) => x.trim() || `Persona ${i + 1}`).slice(0, MAX);
+  const p = PRESETS[$('#dep').value], month = $('#mon').value, [y, m] = month.split('-').map(Number), n = new Date(y, m, 0).getDate();
+  const dow = (d) => new Date(y, m - 1, d + 1).getDay();
+  const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name, start_time, end_time, need, color, position: i, break_min: 30 }));
+  const ids = labels.map((_, i) => 'p' + i);
+  const rules = { maxConsec: 5, maxConsecEx: 6, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true };
+  const b = $('#go'); b.disabled = true; b.textContent = 'Preparo i turni…';
+  setTimeout(() => {
+    try {
+      // più giri con semi diversi; per ogni versione tengo il piano migliore secondo il suo scopo
+      const runs = [0, 1, 2, 3].map((k) => planVariants({ shifts, memberIds: ids, n, rules, dow, seedBase: k * 997 }, 18));
+      const cost = (key, r) => { const q = planMetrics(r, ids, shifts, dow); return q.uncovered * 8 + (key === 'comfort' ? (r.comfortMisses + r.isolated) * 3 + q.nightsSpread + q.weekendSpread : key === 'fair' ? (q.nightsSpread + q.weekendSpread) * 4 + r.isolated : (q.nightsSpread + q.weekendSpread) * 2 + r.isolated + r.comfortMisses); };
+      const V = runs[0].map((v, i) => ({ ...v, result: runs.map((R) => R[i].result).sort((a, b) => cost(v.key, a) - cost(v.key, b))[0] }));
+      last = { V, ids, n, dow, shifts, month, labels }; tab = 0; render(); $('#out').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+    catch (err) { $('#out').innerHTML = `<div class="empty">Qualcosa non ha funzionato: ${esc(err.message)}. Riprova.</div>`; }
+    finally { b.disabled = false; b.textContent = 'Genera di nuovo'; }
+  }, 30);
+};
+</script>
+</body>
+</html>
