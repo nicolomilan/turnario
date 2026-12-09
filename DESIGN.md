@@ -1,0 +1,23 @@
+# Design · sito di presentazione (sito.html)
+
+Riferimento scelto dal titolare: livello di cura di Apple, struttura classica dei siti software.
+
+## Colori
+- Chiaro: fondo #ffffff, tessere #f5f5f7, testo #1d1d1f, secondario #6e6e73, linee #d2d2d7.
+- Scuro: fondo #000000, tessere #161617 / #1d1d1f, testo #f5f5f7, secondario #a1a1a6.
+- Un solo accento: blu del logo #0A66C2 (pulsanti, tessera "occupazione", bordo del piano Completo). Link su scuro #5AABFF.
+- Colori dei turni presi dai reparti dell'app (mattina ambra, pomeriggio blu, notte viola).
+
+## Caratteri
+Caratteri di sistema (SF su iPhone e Mac). Titoli 700 con interlinea stretta e tracking negativo (-0.03/-0.035em); testo 17px.
+
+## Forme e ritmo
+- Tessere con angoli 28px, pulsanti a pillola, nessuna ombra tranne sotto i telefoni.
+- Sezioni alternate: bianco, grigio #f5f5f7, una sezione nera a tutta pagina.
+- Spazio verticale delle sezioni 88–140px; titoli centrati di due righe brevi.
+
+## Movimento
+Un solo momento: le caselle dei turni compaiono in sequenza quando si generano. Niente animazioni con "riduci animazioni".
+
+## Componenti
+Controllo a segmenti per il reparto, griglia dei turni vera (logic.js), tessere a mosaico di larghezze diverse, due piani prezzo, domande con <details>.

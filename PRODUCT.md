@@ -1,0 +1,45 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+- **Direzione e responsabili di reparto** di hotel e ristoranti italiani (reception, piani, sala, cucina): oggi fanno i turni del mese su Excel o su carta, di sera o tra un check-in e l'altro.
+- **Personale** (anche stagionale, part time, a chiamata): guarda i turni sul telefono, chiede ferie e cambi.
+- Sul sito di presentazione hotel e ristoranti contano allo stesso modo.
+
+## Product Purpose
+Turnario genera da solo i turni del mese rispettando riposi, contratti, ferie e richieste del personale. La direzione sceglie tra tre versioni, le ritocca e le pubblica: ognuno le trova sul telefono. Successo = il mese pubblicato in pochi minuti, senza telefonate per i cambi.
+
+## Positioning
+Pensato per come lavora un hotel: personale calcolato dall'occupazione presa dal gestionale (PMS: OPERA, Protel e altri), ogni reparto con le sue regole, timbrature confrontate con i turni, foglio presenze per il consulente del lavoro, portale lavoro per assumere stagionali.
+
+## Operating Context
+Browser su computer e telefono, niente da installare (PWA). Import del planning attuale da Excel, PDF o foto. Cambi tra colleghi proposti solo a chi può coprire. Funziona anche senza rete per la lettura.
+
+## Capabilities and Constraints
+- Demo pubblica senza registrazione: `demo.html` (fino a 4 persone per reparto).
+- Richiesta di preventivo: `preventivo.js` (azione `lead`).
+- Prezzi confermati dal titolare (dicembre 2026), canone mensile per struttura: **Turni 109 €/mese**, **Completo 169 €/mese** (Completo = Turni + portale lavoro). Attivazione non decisa: rimandare al preventivo.
+- Sito statico su GitHub Pages, tutto deve restare gratuito. Repo pubblico: niente dati personali.
+- Dati su server in Europa; di ogni persona servono solo nome (senza cognome) ed email.
+
+## Brand Commitments
+- Nome: Turnario. Lingua: italiano semplice, frasi corte, nessun gergo tecnico.
+- Logo: cronometro con foglio di calendario su fondo blu LinkedIn #0A66C2 (`icons/logo.svg`). Il logo non si cambia.
+
+## Evidence on Hand
+- Schermate reali con nomi di prova: `sito/img/` (planning Front Office di dicembre, I miei turni, Chiedi un giorno libero, In turno oggi), in versione chiara e scura.
+- Nessun cliente, recensione, numero di utenti o statistica da citare: non inventarli.
+
+## Product Principles
+1. Mostrare il prodotto vero, non promesse: la griglia dei turni e la demo valgono più di ogni frase.
+2. Una sola azione principale: provare la demo.
+3. Parlare come un collega di reparto, non come un software gestionale.
+4. Rispetto per chi lavora: riposi, disconnessione, privacy della chat.
+
+## Accessibility & Inclusion
+Leggibile da chi ha poca dimestichezza col computer; deve funzionare bene sul telefono; rispettare "riduci animazioni"; contrasti AA.
