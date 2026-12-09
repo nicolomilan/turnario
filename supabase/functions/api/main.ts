@@ -2141,6 +2141,8 @@ H.payroll_export = async (me, p) => {
       const s = a && sh.find((x: any) => x.department_id === m.department_id && x.code === a.code);
       const hours = a && s ? netMinutes(s, a) / 60 : 0;
       const co = cells.filter((c: any) => c.member_id === m.id && c.day === day && c.counts_hours && (c.mode === 'extra' || c.mode === 'dayoff')).reduce((t: number, c: any) => t + one(c.start, c.end), 0);
+      // ferie solo nei giorni lavorativi (come il saldo): domenica, festivi e sabato per chi lavora 5 giorni restano riposo
+      if (l && l.kind !== 'permesso' && l.kind !== 'malattia' && !a && !leaveCount(day, day, Number(ct.days_per_week) || 6)) return { kind: 'riposo', code: '', hours: 0 };
       if (l && l.kind !== 'permesso') return { kind: l.kind === 'malattia' ? 'malattia' : 'ferie', code: '', hours: 0, leaveHours: l.kind === 'malattia' ? 0 : hpd };
       return { kind: a ? (s?.is_course ? 'corso' : 'lavoro') : (co ? 'corso' : 'riposo'), code: a?.code || '', start: a ? (a.custom_start || s?.start_time || '') : '', end: a ? (a.custom_end || s?.end2 || s?.end_time || '') : '',
         hours: Math.round((hours + co) * 100) / 100, permesso: l && l.kind === 'permesso' ? Number(l.hours ?? hpd) : 0 }; });
