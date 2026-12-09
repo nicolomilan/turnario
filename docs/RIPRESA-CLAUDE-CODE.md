@@ -27,6 +27,12 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
   Si pubblica con uno `index.ts` di una riga:
   `import 'https://raw.githubusercontent.com/nicolomilan/turnario/<SHA-del-commit>/supabase/functions/api/main.ts';` con `verify_jwt: false`.
   Le modifiche al database si fanno con migrazioni Supabase.
+  Accesso a Supabase dal cloud: il connettore Supabase autorizza una sola organizzazione (oggi WebRevamp), quindi per Turnario
+  si usa il token dell'account salvato nell'ambiente cloud (host `api.supabase.com`, lo aggiunge il proxy: nel comando basta
+  `Authorization: Bearer proxy-injected`). Comandi utili, con `B=https://api.supabase.com/v1/projects/tsqxwhfdkqaychjdggvs`:
+  SQL `POST $B/database/query` con `{"query":"..."}`; pubblicazione `POST $B/functions/deploy?slug=api` (multipart: `metadata`
+  con `{"name":"api","entrypoint_path":"index.ts","verify_jwt":false}` e `file` = index.ts); prova del server via SQL
+  `net.http_post` verso `/functions/v1/api` con `{"action":"ping"}`, poi `select * from net._http_response order by id desc limit 1`.
 - Test interni (jsdom): `bash tests/ui/run.sh` (t1…t51 + giro di tutti i ruoli). Servono i moduli in `tests/ui/node_modules`
   (`npm i jsdom` se mancano). Prima del commit non lasciare link o cartelle `node_modules` nel repo.
 - Prove nel browser: script Playwright in `tests/browser` (giro dei pulsanti per ruolo, contrasto, larghezza dello schermo).
