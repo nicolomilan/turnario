@@ -473,13 +473,34 @@ function violFlags(seq,depId){const f=Array(seq.length).fill(false),N=nightSet(d
 
 /* ===== rete ===== */
 function busy(on){ui.busy+=on?1:-1;document.getElementById('busy').className=ui.busy>0?'loading':''}
-async function api(action,payload={}){
+// stessa richiesta già in corso (doppio tocco): si riusa la stessa risposta, niente doppio invio
+const API_RUN=new Map();
+function api(action,payload={}){
+  let k=null;try{k=action+'|'+JSON.stringify(payload)}catch(_){}
+  if(k&&API_RUN.has(k))return API_RUN.get(k);
+  const p=apiCall(action,payload);if(!k)return p;
+  API_RUN.set(k,p);const end=()=>API_RUN.delete(k);p.then(end,end);return p;
+}
+async function apiCall(action,payload={}){
   // aggiornamenti in sottofondo (chat, riepiloghi): niente barra di caricamento
   const bg=/^(chat_list|chat_messages|notify_prefs_get|dev_push_subscribe|push_subscribe)$/.test(action)&&!payload.off;
+  // solo le letture si ripetono da sole se la rete cade: una scrittura ripetuta potrebbe arrivare due volte
+  const read=/^(dev_status|chat_list|chat_messages|notify_prefs_get)$|^(get|list|load)_|_(list|get|status)$/.test(action);
   if(!bg)busy(true);
   try{
     const s=session||(await sb.auth.getSession()).data.session;
-    const r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body:JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})})});
+    const body=JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})});
+    let r;
+    for(let i=0;;i++){
+      const ac=typeof AbortController!=='undefined'?new AbortController():null;const to=ac?setTimeout(()=>ac.abort(),30000):null;
+      try{r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body,...(ac?{signal:ac.signal}:{})});break}
+      catch(e){
+        if(read&&i<1&&e.name!=='AbortError'){await new Promise(z=>setTimeout(z,1200));continue}
+        if(e.name==='AbortError')throw new Error('Il server non risponde: riprova tra poco.');
+        if(typeof navigator!=='undefined'&&navigator.onLine===false)throw new Error('Sei offline: riprova quando torna la rete.');
+        throw new Error('Connessione non riuscita: controlla la rete e riprova.');
+      }finally{if(to)clearTimeout(to)}
+    }
     const j=await r.json().catch(()=>({error:'Risposta non valida dal server.'}));
     if(!r.ok)throw new Error(j.error||'Errore '+r.status);
     return j;
@@ -3035,7 +3056,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v78';
+const APP_V='v79';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
