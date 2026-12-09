@@ -499,15 +499,35 @@ function swapSet(){const r=rules(),mode=r.swapMode||(r.managerApproval?'approve'
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='s-name'){const c=document.getElementById('s-code');if(c&&(!c.value||c.dataset.auto)){c.value=(e.target.value.trim()[0]||'').toUpperCase();c.dataset.auto=c.value?'1':''}}if(e.target&&e.target.id==='s-code')delete e.target.dataset.auto});
 const QUI=()=>/iPhone|iPad|Android|Mobi/i.test(navigator.userAgent)?'questo telefono':'questo computer';
 function busy(on){ui.busy+=on?1:-1;document.getElementById('busy').className=ui.busy>0?'loading':''}
-async function api(action,payload={}){
+// stessa richiesta già in corso (doppio tocco): si riusa la stessa risposta, niente doppio invio
+const API_RUN=new Map();
+function api(action,payload={}){
+  let k=null;try{k=action+'|'+JSON.stringify(payload)}catch(_){}
+  if(k&&API_RUN.has(k))return API_RUN.get(k);
+  const p=apiCall(action,payload);if(!k)return p;
+  API_RUN.set(k,p);const end=()=>API_RUN.delete(k);p.then(end,end);return p;
+}
+async function apiCall(action,payload={}){
   // aggiornamenti in sottofondo (chat, riepiloghi): niente barra di caricamento
   const bg=/^(chat_list|chat_messages|notify_prefs_get|dev_push_subscribe|push_subscribe)$/.test(action)&&!payload.off;
+  // solo le letture si ripetono da sole se la rete cade: una scrittura ripetuta potrebbe arrivare due volte
+  const read=/^(dev_status|dev_bugs|dev_reports|my_|team_|chat_list|chat_messages|notify_prefs_get|att_report|att_imports)|^(get|list|load)_|_(list|get|status)$/.test(action);
   if(!bg)busy(true);
   try{
     const s=session||(await sb.auth.getSession()).data.session;
-    const go=()=>fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body:JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})})});
-    // "Load failed"/"Failed to fetch": richiesta interrotta (tocchi veloci, rete che cambia). Le letture si riprovano da sole, il resto dà un messaggio chiaro
-    let r;try{r=await go()}catch(e){if(/^(dev_status|dev_bugs|dev_reports|my_|team_|chat_list|chat_messages|notify_prefs_get|att_report|att_imports|.*_list|.*_get|.*_status)/.test(action)){await new Promise(x=>setTimeout(x,500));try{r=await go()}catch(_){throw new Error('Connessione interrotta: riprova tra un attimo.')}}else throw new Error('Connessione interrotta: controlla se la modifica è stata salvata e riprova.')}
+    // "Load failed"/"Failed to fetch": le letture si riprovano da sole, il resto dà un messaggio chiaro
+    const body=JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})});
+    let r;
+    for(let i=0;;i++){
+      const ac=typeof AbortController!=='undefined'?new AbortController():null;const to=ac?setTimeout(()=>ac.abort(),/^(generate|dev_setup|att_import|payroll_export|export_data|apply_plan|dev_create_hotel)/.test(action)?150000:45000):null;
+      try{r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body,...(ac?{signal:ac.signal}:{})});break}
+      catch(e){
+        if(read&&i<1&&e.name!=='AbortError'){await new Promise(z=>setTimeout(z,1200));continue}
+        if(e.name==='AbortError')throw new Error('Il server non risponde: riprova tra poco.');
+        if(typeof navigator!=='undefined'&&navigator.onLine===false)throw new Error('Sei offline: riprova quando torna la rete.');
+        throw new Error(read?'Connessione interrotta: riprova tra un attimo.':'Connessione interrotta: controlla se la modifica è stata salvata e riprova.');
+      }finally{if(to)clearTimeout(to)}
+    }
     const j=await r.json().catch(()=>({error:'Risposta non valida dal server.'}));
     if(!r.ok)throw new Error(j.error||'Errore '+r.status);
     return j;
@@ -3104,7 +3124,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v83';
+const APP_V='v84';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
