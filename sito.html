@@ -67,7 +67,7 @@ p{margin:0;text-wrap:pretty}
 .theme svg{width:21px;height:21px}
 @media (hover:hover){.theme:hover{border-color:var(--rule2);color:var(--ink)}}
 .theme .sun{display:none}[data-theme=dark] .theme .sun{display:block}[data-theme=dark] .theme .moon{display:none}
-.top .btn{min-height:42px;padding:0 18px;font-size:15px}
+.top .btn{min-height:44px;padding:0 18px;font-size:15px}
 @media (max-width:520px){.top .btn{display:none}}
 
 /* apertura: testo a sinistra, il planning esce dal bordo a destra */
@@ -76,14 +76,14 @@ p{margin:0;text-wrap:pretty}
 .hero .lead{margin-top:24px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
 .note{margin-top:16px;font-size:14px;color:var(--ink3)}
-.sheet{position:relative;margin-right:calc((100vw - min(1200px,100vw - 40px)) / -2 - 40px)}
-.sheet .page{background:var(--card);border:1px solid var(--rule);border-radius:16px 0 0 16px;padding:18px 0 18px 18px;box-shadow:0 30px 60px -30px var(--shadow),0 2px 6px rgba(60,30,20,.06)}
+.sheet{position:relative;margin:0;margin-right:calc((100vw - min(1200px,100vw - 40px)) / -2 - 40px)}
+.sheet .page{overflow:hidden;background:var(--card);border:1px solid var(--rule);border-radius:16px 0 0 16px;padding:18px 0 18px 18px;box-shadow:0 30px 60px -30px var(--shadow),0 2px 6px rgba(60,30,20,.06)}
 .sheet .page img{border-radius:10px 0 0 10px;width:1100px;max-width:none}
 .sheet .tag{position:absolute;left:-14px;bottom:-18px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:600;padding:10px 14px;border-radius:10px;box-shadow:0 12px 24px -12px rgba(0,0,0,.5)}
 @media (max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.sheet .tag{left:0}.sheet{margin-right:-20px}.sheet .page img{width:760px}}
 
 .rule{border:0;border-top:1px solid var(--rule);margin:0}
-section{padding:clamp(80px,10vw,140px) 0}
+section{padding:clamp(80px,10vw,140px) 0;scroll-margin-top:66px}
 .cols{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(24px,5vw,80px)}
 @media (max-width:860px){.cols{grid-template-columns:1fr}}
 
@@ -165,14 +165,14 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap">
       <div>
         <h1 data-in style="--d:0">Il foglio dei turni, <i>si scrive da solo.</i></h1>
-        <p class="lead" data-in style="--d:1">Turnario prepara il mese di hotel e ristoranti rispettando riposi, contratti e richieste del personale. Tu lo rileggi, scegli la versione e lo pubblichi: ognuno lo trova sul telefono.</p>
+        <p class="lead" data-in style="--d:1">Turnario prepara i turni del mese di hotel e ristoranti rispettando riposi e contratti. Tu scegli la versione che preferisci e la pubblichi: ognuno la trova sul telefono.</p>
         <div class="cta" data-in style="--d:2">
           <a class="btn btn-act" href="./#crea">Crea la tua attività <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           <a class="btn btn-line" href="#come">Come funziona</a>
         </div>
         <p class="note" data-in style="--d:3">Dal browser, sul computer e sul telefono. Niente da installare.</p>
       </div>
-      <figure class="sheet" style="margin:0">
+      <figure class="sheet">
         <div class="page"><img class="ld-l" src="sito/img/grid-light.jpg" alt="Il planning di dicembre del Front Office generato da Turnario: sette persone con turni di mattina, pomeriggio e notte e la copertura di ogni giorno." width="1400" height="636" fetchpriority="high"><img class="ld-d" loading="lazy" src="sito/img/grid-dark.jpg" alt="Il planning di dicembre del Front Office generato da Turnario: sette persone con turni di mattina, pomeriggio e notte e la copertura di ogni giorno." width="1400" height="636"></div>
         <figcaption class="tag">Front Office · dicembre · schermata reale, nomi di prova</figcaption>
       </figure>
@@ -182,11 +182,11 @@ footer a{text-decoration:none;padding:6px 0}
   <hr class="rule">
   <section id="come">
     <div class="wrap cols">
-      <div><h2>Come si lavora <i>con Turnario</i></h2></div>
+      <div><h2>Come <i>funziona</i></h2></div>
       <ol class="ledger" data-stagger>
-        <li style="--i:0"><span class="when">Una volta</span><div><h3>Carichi il planning che usi oggi</h3><p>Un solo passaggio: alleghi il file dei turni attuale (Excel, PDF, una foto o qualsiasi altro formato) e reparti, persone e orari vengono impostati da lì. A te resta solo controllare.</p></div></li>
-        <li style="--i:1"><span class="when">Ogni mese</span><div><h3>Generi e scegli tra tre versioni</h3><p>Equilibrata, più comoda o più equa: le confronti e scegli. Blocchi le caselle che vuoi tenere e rifai solo i giorni che non ti convincono, senza ricominciare da capo.</p></div></li>
-        <li style="--i:2"><span class="when">Prima di pubblicare</span><div><h3>Controlli e pubblichi</h3><p>Turnario verifica riposi, copertura e ferie. Poi ognuno riceve i suoi turni, anche nel calendario del telefono.</p></div></li>
+        <li style="--i:0"><span class="when">Una volta</span><div><h3>Carichi il planning che usi oggi</h3><p>Excel, PDF o anche una foto: reparti, persone e orari si impostano da lì. A te resta solo controllare.</p></div></li>
+        <li style="--i:1"><span class="when">Ogni mese</span><div><h3>Scegli tra tre versioni</h3><p>Equilibrata, più comoda o più equa. Tieni le caselle che ti vanno bene e rifai solo il resto.</p></div></li>
+        <li style="--i:2"><span class="when">Prima di pubblicare</span><div><h3>Controlli e pubblichi</h3><p>Turnario controlla coperture e ferie. Poi i turni arrivano a tutti, anche nel calendario del telefono.</p></div></li>
       </ol>
     </div>
   </section>
@@ -195,11 +195,11 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap duo">
       <div class="txt">
         <h2>Per chi lavora, <i>il mese in tasca.</i></h2>
-        <p class="lead" style="margin-top:20px">I dipendenti vedono i loro turni, chiedono un giorno libero o le ferie e segnano i giorni in cui non possono, prima che il mese venga generato.</p>
+        <p class="lead" style="margin-top:20px">Ognuno ha i suoi turni sul telefono e chiede ferie e permessi dall'app.</p>
         <ul class="facts" data-stagger>
-          <li style="--i:0"><b>Disponibilità prima del mese:</b> segnano i giorni "non posso" o "preferirei libero" e la generazione ne tiene conto.</li>
-          <li style="--i:1"><b>Cambi senza telefonate:</b> chi chiede un giorno libero manda la proposta solo ai colleghi che possono coprirlo nel rispetto dei riposi. Il primo che accetta aggiorna i turni.</li>
-          <li style="--i:2"><b>Anche senza rete:</b> l'ultimo planning scaricato si legge pure offline.</li>
+          <li style="--i:0"><b>Disponibilità:</b> prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.</li>
+          <li style="--i:1"><b>Cambi senza telefonate:</b> chi chiede un giorno libero manda la proposta solo ai colleghi che possono coprirlo. Il primo che accetta aggiorna i turni.</li>
+          <li style="--i:2"><b>Anche senza rete:</b> l'ultimo planning scaricato resta leggibile.</li>
         </ul>
       </div>
       <div class="stack">
@@ -213,10 +213,10 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap duo flip">
       <div class="txt">
         <h2>Per la direzione, <i>la giornata sotto controllo.</i></h2>
-        <p class="lead" style="margin-top:20px">Tutta la giornata in una schermata, con le richieste da decidere in cima. Gli avvisi importanti arrivano subito; di notte, se vuoi, aspettano il mattino.</p>
+        <p class="lead" style="margin-top:20px">Le richieste da decidere in cima e gli avvisi importanti subito. Di notte, se vuoi, aspettano il mattino.</p>
         <ul class="facts" data-stagger>
-          <li style="--i:0"><b>Oggi in struttura:</b> reparto per reparto, mattina, pomeriggio e notte.</li>
-          <li style="--i:1"><b>Ogni modifica registrata:</b> chi ha cambiato cosa e quando, con la possibilità di annullare.</li>
+          <li style="--i:0"><b>Oggi in struttura:</b> chi è in turno adesso, reparto per reparto.</li>
+          <li style="--i:1"><b>Ogni modifica registrata:</b> chi ha cambiato cosa e quando, e si può annullare.</li>
           <li style="--i:2"><b>Chat aziendale:</b> messaggi di reparto senza usare il numero personale.</li>
         </ul>
       </div>
@@ -228,10 +228,10 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap cols">
       <div><h2>Pensato per <i>come lavora un hotel.</i></h2></div>
       <div class="index" data-stagger>
-        <div style="--i:0"><h3>Personale in base all'occupazione</h3><p>Le camere occupate di ogni giorno arrivano dal gestionale dell'hotel (per esempio il report di OPERA) e fiere o congressi si segnano sul calendario: la generazione decide da sola quante persone servono in ogni turno.</p></div>
-        <div style="--i:1"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala, cucina: ognuno ha orari, contratti (full time, part time, a chiamata) e riposi suoi. Chi fa i turni di un reparto gestisce solo quello, e ferie e permessi arrivano a chi deve deciderli.</p></div>
-        <div style="--i:2"><h3>Timbrature a confronto</h3><p>Scarichi dal sistema di timbratura che usi già (Zucchetti, Fluida, Solari…) il file Excel del mese e lo carichi. Turnario lo confronta con i turni e ti mostra, persona per persona, ritardi, uscite anticipate e timbrature mancanti.</p></div>
-        <div style="--i:3"><h3>Foglio per il consulente</h3><p>A fine mese prepara il foglio presenze da mandare al consulente del lavoro: una riga per persona, una colonna per giorno, con le sigle che usa lui (presente, riposo, ferie, malattia…) e i totali. Lo scarichi e lo invii.</p></div>
+        <div style="--i:0"><h3>Personale in base all'occupazione</h3><p>Carichi le camere occupate dal gestionale dell'hotel (per esempio OPERA) e segni fiere e congressi: Turnario calcola quante persone servono ogni giorno.</p></div>
+        <div style="--i:1"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina hanno orari e contratti diversi (full time, part time, a chiamata). Ogni responsabile gestisce il suo reparto e decide le sue ferie.</p></div>
+        <div style="--i:2"><h3>Timbrature a confronto</h3><p>Carichi il file Excel del sistema di timbratura che usi già (Zucchetti, Fluida, Solari…). Turnario lo confronta con i turni e mostra ritardi, uscite anticipate e timbrature mancanti.</p></div>
+        <div style="--i:3"><h3>Foglio per il consulente</h3><p>A fine mese il foglio presenze è pronto da mandare al consulente del lavoro: una riga per persona, un giorno per colonna, con le sue sigle e i totali.</p></div>
         <div style="--i:4"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
         <div style="--i:5"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
       </div>
@@ -242,9 +242,9 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap cols">
       <div><h2>Domande</h2></div>
       <div class="faq">
-        <details><summary>Ogni dipendente deve avere un'email?<span aria-hidden="true">+</span></summary><p>Sì: ognuno entra con la sua email e una password personale. Se la dimentica, la direzione gli genera una password temporanea da cambiare al primo accesso.</p></details>
-        <details><summary>Dove sono i dati del personale?<span aria-hidden="true">+</span></summary><p>Su server in Europa. Ognuno vede solo quello che gli serve e le note riservate restano alla direzione. I dettagli sono nell'informativa privacy.</p></details>
-        <details><summary>Va bene anche per il ristorante?<span aria-hidden="true">+</span></summary><p>Sì: quando crei l'attività scegli "Ristorante" e parti già con sala e cucina, che poi adatti al tuo locale (bar, pizzeria e così via).</p></details>
+        <details><summary>Ogni dipendente deve avere un'email?<span aria-hidden="true">+</span></summary><p>Sì, ognuno entra con la sua email e la sua password. Se la dimentica, la direzione gliene crea una temporanea.</p></details>
+        <details><summary>Dove sono i dati del personale?<span aria-hidden="true">+</span></summary><p>Su server in Europa. Ognuno vede solo quello che gli serve; i dettagli sono nell'informativa privacy.</p></details>
+        <details><summary>Va bene anche per il ristorante?<span aria-hidden="true">+</span></summary><p>Sì: scegli "Ristorante" quando crei l'attività e parti già con sala e cucina.</p></details>
       </div>
     </div>
   </section>
@@ -252,7 +252,7 @@ footer a{text-decoration:none;padding:6px 0}
   <section class="closing">
     <div class="wrap">
       <h2>Il prossimo mese, <i>scrivilo con Turnario.</i></h2>
-      <p class="lead">Crea l'attività, carica il planning che usi oggi e genera il primo mese.</p>
+      <p class="lead">Crea l'attività e genera il tuo primo mese.</p>
       <div class="cta"><a class="btn btn-act" href="./#crea">Crea la tua attività <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     </div>
   </section>
