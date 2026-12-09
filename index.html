@@ -2928,7 +2928,7 @@ A.profile=function(){_profCI.apply(this,arguments);const box=document.querySelec
     if(st==='nosupport'||(isIOS()&&!isStandalone()))t.innerHTML=isIOS()?'Su iPhone le notifiche arrivano solo se Turnario è sulla schermata Home: in Safari tocca Condividi › <b>Aggiungi alla schermata Home</b>, apri l\'app da lì e torna qui.':'Questo browser non supporta le notifiche.';
     else t.innerHTML=st==='on'?'Attive su '+QUI()+'.<div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="pushtest">Prova</button><button class="ghost sm danger" data-act="pushoff">Disattiva</button></div>':'Turni pubblicati, cambi, richieste e annunci ti arrivano subito.<div class="row" style="margin-top:8px"><button class="primary sm" data-act="pushon">Attiva le notifiche</button></div>'}).catch(()=>{})};
 Object.assign(A,{
-  async pushon(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: puoi riattivarlo dalle impostazioni del telefono');
+  async pushon(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: puoi riattivarlo dalle impostazioni del dispositivo');
     const reg=await navigator.serviceWorker.ready;const{key}=await api('push_key');if(!key)return toast('Notifiche non configurate sul server');
     const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});await api('push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche attive');A.profile()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
   async pushoff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s){await api('push_subscribe',{sub:s.toJSON(),off:true});await s.unsubscribe()}toast('Notifiche disattivate');A.profile()}catch(e){toast(e.message)}},
@@ -3127,7 +3127,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v85';
+const APP_V='v86';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3651,12 +3651,12 @@ Object.assign(A,{
   async clcopy(){const q=ui.clq||'';try{await navigator.clipboard.writeText(q);toast('Copiato')}catch(e){const t=document.getElementById('cl-q');if(t){t.select();try{document.execCommand('copy');toast('Copiato')}catch(_){toast('Seleziona il testo e copialo')}}}},
   clreset(){try{localStorage.removeItem('cl:chat')}catch(e){}toast('Link della chat dimenticato')},
   clsave(v){const u=((document.getElementById('cl-u')||{}).value||'').trim();if(!/^https:\/\/claude\.ai\//.test(u))return toast('Deve iniziare con https://claude.ai/');try{localStorage.setItem('cl:chat',u)}catch(e){}closeModal();A.clchat(v)},
-  async diron(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: riattivalo dalle impostazioni del telefono');
+  async diron(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: riattivalo dalle impostazioni del dispositivo');
     const reg=await navigator.serviceWorker.ready;const{key}=await api('dev_push_key');if(!key)return toast('Notifiche non configurate sul server');
     const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
     await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
   async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su '+QUI()+'');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
-  async dirtest(){try{const r=await api('dev_push_test');toast(r.sent?'Inviata: arriva tra pochi secondi':'Nessun telefono iscritto')}catch(e){toast(e.message)}},
+  async dirtest(){try{const r=await api('dev_push_test');toast(r.sent?'Inviata: arriva tra pochi secondi':'Nessun dispositivo iscritto')}catch(e){toast(e.message)}},
   dirgo(){ui.dirScroll=true;closeModal();A.devhome()},
   async dirans(v){const i=v.indexOf('|'),id=v.slice(0,i),ans=v.slice(i+1);try{await api('dev_answer',{id,answer:ans});toast('Risposta inviata al Direttore');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
   dirother(id){modal(`<h3>La tua risposta</h3><textarea id="dq-t" rows="4" placeholder="Scrivi cosa vuoi fare"></textarea>`,`<button class="primary" data-act="dirsend" data-v="${id}">Invia</button>`)},

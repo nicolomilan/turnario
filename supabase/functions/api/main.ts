@@ -3494,7 +3494,7 @@ D.dev_answer = async (user, p) => {
   await q(db.from('dev_reports').update({ answer: a, answered_at: new Date().toISOString(), read_at: new Date().toISOString() }).eq('id', r.id));
   return { ok: true, message: 'Risposta inviata al Direttore.' };
 };
-D.dev_push_test = async (user) => { await needDev(user); const n = await devPush('Turnario · prova', 'Le notifiche del Direttore arrivano su questo telefono.'); return { ok: true, sent: n }; };
+D.dev_push_test = async (user) => { await needDev(user); const n = await devPush('Turnario · prova', 'Le notifiche del Direttore arrivano su questo dispositivo.'); return { ok: true, sent: n }; };
 // collaudo: quando è tornato verde l'ultima volta (ramo collaudo, last.json)
 let _cg: { at: number; v: string | null } = { at: 0, v: null };
 async function collaudoGreenAt() {
