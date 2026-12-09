@@ -17,7 +17,7 @@ Caratteri di sistema (SF su iPhone e Mac). Titoli 700 con interlinea stretta e t
 - Spazio verticale delle sezioni 88–140px; titoli centrati di due righe brevi.
 
 ## Movimento
-Un solo momento: le caselle dei turni compaiono in sequenza quando si generano. Niente animazioni con "riduci animazioni".
+Apertura che sale e si mette a fuoco; caselle dei turni che cadono in sequenza; selettore del reparto con la pillola che scivola; sezioni che salgono a scaglioni allo scorrere; telefoni con leggero effetto profondità (dove il browser lo supporta); prezzi che contano fino alla cifra; domande che si aprono morbide. Tutto spento con "riduci animazioni".
 
 ## Componenti
 Controllo a segmenti per il reparto, griglia dei turni vera (logic.js), tessere a mosaico di larghezze diverse, due piani prezzo, domande con <details>.
