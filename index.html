@@ -458,7 +458,8 @@ const LEAD={id:'__leaders',name:'Responsabili'};
 const persoTeams=()=>myTeams().concat(leaders().length?[LEAD]:[]);
 const leadOf=id=>D.departments.filter(d=>d.scheduler_id===id||d.deputy_id===id).map(d=>(d.deputy_id===id&&d.scheduler_id!==id?'sostituto · ':'')+d.name).join(', ');
 const editableTeams=()=>isMgr()?D.departments:myTeams();
-const canEditTeam=depId=>editableTeams().some(d=>d.id===depId);
+const dirMay=d=>!d||rules().dirEditsAll!==false||!d.scheduler_id||d.scheduler_id===D.me.id||d.deputy_id===D.me.id||(d.delegate_id===D.me.id&&typeof delegOn==='function'&&delegOn(d))||!!ui.dev;
+const canEditTeam=depId=>editableTeams().some(d=>d.id===depId)&&(!isMgr()||dirMay(D.departments.find(x=>x.id===depId)));
 const canEditMember=id=>{const m=mem(id);return !!m&&canEditTeam(m.department_id)};
 // pubblicazione: un mese in bozza lo vedono solo la direzione e chi fa i turni del team
 const isPublished=(depId,month=ui.month)=>(D.pubs||[]).some(p=>p.department_id===depId&&p.month.slice(0,7)===month);
@@ -487,6 +488,9 @@ function violFlagsCtx(id,depId){const pre=ctxOf(id,-1),post=ctxOf(id,1),seq=seqO
 function violFlags(seq,depId){const f=Array(seq.length).fill(false),N=nightSet(depId),k=restN();let run=0;for(let d=0;d<seq.length;d++){if(seq[d]==='R'){run=0;continue}run++;if(run>exCap())f[d]=true;if(d>0&&seq[d-1]!=='R'&&!gapOk(depId,seq[d-1],seq[d]))f[d]=true;if(k>0&&!nightRestOk(seq,d,seq[d],N,k))f[d]=true}return f}
 
 /* ===== cambi tra colleghi: come funzionano (scelta della direzione) ===== */
+function dirSet(){const on=rules().dirEditsAll!==false,led=D.departments.filter(d=>d.scheduler_id&&d.scheduler_id!==D.me.id);
+  return`<div class="card"><h3>Chi prepara i turni</h3><div class="seg"><button class="${on?'':'on'}" data-act="dirall" data-v="0">Ogni capo fa il suo reparto</button><button class="${on?'on':''}" data-act="dirall" data-v="1">Li faccio anch'io</button></div>
+  <p class="muted" style="font-size:13px;margin:6px 0 0">${on?'Puoi generare e modificare i turni di tutti i reparti, anche di quelli che hanno un capo.':`I reparti con un capo (${led.map(d=>h(d.name)).join(', ')||'nessuno per ora'}) li prepara il capo: tu li vedi, li commenti e li approvi. I reparti senza capo restano a te.`}</p></div>`}
 function swapSet(){const r=rules(),mode=r.swapMode||(r.managerApproval?'approve':'notify'),ex=r.swapExtra||'straordinario';
   return`<div class="card" style="margin-top:0"><h3>Cambi tra colleghi</h3>
   <div class="seg">${[['approve','Serve l\'ok del capo reparto'],['notify','Solo un avviso al capo reparto']].map(([k,l])=>`<button class="${mode===k?'on':''}" data-act="swset" data-v="swapMode|${k}">${l}</button>`).join('')}</div>
@@ -2363,6 +2367,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
     S.push({id:'need_'+d.key,q:`${d.name}: quante persone servono?`,hint:d.both?'Per ogni turno: camerieri e cuochi, nei giorni feriali e nel weekend.':'Per ogni turno: nei giorni feriali e nel weekend.',type:'needs',dept:d.key})});
   S.push({id:'people',q:'Chi lavora nella struttura?',hint:'Scrivi una persona per riga: nome (senza cognome), reparto, ruolo, email (facoltativa). Per i part time aggiungi "part time 24".',type:'single',options:[['list','Scrivo l\'elenco','',1],['demo','Crea persone di prova','Nomi finti, per provare subito'],['later','Le aggiungo dopo','']],otherPh:'Mario Rossi, Ricevimento, Front Office manager, mario@hotel.it\nGiulia Bianchi, Ricevimento, receptionist, part time 24',otherFor:'list',aiSchema:'{"people":[{"name":"","dept":"nome reparto","job":"","email":"","part":false,"weekly_hours":40}]}'});
   if(wzPeopleList().length)S.push({id:'org',q:'Chi fa i turni di ogni reparto?',hint:'Ho provato a indovinarlo dai ruoli: controlla. Il direttore vede e approva tutto.',type:'org'});
+  S.push({id:'who',q:'Chi prepara i turni dei reparti?',hint:'Di solito ogni capo reparto fa i turni del suo reparto e la direzione li controlla. Potrai cambiarlo quando vuoi in Regole.',type:'single',options:[['capi','Ogni capo reparto fa il suo','La direzione li vede, li commenta e li approva',1],['dir','La direzione fa i turni di tutti','Anche dei reparti che hanno un capo']]});
   S.push({id:'rest',q:'Quali regole di riposo vuoi rispettare?',hint:'Quelle consigliate sono già selezionate (CCNL e buona pratica).',type:'multi',options:[['rest11','Almeno 11 ore tra due turni','',1],['night2','2 giorni liberi dopo le notti','',1],['max5','Massimo 5 giorni di fila (6 solo se serve)','',1],['nosingle','Niente giorni di lavoro isolati','',1],['wk','Almeno un weekend libero al mese','',1],['blk','Almeno 3 giorni di riposo di fila al mese','',1]],def:['rest11','night2','max5','nosingle','wk','blk'],otherPh:'Es. massimo 4 notti di fila'});
   S.push({id:'flex',q:'Quando mancano persone, quanto essere rigidi con queste regole?',hint:'Puoi cambiarlo quando vuoi in Regole › Regole flessibili, regola per regola, con la percentuale.',type:'single',options:[['strict','Sempre rispettate','Se non bastano le persone, il turno resta scoperto e ti avviso',1],['clop','Consenti la chiusura-apertura quando serve','Es. sera fino alle 23 e mattina dopo alle 7 (minimo 8 ore di riposo)'],['soft','Flessibili quando serve a coprire i turni','Chiusura-apertura, qualche giorno di fila in più, riposi dopo le notti più corti'],['later','Lo decido dopo','']]});
   if(wzPeopleList().length)S.push({id:'dirwe',q:'E la direzione nel weekend?',hint:'Diventano regole del generatore.',type:'single',options:[['a','Direttore mai nel weekend, vice al massimo 1 al mese','',1],['b','Direttore mai nel weekend',''],['c','Nessuna regola particolare','']],extra:'dirwe'});
@@ -2440,7 +2445,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   const notes=Object.entries(wzState().ans).filter(([k,a])=>a.other&&!/^sh_|people/.test(k)).map(([k,a])=>`${k}: ${a.other}`);
   return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',pms:(p=>p.other||(p.choice&&p.choice!=='none'?p.choice:''))(wzA('pms')),notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
-    rules:{flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
+    rules:{dirEditsAll:wzA('who').choice==='dir',flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
       availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',availabilityLate:wzA('avail').late||'pref',publishBy:+(wzA('avail').pub||25),draftShare:wzA('avail').draft==='auto'?'auto':'manual',
       offerExpiryMode:(wzA('expiry').choice??'auto')==='auto'?'auto':'fixed',offerExpiryH:(wzA('expiry').choice??'auto')==='auto'?12:+wzA('expiry').choice},
     direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null,events:wzA('dirwe').ev!==false},
@@ -3158,7 +3163,8 @@ const KB=[
  ['Come mando un annuncio al team?','annuncio comunicazione riunione team lettura','Annunci › Nuovo annuncio: scegli il team, scrivi e chiedi la conferma di lettura. Vedi chi l\'ha letto e puoi ricordarlo a chi manca.','annunci','lead'],
  ['Cosa sono gli avvisi nel Planning?','avvisi weekend di fila giorni di fila riposo','Ogni mattina controllo chi lavora troppi giorni di fila, chi ha 4 weekend lavorati di seguito, i turni non pubblicati e le ferie in attesa: avviso solo chi fa i turni.','turni','lead'],
  ['Come vedo la settimana di tutti i team?','settimana tutti team planning opera vista','Planning › Settimana di tutti i team: una pagina per la settimana, con camere occupate e commenti riservati ai responsabili.','settimana','lead'],
- ['Come importo l\'occupazione da OPERA?','opera occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa dal PMS: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
+ ['Come faccio a preparare anch\'io i turni di un reparto che ha un capo?','direttore turni front office capo reparto fare anche io preparare','Regole › Chi prepara i turni › "Li faccio anch\'io". Oppure nel Planning apri il reparto e tocca "Voglio prepararli anch\'io". Puoi tornare indietro quando vuoi.','turni','dir'],
+ ['Come importo l\'occupazione dal gestionale (PMS)?','opera protel mews ericsoft pms gestionale occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa dal PMS: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
  ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
  ['Come vedo i costi del personale?','costi personale costo orario camera occupata produttivita','Report › Costi e produttività: costo stimato, ore e turni per camera occupata, team per team. Il costo orario si imposta lì o nel contratto della persona.','costi','dir'],
  ['Posso esportare i turni come li facevamo prima?','formato vecchio esportare excel come prima direttore stampa','Report › Esporta nel tuo formato: carica 2-4 file Excel dei vecchi turni, imparo come erano fatti (nomi, sigle, reparti, totali, titolo) e ogni mese esporto i turni nuovi nello stesso formato.','formato','lead'],
@@ -4790,6 +4796,18 @@ const _asrate84=A.asrate;A.asrate=async function(v){await _asrate84.call(this,v)
   try{if(typeof chatOff==='function'&&chatOff())return;if(sessionStorage.getItem('tkAsked'))return;const r=await api('my_bugs');window.TKP=r.items||[];const b=window.TKP.find(x=>tkPending(x,window.TKP));if(!b)return;sessionStorage.setItem('tkAsked','1');
     if(document.querySelector('#modal .back'))return;
     modal(`<h3>🔧 Abbiamo corretto il problema che ci hai segnalato</h3><p class="muted">«${h(String(b.text).split('\n\n— Riaperta')[0].slice(0,160))}»</p><p>Ricontrolla e dicci: <b>è tutto a posto?</b> Finché non ci confermi, la segnalazione resta aperta.</p>`,`<button class="ghost" data-act="mclose">Più tardi</button><button class="ghost" data-act="bugko" data-v="${b.id}">No, si ripete</button><button class="primary" data-act="bugok" data-v="${b.id}">Sì, è risolto</button>`)}catch(_){}},2500)})();
+</script>
+<script>
+/* --- v86 chi prepara i turni: il direttore non tocca i reparti che hanno un capo, se non lo sceglie lui --- */
+(function(){const _vr86=V.regole;if(_vr86)V.regole=function(){const x=_vr86.apply(this,arguments);return isMgr()&&D.departments.length>1||isMgr()&&D.departments.some(d=>d.scheduler_id)?x.replace(/(<\/h2>)/,'$1'+dirSet()):x}})();
+A.dirall=function(v){const on=v==='1';run(()=>api('save_settings',{rules:{...rules(),dirEditsAll:on},shifts:[]}),on?'Ora puoi fare i turni di tutti i reparti':'Ogni capo prepara i turni del suo reparto')};
+A.dirallask=function(){confirmBox('Vuoi preparare tu anche i turni dei reparti che hanno un capo? Il capo reparto potrà sempre modificarli.',"Sì, li faccio anch'io",()=>A.dirall('1'))};
+(function(){const _vt86=V.turni;V.turni=function(){const dp=isMgr()&&ui.dept&&D.departments.find(d=>d.id===ui.dept);if(!dp||ui.preview||dirMay(dp))return _vt86.apply(this,arguments);
+  const cap=mem(dp.scheduler_id),teams=D.departments,cur=todayStr().slice(0,7),list=[...new Set([...D.months,...[0,1,2,3,4,5].map(k=>monthAdd(cur,k))])].sort();
+  const seg=teams.length>1?`<div class="seg">${teams.map(x=>`<button class="${x.id===ui.dept?'on':''}" data-act="dept" data-v="${x.id}">${h(x.name)}${dirMay(x)?'':' 👁'}</button>`).join('')}</div>`:'';
+  return`<h2>Turni</h2>${seg}<div class="toolbar">${monthPicker('f-month',list)}</div>
+   <div class="card info"><b>I turni di ${h(dp.name)} li prepara ${cap?h(cap.name):'il capo reparto'}.</b><br>Tu li vedi (anche la bozza) e puoi commentarli o approvarli. <button class="link" data-act="dirallask">Voglio prepararli anch'io</button></div>
+   ${notGenerated()?'<div class="card empty">I turni di questo mese non sono ancora stati preparati.</div>':`<div class="card" style="overflow-x:auto">${grid(dp.id,{editable:false})}</div>`}`}})();
 </script>
 </body>
 </html>

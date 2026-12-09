@@ -337,6 +337,10 @@ async function needTeamEditor(me: Me | null, deptId: string | null) {
   const dp = await deptRow(me, deptId);
   if (!dp) fail(400, 'Team non valido.');
   if (!(schedulesDept(me, dp) || me.role === 'manager')) fail(403, 'Non gestisci i turni di questo team.');
+  if (me.role === 'manager' && !schedulesDept(me, dp) && dp.scheduler_id && !me._dev) {
+    const br = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
+    if (br.dirEditsAll === false) fail(403, 'I turni di questo reparto li prepara il capo reparto. Se vuoi farli anche tu: Regole › Chi prepara i turni › "Li faccio anch\'io".');
+  }
   return dp;
 }
 // chi può gestire una persona: chi fa i turni del suo team; per chi non ha un team, la direzione
@@ -907,6 +911,7 @@ H.save_settings = async (me, p) => {
   if (r.dirNoLimit != null) (rules as any).dirNoLimit = !!r.dirNoLimit;
   if (['approve', 'notify'].includes(r.swapMode)) (rules as any).swapMode = r.swapMode;
   if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
+  if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
   if (typeof r.pms === 'string') (rules as any).pms = r.pms.trim().slice(0, 40) || undefined;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
@@ -3613,6 +3618,7 @@ D.dev_setup_apply = async (u, p) => {
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
+    dirEditsAll: r.dirEditsAll === true,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };
   const biz = await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(Number(c.lat)) ? Number(c.lat) : null, lng: Number.isFinite(Number(c.lng)) ? Number(c.lng) : null, address: str(c.address, 200) || null, rules }).select().single()) as any;
