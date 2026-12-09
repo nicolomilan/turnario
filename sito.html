@@ -109,10 +109,10 @@ section{padding:clamp(80px,10vw,140px) 0}
 .stack .phone:nth-child(2){margin-left:-30px;transform:rotate(2deg)}
 
 .paper{background:var(--paper2);border-block:1px solid var(--rule)}
-.index{columns:2;column-gap:clamp(32px,5vw,72px);margin-top:10px}
-.index div{break-inside:avoid;padding:22px 0;border-top:1px solid var(--rule2)}
+.index{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(32px,5vw,72px);margin-top:10px}
+.index div{padding:22px 0;border-top:1px solid var(--rule2)}
 .index p{color:var(--ink2);margin-top:6px;font-size:16px}
-@media (max-width:760px){.index{columns:1}}
+@media (max-width:760px){.index{grid-template-columns:minmax(0,1fr)}}
 
 .faq details{border-top:1px solid var(--rule)}
 .faq details:last-child{border-bottom:1px solid var(--rule)}
@@ -184,10 +184,9 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap cols">
       <div><h2>Come si lavora <i>con Turnario</i></h2></div>
       <ol class="ledger" data-stagger>
-        <li style="--i:0"><span class="when">Una volta</span><div><h3>Racconti come lavorate</h3><p>Reparti, orari, persone e contratti, con l'installazione guidata. Se hai già un planning in Excel, in PDF o fotografato, lo carichi e si parte da lì.</p></div></li>
+        <li style="--i:0"><span class="when">Una volta</span><div><h3>Carichi il planning che usi oggi</h3><p>Un solo passaggio: alleghi il file dei turni attuale (Excel, PDF, una foto o qualsiasi altro formato) e reparti, persone e orari vengono impostati da lì. A te resta solo controllare.</p></div></li>
         <li style="--i:1"><span class="when">Ogni mese</span><div><h3>Generi e scegli</h3><p>Arrivano tre versioni: equilibrata, più comoda, più equa. Blocchi le caselle che vuoi tenere e rifai solo i giorni che non ti convincono.</p></div></li>
         <li style="--i:2"><span class="when">Prima di pubblicare</span><div><h3>Controlli e pubblichi</h3><p>Turnario verifica riposi, copertura e ferie. Poi ognuno riceve i suoi turni, anche nel calendario del telefono.</p></div></li>
-        <li style="--i:3"><span class="when">Durante il mese</span><div><h3>I cambi si sistemano da soli</h3><p>Chi chiede un giorno libero manda la proposta ai colleghi compatibili. Il primo che accetta aggiorna i turni.</p></div></li>
       </ol>
     </div>
   </section>
@@ -198,9 +197,9 @@ footer a{text-decoration:none;padding:6px 0}
         <h2>Per chi lavora, <i>il mese in tasca.</i></h2>
         <p class="lead" style="margin-top:20px">I dipendenti vedono i loro turni, chiedono un giorno libero o le ferie e segnano i giorni in cui non possono, prima che il mese venga generato.</p>
         <ul class="facts" data-stagger>
-          <li style="--i:0"><b>Scambi solo validi:</b> rispettano le 11 ore di riposo e i giorni liberi dopo le notti.</li>
-          <li style="--i:1"><b>Anche senza email:</b> si entra con un codice o un QR stampato.</li>
-          <li style="--i:2"><b>Calendario del telefono:</b> i turni compaiono lì e si aggiornano da soli.</li>
+          <li style="--i:0"><b>Disponibilità prima del mese:</b> segnano i giorni "non posso" o "preferirei libero" e la generazione ne tiene conto.</li>
+          <li style="--i:1"><b>Cambi senza telefonate:</b> chi chiede un giorno libero manda la proposta solo ai colleghi che possono coprirlo nel rispetto dei riposi. Il primo che accetta aggiorna i turni.</li>
+          <li style="--i:2"><b>Anche senza rete:</b> l'ultimo planning scaricato si legge pure offline.</li>
         </ul>
       </div>
       <div class="stack">
@@ -214,10 +213,10 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap duo flip">
       <div class="txt">
         <h2>Per la direzione, <i>la giornata sotto controllo.</i></h2>
-        <p class="lead" style="margin-top:20px">Chi è in turno adesso, le richieste da decidere, le ferie in arrivo. Gli avvisi importanti arrivano subito; di notte, se vuoi, aspettano il mattino.</p>
+        <p class="lead" style="margin-top:20px">Tutta la giornata in una schermata, con le richieste da decidere in cima. Gli avvisi importanti arrivano subito; di notte, se vuoi, aspettano il mattino.</p>
         <ul class="facts" data-stagger>
           <li style="--i:0"><b>Oggi in struttura:</b> reparto per reparto, mattina, pomeriggio e notte.</li>
-          <li style="--i:1"><b>Ferie a chi deve saperlo:</b> il direttore riceve quelle della direzione, il responsabile quelle del suo reparto.</li>
+          <li style="--i:1"><b>Ferie e permessi:</b> arrivano a chi deve deciderli (il direttore per la direzione, il responsabile per il suo reparto) e ognuno vede i giorni che gli restano.</li>
           <li style="--i:2"><b>Chat aziendale:</b> messaggi di reparto senza usare il numero personale.</li>
         </ul>
       </div>
@@ -229,9 +228,9 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap cols">
       <div><h2>E poi, <i>tutto il resto.</i></h2></div>
       <div class="index" data-stagger>
-        <div style="--i:0"><h3>Riposi e contratti</h3><p>Full time, part time, a chiamata. Le regole le scegli tu, anche flessibili quando mancano persone.</p></div>
-        <div style="--i:1"><h3>Ferie e permessi</h3><p>Richiesta dall'app, approvazione di chi decidi tu, giorni residui sempre visibili.</p></div>
-        <div style="--i:2"><h3>Presenze e consulente</h3><p>L'Excel delle timbrature diventa ritardi e uscite anticipate; il foglio del mese esce pronto per il consulente.</p></div>
+        <div style="--i:0"><h3>Timbrature a confronto</h3><p>Scarichi dal sistema di timbratura che usi già (Zucchetti, Fluida, Solari…) il file Excel del mese e lo carichi. Turnario lo confronta con i turni e ti mostra, persona per persona, ritardi, uscite anticipate e timbrature mancanti.</p></div>
+        <div style="--i:1"><h3>Foglio per il consulente</h3><p>A fine mese prepara il foglio presenze da mandare al consulente del lavoro: una riga per persona, una colonna per giorno, con le sigle che usa lui (presente, riposo, ferie, malattia…) e i totali. Lo scarichi e lo invii.</p></div>
+        <div style="--i:2"><h3>Regole su misura</h3><p>Full time, part time, a chiamata. Ore minime tra due turni, giorni di fila, weekend liberi: le scegli tu, anche flessibili quando mancano persone.</p></div>
         <div style="--i:3"><h3>Eventi e occupazione</h3><p>Fiere e congressi cambiano quante persone servono, e la generazione ne tiene conto.</p></div>
         <div style="--i:4"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
         <div style="--i:5"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
@@ -243,9 +242,7 @@ footer a{text-decoration:none;padding:6px 0}
     <div class="wrap cols">
       <div><h2>Domande</h2></div>
       <div class="faq">
-        <details><summary>Devo installare qualcosa?<span aria-hidden="true">+</span></summary><p>No. Turnario si apre dal browser, sul computer e sul telefono. Sul telefono puoi aggiungerlo alla schermata Home e si usa come un'app.</p></details>
-        <details><summary>Ho già i turni in Excel.<span aria-hidden="true">+</span></summary><p>Quando crei l'attività puoi caricare il tuo planning (Excel, PDF o una foto): reparti, persone e orari vengono preparati da lì.</p></details>
-        <details><summary>Non tutti hanno un'email.<span aria-hidden="true">+</span></summary><p>Non serve. Per ognuno generi un codice o un QR da stampare: entra con quello e poi sceglie la sua password.</p></details>
+        <details><summary>Ogni dipendente deve avere un'email?<span aria-hidden="true">+</span></summary><p>Sì: ognuno entra con la sua email e una password personale. Se la dimentica, la direzione gli genera una password temporanea da cambiare al primo accesso.</p></details>
         <details><summary>Dove sono i dati del personale?<span aria-hidden="true">+</span></summary><p>Su server in Europa. Ognuno vede solo quello che gli serve e le note riservate restano alla direzione. I dettagli sono nell'informativa privacy.</p></details>
         <details><summary>Va bene anche per il ristorante?<span aria-hidden="true">+</span></summary><p>Sì: sala, cucina, bar, piani e reception. Ogni reparto ha i suoi orari e le sue regole, e chi fa i turni di un reparto gestisce solo quello.</p></details>
       </div>
@@ -255,7 +252,7 @@ footer a{text-decoration:none;padding:6px 0}
   <section class="closing">
     <div class="wrap">
       <h2>Il prossimo mese, <i>scrivilo con Turnario.</i></h2>
-      <p class="lead">Crea l'attività, rispondi alle domande dell'installazione guidata e genera il primo mese.</p>
+      <p class="lead">Crea l'attività, carica il planning che usi oggi e genera il primo mese.</p>
       <div class="cta"><a class="btn btn-act" href="./#crea">Crea la tua attività <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     </div>
   </section>
