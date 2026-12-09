@@ -492,7 +492,7 @@ async function apiCall(action,payload={}){
     const body=JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})});
     let r;
     for(let i=0;;i++){
-      const ac=typeof AbortController!=='undefined'?new AbortController():null;const to=ac?setTimeout(()=>ac.abort(),30000):null;
+      const ac=typeof AbortController!=='undefined'?new AbortController():null;const to=ac?setTimeout(()=>ac.abort(),/^(generate|dev_setup|att_import|payroll_export|export_data|apply_plan|dev_create_hotel)/.test(action)?150000:45000):null;
       try{r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body,...(ac?{signal:ac.signal}:{})});break}
       catch(e){
         if(read&&i<1&&e.name!=='AbortError'){await new Promise(z=>setTimeout(z,1200));continue}
