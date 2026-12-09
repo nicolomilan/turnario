@@ -3133,7 +3133,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v87';
+const APP_V='v88';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4841,6 +4841,33 @@ A.tbdnew=async function(dep){const used=new Set(shiftsOf(dep).map(s=>s.code));co
   try{await api('add_shift',{department_id:dep,code,name:'Centrale',start_time:'10:00',end_time:'18:00',need:0,break_min:30});const T={...(rules().tbd||{})};T[dep]=[...new Set([...(T[dep]||[]),code])];
     await run(()=>api('save_settings',{rules:{...rules(),tbd:T},shifts:[]}),`Turno Centrale (${code}) creato: orario indicativo 10–18, si decide il giorno prima`)}catch(e){toast(e.message)}};
 (function(){const _vr87=V.regole;if(_vr87)V.regole=function(){const x=_vr87.apply(this,arguments);const c=tbdCard();return c?x.replace(/(<\/h2>)/,'$1'+c):x}})();
+</script>
+<script>
+/* --- v88 Stampa e PDF: sezione dedicata, scelta colori o bianco e nero, data dei formati importati --- */
+(function(){const st=document.createElement('style');st.textContent=`@media print{#print.pcol td,#print.pcol th{-webkit-print-color-adjust:exact;print-color-adjust:exact}#print.pbw *{color:#000!important;background:#fff!important}#print.pbw td.R{color:#777!important}#print.pbw th.we{background:#e6e6e6!important}}
+.prbig{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.prbig button{flex:1 1 180px;min-height:64px;border-radius:16px;font-size:15px}.prmeta{font-size:12px}`;document.head.appendChild(st)})();
+const prDate=x=>x?new Date(x).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
+function prColorize(){const P=document.getElementById('print');if(!P)return;let dp=null;P.querySelectorAll('h2,table').forEach(el=>{if(el.tagName==='H2'){dp=D.departments.find(d=>d.name===el.textContent)||null;return}
+  if(!dp)return;el.querySelectorAll('tbody td:not(.n)').forEach(td=>{const s=sdef(dp.id,td.textContent.trim());if(s&&s.color){td.style.background=s.color+'33';td.style.fontWeight='600'}})})}
+const _print88=A.print;
+A.print=function(mode){if(mode!=='col'&&mode!=='bw')return modal(`<h3>Come vuoi stampare?</h3><p class="muted">I turni di ${monthLabel(ui.month)}. Puoi anche salvare in PDF dalla finestra di stampa.</p><div class="prbig"><button class="primary" data-act="print" data-v="col">🎨 A colori</button><button class="ghost" data-act="print" data-v="bw">⚫ Bianco e nero</button></div>`,`<button class="ghost" data-act="mclose">Annulla</button>`);
+  closeModal();const t=ui.tab;if(t==='stampa'&&(isMgr()||editableTeams().length))ui.tab='turni';try{_print88.call(this)}finally{ui.tab=t}
+  const P=document.getElementById('print');P.classList.remove('pcol','pbw');P.classList.add(mode==='col'?'pcol':'pbw');if(mode==='col')prColorize();
+  const hd=P.querySelector('h1+div');if(hd)hd.textContent+=mode==='col'?' · a colori':' · bianco e nero'};
+// stampa nel vostro formato con la stessa scelta
+const _ofprint88=A.ofprint;A.ofprint=function(v,mode){if(mode!=='col'&&mode!=='bw'&&!String(v).includes('|'))return modal(`<h3>Come vuoi stampare?</h3><div class="prbig"><button class="primary" data-act="ofprint" data-v="${h(v)}|col">🎨 A colori</button><button class="ghost" data-act="ofprint" data-v="${h(v)}|bw">⚫ Bianco e nero</button></div>`,`<button class="ghost" data-act="mclose">Annulla</button>`);
+  const[id,m]=String(v).split('|');closeModal();if(m!=='bw')return _ofprint88.call(this,id);const o=window.open;window.open=function(){const w=o.apply(window,arguments);window.open=o;if(w){const dw=w.document.write.bind(w.document);w.document.write=html=>dw(String(html).replace('</head>','<style>*{color:#000!important;background:#fff!important;border-color:#000!important}</style></head>'))}return w};
+  try{_ofprint88.call(this,id)}finally{window.open=o}};
+// "Esporta nel tuo formato": quando è stato importato ogni formato
+(function(){const _vf=V.formato;V.formato=function(){let x=_vf.apply(this,arguments);(ui.of||[]).forEach(t=>{x=x.replace(`<b>${h(t.name)}</b><br><small class="muted">`,`<b>${h(t.name)}</b><br><small class="muted">importato il ${prDate(t.created_at)} · `)});return x}})();
+V.stampa=function(){const E=isMgr()||editableTeams().length>0;if(E)loadOF();const L=ui.of||[];const cur=todayStr().slice(0,7),list=[...new Set([...D.months,cur,monthAdd(cur,1)])].sort();
+  const teams=E?editableTeams():D.departments.filter(d=>d.id===D.me.department_id);
+  return`<h2>Stampa e PDF</h2><div class="toolbar">${monthPicker('f-month',list)}</div>
+   <div class="card"><h3 style="margin-top:0">📅 Turni di ${monthLabel(ui.month)}</h3><p class="muted prmeta">${teams.map(d=>`${h(d.name)}: ${isPublished(d.id)?'pubblicati':D.months.includes(ui.month)?'bozza':'non ancora preparati'}`).join(' · ')||'Nessun reparto'}.<br>Un foglio A4 orizzontale per reparto, con legenda degli orari. Dalla finestra di stampa puoi anche "Salva come PDF".</p>
+    <div class="prbig"><button class="primary" data-act="print" data-v="col">🎨 Stampa a colori</button><button class="ghost" data-act="print" data-v="bw">⚫ Stampa in bianco e nero</button></div></div>
+   ${E?`<div class="card"><h3 style="margin-top:0">📄 Nel vostro formato</h3>${L.length?L.map(t=>`<div class="bprow" style="flex-wrap:wrap;gap:8px"><div style="flex:1 1 100%"><b>${h(t.name)}</b><br><small class="muted">Importato il ${prDate(t.created_at)} in "Esporta nel tuo formato"${t.data&&t.data.files?` · imparato da ${t.data.files} file`:''}</small></div><button class="ghost sm" data-act="ofprint" data-v="${t.id}|col">🎨 Colori</button><button class="ghost sm" data-act="ofprint" data-v="${t.id}|bw">⚫ Bianco e nero</button></div>`).join(''):`<p class="muted">Nessun formato importato. Se avete un vecchio file Excel dei turni, posso stamparli uguali.</p>`}
+    <button class="link" style="padding-left:0;margin-top:8px" data-act="tab" data-v="formato">${L.length?'Gestisci i formati':'Importa il vostro vecchio formato'} ›</button></div>`:''}`};
+(function(){const _nv88=navItems;navItems=function(){const it=_nv88();if(D&&D.me&&!it.some(x=>x.id==='stampa')){const i=it.findIndex(x=>x.id==='formato');const o={id:'stampa',mod:'Report',label:'Stampa e PDF',key:'S',show:true};i>=0?it.splice(i,0,o):it.push(o)}return it}})();
 </script>
 </body>
 </html>
