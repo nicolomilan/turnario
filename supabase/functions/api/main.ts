@@ -1901,14 +1901,25 @@ H.bug_report = async (me, p) => {
 };
 // le mie segnalazioni (per vedere lo stato e votare quelle risolte)
 H.my_bugs = async (me) => {
-  const rows = await q(db.from('bug_reports').select('id,text,status,dev_note,created_at,rating,kind').eq('member_id', me.id).order('created_at', { ascending: false }).limit(30)) as any[];
+  const rows = await q(db.from('bug_reports').select('id,text,status,dev_note,created_at,rating,kind,fixed_at,confirmed,reopened').eq('member_id', me.id).order('created_at', { ascending: false }).limit(30)) as any[];
   return { items: rows.filter((r: any) => !['auto', 'test'].includes(r.kind || 'user')).map((r: any) => ({ ...r, text: String(r.text || '').slice(0, 300) })) };
+};
+// "È tutto a posto?": sì chiude il ticket (poi si può votare), no lo riapre con priorità
+H.bug_confirm = async (me, p) => {
+  const b = await q(db.from('bug_reports').select('id,status,text,reopened,dev_note').eq('id', p.id).eq('member_id', me.id).maybeSingle()) as any;
+  if (!b || b.status !== 'fixed') fail(404, 'Segnalazione non trovata o non ancora corretta.');
+  if (p.ok) { await q(db.from('bug_reports').update({ confirmed: true, confirmed_at: new Date().toISOString() }).eq('id', b.id)); return { ok: true, closed: true }; }
+  const note = String(p.note || '').trim().slice(0, 1000);
+  await q(db.from('bug_reports').update({ status: 'new', confirmed: false, confirmed_at: new Date().toISOString(), priority: true, reopened: (b.reopened || 0) + 1,
+    text: (b.text + `\n\n— Riaperta (${(b.reopened || 0) + 1}ª volta): il problema si ripete.${note ? ' ' + note : ''}`).slice(0, 4000), dev_note: ('Riaperta da chi l\'ha segnalata. ' + (b.dev_note || '')).slice(0, 300) }).eq('id', b.id));
+  try { await devAlarm('⭐ Segnalazione riaperta: il problema si ripete', `${me.name ? me.name + ' · ' : ''}${String(b.text).slice(0, 160)}${note ? ' — ' + note.slice(0, 120) : ''}`, true, 'alarm', b.id); } catch (_) { /* no */ }
+  return { ok: true, closed: false, message: 'Grazie: la segnalazione resta aperta e il team la riprende con priorità.' };
 };
 H.bug_rate = async (me, p) => {
   const n = Math.round(Number(p.rating)); if (!(n >= 1 && n <= 10)) fail(400, 'Scegli un voto da 1 a 10.');
   const r = await q(db.from('bug_reports').update({ rating: n, rating_note: String(p.note || '').trim().slice(0, 500) || null, rated_at: new Date().toISOString() })
-    .eq('id', p.id).eq('member_id', me.id).eq('status', 'fixed').select('id')) as any[];
-  if (!r.length) fail(404, 'Segnalazione non trovata o non ancora risolta.');
+    .eq('id', p.id).eq('member_id', me.id).eq('status', 'fixed').eq('confirmed', true).select('id')) as any[];
+  if (!r.length) fail(404, 'Prima conferma che il problema è risolto.');
   return { ok: true };
 };
 // "Aiutaci a migliorarci": una funzione che vorresti

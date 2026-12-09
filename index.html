@@ -2372,7 +2372,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
   S.push({id:'contract',q:'Che contratto applicate?',hint:'Serve per ferie, permessi e monte giorni.',type:'single',options:[['t5','CCNL Turismo, 40 ore su 5 giorni','26 giorni di ferie, 104 ore di permessi',1],['t6','CCNL Turismo, 40 ore su 6 giorni','26 giorni di ferie, 104 ore di permessi'],['pe','CCNL Pubblici esercizi, 40 ore su 6 giorni','']],otherPh:'Es. 38 ore su 5 giorni, 28 giorni di ferie'});
   S.push({id:'season',q:'La struttura è aperta tutto l\'anno?',hint:'Le stagioni si ripetono ogni anno da sole.',type:'single',options:[['open','Sì, tutto l\'anno','',wzA('kind').choice!=='season'],['closed','No, chiude per un periodo','',wzA('kind').choice==='season'],['high','Sì, ma in alta stagione serve più personale','']],extra:'season'});
   S.push({id:'punch',q:'Usate un sistema di timbrature?',hint:'Se sì, la direzione potrà importare il file e vedere ritardi, uscite anticipate e timbrature mancanti.',type:'single',options:[['Zucchetti','Zucchetti',''],['Fluida','Fluida',''],['Solari','Solari',''],['Jibble','Jibble',''],['no','Non usiamo timbrature','']],otherPh:'Nome di un altro portale',extra:'punch'});
-  S.push({id:'pms',q:'Quale gestionale (PMS) usate per le prenotazioni?',hint:'Mi serve per importare l\'occupazione dal programma giusto.',type:'single',options:[['OPERA','OPERA (Oracle)','',1],['Protel','Protel',''],['Mews','Mews',''],['Ericsoft','Ericsoft',''],['Scrigno','Scrigno',''],['none','Nessuno o non lo so','']],otherPh:'Altro gestionale'});
+  S.push({id:'pms',q:'Quale gestionale (PMS) usate per le prenotazioni?',hint:'Così il pulsante di importazione porta il nome del vostro programma e ti spiego come esportare i dati. Se non è in elenco, scrivilo in "Altro".',type:'single',options:PMSL.map(([k,l,d],i)=>[k,l,d,i===0]).concat([['none','Nessuno o non lo so','']]),otherPh:'Es. Sysdat, Leonardo'});
   S.push({id:'report',q:'Cosa vuole vedere la direzione ogni mese?',hint:'Le più utili sono già selezionate.',type:'multi',options:WZREP.map((x,i)=>[i,x,'',[0,1,4,5,9,10,14,19].includes(i)]),def:[0,1,4,5,9,10,14,19],extra:'report'});
   S.push({id:'accounts',q:'Creo gli accessi per il personale?',hint:'Solo per chi ha un\'email. Al primo accesso ognuno sceglie la sua password.',type:'single',options:[['yes','Sì, con password temporanea','Alla fine stampi i fogli da consegnare',1],['no','No, li creo dopo','']]});
   S.push({id:'sum',q:'Ecco cosa installo',hint:'Tocca una voce per cambiarla.',type:'summary'});return S}
@@ -2429,6 +2429,9 @@ function wzSave(){const W=wzState(),s=wzSteps()[W.i],A=wzA(s.id),g=id=>{const e=
   if(s.extra==='report'){const c=document.getElementById('wz-rn');if(c)A.rn=c.checked}
   if(s.type==='single'&&A.choice===undefined&&!A.other){const r=s.options.find(x=>x[3]);if(r)A.choice=r[0]}
   if(s.type==='multi'&&!A.multi)A.multi=(s.def||[]).slice()}
+const PMSL=[['OPERA','OPERA (Oracle)','OPERA PMS o OPERA Cloud'],['Protel','Protel','Protel Air o Protel On-Premise'],['Mews','Mews',''],['Ericsoft','Ericsoft','Zucchetti'],['Hotel in Cloud','Hotel in Cloud','Zucchetti'],['Scrigno','Scrigno','TeamSystem Hospitality'],['Passepartout Welcome','Passepartout Welcome',''],['Bedzzle','Bedzzle',''],['Cloudbeds','Cloudbeds',''],['Zak','Zak','WuBook'],['Suite8','Fidelio Suite8','Oracle']];
+const PMSH={OPERA:'In OPERA: Reports › Forecast (per esempio "History & Forecast" o "Rooms Forecast") › esporta in CSV o Excel. Riconosco data e camere occupate (o la % di occupazione).',Protel:'In Protel di solito: Report › Statistiche › Previsione/Forecast occupazione › esporta in Excel.',Mews:'In Mews di solito: Report › Occupancy (occupazione) › scegli il mese › esporta in Excel.',Ericsoft:'In Ericsoft di solito: Statistiche › Occupazione / Previsione › esporta in Excel.','Hotel in Cloud':'In Hotel in Cloud di solito: Statistiche › Occupazione › esporta in Excel.',Scrigno:'In Scrigno di solito: Statistiche › Previsione occupazione › esporta in Excel.',Suite8:'In Suite8 di solito: Reports › Forecast › esporta in CSV o Excel.'};
+const pmsHint=n=>PMSH[n]||`${n?'Dal gestionale '+n:'Dal gestionale (PMS)'} esporta il report di previsione dell'occupazione (Forecast) in CSV o Excel: mi servono le date e le camere occupate (o la % di occupazione).`;
 function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R=wzA('rest'),rm=(R.multi||['rest11','night2','max5','nosingle','wk','blk']).map(String),ct=wzA('contract'),O=(wzA('org').form)||wzGuessOrg(P,dp);
   let contract={weekly_hours:40,days_per_week:5,leave_days_year:26,rol_hours_year:104};if(ct.choice==='t6'||ct.choice==='pe')contract.days_per_week=6;
   if(ct.other){const h1=ct.other.match(/(\d{2})\s*ore/),d1=ct.other.match(/(\d)\s*giorn/),f1=ct.other.match(/(\d{2})\s*giorni di ferie|ferie\D*(\d{2})/);if(h1)contract.weekly_hours=+h1[1];if(d1)contract.days_per_week=+d1[1];if(f1)contract.leave_days_year=+(f1[1]||f1[2])}
@@ -2960,7 +2963,7 @@ function operaParse(rows,total){let hi=-1,dc=-1,rc=-1,pc=-1;
   return{rows:out,found:hi>=0?{date:rows[hi][dc],rooms:rc>=0?rows[hi][rc]:null,pct:pc>=0?rows[hi][pc]:null}:null}}
 const _occCI=A.occ;
 A.occ=function(){_occCI.apply(this,arguments);const ta=document.getElementById('oc-txt');if(!ta)return;const el=document.createElement('div');
-  el.innerHTML=`<label class="ghost sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15));margin:0 0 10px">📄 Importa ${rules().pms?'da '+h(rules().pms):'dal PMS'} (CSV o Excel)<input type="file" accept=".csv,.txt,.xls,.xlsx" id="oc-file" style="display:none"></label><div id="oc-st" class="muted" style="font-size:12px;margin-bottom:8px">${rules().pms&&rules().pms!=='OPERA'?'Dal gestionale esporta il report di previsione (Forecast) in CSV o Excel.':'In OPERA: Reports › Forecast'} (es. "Rooms Forecast" o "History & Forecast") › esporta in CSV o Excel. Riconosco data e camere occupate (o la % di occupazione).</div>`;
+  el.innerHTML=`<label class="ghost sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15));margin:0 0 10px">📄 Importa ${rules().pms?'da '+h(rules().pms):'dal PMS'} (CSV o Excel)<input type="file" accept=".csv,.txt,.xls,.xlsx" id="oc-file" style="display:none"></label><div id="oc-st" class="muted" style="font-size:12px;margin-bottom:8px">${h(pmsHint(rules().pms))}</div><label class="muted" style="display:flex;gap:6px;align-items:center;margin:0 0 10px;font-size:12px">Il vostro gestionale: <select id="oc-pms">${[...PMSL.map(x=>x[0]),...(rules().pms&&!PMSL.some(x=>x[0]===rules().pms)?[rules().pms]:[])].map(k=>`<option ${k===rules().pms?'selected':''}>${h(k)}</option>`).join('')}<option value="" ${rules().pms?'':'selected'}>Altro / non so</option></select></label>`;
   ta.closest('label').before(el);document.getElementById('oc-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const st=document.getElementById('oc-st');st.textContent='Leggo il file…';
     try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
       const tot=+document.getElementById('oc-tot').value||rules().totalRooms||0;const R=operaParse(rows,tot);if(!R.rows.length){st.textContent='Non trovo le colonne con data e camere occupate: controlla il file o incolla i dati a mano.';return}
@@ -3124,7 +3127,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v84';
+const APP_V='v85';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4716,6 +4719,7 @@ Object.assign(A,{stogo(){closeModal();ui.stoM=ui.month;ui.tab='storico';render()
 .sttab{border-collapse:collapse;font-size:12px}.sttab th,.sttab td{padding:3px 5px;text-align:center;border-bottom:1px solid var(--hair)}.sttab th:first-child{text-align:left;position:sticky;left:0;background:var(--bg,#111)}.sttab td.stx{background:#FF9F0A;color:#111;font-weight:700;border-radius:4px}`;document.head.appendChild(st)})();
 // nel menu, per tutti
 const _nst=navItems;navItems=function(){const it=_nst();if(D&&D.me&&!it.some(x=>x.id==='storico'))it.push({id:'storico',mod:isMgr()||editableTeams().length?'Turni':'I miei turni',label:'Storico calendario',key:'',show:true});return it};
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='oc-pms'){const v=e.target.value;run(()=>api('save_settings',{rules:{...rules(),pms:v},shifts:[]}),v?'Gestionale salvato: '+v:'Gestionale tolto')}});
 A.swset=function(v){const[k,val]=v.split('|'),r={...rules(),[k]:val};if(k==='swapMode')r.managerApproval=val==='approve';run(()=>api('save_settings',{rules:r,shifts:[]}),k==='swapMode'?(val==='approve'?'I cambi ora passano dal capo reparto':'I cambi valgono subito, con un avviso'):(val==='recupero'?'I giorni in più si recuperano il mese dopo':'I giorni in più contano come straordinario'))};
 </script>
 <script>
@@ -4758,6 +4762,34 @@ A.profile=function(){_pfMD.apply(this,arguments);const box=document.querySelecto
   const f=box.querySelector('label.f');f?f.parentNode.insertBefore(d,f):box.appendChild(d)};
 A.mydata=async function(){try{const r=await api('my_data');download(`turnario-miei-dati-${todayStr()}.json`,JSON.stringify(r,null,1),'application/json');toast('Dati scaricati')}catch(e){toast(e.message)}};
 })();
+</script>
+<script>
+/* --- v84 ticket: "è tutto a posto?" prima di chiudere; poi il voto. La domanda decade dopo 7 giorni o con una domanda/segnalazione nuova --- */
+const TK_ACT='tr_asLastAct';const tkMark=()=>{try{localStorage.setItem(TK_ACT,String(Date.now()))}catch(_){}};
+function tkPending(b,all){if(b.kind==='idea'||b.status!=='fixed'||b.confirmed!=null||!b.fixed_at)return false;const f=Date.parse(b.fixed_at);if(Date.now()-f>7*864e5)return false;
+  const loc=+(localStorage.getItem(TK_ACT)||0);if(loc>f)return false;return!(all||[]).some(x=>x.id!==b.id&&Date.parse(x.created_at)>f)}
+myBugsHtml=function(){if(!D||!D.me)return'';
+  if(AS.my===undefined){AS.my=null;api('my_bugs').then(r=>{AS.my=r.items||[];if(AS.open)asRender()}).catch(()=>{AS.my=[]});return''}
+  const all=AS.my||[],L=all.filter(b=>b.kind!=='idea');if(!L.length)return'';
+  const st=b=>b.status==='fixed'?(b.confirmed?'✅ Chiusa':'🔧 Corretta, da ricontrollare'):b.reopened?'🔁 Riaperta, in lavorazione':b.status==='seen'?'🔧 In lavorazione':'🕓 Ricevuta';
+  return`<div class="mybugs"><b style="font-size:14px">Le tue segnalazioni</b>${L.slice(0,8).map(b=>`<div class="mybug"><div>${st(b)} · ${h(new Date(b.created_at).toLocaleDateString('it-IT'))}</div><div class="muted">${h(String(b.text).split('\n\n— Riaperta')[0].slice(0,120))}</div>
+   ${tkPending(b,all)?`<div style="margin-top:6px"><b>L'abbiamo corretto: è tutto a posto?</b></div><div class="row" style="gap:6px;margin-top:6px"><button class="primary sm" data-act="bugok" data-v="${b.id}">Sì, risolto</button><button class="ghost sm" data-act="bugko" data-v="${b.id}">No, si ripete</button></div>`
+   :b.status==='fixed'&&b.confirmed?(b.rating?`<div style="margin-top:4px">Il tuo voto al team: <b>${b.rating}/10</b>. Grazie!</div>`:`<div style="margin-top:6px"><b>Che voto dai al nostro team?</b></div>${tkStars(b.id)}`):''}</div>`).join('')}</div>`};
+function tkStars(id){return`<div class="stars" role="group" aria-label="Voto da 1 a 10">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-act="asrate" data-v="${id}|${n}" aria-label="${n} su 10">${n}★</button>`).join('')}</div>`}
+const tkFind=id=>(AS.my||[]).find(x=>x.id===id)||(window.TKP||[]).find(x=>x.id===id);
+A.bugok=async function(id){try{await api('bug_confirm',{id,ok:true});const b=tkFind(id);if(b)b.confirmed=true;
+  modal(`<h3>Perfetto, segnalazione chiusa ✅</h3><p>Ci aiuti a migliorare? <b>Che voto dai al nostro team</b> per come abbiamo gestito il problema?</p>${tkStars(id)}`,`<button class="ghost" data-act="mclose">Non ora</button>`);if(AS.open)asRender()}catch(e){toast(e.message)}};
+A.bugko=function(id){modal(`<h3>Il problema si ripete</h3><p>Ci dispiace. La segnalazione resta aperta e il team la riprende con priorità. Se vuoi, dicci cosa succede adesso:</p><textarea id="tk-note" rows="4" placeholder="Es. succede ancora quando apro Il mio mese"></textarea>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="bugkosend" data-v="${id}">Riapri la segnalazione</button>`)};
+A.bugkosend=async function(id){const n=(document.getElementById('tk-note')||{}).value||'';try{const r=await api('bug_confirm',{id,ok:false,note:n});const b=tkFind(id);if(b){b.status='new';b.reopened=(b.reopened||0)+1;b.confirmed=false}
+  document.getElementById('modal').innerHTML='';toast(r.message||'Segnalazione riaperta');if(AS.open)asRender()}catch(e){toast(e.message)}};
+const _asrate84=A.asrate;A.asrate=async function(v){await _asrate84.call(this,v);const M=document.getElementById('modal');if(M&&M.querySelector('.stars'))M.innerHTML=''};
+// una domanda o una segnalazione nuova fa decadere le richieste di conferma aperte
+['asask','asbug','asidea'].forEach(k=>{const f=A[k];if(f)A[k]=function(){tkMark();return f.apply(this,arguments)}});
+// all'avvio, una volta: se c'è una correzione da confermare, chiedilo subito
+(function(){let done=false;const t=setInterval(async()=>{if(done)return;if(typeof D==='undefined'||!D||!D.me)return;done=true;clearInterval(t);
+  try{if(typeof chatOff==='function'&&chatOff())return;if(sessionStorage.getItem('tkAsked'))return;const r=await api('my_bugs');window.TKP=r.items||[];const b=window.TKP.find(x=>tkPending(x,window.TKP));if(!b)return;sessionStorage.setItem('tkAsked','1');
+    if(document.querySelector('#modal .back'))return;
+    modal(`<h3>🔧 Abbiamo corretto il problema che ci hai segnalato</h3><p class="muted">«${h(String(b.text).split('\n\n— Riaperta')[0].slice(0,160))}»</p><p>Ricontrolla e dicci: <b>è tutto a posto?</b> Finché non ci confermi, la segnalazione resta aperta.</p>`,`<button class="ghost" data-act="mclose">Più tardi</button><button class="ghost" data-act="bugko" data-v="${b.id}">No, si ripete</button><button class="primary" data-act="bugok" data-v="${b.id}">Sì, è risolto</button>`)}catch(_){}},2500)})();
 </script>
 </body>
 </html>
