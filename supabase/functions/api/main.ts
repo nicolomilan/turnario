@@ -2847,6 +2847,21 @@ H.export_data = async (me) => {
   return data;
 };
 
+// art. 15 GDPR: ogni persona scarica i propri dati (solo righe con il suo member_id; niente segreti, niente dati di colleghi)
+H.my_data = async (me) => {
+  needMember(me); if ((me as any)._imp) fail(403, 'Solo la persona interessata può scaricare i propri dati.');
+  const data: any = { exported_at: new Date().toISOString(), format: 'turnario-miei-dati-1' };
+  const [m] = await q(db.from('members').select('*').eq('id', me.id)) as any[];
+  data.profilo = m ? { ...m, user_id: m.user_id ? 'collegato' : null } : null;
+  for (const t of ['contracts', 'assignments', 'leaves', 'leave_balances', 'availability', 'preferences', 'member_rules', 'keep_days', 'punches', 'attendance_notes', 'course_people', 'notifications', 'notify_prefs', 'payslip_readings', 'workplace_ratings']) {
+    const out: any[] = [];
+    for (let i = 0; i < 20000; i += 1000) { const { data: part, error } = await db.from(t).select('*').eq('member_id', me.id).eq('business_id', me.business_id).range(i, i + 999); if (error || !part) break; out.push(...part); if (part.length < 1000) break; }
+    data[t] = out;
+  }
+  await accessLog(me, 'my_data', me.id);
+  return data;
+};
+
 /* ---------- Scambio diretto tra colleghi ---------- */
 H.swap_options = async (me, p) => {
   needMember(me);

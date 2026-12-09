@@ -3035,7 +3035,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v78';
+const APP_V='v79';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4556,6 +4556,17 @@ A.asbug=async function(){const t=(document.getElementById('as-bug')||{}).value||
 A.bugopen=function(){AS.open=true;AS.tab='b';asRender();setTimeout(()=>{const i=document.getElementById('as-bug');if(i)i.focus()},50)};
 const _asRenderB=asRender;asRender=function(){_asRenderB.apply(this,arguments);const el=document.getElementById('assist');if(!el)return;
   if(!AS.open&&el.querySelector('.asfab')&&!el.querySelector('.bugfab'))el.insertAdjacentHTML('beforeend','<button class="bugfab" data-act="bugopen" aria-label="Segnala un problema">🐞</button>')};
+</script>
+<script>
+/* ===== I miei dati (art. 15 GDPR): il dipendente scarica i propri dati dal profilo ===== */
+(function(){
+const _pfMD=A.profile;
+A.profile=function(){_pfMD.apply(this,arguments);const box=document.querySelector('#modal .box');if(!box||document.getElementById('md-box'))return;
+  const d=document.createElement('div');d.id='md-box';d.className='info';d.style.margin='4px 0 14px';
+  d.innerHTML='<b>I miei dati</b><br>Scarica in un file tutti i dati che Turnario conserva su di te (turni, ferie, timbrature, preferenze).<div class="row" style="margin-top:10px"><button class="ghost sm" data-act="mydata">Scarica i miei dati</button></div>';
+  const f=box.querySelector('label.f');f?f.parentNode.insertBefore(d,f):box.appendChild(d)};
+A.mydata=async function(){try{const r=await api('my_data');download(`turnario-miei-dati-${todayStr()}.json`,JSON.stringify(r,null,1),'application/json');toast('Dati scaricati')}catch(e){toast(e.message)}};
+})();
 </script>
 </body>
 </html>
