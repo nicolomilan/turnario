@@ -4748,5 +4748,16 @@ A.asidea=async function(){const t=(document.getElementById('as-idea')||{}).value
 (function(){const st=document.createElement('style');st.textContent=`.e2e{margin:8px auto 12px;max-width:520px;padding:8px 12px;border-radius:10px;background:rgba(255,214,102,.16);color:inherit;font-size:12.5px;line-height:1.45;text-align:center}.e2e .link{font-size:12.5px;padding:0;margin-left:2px}`;document.head.appendChild(st)})();
 A.chatsec=()=>modal(`<h3>🔒 Sicurezza della chat</h3><p>I messaggi viaggiano cifrati (HTTPS/TLS) e sono salvati cifrati su server in Unione Europea, a Francoforte (Germania), come prevede il GDPR.</p><p>Li possono leggere solo le persone che fanno parte della conversazione. La direzione non legge i messaggi diretti, gli altri hotel non vedono nulla e non c'è pubblicità.</p><p>I messaggi si cancellano da soli dopo il periodo impostato dalla struttura.</p>`,`<button class="primary" data-act="mclose">Ho capito</button>`);
 </script>
+<script>
+/* ===== I miei dati (art. 15 GDPR): il dipendente scarica i propri dati dal profilo ===== */
+(function(){
+const _pfMD=A.profile;
+A.profile=function(){_pfMD.apply(this,arguments);const box=document.querySelector('#modal .box');if(!box||document.getElementById('md-box'))return;
+  const d=document.createElement('div');d.id='md-box';d.className='info';d.style.margin='4px 0 14px';
+  d.innerHTML='<b>I miei dati</b><br>Scarica in un file tutti i dati che Turnario conserva su di te (turni, ferie, timbrature, preferenze).<div class="row" style="margin-top:10px"><button class="ghost sm" data-act="mydata">Scarica i miei dati</button></div>';
+  const f=box.querySelector('label.f');f?f.parentNode.insertBefore(d,f):box.appendChild(d)};
+A.mydata=async function(){try{const r=await api('my_data');download(`turnario-miei-dati-${todayStr()}.json`,JSON.stringify(r,null,1),'application/json');toast('Dati scaricati')}catch(e){toast(e.message)}};
+})();
+</script>
 </body>
 </html>
