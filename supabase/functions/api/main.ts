@@ -316,7 +316,7 @@ H.signup_business = async (_me, p) => {
   // all'inizio il responsabile fa i turni di tutti i team: poi li assegna ad altri da Personale
   await q(db.from('departments').update({ scheduler_id: boss.id }).eq('business_id', biz.id));
   await log(biz.id, `${name} ha creato ${bname}.`);
-  return { ok: true };
+  return { ok: true, business_id: biz.id };
 };
 
 function needManager(me: Me | null): asserts me is Me { if (!me || me.role !== 'manager') fail(403, 'Solo il responsabile può farlo.'); }
@@ -3293,7 +3293,9 @@ D.upload_url = async (user, p) => {
     if (!br || br.user_id !== user.id || Date.now() - Date.parse(br.created_at) > 3600e3) fail(403, 'Segnalazione non trovata.');
     biz = br.business_id;
   } else {
-    await needDev(user);
+    // planning: lo sviluppatore per qualsiasi hotel, il responsabile per la propria attività (es. subito dopo la registrazione)
+    const dev = (await q(db.from('platform_admins').select('user_id').eq('user_id', user.id)) as any[]).length > 0;
+    if (!dev && !(await q(db.from('members').select('id').eq('business_id', p.ref).eq('user_id', user.id).eq('role', 'manager').eq('active', true)) as any[]).length) fail(403, 'Solo la direzione dell\'attività può caricare il planning.');
     if (size > 20 * 1024 * 1024) fail(400, 'Il file supera 20 MB.');
     if (!(await q(db.from('businesses').select('id').eq('id', p.ref)) as any[]).length) fail(404, 'Hotel non trovato.');
     biz = p.ref;

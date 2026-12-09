@@ -616,6 +616,8 @@ function vSignup(){
   <label class="f">Il tuo nome e cognome<input name="name" required></label>
   <label class="f">Email<input type="email" name="email" autocomplete="username" required></label>
   <label class="f">Password (almeno 8 caratteri)<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+  <label class="f">Hai già un planning? Allegalo (facoltativo)<input type="file" id="su-plan" multiple></label>
+  <p class="muted" style="margin-top:-4px;font-size:13px">Excel, PDF, una foto o qualsiasi altro file, fino a 6 file da 20 MB. Lo legge l'assistente automatico e imposta da lì reparti, persone e orari.</p>
   <button class="primary" style="width:100%">Crea e accedi</button></form>
   <div style="text-align:center"><button class="link" data-act="go" data-v="login">Ho già un account</button></div></div>`;
 }
@@ -876,12 +878,18 @@ document.addEventListener('change',async ev=>{
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();if(ev.target.id==='f-devboot')return;const f=new FormData(ev.target);ui.err='';
   try{
+    let plan=null;
     if(ev.target.id==='f-signup'){
-      await api('signup_business',{business_name:f.get('business_name'),kind:f.get('kind'),name:f.get('name'),email:f.get('email'),password:f.get('password')});
+      const fl=[...((document.getElementById('su-plan')||{}).files||[])];
+      if(fl.length>6)throw new Error('Puoi allegare al massimo 6 file del planning.');
+      if(fl.some(x=>x.size>20*1024*1024))throw new Error('Un file del planning supera 20 MB.');
+      const r=await api('signup_business',{business_name:f.get('business_name'),kind:f.get('kind'),name:f.get('name'),email:f.get('email'),password:f.get('password')});
+      if(fl.length&&r&&r.business_id)plan={biz:r.business_id,fl};
     }
     busy(true);
     const{error}=await sb.auth.signInWithPassword({email:String(f.get('email')).trim().toLowerCase(),password:f.get('password')}).finally(()=>busy(false));
     if(error)throw new Error(error.message==='Invalid login credentials'?'Email o password non corrette.':error.message);
+    if(plan){try{await upFiles('planning',plan.biz,plan.fl);toast('Planning caricato: l\'assistente lo legge e imposta reparti, persone e orari')}catch(e){toast('Attività creata, ma il planning non si è caricato: '+e.message)}}
   }catch(e){ui.err=e.message;render()}
 });
 
@@ -3019,7 +3027,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v75';
+const APP_V='v76';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
