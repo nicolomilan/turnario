@@ -907,6 +907,7 @@ H.save_settings = async (me, p) => {
   if (r.dirNoLimit != null) (rules as any).dirNoLimit = !!r.dirNoLimit;
   if (['approve', 'notify'].includes(r.swapMode)) (rules as any).swapMode = r.swapMode;
   if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
+  if (typeof r.pms === 'string') (rules as any).pms = r.pms.trim().slice(0, 40) || undefined;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
   await q(db.from('businesses').update({ rules: { ...old, ...rules }, ...(p.name ? { name: String(p.name).trim() } : {}) }).eq('id', me.business_id));
@@ -1897,6 +1898,25 @@ H.bug_report = async (me, p) => {
   return { ok: true, id: br?.id || null, priority, message: priority
     ? 'Grazie! Il nostro team ha preso in visione la tua segnalazione con priorità: la sistemiamo al più presto.'
     : 'Grazie! Il nostro team ha preso in visione la segnalazione: la correggeremo al più presto.' };
+};
+// le mie segnalazioni (per vedere lo stato e votare quelle risolte)
+H.my_bugs = async (me) => {
+  const rows = await q(db.from('bug_reports').select('id,text,status,dev_note,created_at,rating,kind').eq('member_id', me.id).order('created_at', { ascending: false }).limit(30)) as any[];
+  return { items: rows.filter((r: any) => !['auto', 'test'].includes(r.kind || 'user')).map((r: any) => ({ ...r, text: String(r.text || '').slice(0, 300) })) };
+};
+H.bug_rate = async (me, p) => {
+  const n = Math.round(Number(p.rating)); if (!(n >= 1 && n <= 10)) fail(400, 'Scegli un voto da 1 a 10.');
+  const r = await q(db.from('bug_reports').update({ rating: n, rating_note: String(p.note || '').trim().slice(0, 500) || null, rated_at: new Date().toISOString() })
+    .eq('id', p.id).eq('member_id', me.id).eq('status', 'fixed').select('id')) as any[];
+  if (!r.length) fail(404, 'Segnalazione non trovata o non ancora risolta.');
+  return { ok: true };
+};
+// "Aiutaci a migliorarci": una funzione che vorresti
+H.idea = async (me, p) => {
+  const text = String(p.text || '').trim().slice(0, 2000); if (text.length < 5) fail(400, 'Scrivi quale funzione vorresti.');
+  await q(db.from('bug_reports').insert({ business_id: me.business_id, member_id: me.id, user_id: me.user_id, page: 'idea', role: String(p.role || '').slice(0, 30), text, kind: 'idea', status: 'new', app_version: String(p.version || '').slice(0, 20) }));
+  try { await devAlarm('💡 Idea per una nuova funzione', text.slice(0, 200), false); } catch (_) { /* no */ }
+  return { ok: true, message: 'Grazie! Il team legge tutte le idee: le più richieste entrano nelle prossime versioni.' };
 };
 // Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
 // niente dati personali nei messaggi d'errore: email, numeri lunghi (telefoni, codici) e token diventano segnaposto
@@ -3564,6 +3584,7 @@ D.dev_setup_apply = async (u, p) => {
     availabilityLate: ['no', 'pref', 'approve'].includes(r.availabilityLate) ? r.availabilityLate : 'pref', publishBy: num(r.publishBy, 1, 28, 25), draftShare: r.draftShare === 'auto' ? 'auto' : 'manual', availabilityWeekly: { full: 3, partV: 4, partO: 3 }, totalRooms: num(c.totalRooms, 0, 5000, 0),
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
+    pms: str(c.pms, 40) || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };
   const biz = await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(Number(c.lat)) ? Number(c.lat) : null, lng: Number.isFinite(Number(c.lng)) ? Number(c.lng) : null, address: str(c.address, 200) || null, rules }).select().single()) as any;

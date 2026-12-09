@@ -1752,11 +1752,11 @@ function parseOcc(txt){
 }
 function occRuleRow(r,i,dp){const sh=shiftsOf(dp);return`<div class="row" data-occ="${i}">Se occupazione <select class="o-op"><option value="min" ${r.max==null?'selected':''}>≥</option><option value="max" ${r.max!=null?'selected':''}>≤</option></select>
   <input class="o-pct" type="number" min="0" max="100" style="width:64px" value="${r.max??r.min??''}">% → <input class="o-d" type="number" min="-5" max="5" style="width:58px" value="${r.delta??''}"> su <select class="o-sh">${sh.map(s=>`<option ${s.code===r.shift_code?'selected':''}>${s.code}</option>`).join('')}</select>
-  <input class="o-sk" placeholder="mansione (facolt.)" style="width:130px" value="${h(r.skill||'')}"></div>`}
+  <select class="o-sk" style="width:150px" aria-label="Mansione">${(sk=>{const L=[...new Set([...(r.skill?[r.skill]:[]),...sk])];return`<option value="">qualsiasi mansione</option>`+L.map(x=>`<option value="${h(x)}" ${x===r.skill?'selected':''}>${h(x)}</option>`).join('')})(D.members.filter(m=>m.department_id===dp&&m.active!==false).flatMap(m=>m.skills||[]).concat(D.members.flatMap(m=>m.skills||[])))}</select></div>`}
 Object.assign(A,{
   occ(){const dp=dept(ui.dept),R0=(dp.occ_rules&&dp.occ_rules.length?dp.occ_rules:[{min:85,shift_code:(shiftsOf(dp.id)[0]||{}).code,delta:1},{max:40,shift_code:(shiftsOf(dp.id)[0]||{}).code,delta:-1}]);
     const cur=[...Array(daysIn()).keys()].filter(d=>D.occ.has(dateOf(d))).map(d=>`${d+1}\t${D.occ.get(dateOf(d))}`).join('\n');
-    modal(`<h3>Occupazione prevista · ${monthLabel(ui.month)}</h3><p class="muted">Incolla dal PMS (es. report Forecast di OPERA) una riga per giorno con data e camere occupate: "12/12/2026;140", "2026-12-12 140" o "12 140". Il personale si adatta da solo, come con gli eventi.</p>
+    modal(`<h3>Occupazione prevista · ${monthLabel(ui.month)}</h3><p class="muted">Incolla dal gestionale (PMS) il report di previsione una riga per giorno con data e camere occupate: "12/12/2026;140", "2026-12-12 140" o "12 140". Il personale si adatta da solo, come con gli eventi.</p>
     <label class="f">Camere totali della struttura<input type="number" id="oc-tot" min="0" max="5000" value="${rules().totalRooms||''}" placeholder="Es. 160"></label>
     <label class="f">Camere occupate per giorno<textarea id="oc-txt" rows="6" placeholder="1;120&#10;2;135&#10;...">${h(cur)}</textarea></label>
     <h4 style="margin:14px 0 4px">Regole per ${h(dp.name)}</h4><div class="occrules" id="oc-rules">${R0.map((r,i)=>occRuleRow(r,i,dp.id)).join('')}</div>
@@ -2352,6 +2352,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
   S.push({id:'contract',q:'Che contratto applicate?',hint:'Serve per ferie, permessi e monte giorni.',type:'single',options:[['t5','CCNL Turismo, 40 ore su 5 giorni','26 giorni di ferie, 104 ore di permessi',1],['t6','CCNL Turismo, 40 ore su 6 giorni','26 giorni di ferie, 104 ore di permessi'],['pe','CCNL Pubblici esercizi, 40 ore su 6 giorni','']],otherPh:'Es. 38 ore su 5 giorni, 28 giorni di ferie'});
   S.push({id:'season',q:'La struttura è aperta tutto l\'anno?',hint:'Le stagioni si ripetono ogni anno da sole.',type:'single',options:[['open','Sì, tutto l\'anno','',wzA('kind').choice!=='season'],['closed','No, chiude per un periodo','',wzA('kind').choice==='season'],['high','Sì, ma in alta stagione serve più personale','']],extra:'season'});
   S.push({id:'punch',q:'Usate un sistema di timbrature?',hint:'Se sì, la direzione potrà importare il file e vedere ritardi, uscite anticipate e timbrature mancanti.',type:'single',options:[['Zucchetti','Zucchetti',''],['Fluida','Fluida',''],['Solari','Solari',''],['Jibble','Jibble',''],['no','Non usiamo timbrature','']],otherPh:'Nome di un altro portale',extra:'punch'});
+  S.push({id:'pms',q:'Quale gestionale (PMS) usate per le prenotazioni?',hint:'Mi serve per importare l\'occupazione dal programma giusto.',type:'single',options:[['OPERA','OPERA (Oracle)','',1],['Protel','Protel',''],['Mews','Mews',''],['Ericsoft','Ericsoft',''],['Scrigno','Scrigno',''],['none','Nessuno o non lo so','']],otherPh:'Altro gestionale'});
   S.push({id:'report',q:'Cosa vuole vedere la direzione ogni mese?',hint:'Le più utili sono già selezionate.',type:'multi',options:WZREP.map((x,i)=>[i,x,'',[0,1,4,5,9,10,14,19].includes(i)]),def:[0,1,4,5,9,10,14,19],extra:'report'});
   S.push({id:'accounts',q:'Creo gli accessi per il personale?',hint:'Solo per chi ha un\'email. Al primo accesso ognuno sceglie la sua password.',type:'single',options:[['yes','Sì, con password temporanea','Alla fine stampi i fogli da consegnare',1],['no','No, li creo dopo','']]});
   S.push({id:'sum',q:'Ecco cosa installo',hint:'Tocca una voce per cambiarla.',type:'summary'});return S}
@@ -2414,7 +2415,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   const se=wzA('season'),seasons=[];if(se.choice==='closed'||se.choice==='high')seasons.push({name:se.choice==='closed'?'Chiusura':'Alta stagione',from_md:(se.sf||'2027-11-01').slice(5),to_md:(se.st||'2028-03-31').slice(5),closed:se.choice==='closed',delta:se.choice==='high'?+(se.sd||1):0});
   const pu=wzA('punch'),portal=pu.other||(pu.choice&&pu.choice!=='no'?pu.choice:null),rp=wzA('report');
   const notes=Object.entries(wzState().ans).filter(([k,a])=>a.other&&!/^sh_|people/.test(k)).map(([k,a])=>`${k}: ${a.other}`);
-  return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',notes,
+  return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',pms:(p=>p.other||(p.choice&&p.choice!=='none'?p.choice:''))(wzA('pms')),notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
     rules:{flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
       availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',availabilityLate:wzA('avail').late||'pref',publishBy:+(wzA('avail').pub||25),draftShare:wzA('avail').draft==='auto'?'auto':'manual',
@@ -2939,7 +2940,7 @@ function operaParse(rows,total){let hi=-1,dc=-1,rc=-1,pc=-1;
   return{rows:out,found:hi>=0?{date:rows[hi][dc],rooms:rc>=0?rows[hi][rc]:null,pct:pc>=0?rows[hi][pc]:null}:null}}
 const _occCI=A.occ;
 A.occ=function(){_occCI.apply(this,arguments);const ta=document.getElementById('oc-txt');if(!ta)return;const el=document.createElement('div');
-  el.innerHTML=`<label class="ghost sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15));margin:0 0 10px">📄 Importa da OPERA (CSV o Excel)<input type="file" accept=".csv,.txt,.xls,.xlsx" id="oc-file" style="display:none"></label><div id="oc-st" class="muted" style="font-size:12px;margin-bottom:8px">In OPERA: Reports › Forecast (es. "Rooms Forecast" o "History & Forecast") › esporta in CSV o Excel. Riconosco data e camere occupate (o la % di occupazione).</div>`;
+  el.innerHTML=`<label class="ghost sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line,rgba(0,0,0,.15));margin:0 0 10px">📄 Importa ${rules().pms?'da '+h(rules().pms):'dal PMS'} (CSV o Excel)<input type="file" accept=".csv,.txt,.xls,.xlsx" id="oc-file" style="display:none"></label><div id="oc-st" class="muted" style="font-size:12px;margin-bottom:8px">${rules().pms&&rules().pms!=='OPERA'?'Dal gestionale esporta il report di previsione (Forecast) in CSV o Excel.':'In OPERA: Reports › Forecast'} (es. "Rooms Forecast" o "History & Forecast") › esporta in CSV o Excel. Riconosco data e camere occupate (o la % di occupazione).</div>`;
   ta.closest('label').before(el);document.getElementById('oc-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const st=document.getElementById('oc-st');st.textContent='Leggo il file…';
     try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
       const tot=+document.getElementById('oc-tot').value||rules().totalRooms||0;const R=operaParse(rows,tot);if(!R.rows.length){st.textContent='Non trovo le colonne con data e camere occupate: controlla il file o incolla i dati a mano.';return}
@@ -3103,7 +3104,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v81';
+const APP_V='v82';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3134,7 +3135,7 @@ const KB=[
  ['Come mando un annuncio al team?','annuncio comunicazione riunione team lettura','Annunci › Nuovo annuncio: scegli il team, scrivi e chiedi la conferma di lettura. Vedi chi l\'ha letto e puoi ricordarlo a chi manca.','annunci','lead'],
  ['Cosa sono gli avvisi nel Planning?','avvisi weekend di fila giorni di fila riposo','Ogni mattina controllo chi lavora troppi giorni di fila, chi ha 4 weekend lavorati di seguito, i turni non pubblicati e le ferie in attesa: avviso solo chi fa i turni.','turni','lead'],
  ['Come vedo la settimana di tutti i team?','settimana tutti team planning opera vista','Planning › Settimana di tutti i team: una pagina per la settimana, con camere occupate e commenti riservati ai responsabili.','settimana','lead'],
- ['Come importo l\'occupazione da OPERA?','opera occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa da OPERA: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
+ ['Come importo l\'occupazione da OPERA?','opera occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa dal PMS: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
  ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
  ['Come vedo i costi del personale?','costi personale costo orario camera occupata produttivita','Report › Costi e produttività: costo stimato, ore e turni per camera occupata, team per team. Il costo orario si imposta lì o nel contratto della persona.','costi','dir'],
  ['Posso esportare i turni come li facevamo prima?','formato vecchio esportare excel come prima direttore stampa','Report › Esporta nel tuo formato: carica 2-4 file Excel dei vecchi turni, imparo come erano fatti (nomi, sigle, reparti, totali, titolo) e ogni mese esporto i turni nuovi nello stesso formato.','formato','lead'],
@@ -4696,6 +4697,28 @@ Object.assign(A,{stogo(){closeModal();ui.stoM=ui.month;ui.tab='storico';render()
 // nel menu, per tutti
 const _nst=navItems;navItems=function(){const it=_nst();if(D&&D.me&&!it.some(x=>x.id==='storico'))it.push({id:'storico',mod:isMgr()||editableTeams().length?'Turni':'I miei turni',label:'Storico calendario',key:'',show:true});return it};
 A.swset=function(v){const[k,val]=v.split('|'),r={...rules(),[k]:val};if(k==='swapMode')r.managerApproval=val==='approve';run(()=>api('save_settings',{rules:r,shifts:[]}),k==='swapMode'?(val==='approve'?'I cambi ora passano dal capo reparto':'I cambi valgono subito, con un avviso'):(val==='recupero'?'I giorni in più si recuperano il mese dopo':'I giorni in più contano come straordinario'))};
+</script>
+<script>
+/* --- v82 segnalazioni: le mie (con voto 1-10 quando risolte) e "Aiutaci a migliorarci" --- */
+(function(){const st=document.createElement('style');st.textContent=`.asbox{overflow:auto}.mybugs{margin-top:14px;border-top:1px solid var(--hair);padding-top:10px}.mybug{padding:8px 0;border-bottom:1px solid var(--hair);font-size:13px}.mybug:last-child{border:0}.stars{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.stars button{min-width:34px;min-height:34px;border-radius:10px;border:1px solid var(--hair);background:transparent;color:inherit;font-size:13px}.stars button:hover{background:var(--accent);color:#fff}`;document.head.appendChild(st)})();
+const BST={new:'🕓 Ricevuta',seen:'🔧 In lavorazione',fixed:'✅ Risolta'};
+function myBugsHtml(){if(!D||!D.me)return'';
+  if(AS.my===undefined){AS.my=null;api('my_bugs').then(r=>{AS.my=r.items||[];if(AS.open)asRender()}).catch(()=>{AS.my=[]});return''}
+  const L=(AS.my||[]).filter(b=>b.kind!=='idea');if(!L.length)return'';
+  return`<div class="mybugs"><b style="font-size:14px">Le tue segnalazioni</b>${L.slice(0,8).map(b=>`<div class="mybug"><div>${BST[b.status]||''} · ${h(new Date(b.created_at).toLocaleDateString('it-IT'))}</div><div class="muted">${h(b.text.slice(0,120))}</div>
+   ${b.status==='fixed'?(b.rating?`<div style="margin-top:4px">Il tuo voto al team: <b>${b.rating}/10</b>. Grazie!</div>`:`<div style="margin-top:6px">Risolto: controlla che non si ripeta, altrimenti scrivici di nuovo. <b>Che voto dai al nostro team?</b></div><div class="stars" role="group" aria-label="Voto da 1 a 10">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-act="asrate" data-v="${b.id}|${n}" aria-label="${n} su 10">${n}★</button>`).join('')}</div>`):''}</div>`).join('')}</div>`}
+function ideaBody(){return`<p class="muted" style="margin-top:0;font-size:14px"><b>Aiutaci a migliorarci:</b> quale funzione vorresti che aggiungessimo? Il team legge tutte le idee.</p>
+  <textarea id="as-idea" rows="5" placeholder="Es. Vorrei ricevere un promemoria il giorno prima del turno"></textarea><button class="primary" style="width:100%;margin-top:10px" data-act="asidea">Invia l'idea</button>`}
+const _asPv82=asPanel;asPanel=function(){let x=_asPv82.apply(this,arguments);
+  x=x.replace(/(data-v="b">Segnala un problema<\/button>)<\/div>/,`$1<button class="${AS.tab==='i'?'on':''}" data-act="astab" data-v="i">Idee</button></div>`);
+  if(AS.tab==='i')x=x.replace(/(data-v="i">Idee<\/button><\/div>)[\s\S]*<\/div>$/,`$1<div>${ideaBody()}</div></div>`);
+  else if(AS.tab==='b')x=x.replace(/<\/div>$/,`${myBugsHtml()}</div>`);
+  return x};
+const _astab82=A.astab;A.astab=function(v){if(v==='b')AS.my=undefined;return _astab82.apply(this,arguments)};
+A.asrate=async function(v){const[id,n]=v.split('|');try{await api('bug_rate',{id,rating:+n});const b=(AS.my||[]).find(x=>x.id===id);if(b)b.rating=+n;toast(+n>=7?'Grazie del voto!':'Grazie: scrivici cosa possiamo fare meglio');asRender()}catch(e){toast(e.message)}};
+A.asidea=async function(){const t=(document.getElementById('as-idea')||{}).value||'';if(t.trim().length<5)return toast('Scrivi quale funzione vorresti');
+  const b=document.querySelector('[data-act=asidea]');if(b){b.disabled=true;b.textContent='Invio…'}
+  try{const r=await api('idea',{text:t,role:isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente',version:APP_V});AS.tab='q';AS.log.push({html:'💡 '+h(r.message)});asRender()}catch(e){toast(e.message);if(b){b.disabled=false;b.textContent="Invia l'idea"}}};
 </script>
 </body>
 </html>
