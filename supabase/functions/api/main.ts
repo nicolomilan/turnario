@@ -26,6 +26,7 @@ const GG = ['dom','lun','mar','mer','gio','ven','sab'];
 /* ---------- date ---------- */
 const pad = (x: number) => String(x).padStart(2, '0');
 const monthOf = (date: string) => date.slice(0, 7);                // 'YYYY-MM'
+const monthAdd = (m: string, k: number) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)); return d.toISOString().slice(0, 7); };
 const daysIn = (m: string) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).getUTCDate(); };
 const dateOf = (m: string, d: number) => `${m}-${pad(d + 1)}`;
 const idxOf = (date: string) => Number(date.slice(8, 10)) - 1;
@@ -558,6 +559,10 @@ H.generate = async (me, p) => {
   if (p.simulate && p.simulate.contract) { const c = p.simulate.contract; for (const m of members) if (String(m.id).startsWith('00000000-0000-0000-0000-')) cts.push({ member_id: m.id, days_per_week: Math.max(1, Math.min(6, Number(c.days_per_week) || 5)), part_days: Array.isArray(c.part_days) ? c.part_days.filter((x: any) => Number.isInteger(x) && x >= 0 && x <= 6) : null }); }
   const ctBy = new Map(cts.map((c: any) => [c.member_id, c]));
   for (const c of cts) { const tgt = Math.round((n * Number(c.days_per_week)) / 7); targetAdj[c.member_id] = (targetAdj[c.member_id] || 0) + Math.max(0, T0 - tgt); }
+  // recupero: chi il mese prima ha coperto un collega (giorno in più) ora lavora un giorno in meno; chi è stato coperto uno in più
+  if (biz.rules?.swapExtra === 'recupero') { const pm = monthAdd(month, -1), p0 = dateOf(pm, 0), p1 = dateOf(pm, daysIn(pm) - 1);
+    const cov = await q(db.from('change_log').select('member_id,old_code,new_code').eq('business_id', b).eq('source', 'copertura').is('undone_at', null).gte('day', p0).lte('day', p1)) as any[];
+    for (const r of cov) { if (r.old_code === 'R' && r.new_code !== 'R') targetAdj[r.member_id] = (targetAdj[r.member_id] || 0) + 1; else if (r.old_code !== 'R' && r.new_code === 'R') targetAdj[r.member_id] = (targetAdj[r.member_id] || 0) - 1; } }
   const pre = await ctxDays(b, addDays(first0, -CTX_DAYS), addDays(first0, -1), members.map((m: any) => m.id));
   const history = await historyFor(b, month, members, shifts);
   // occupazione prevista (dal PMS): sopra/sotto una soglia aggiunge o toglie persone
@@ -900,6 +905,8 @@ H.save_settings = async (me, p) => {
   (rules as any).offerExpiryMode = r.offerExpiryMode === 'auto' ? 'auto' : 'fixed'; (rules as any).offerExpiryH = int(r.offerExpiryH, 1, 168, 12);
   if (r.directionEvents != null) (rules as any).directionEvents = !!r.directionEvents;
   if (r.dirNoLimit != null) (rules as any).dirNoLimit = !!r.dirNoLimit;
+  if (['approve', 'notify'].includes(r.swapMode)) (rules as any).swapMode = r.swapMode;
+  if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
   await q(db.from('businesses').update({ rules: { ...old, ...rules }, ...(p.name ? { name: String(p.name).trim() } : {}) }).eq('id', me.business_id));
@@ -1371,8 +1378,10 @@ H.accept_offer = async (me, p) => {
     const others = await q(db.from('offers').update({ status: 'superseded' }).eq('request_day_id', o.request_day_id).eq('status', 'pending').select()) as any[];
     for (const x of others) await notify(c.byId.get(x.to_member), `La richiesta di ${first(A)} per ${fmt(o.day)} è già stata coperta da ${first(me)}.`);
     const rq = (await q(db.from('requests').select('kind').eq('id', o.request_id)) as any[])[0] || {};
-    // scambio diretto: sempre con l'ok del responsabile; malattia: niente attese
-    if (rq.kind === 'scambio' || (c.rules.managerApproval && rq.kind !== 'malattia')) {
+    // modalità dei cambi scelta dall'hotel: "approve" = serve l'ok del capo reparto, "notify" = si applica subito e il capo riceve solo un avviso
+    // (senza scelta esplicita: come prima, scambio diretto con ok e copertura secondo managerApproval). Malattia: niente attese
+    const mode = c.rules.swapMode || (rq.kind === 'scambio' || c.rules.managerApproval ? 'approve' : 'auto');
+    if (rq.kind !== 'malattia' && mode === 'approve') {
       await q(db.from('request_days').update({ status: 'awaiting_manager' }).eq('id', o.request_day_id));
       await notify(A, `${first(me)} ha accettato per ${fmt(o.day)}. Manca l'approvazione del responsabile.`, `Turnario: ${first(me)} ha accettato il cambio`);
       for (const m of managersFor(c, o.from_member)) await notify(m, `Da approvare: ${me.name} copre ${A?.name} ${fmt(o.day)}.`, 'Turnario: un cambio turno da approvare');
@@ -1381,6 +1390,10 @@ H.accept_offer = async (me, p) => {
     await applyOffer(c, o);
     await q(db.from('request_days').update({ status: 'approved' }).eq('id', o.request_day_id));
     await notify(A, `${first(me)} ha accettato: ${fmt(o.day)} sei libero/a. I turni sono aggiornati.`, `Turnario: ${fmt(o.day)} sei libero/a`);
+    // copertura senza scambio: chi copre fa un giorno in più → straordinario o recupero il mese dopo (scelta dell'hotel)
+    const extra = o.type !== 'swap' ? (c.rules.swapExtra === 'recupero' ? ` Per ${first(me)} è un giorno in più: il mese prossimo avrà un giorno libero in più (e ${first(A)} uno in meno).` : ' Per chi copre conta come straordinario.') : '';
+    if (mode === 'notify') for (const m of managersFor(c, o.from_member)) await notify(m, `ℹ️ Cambio fatto (solo avviso): ${me.name} lavora al posto di ${A?.name} ${fmt(o.day)}.${extra}`, 'Turnario: cambio turno fatto');
+    if (extra) await notify(me, `Hai preso il turno di ${first(A)} ${fmt(o.day)}.${extra}`);
     return { ok: true, message: 'Fatto! Il tuo turno è stato aggiornato.' };
   } catch (e) {
     await db.from('request_days').update({ status: 'pending', covered_by: null }).eq('id', o.request_day_id).eq('status', 'claiming');

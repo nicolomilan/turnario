@@ -486,6 +486,14 @@ function ctxOf(id,dir){const out=[];for(let j=1;j<=7;j++){const ds=dir<0?addD(`$
 function violFlagsCtx(id,depId){const pre=ctxOf(id,-1),post=ctxOf(id,1),seq=seqOf(id);return violFlags([...pre,...seq,...post],depId).slice(7,7+seq.length)}
 function violFlags(seq,depId){const f=Array(seq.length).fill(false),N=nightSet(depId),k=restN();let run=0;for(let d=0;d<seq.length;d++){if(seq[d]==='R'){run=0;continue}run++;if(run>exCap())f[d]=true;if(d>0&&seq[d-1]!=='R'&&!gapOk(depId,seq[d-1],seq[d]))f[d]=true;if(k>0&&!nightRestOk(seq,d,seq[d],N,k))f[d]=true}return f}
 
+/* ===== cambi tra colleghi: come funzionano (scelta della direzione) ===== */
+function swapSet(){const r=rules(),mode=r.swapMode||(r.managerApproval?'approve':'notify'),ex=r.swapExtra||'straordinario';
+  return`<div class="card" style="margin-top:0"><h3>Cambi tra colleghi</h3>
+  <div class="seg">${[['approve','Serve l\'ok del capo reparto'],['notify','Solo un avviso al capo reparto']].map(([k,l])=>`<button class="${mode===k?'on':''}" data-act="swset" data-v="swapMode|${k}">${l}</button>`).join('')}</div>
+  <p class="muted" style="font-size:13px;margin:6px 0 10px">${mode==='approve'?'Due colleghi si mettono d\'accordo, poi il capo reparto approva: solo allora i turni cambiano.':'Il cambio vale subito: il capo reparto riceve un avviso. Una persona può anche prendere il turno di un collega (lavora di più), ma sempre dentro le regole: massimo '+(r.maxConsec||6)+' giorni di fila e le ore di riposo minime.'}</p>
+  <b style="font-size:14px">Se qualcuno lavora un giorno in più per coprire un collega</b>
+  <div class="seg" style="margin-top:6px">${[['straordinario','Conta come straordinario'],['recupero','Lo recupera il mese dopo']].map(([k,l])=>`<button class="${ex===k?'on':''}" data-act="swset" data-v="swapExtra|${k}">${l}</button>`).join('')}</div>
+  <p class="muted" style="font-size:13px;margin:6px 0 0">${ex==='recupero'?'Il mese dopo chi ha coperto ha un giorno libero in più e chi è stato coperto un giorno di lavoro in più: il generatore lo fa da solo.':'Il giorno in più resta nelle ore del mese: lo vedi nel saldo ore e nel foglio per il consulente.'}</p></div>`}
 /* ===== rete ===== */
 // nuovo turno: la sigla segue il nome (Mattina → M, Colazione → C) finché non la scrivi tu
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='s-name'){const c=document.getElementById('s-code');if(c&&(!c.value||c.dataset.auto)){c.value=(e.target.value.trim()[0]||'').toUpperCase();c.dataset.auto=c.value?'1':''}}if(e.target&&e.target.id==='s-code')delete e.target.dataset.auto});
@@ -747,7 +755,7 @@ V.richieste=()=>{
   <h3 style="margin-top:20px">Le mie richieste · ${monthLabel(ui.month)}</h3>${mine.length?mine.map(r=>reqCard(r,false)).join(''):'<div class="card empty">Nessuna richiesta in questo mese</div>'}
   ${!E?'':`<div class="row" style="margin:6px 0 14px"><button class="ghost sm" data-act="tab" data-v="richiedi">Chiedi un giorno libero</button></div>`}`:''}
   ${E?`<h3 style="margin-top:20px">Tutte le richieste del team</h3>${rest.length?rest.map(r=>reqCard(r,true)).join(''):'<div class="card empty">Nessuna richiesta</div>'}`:''}
-  ${isMgr()?`<div class="toggle"><input type="checkbox" id="f-appr" ${rules().managerApproval?'checked':''}><label for="f-appr">Gli scambi accettati richiedono l'approvazione del responsabile</label></div>`:''}
+  ${isMgr()?swapSet():''}
   ${notifList()}
   ${E&&D.log.length?`<div class="card"><h3>Registro modifiche</h3>${D.log.map(l=>`<div class="notif">${h(l.text)} <small>· ${ago(l.created_at)}</small></div>`).join('')}</div>`:''}`;
 };
@@ -810,7 +818,7 @@ V.mrich=()=>{
   const todoIds=new Set(D.days.filter(x=>x.status==='awaiting_manager'||x.status==='failed').map(x=>x.request_id));
   const todo=D.requests.filter(r=>todoIds.has(r.id)),rest=D.requests.filter(r=>!todoIds.has(r.id));
   markReadSoon();
-  return`<h2>Richieste · ${monthLabel(ui.month)}</h2><div class="toggle" style="margin-top:0"><input type="checkbox" id="f-appr" ${rules().managerApproval?'checked':''}><label for="f-appr">Gli scambi accettati richiedono la mia approvazione</label></div>
+  return`<h2>Richieste · ${monthLabel(ui.month)}</h2>${swapSet()}
   <h3>Da gestire</h3>${todo.length?todo.map(r=>reqCard(r,true)).join(''):'<div class="card empty">Niente da gestire</div>'}
   <h3 style="margin-top:20px">Tutte le richieste</h3>${rest.length?rest.map(r=>reqCard(r,true)).join(''):'<div class="card empty">Nessuna richiesta</div>'}
   ${notifList()}
@@ -3095,7 +3103,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v80';
+const APP_V='v81';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4687,6 +4695,7 @@ Object.assign(A,{stogo(){closeModal();ui.stoM=ui.month;ui.tab='storico';render()
 .sttab{border-collapse:collapse;font-size:12px}.sttab th,.sttab td{padding:3px 5px;text-align:center;border-bottom:1px solid var(--hair)}.sttab th:first-child{text-align:left;position:sticky;left:0;background:var(--bg,#111)}.sttab td.stx{background:#FF9F0A;color:#111;font-weight:700;border-radius:4px}`;document.head.appendChild(st)})();
 // nel menu, per tutti
 const _nst=navItems;navItems=function(){const it=_nst();if(D&&D.me&&!it.some(x=>x.id==='storico'))it.push({id:'storico',mod:isMgr()||editableTeams().length?'Turni':'I miei turni',label:'Storico calendario',key:'',show:true});return it};
+A.swset=function(v){const[k,val]=v.split('|'),r={...rules(),[k]:val};if(k==='swapMode')r.managerApproval=val==='approve';run(()=>api('save_settings',{rules:r,shifts:[]}),k==='swapMode'?(val==='approve'?'I cambi ora passano dal capo reparto':'I cambi valgono subito, con un avviso'):(val==='recupero'?'I giorni in più si recuperano il mese dopo':'I giorni in più contano come straordinario'))};
 </script>
 </body>
 </html>
