@@ -803,6 +803,10 @@ H.undo_change = async (me, p) => {
   const ms = await editableMemberIds(me), ok = new Set(ms.map((m: any) => m.id));
   const rows = await q(db.from('change_log').select('*').eq('business_id', me.business_id).eq('batch', p.batch).is('undone_at', null).order('id', { ascending: false })) as any[];
   if (!rows.length) fail(404, 'Niente da annullare.');
+  // dopo la pubblicazione una modifica resta: si corregge con una modifica nuova (che finisce nello storico)
+  if (!(me as any)._dev) { const deps = [...new Set((await q(db.from('members').select('department_id').in('id', [...new Set(rows.map((r) => r.member_id))])) as any[]).map((x) => x.department_id))];
+    const pub = await q(db.from('publications').select('published_at').in('department_id', deps).eq('month', dateOf(monthOf(rows[0].day), 0))) as any[];
+    if (pub.some((x: any) => x.published_at && new Date(x.published_at) < new Date(rows[0].created_at))) fail(403, 'Questa modifica è stata fatta sui turni già pubblicati: resta nello storico. Per tornare indietro cambia di nuovo le celle.'); }
   if (!rows.every((r) => ok.has(r.member_id))) fail(403, 'Non gestisci tutti i turni di questa modifica.');
   const batch = crypto.randomUUID(); let done = 0, skipped = 0;
   for (const r of rows) {
@@ -818,6 +822,46 @@ H.undo_change = async (me, p) => {
   return { ok: true, done, skipped };
 };
 
+// Storico calendario: tutto quello che è cambiato DOPO la pubblicazione ufficiale, visibile a tutto il team (tutela di chi lavora)
+H.calendar_history = async (me, p) => {
+  needMember(me);
+  if (!isMonth(p.month)) fail(400, 'Mese non valido.');
+  const b = me.business_id, m0 = dateOf(p.month, 0), m1 = dateOf(p.month, daysIn(p.month) - 1);
+  const deps = await q(db.from('departments').select('id,name').eq('business_id', b)) as any[];
+  // la direzione vede tutti i team; gli altri il proprio e quelli di cui fanno i turni
+  const mine = me.role === 'manager' ? deps.map((d: any) => d.id) : [...new Set([me.department_id, ...deps.filter((d: any) => schedulesDept(me, d)).map((d: any) => d.id)].filter(Boolean))];
+  const want = p.department_id && mine.includes(p.department_id) ? [p.department_id] : mine;
+  if (!want.length) return { teams: [] };
+  const [pubs, ms] = await Promise.all([
+    q(db.from('publications').select('department_id,published_at,published_by').in('department_id', want).eq('month', m0)),
+    q(db.from('members').select('id,name,department_id').eq('business_id', b)),
+  ]) as any[];
+  const nm = new Map(ms.map((x: any) => [x.id, x.name])), dep = new Map(ms.map((x: any) => [x.id, x.department_id]));
+  const out: any[] = [];
+  for (const d of want) {
+    const pb = pubs.find((x: any) => x.department_id === d);
+    if (!pb?.published_at) { out.push({ department_id: d, name: deps.find((x: any) => x.id === d)?.name, published: false }); continue; }
+    const ids = ms.filter((x: any) => x.department_id === d).map((x: any) => x.id).concat(['00000000-0000-0000-0000-000000000000']);
+    const rows = await q(db.from('change_log').select('batch,member_id,day,old_code,new_code,actor,source,created_at,note,undone_at').eq('business_id', b).in('member_id', ids).gte('day', m0).lte('day', m1).gt('created_at', pb.published_at).order('id', { ascending: false }).limit(500)) as any[];
+    const groups: any[] = [], byB = new Map<string, any>();
+    for (const r of rows) { if (dep.get(r.member_id) !== d) continue;
+      let g = byB.get(r.batch); if (!g) { g = { batch: r.batch, at: r.created_at, source: r.source, actor: nm.get(r.actor) || null, note: null, items: [] }; byB.set(r.batch, g); groups.push(g); }
+      if (r.note && !g.note) g.note = r.note;
+      g.items.push({ member_id: r.member_id, member: nm.get(r.member_id) || '', day: r.day, from: r.old_code, to: r.new_code }); }
+    out.push({ department_id: d, name: deps.find((x: any) => x.id === d)?.name, published: true, published_at: pb.published_at, published_by: nm.get(pb.published_by) || null, groups });
+  }
+  return { teams: out };
+};
+// commento alla modifica appena fatta (dopo la pubblicazione): finisce nello storico sotto la modifica
+H.change_note = async (me, p) => {
+  needMember(me);
+  const note = String(p.note || '').trim().slice(0, 300); if (!note) fail(400, 'Scrivi il commento.');
+  const since = new Date(Date.now() - 3600e3).toISOString();
+  const last = (await q(db.from('change_log').select('id,batch').eq('business_id', me.business_id).eq('actor', me.id).gte('created_at', since).in('member_id', [p.member_id || '00000000-0000-0000-0000-000000000000']).eq('day', isDate(p.day) ? p.day : '1900-01-01').order('id', { ascending: false }).limit(1)) as any[])[0];
+  if (!last) fail(404, 'Non trovo la modifica da commentare.');
+  await q(db.from('change_log').update({ note }).eq('batch', last.batch));
+  return { ok: true };
+};
 H.set_cell = async (me, p) => {
   needMember(me);
   if (!isDate(p.day)) fail(400, 'Data non valida.');
@@ -2686,7 +2730,7 @@ H.poll_create = async (me, p) => {
   const title = String(p.title || '').trim().slice(0, 80) || `Chi lavora il ${fmt(p.day)}?`;
   await q(db.from('holiday_polls').insert({ business_id: me.business_id, department_id: dp.id, day: p.day, title, need, closes_at: new Date(Date.now() + hours * 3600e3).toISOString(), created_by: me.id }));
   const team = await q(db.from('members').select('*').eq('department_id', dp.id).eq('active', true)) as Member[];
-  for (const t of team) if (t.id !== me.id) await notify(t, `Votazione: ${title} Servono ${need} persone. Rispondi da Il mio mese.`, `Turnario: ${title}`);
+  for (const t of team) if (t.id !== me.id) await notify(t, `✋ ${title} Servono ${need} persone: se vuoi lavorare tocca "Mi propongo" in Il mio mese.`, `Turnario: ${title}`);
   return { ok: true };
 };
 H.poll_vote = async (me, p) => {

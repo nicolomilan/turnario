@@ -865,7 +865,7 @@ const A={
   dept(v){ui.dept=v;render()},
   cell(v){const[id,d]=v.split('|');const m=mem(id);const codes=['R',...shiftsOf(m.department_id).map(s=>s.code)];const cur=seqOf(id)[+d];const next=codes[(codes.indexOf(cur)+1)%codes.length];
     const a=D.assignments.filter(x=>!(x.member_id===id&&x.day===dateOf(+d)));if(next!=='R')a.push({member_id:id,day:dateOf(+d),code:next});D.assignments=a;render();
-    api('set_cell',{member_id:id,day:dateOf(+d),code:next}).catch(e=>{toast(e.message);scheduleReload()})},
+    api('set_cell',{member_id:id,day:dateOf(+d),code:next}).then(()=>{if(isPublished((mem(id)||{}).department_id))askChangeNote(id,dateOf(+d))}).catch(e=>{toast(e.message);scheduleReload()})},
   generate(){const notify=(document.getElementById('f-notify')||{}).checked;run(()=>api('generate',{month:ui.month,notify,...(isMgr()?{}:{department_id:ui.dept})}),'Turni generati')},
   regen(){const dp=dept(ui.dept);confirmBox(`Rigenerare i turni di ${h(dp.name)} per ${monthLabel(ui.month)}? Le modifiche manuali e le richieste del mese di questo team verranno azzerate.`,'Rigenera',()=>run(()=>api('generate',{month:ui.month,department_id:ui.dept}),'Turni rigenerati'),true)},
   approve(v){run(()=>api('approve_day',{request_day_id:v}))},
@@ -1575,7 +1575,7 @@ Object.assign(A,{
   unpublish(){confirmBox(`Riportare in bozza ${h(dept(ui.dept).name)}? Il team non vedrà più questo mese finché non lo ripubblichi.`,'Riporta in bozza',()=>run(()=>api('unpublish_month',{month:ui.month,department_id:ui.dept}),'Riportato in bozza'),true)},
   async history(){try{const r=await api('history',{month:ui.month});
     const lab=c=>c==='R'?'riposo':c;
-    modal(`<h3>Storico modifiche</h3><p class="muted">${monthLabel(ui.month)} · le modifiche più recenti in alto.</p>${r.groups.length?r.groups.map(g=>`<div class="hist ${g.undone?'undone':''}"><div class="row"><div><b>${h(SRC[g.source]||g.source)}</b><br><small>${g.actor?h(g.actor)+' · ':''}${ago(g.at)}${g.undone?' · annullata':''}</small></div>${g.undone||g.source==='annulla'?'':`<button class="ghost sm" data-act="undo" data-v="${g.batch}">Annulla</button>`}</div>
+    modal(`<h3>Registro delle modifiche</h3><p class="muted">${monthLabel(ui.month)} · le più recenti in alto.${isPublished(ui.dept)?' I turni sono pubblicati: le modifiche restano (per tornare indietro si cambia di nuovo la cella). Il racconto completo per il team è nello <a href="#" data-act="stogo">Storico calendario</a>.':' Finché è bozza puoi annullarle.'}</p>${r.groups.length?r.groups.map(g=>`<div class="hist ${g.undone?'undone':''}"><div class="row"><div><b>${h(SRC[g.source]||g.source)}</b><br><small>${g.actor?h(g.actor)+' · ':''}${ago(g.at)}${g.undone?' · annullata':''}</small></div>${g.undone||g.source==='annulla'||isPublished(ui.dept)?'':`<button class="ghost sm" data-act="undo" data-v="${g.batch}">Annulla</button>`}</div>
       <div class="it">${g.items.slice(0,6).map(i=>`${h((i.member||'').split(' ')[0])} ${fmtS(i.day)}: ${lab(i.from)} → <b>${lab(i.to)}</b>`).join(' · ')}${g.items.length>6?` · +${g.items.length-6} altre`:''}</div></div>`).join(''):'<div class="empty">Nessuna modifica registrata</div>'}`,
     `<button class="primary" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
   undo(v){confirmBox('Annullare questa modifica? Le celle cambiate di nuovo dopo restano come sono.','Annulla modifica',async()=>{const r=await run(()=>api('undo_change',{batch:v}));if(r)toast(`Annullata: ${r.done} celle ripristinate${r.skipped?`, ${r.skipped} lasciate`:''}`)},true)},
@@ -2543,12 +2543,20 @@ function boardCard(){const me=D.me,posts=EMP.board.filter(p=>p.department_id===m
   ${posts.map(row).join('')||'<p class="muted">Nessun turno in bacheca.</p>'}
   ${mineUp.length?`<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><select id="bp-day" style="flex:1;min-width:150px">${mineUp.map(a=>`<option value="${a.day}">${fmtS(a.day)} · ${h(a.code)}</option>`).join('')}</select><input id="bp-note" maxlength="200" placeholder="Nota (facoltativa)" style="flex:2;min-width:150px"><button class="ghost sm" data-act="bppost">Metti in bacheca</button></div>`:''}</div>`}
 function pollsCard(){const me=D.me,ps=EMP.polls.filter(p=>p.department_id===me.department_id);if(!ps.length)return'';
-  const my=id=>(EMP.votes.find(v=>v.poll_id===id&&v.member_id===me.id)||{}).vote;
-  return`<div class="card"><h3>Votazioni sui festivi</h3>${ps.map(p=>{const open=p.status==='open'&&Date.parse(p.closes_at)>Date.now(),v=my(p.id);
-    if(p.status==='drawn'){const w=(p.result||{}).workers||[];return`<div style="margin:8px 0"><b>${h(p.title)}</b><br><small>${w.includes(me.id)?'Lavori tu (sorteggio).':'Sei libero/a (sorteggio).'} Lavorano: ${w.map(first).map(h).join(', ')||'—'}</small></div>`}
-    return`<div style="margin:8px 0"><b>${h(p.title)}</b><br><small class="muted">Servono ${p.need} · si chiude il ${new Date(p.closes_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small>
-    <div class="seg" style="margin-top:6px">${[['work','Voglio lavorare'],['any','Mi è uguale'],['off','Preferisco libero']].map(([k,l])=>`<button class="${v===k?'on':''}" ${open?'':'disabled'} data-act="pvote" data-v="${p.id}|${k}">${l}</button>`).join('')}</div></div>`}).join('')}
-  <p class="muted" style="font-size:12px">Il sorteggio favorisce chi vuole lavorare e, a parità, chi ha fatto meno festivi negli ultimi 12 mesi.</p></div>`}
+  // come una chat: la direzione chiede, chi vuole lavorare risponde "Mi propongo"
+  const vs=id=>EMP.votes.filter(v=>v.poll_id===id),my=id=>(vs(id).find(v=>v.member_id===me.id)||{}).vote;
+  return`<div class="card"><h3>Chi lavora nei festivi</h3>${ps.map(p=>{const open=p.status==='open'&&Date.parse(p.closes_at)>Date.now(),v=my(p.id),pro=vs(p.id).filter(x=>x.vote==='work');
+    const when=new Date(p.day+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+    if(p.status==='drawn'){const w=(p.result||{}).workers||[];return`<div class="wa"><div class="wab in"><b>${h(p.title)}</b><br>${h(when)}</div><div class="wab sys">${w.includes(me.id)?'✅ Lavori tu':'🌴 Sei libero/a'} · Lavorano: ${w.map(first).map(h).join(', ')||'—'}</div></div>`}
+    return`<div class="wa"><div class="wab in"><b>${h(p.title)}</b><br>${h(when)} · servono <b>${p.need}</b> ${p.need===1?'persona':'persone'}.<br><small>Chi si propone? Si chiude ${new Date(p.closes_at).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></div>
+      ${pro.map(x=>`<div class="wab ${x.member_id===me.id?'out':'in2'}">${x.member_id===me.id?'':`<b>${h(first(x.member_id))}</b><br>`}✋ Mi propongo</div>`).join('')}
+      ${open?`<div class="row" style="gap:8px;justify-content:flex-end;margin-top:6px">${v==='work'?`<button class="ghost sm" data-act="pvote" data-v="${p.id}|any">Ritiro la proposta</button>`:`<button class="link" data-act="pvote" data-v="${p.id}|off" style="${v==='off'?'font-weight:700':''}">${v==='off'?'Hai chiesto di restare libero/a':'Preferisco restare libero/a'}</button><button class="primary sm" data-act="pvote" data-v="${p.id}|work">✋ Mi propongo</button>`}</div>`:'<small class="muted">Proposte chiuse: a breve la scelta.</small>'}</div>`}).join('')}
+  <p class="muted" style="font-size:12px;margin-bottom:0">Lavora prima chi si propone. Se le proposte non bastano, tocca a chi ha fatto meno festivi negli ultimi 12 mesi.</p></div>`}
+function pnTitle(){const t=(document.getElementById('pn-t')||{}).value,d=(document.getElementById('pn-day')||{}).value;if(!d)return'';const w=new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'});return t?`Chi si propone per lavorare a ${t} (${w})?`:`Chi si propone per lavorare il ${w}?`}
+function pnPrev(){const e=document.getElementById('pn-prev');if(!e)return;const n=+(document.getElementById('pn-n')||{}).value||0,t=pnTitle();e.innerHTML=t?`<b>${h(t)}</b><br>Servono <b>${n}</b> ${n===1?'persona':'persone'}. Tocca ✋ Mi propongo se vuoi lavorare.`:'Scegli il giorno…'}
+(function(){const st=document.createElement('style');st.textContent=`.wa{display:flex;flex-direction:column;gap:6px;margin:10px 0 14px}.wab{max-width:82%;padding:8px 12px;border-radius:16px;font-size:14px;line-height:1.35}
+.wab.in{align-self:flex-start;background:var(--glass,rgba(255,255,255,.07));border:1px solid var(--hair);border-bottom-left-radius:4px}.wab.in2{align-self:flex-start;background:rgba(52,199,89,.14);border-bottom-left-radius:4px}
+.wab.out{align-self:flex-end;background:#0A84FF;color:#fff;border-bottom-right-radius:4px}.wab.sys{align-self:center;background:rgba(255,159,10,.15);font-size:13px;border-radius:12px}`;document.head.appendChild(st)})();
 function hoursCard(){if(ui.hb===undefined){ui.hb=null;api('hours_balance',{}).then(r=>{ui.hb=r;render()}).catch(()=>{ui.hb=false})}
   const r=ui.hb;if(!r)return'';const p=r.people[0];if(!p)return'';const cm=todayStr().slice(0,7);
   const ms=p.months.filter(x=>x.month<=monthAdd(cm,2)&&(x.planned||x.balance!=null||x.month===cm));const sg=x=>x==null?'—':(x>0?'+':'')+String(x).replace('.',',');
@@ -2570,13 +2578,22 @@ Object.assign(A,{
   async bpcancel(v){await run(()=>api('board_cancel',{id:v}),'Turno ritirato dalla bacheca')},
   async bpdecide(v){const[id,ok]=v.split('|');await run(()=>api('board_decide',{id,approve:ok==='1'}),ok==='1'?'Approvato':'Rifiutato')},
   async pvote(v){const[id,k]=v.split('|');try{await api('poll_vote',{poll_id:id,vote:k});EMP.votes=EMP.votes.filter(x=>!(x.poll_id===id&&x.member_id===D.me.id));EMP.votes.push({poll_id:id,member_id:D.me.id,vote:k});render();toast('Voto salvato')}catch(e){toast(e.message)}},
-  pollnew(){const ts=editableTeams();modal(`<h3>Nuova votazione festivo</h3><p class="muted">Il team vota chi vuole lavorare; poi fai il sorteggio equo e chi resta libero ha il riposo fisso.</p>
-    <label class="f">Team<select id="pn-d">${ts.map(d=>`<option value="${d.id}" ${d.id===ui.dept?'selected':''}>${h(d.name)}</option>`).join('')}</select></label>
-    <label class="f">Giorno<input type="date" id="pn-day" min="${todayStr()}"></label><label class="f">Titolo<input id="pn-t" maxlength="80" placeholder="Es. Chi lavora a Natale?"></label>
-    <label class="f">Persone che servono<input type="number" id="pn-n" min="0" max="50" value="2"></label><label class="f">Chiusura voto tra (ore)<input type="number" id="pn-h" min="1" max="336" value="72"></label>`,
-    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="pollmake">Apri votazione</button>`)},
-  async pollmake(){const g=i=>document.getElementById(i).value;if(!g('pn-day'))return toast('Scegli il giorno');closeModal();await run(()=>api('poll_create',{department_id:g('pn-d'),day:g('pn-day'),title:g('pn-t'),need:+g('pn-n'),hours:+g('pn-h')}),'Votazione aperta: il team è stato avvisato')},
-  async polldraw(v){await run(()=>api('poll_draw',{poll_id:v}))},
+  pollnew(){const ts=editableTeams(),y=new Date().getFullYear(),nx=(m,d)=>{const t=new Date(y,m-1,d);if(t<new Date(todayStr()))t.setFullYear(y+1);return t.toISOString().slice(0,10)};
+    const F=[['Natale',nx(12,25)],['Santo Stefano',nx(12,26)],['Capodanno',nx(1,1)],['San Silvestro',nx(12,31)],['Epifania',nx(1,6)],['Ferragosto',nx(8,15)],['1° maggio',nx(5,1)]];
+    modal(`<h3>Chi si propone per un festivo?</h3><p class="muted" style="margin-top:0">Il team riceve un messaggio e chi vuole lavorare risponde <b>"Mi propongo"</b>, come in una chat. Alla chiusura lavora prima chi si è proposto; gli altri hanno il riposo fisso.</p>
+    ${ts.length>1?`<label class="f">Team<select id="pn-d">${ts.map(d=>`<option value="${d.id}" ${d.id===ui.dept?'selected':''}>${h(d.name)}</option>`).join('')}</select></label>`:`<input type="hidden" id="pn-d" value="${(ts[0]||{}).id||''}">`}
+    <b style="font-size:14px">Che giorno?</b><div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${F.sort((a,b)=>a[1].localeCompare(b[1])).map(([n,d])=>`<button class="chip" data-act="pnday" data-v="${d}|${h(n)}">${h(n)}</button>`).join('')}</div>
+    <label class="f">Oppure un altro giorno<input type="date" id="pn-day" min="${todayStr()}"></label><input type="hidden" id="pn-t">
+    <label class="f">Quante persone servono<input type="number" id="pn-n" min="0" max="50" value="2" inputmode="numeric"></label>
+    <b style="font-size:14px">Quanto tempo per proporsi</b><div class="seg" id="pn-hs" style="margin-top:6px">${[[24,'1 giorno'],[72,'3 giorni'],[168,'1 settimana']].map(([v,l])=>`<button class="${v===72?'on':''}" data-act="pnh" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="wa" style="margin-top:12px"><small class="muted">Anteprima del messaggio</small><div class="wab in" id="pn-prev">Scegli il giorno…</div></div>`,
+    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="pollmake">Invia al team</button>`);
+    setTimeout(()=>{const d=document.getElementById('pn-day'),n=document.getElementById('pn-n');if(d)d.oninput=()=>{document.getElementById('pn-t').value='';pnPrev()};if(n)n.oninput=pnPrev},30)},
+  pnday(v){const[d,n]=v.split('|');document.getElementById('pn-day').value=d;document.getElementById('pn-t').value=n;document.querySelectorAll('[data-act=pnday]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));pnPrev()},
+  pnh(v){document.querySelectorAll('[data-act=pnh]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))},
+  async pollmake(){const g=i=>(document.getElementById(i)||{}).value||'';if(!g('pn-day'))return toast('Scegli il giorno');const hrs=+((document.querySelector('[data-act=pnh].on')||{}).dataset||{}).v||72;
+    closeModal();await run(()=>api('poll_create',{department_id:g('pn-d'),day:g('pn-day'),title:pnTitle(),need:+g('pn-n'),hours:hrs}),'Messaggio inviato: il team può proporsi')},
+  async polldraw(v){if(!await new Promise(r=>confirmBox('Chiudere le proposte e scegliere chi lavora? Prima chi si è proposto, poi chi ha fatto meno festivi. Il team riceve il risultato.','Chiudi e scegli',()=>r(true))))return;await run(()=>api('poll_draw',{poll_id:v}))},
   async setrem(v){try{await api('set_reminder',{reminder:v});document.querySelectorAll('[data-act=setrem]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));toast('Promemoria aggiornato: il telefono lo applica al prossimo aggiornamento del calendario')}catch(e){toast(e.message)}},
   async setlang(v){try{await api('set_lang',{lang:v});D.me.lang=v;closeModal();render()}catch(e){toast(e.message)}},
   async hbteam(){try{const r=await api('hours_balance',{team:true});const sg=x=>(x>0?'+':'')+String(x).replace('.',',');
@@ -2605,8 +2622,8 @@ function mgrEmpCard(){if(!EMP.ok){loadEmp();return''}const ts=editableTeams().ma
   return`<div class="card"><h3>Dai dipendenti</h3>
   ${pend.map(p=>`<div class="bprow"><div style="flex:1">Bacheca: <b>${h(name(p.taken_by))}</b> prende il ${fmtS(p.day)} (${h(p.code)}) di ${h(name(p.member_id))}</div><button class="ghost sm" data-act="bpdecide" data-v="${p.id}|0">No</button><button class="primary sm" data-act="bpdecide" data-v="${p.id}|1">Ok</button></div>`).join('')}
   <p class="muted" style="font-size:13px">Disponibilità per ${monthLabel(EMP.next)}: ${nAv.filter(a=>a.kind==='no').length} "non posso", ${nAv.filter(a=>a.kind==='pref').length} preferenze. Il generatore le rispetta da solo.</p>
-  ${polls.map(p=>{const vs=nv(p.id);return`<div class="bprow"><div style="flex:1"><b>${h(p.title)}</b><br><small class="muted">${vs.filter(v=>v.vote==='work').length} vogliono lavorare · ${vs.filter(v=>v.vote==='off').length} preferiscono libero · servono ${p.need}</small></div><button class="primary sm" data-act="polldraw" data-v="${p.id}">Sorteggia</button></div>`}).join('')}
-  <div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="pollnew">Votazione festivo</button><button class="ghost sm" data-act="hbteam">Saldo ore team</button></div></div>`}
+  ${polls.map(p=>{const vs=nv(p.id);return`<div class="bprow"><div style="flex:1"><b>${h(p.title)}</b><br><small class="muted">✋ ${vs.filter(v=>v.vote==='work').length} si sono proposti${vs.filter(v=>v.vote==='work').length?' ('+vs.filter(v=>v.vote==='work').map(v=>first(v.member_id)).map(h).join(', ')+')':''} · servono ${p.need}</small></div><button class="primary sm" data-act="polldraw" data-v="${p.id}">Chiudi e scegli</button></div>`}).join('')}
+  <div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="pollnew">Chi lavora a un festivo?</button><button class="ghost sm" data-act="hbteam">Saldo ore team</button></div></div>`}
 const _turniEmp=V.turni;
 V.turni=()=>{const html=_turniEmp();if(ui.preview||!editableTeams().length)return html;return html+mgrEmpCard()};
 /* inglese per le schermate dei dipendenti */
@@ -3078,7 +3095,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v79';
+const APP_V='v80';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4435,7 +4452,7 @@ A.cell=function(v,t,ev){if(ui.lockMode)return _c.apply(this,arguments);
 Object.assign(A,{
   cellset(v){const[id,d,code]=v.split('|'),ds=dateOf(+d);closeModal();if((seqOf(id)[+d]||'R')===code)return;
     const a=D.assignments.filter(x=>!(x.member_id===id&&x.day===ds));if(code!=='R')a.push({member_id:id,day:ds,code});D.assignments=a;if(D.locks)D.locks.add(id+'|'+ds);render();
-    api('set_cell',{member_id:id,day:ds,code}).then(()=>{if(isPublished((mem(id)||{}).department_id))toast('Salvato · avviso inviato')}).catch(e=>{toast(e.message);scheduleReload()});
+    api('set_cell',{member_id:id,day:ds,code}).then(()=>{if(isPublished((mem(id)||{}).department_id))askChangeNote(id,ds)}).catch(e=>{toast(e.message);scheduleReload()});
     try{if(typeof avConflicts==='function'){const c=avConflicts(id,ds);if(c.length)setTimeout(()=>toast('Attenzione: '+c[0]),600)}}catch(e){}},
   celllock(v){closeModal();const o=ui.lockMode;ui.lockMode=true;try{_c(v)}finally{ui.lockMode=o}},
   cellhrs(v){closeModal();const o=ui.lockMode;ui.lockMode='h';try{_c(v)}finally{ui.lockMode=o}}});
@@ -4628,6 +4645,48 @@ const _asRenderB=asRender;asRender=function(){_asRenderB.apply(this,arguments);c
   document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('button,a,[data-act],.card,label,summary');if(!t)return;
     const sz=Math.min(180,Math.max(70,(t.getBoundingClientRect().width||80)*.8));add('fxr',e.clientX,e.clientY,sz);add('fxr f2',e.clientX,e.clientY,sz*.75);add('fxr f3',e.clientX,e.clientY,sz*.5)},{passive:true});
 })();
+</script>
+<script>
+/* --- v80 STORICO CALENDARIO: archivio di tutto ciò che cambia dopo la pubblicazione ufficiale, visibile a tutto il team --- */
+// commento alla modifica: si chiede subito dopo, con risposte pronte (si può saltare, ma nello storico resta "senza commento")
+let CNQ=null;function askChangeNote(id,ds){clearTimeout(CNQ);CNQ=setTimeout(()=>{if(document.querySelector('#modal .box'))return toast('Salvato · avviso inviato');
+  modal(`<h3>Perché è cambiato?</h3><p class="muted" style="margin-top:0">${h(first(id))} · ${fmtS(ds)}. I turni sono già pubblicati: la modifica finisce nello <b>Storico calendario</b>, che vede tutto il team. Un commento breve lo rende chiaro a tutti.</p>
+   <div class="row" style="gap:6px;flex-wrap:wrap">${['Richiesta della persona','Sostituzione per malattia','Esigenze di servizio','Cambio concordato tra colleghi','Correzione di un errore'].map(t=>`<button class="chip" data-act="cnpick" data-v="${h(t)}">${h(t)}</button>`).join('')}</div>
+   <label class="f" style="margin-top:8px">Commento<input id="cn-t" maxlength="300" placeholder="Es. Anna ha chiesto il pomeriggio per una visita"></label>`,
+   `<button class="ghost" data-act="mclose">Salta</button><button class="primary" data-act="cnsave" data-v="${id}|${ds}">Salva il commento</button>`)},400)}
+Object.assign(A,{cnpick(v){const i=document.getElementById('cn-t');if(i)i.value=v},
+  async cnsave(v){const[id,ds]=v.split('|'),t=(document.getElementById('cn-t')||{}).value||'';if(!t.trim())return toast('Scrivi o scegli un motivo');
+    try{await api('change_note',{member_id:id,day:ds,note:t});closeModal();toast('Salvato nello storico · avviso inviato')}catch(e){toast(e.message)}}});
+// pagina
+const STO={};function loadSto(m,force){if(!force&&STO[m])return;STO[m]={loading:true};api('calendar_history',{month:m}).then(r=>{STO[m]=r;render()}).catch(e=>{STO[m]={error:e.message};render()})}
+V.storico=()=>{const m=ui.stoM||ui.month||todayStr().slice(0,7);loadSto(m);const R=STO[m]||{},mine=!!ui.stoMine,lab=c=>c==='R'?'riposo':c;
+  const head=`<h2>Storico calendario</h2><p class="muted">Tutte le modifiche ai turni fatte <b>dopo la pubblicazione ufficiale</b>, con chi le ha fatte, quando e perché. Lo vede tutto il team: è una tutela per chi lavora. Le modifiche non si cancellano: restano qui per sempre.</p>
+   <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="ghost sm" data-act="stom" data-v="-1" aria-label="Mese prima">‹</button><b style="min-width:130px;text-align:center">${h(monthLabel(m))}</b><button class="ghost sm" data-act="stom" data-v="1" aria-label="Mese dopo">›</button>
+   <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin-left:auto"><input type="checkbox" data-act="stomine" ${mine?'checked':''}> Solo i miei turni</label></div>`;
+  if(R.loading)return head+'<div class="card empty">Carico…</div>';if(R.error)return head+`<div class="card empty">${h(R.error)}</div>`;
+  const T=R.teams||[];if(!T.length)return head+'<div class="card empty">Non fai parte di nessun team.</div>';
+  return head+T.map(t=>{if(!t.published)return`<div class="card"><h3>${h(t.name)}</h3><p class="muted" style="margin:0">I turni di ${h(monthLabel(m))} non sono ancora ufficiali: lo storico parte dal momento della pubblicazione.</p></div>`;
+    const G=(t.groups||[]).map(g=>({...g,items:mine?g.items.filter(i=>i.member_id===D.me.id):g.items})).filter(g=>g.items.length);
+    return`<div class="card"><h3>${h(t.name)}</h3><div class="stl">${G.map((g,gi)=>`<div class="sti"><div class="std"></div><div class="stb"><div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><div><b>${h(SRC[g.source]||'Modifica')}</b><br><small class="muted">${new Date(g.at).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${g.actor?' · '+h(g.actor):''}</small></div><button class="ghost sm" data-act="stoback" data-v="${t.department_id}|${g.batch}">Com'era prima</button></div>
+      <div class="sts">${g.items.map(i=>`<div>${h((i.member||'').split(' ')[0])} · ${fmtS(i.day)}: <s>${h(lab(i.from))}</s> → <b>${h(lab(i.to))}</b></div>`).join('')}</div>
+      <div class="stn">${g.note?`💬 ${h(g.note)}`:'<span class="muted">Senza commento</span>'}</div></div></div>`).join('')}
+      <div class="sti"><div class="std ok"></div><div class="stb"><b>✅ Turni ufficiali pubblicati</b><br><small class="muted">${new Date(t.published_at).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${t.published_by?' · '+h(t.published_by):''}</small>${G.length?'':'<div class="muted" style="margin-top:4px">Nessuna modifica dopo la pubblicazione.</div>'}</div></div></div></div>`}).join('')};
+Object.assign(A,{stogo(){closeModal();ui.stoM=ui.month;ui.tab='storico';render();scrollTo(0,0)},stom(v){const m=ui.stoM||ui.month||todayStr().slice(0,7);ui.stoM=monthAdd(m,+v);render()},stomine(){ui.stoMine=!ui.stoMine;render()},
+  // ripercorre all'indietro: parte dai turni di oggi e disfa, dalla più recente, tutte le modifiche fino a quella scelta
+  async stoback(v){const[dep,batch]=v.split('|'),m=ui.stoM||ui.month,R=STO[m],t=(R.teams||[]).find(x=>x.department_id===dep);if(!t)return;
+    try{const ids=employees(dep).map(x=>x.id),n=daysIn(m),cur=new Map();
+      const rows=await sel(sb.from('assignments').select('member_id,day,code').in('member_id',ids.concat(['00000000-0000-0000-0000-000000000000'])).gte('day',m+'-01').lte('day',m+'-'+String(n).padStart(2,'0')));
+      rows.forEach(a=>cur.set(a.member_id+'|'+a.day,a.code));const ch=new Set();
+      for(const g of t.groups){for(const i of g.items){const k=i.member_id+'|'+i.day;cur.set(k,i.from);ch.add(k)}if(g.batch===batch)break}
+      const g0=t.groups.find(g=>g.batch===batch),cut=new Set(g0.items.map(i=>i.member_id+'|'+i.day));
+      const cell=(id,d)=>{const ds=m+'-'+String(d+1).padStart(2,'0'),k=id+'|'+ds,c=cur.get(k)||'R';return`<td class="${cut.has(k)?'stx':''}">${c==='R'?'·':h(c)}</td>`};
+      modal(`<h3>Com'era prima</h3><p class="muted" style="margin-top:0">${h(t.name)} · subito prima della modifica del ${new Date(g0.at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${g0.actor?' di '+h(g0.actor):''}. In evidenza le celle che poi sono cambiate.</p>
+        <div style="overflow-x:auto"><table class="sttab"><tr><th></th>${[...Array(n).keys()].map(d=>`<th>${d+1}</th>`).join('')}</tr>${ids.map(id=>`<tr><th>${h(first(id))}</th>${[...Array(n).keys()].map(d=>cell(id,d)).join('')}</tr>`).join('')}</table></div>`,`<button class="primary" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}}});
+(function(){const st=document.createElement('style');st.textContent=`.stl{position:relative;margin-top:6px}.sti{display:flex;gap:12px;position:relative;padding-bottom:14px}.sti:not(:last-child)::before{content:"";position:absolute;left:6px;top:16px;bottom:0;width:2px;background:var(--hair)}
+.std{flex:0 0 14px;height:14px;border-radius:50%;background:var(--accent);margin-top:3px;box-shadow:0 0 0 3px var(--accent-soft)}.std.ok{background:var(--ok)}.stb{flex:1;min-width:0}.sts{margin-top:6px;font-size:14px;display:grid;gap:2px}.sts s{color:var(--muted)}.stn{margin-top:6px;font-size:14px;padding:6px 10px;border-radius:10px;background:var(--glass,rgba(255,255,255,.05))}
+.sttab{border-collapse:collapse;font-size:12px}.sttab th,.sttab td{padding:3px 5px;text-align:center;border-bottom:1px solid var(--hair)}.sttab th:first-child{text-align:left;position:sticky;left:0;background:var(--bg,#111)}.sttab td.stx{background:#FF9F0A;color:#111;font-weight:700;border-radius:4px}`;document.head.appendChild(st)})();
+// nel menu, per tutti
+const _nst=navItems;navItems=function(){const it=_nst();if(D&&D.me&&!it.some(x=>x.id==='storico'))it.push({id:'storico',mod:isMgr()||editableTeams().length?'Turni':'I miei turni',label:'Storico calendario',key:'',show:true});return it};
 </script>
 </body>
 </html>
