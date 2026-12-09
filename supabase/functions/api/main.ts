@@ -1486,18 +1486,35 @@ H.att_settings = async (me, p) => {
   await q(db.from('businesses').update({ rules: { ...biz.rules, attendance: next } }).eq('id', me.business_id));
   return { ok: true, settings: next };
 };
-// importa: righe { key, day, times[], dirs[] } già lette dal file nel browser; alias = abbinamenti scelti a mano
+// importa: righe { k: candidati ridotti (nome + iniziale del cognome, oppure codice/email), h: impronta del nome, day, times[], dirs[] } già lette nel browser.
+// Il nome completo del file non arriva qui e non si salva: per gli abbinamenti a mano si conserva solo l'impronta (h).
 H.att_import = async (me, p) => {
   await needAttendance(me);
-  const b = me.business_id, norm = (x: any) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const b = me.business_id, norm = (x: any) => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.’']/g, ' ').replace(/\s+/g, ' ').trim();
   const ms = await q(db.from('members').select('id,name,email').eq('business_id', b)) as any[];
-  for (const [alias, id] of Object.entries(p.aliases || {}) as any) if (ms.some((m: any) => m.id === id)) await q(db.from('punch_aliases').upsert({ business_id: b, alias: norm(alias), member_id: id }));
+  const isH = (x: any) => /^h:[0-9a-f]{64}$/.test(String(x));
+  for (const [alias, id] of Object.entries(p.aliases || {}) as any) if (isH(alias) && ms.some((m: any) => m.id === id)) await q(db.from('punch_aliases').upsert({ business_id: b, alias, member_id: id }));
   const al = await q(db.from('punch_aliases').select('alias,member_id').eq('business_id', b)) as any[];
-  const by = new Map<string, string>(al.map((x: any) => [x.alias, x.member_id]));
-  for (const m of ms) { if (m.email) by.set(norm(m.email), m.id); by.set(norm(m.name), m.id); const pr = norm(m.name).split(' '); if (pr.length === 2) by.set(pr[1] + ' ' + pr[0], m.id); }
+  const byH = new Map<string, string>(al.filter((x: any) => isH(x.alias)).map((x: any) => [x.alias, x.member_id]));
+  const byE = new Map<string, string>(); for (const m of ms) if (m.email) byE.set(norm(m.email), m.id);
+  // persone come "Mario", "Mario R." o (vecchi) "Mario Rossi": forme [nome, iniziale]; "Anna Maria" vale sia come nome doppio sia come "Anna M."
+  const ppl = ms.map((m: any) => { const t = norm(m.name).split(' ').filter(Boolean), n = t.length, l = t[n - 1] || '';
+    const f: [string, string][] = n < 2 ? [[t.join(' '), '']] : l.length === 1 ? [[t.slice(0, -1).join(' '), l]] : [[t.join(' '), ''], [t.slice(0, -1).join(' '), l[0]]];
+    return { id: m.id, f }; });
+  const one = (c: string) => { const t = norm(c).split(' ').filter(Boolean); if (!t.length) return [] as string[];
+    if (byE.has(t.join(' '))) return [byE.get(t.join(' '))!];
+    const ini = t.length > 1 && t[t.length - 1].length === 1 ? t[t.length - 1] : '', first = ini ? t.slice(0, -1).join(' ') : t.join(' ');
+    const ok = ppl.filter((x) => x.f.some(([fn, fi]) => fn === first && (!ini || !fi || fi === ini)));
+    const exact = ini ? ok.filter((x) => x.f.some(([fn, fi]) => fn === first && fi === ini)) : [];
+    const pick = exact.length ? exact : ok;
+    return pick.length === 1 ? [pick[0].id] : pick.length > 1 ? ['?'] : [];
+  };
+  const who = (r: any) => { if (isH(r.h) && byH.has(r.h)) return byH.get(r.h);
+    const ids = new Set<string>(); for (const c of (Array.isArray(r.k) ? r.k : [r.k]).slice(0, 8)) for (const id of one(String(c || '').slice(0, 80))) ids.add(id);
+    return ids.size === 1 && !ids.has('?') ? [...ids][0] : null; };
   const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 20000), miss = new Map<string, number>(), agg = new Map<string, any>();
   for (const r of rows) {
-    const id = by.get(norm(r.key)); if (!id) { miss.set(String(r.key).slice(0, 60), (miss.get(String(r.key).slice(0, 60)) || 0) + 1); continue; }
+    const id = who(r); if (!id) { const mk = isH(r.h) ? r.h : ''; if (mk) miss.set(mk, (miss.get(mk) || 0) + 1); continue; }
     if (!isDate(r.day)) continue;
     const k = id + '|' + r.day, a = agg.get(k) || { member_id: id, day: r.day, items: [] as [string, string | null][] };
     (r.times || []).forEach((t: string, i: number) => { if (hm(t) != null) a.items.push([String(t).slice(0, 5).padStart(5, '0'), r.dirs?.[i] || null]); });

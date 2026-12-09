@@ -2140,8 +2140,16 @@ function buildRows(rows,C){const out=new Map();
     const k=key+'|'+day,a=out.get(k)||{key,day,times:[],dirs:[]};
     if(C.times.length){C.times.forEach(i=>{const t=cellTime(r[i]);if(t){a.times.push(t);a.dirs.push(HRE.tout.test(String(C.H[i]).toLowerCase())?'U':'E')}})}
     else{const t=C.time>=0?cellTime(r[C.time]):cellTime(r[C.dt]);if(t){a.times.push(t);const dv=C.dir>=0?String(r[C.dir]).trim().toLowerCase():'';a.dirs.push(/^(u|out|usc|o)/.test(dv)?'U':/^(e|in|entr|i|p)/.test(dv)?'E':'')}}
-    out.set(k,a)}
+    a.k=a.k||attKeys(C,r);out.set(k,a)}
   return[...out.values()].map(a=>({...a,dirs:a.dirs.some(Boolean)?a.dirs:null}))}
+// Abbinamento senza cognomi: al server vanno solo nome + iniziale del cognome (es. "mario r"); il nome intero resta sul dispositivo.
+function attKeys(C,r){const cl=x=>String(x??'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[,.;’']/g,' ').replace(/\s+/g,' ').trim();
+  const c=C.person.map(i=>cl(r[i]));if(c.length===2&&c[0]&&c[1])return[c[1]+' '+c[0][0]];
+  const v=c.filter(Boolean).join(' ');if(!v||/@|\d/.test(v))return[String(C.person.map(i=>String(r[i]??'').trim()).filter(Boolean).join(' ')).toLowerCase()];
+  const t=v.split(' ');if(t.length<2)return[v];const k=new Set();
+  for(let i=1;i<t.length;i++){k.add(t.slice(i).join(' ')+' '+t[0][0]);k.add(t.slice(0,i).join(' ')+' '+t[i][0])}return[...k].slice(0,8)}
+async function attPayload(rows){const H={},hx=async s=>{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return'h:'+[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+  const out=[];for(const r of rows){const n=r.key.trim().toLowerCase().replace(/\s+/g,' ');H[n]=H[n]||await hx((D?.me?.business_id||'')+'|'+n);ui.attNames=ui.attNames||{};ui.attNames[H[n]]=r.key;out.push({k:r.k,h:H[n],day:r.day,times:r.times,dirs:r.dirs})}return out}
 async function readAttFile(file){const name=file.name.toLowerCase();let rows;
   if(/\.(xlsx|xlsm|xls|ods)$/.test(name)){await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})}
   else{const t=await file.text();const first=t.split(/\r?\n/)[0]||'',sep=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':(first.includes('\t')?'\t':',');rows=t.split(/\r?\n/).filter(Boolean).map(l=>l.split(sep).map(x=>x.replace(/^"|"$/g,'').trim()))}
@@ -2165,14 +2173,14 @@ Object.assign(A,{
       ui.attFile={name:file.name,rows,C};mapUI()}catch(e){st.textContent=e.message}}},30)},
   attremap(){readMap();mapUI()},
   async attsend(aliases){readMap();const F=ui.attFile,rows=buildRows(F.rows,F.C);if(!rows.length)return toast('Nessuna riga valida');closeModal();
-    try{busy(true);const r=await api('att_import',{filename:F.name,rows,aliases:aliases&&typeof aliases==='object'?aliases:undefined});busy(false);
+    try{busy(true);const r=await api('att_import',{filename:F.name,rows:await attPayload(rows),aliases:aliases&&typeof aliases==='object'?aliases:undefined});busy(false);
       try{const cur=rules().attendance||{};await api('att_settings',{save:true,...cur,template:{H:F.C.H,person:F.C.person,date:F.C.date,time:F.C.time,dir:F.C.dir,times:F.C.times}})}catch(_){}
-      if(r.unmatched.length){ui.attUn={r,rows};modal(`<h3>Chi è chi?</h3><p class="muted" style="margin-top:0">Importate ${r.imported} giornate. Questi nomi del file non li riconosco: abbinali una volta e me li ricordo.</p>
-        ${r.unmatched.map((u,i)=>`<div class="map"><span>${h(u.key)} <small>(${u.rows})</small></span><select class="un" data-k="${h(u.key)}"><option value="">— ignora —</option>${r.members.map(m=>`<option value="${m.id}">${h(m.name)}</option>`).join('')}</select></div>`).join('')}`,
+      if(r.unmatched.length){ui.attUn={r,rows};modal(`<h3>Chi è chi?</h3><p class="muted" style="margin-top:0">Importate ${r.imported} giornate. Questi nomi del file non li riconosco da soli (nome e iniziale del cognome non bastano): abbinali una volta e me li ricordo, senza salvare il nome.</p>
+        ${r.unmatched.map((u,i)=>`<div class="map"><span>${h((ui.attNames||{})[u.key]||'Persona senza nome')} <small>(${u.rows})</small></span><select class="un" data-k="${h(u.key)}"><option value="">— ignora —</option>${r.members.map(m=>`<option value="${m.id}">${h(m.name)}</option>`).join('')}</select></div>`).join('')}`,
         `<button class="ghost" data-act="mclose">Più tardi</button><button class="primary" data-act="attalias">Abbina e importa</button>`)}
       else toast(`Importate ${r.imported} giornate`);ui.att=null;if(r.from)ui.attMonth=r.from.slice(0,7);render()}catch(e){busy(false);toast(e.message)}},
   async attalias(){const al={};document.querySelectorAll('.un').forEach(s=>{if(s.value)al[s.dataset.k]=s.value});closeModal();if(!Object.keys(al).length)return;
-    try{busy(true);const r=await api('att_import',{filename:ui.attFile.name,rows:buildRows(ui.attFile.rows,ui.attFile.C),aliases:al});busy(false);toast(`Abbinati: ${r.imported} giornate importate`);ui.att=null;render()}catch(e){busy(false);toast(e.message)}},
+    try{busy(true);const r=await api('att_import',{filename:ui.attFile.name,rows:await attPayload(buildRows(ui.attFile.rows,ui.attFile.C)),aliases:al});busy(false);toast(`Abbinati: ${r.imported} giornate importate`);ui.att=null;render()}catch(e){busy(false);toast(e.message)}},
   async attimps(){try{const r=await api('att_imports');modal(`<h3>Importazioni</h3>${r.imports.map(x=>`<div class="lvrow"><div><b>${h(x.filename||'File')}</b><br><small>${fmtS(x.date_from)} → ${fmtS(x.date_to)} · ${x.people} persone · ${x.days} giornate · ${ago(x.created_at)}</small></div><button class="link danger" data-act="attundo" data-v="${x.id}">Annulla</button></div>`).join('')||'<div class="empty">Nessuna importazione</div>'}`,`<button class="primary" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
   attundo(v){confirmBox('Annullare questa importazione? Le sue timbrature vengono cancellate.','Annulla importazione',async()=>{closeModal();await run(()=>api('att_undo_import',{id:v}),'Importazione annullata');ui.att=null;render()},true)},
   attn(v){const[action,mid,day,kind]=v.split('|');if(action==='reopen'||action==='close')return run(()=>api('att_note',{op:action,member_id:mid,day,kind}),action==='close'?'Chiusa':'Riaperta').then(()=>{ui.att=null;render()});
@@ -3027,7 +3035,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v77';
+const APP_V='v78';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
