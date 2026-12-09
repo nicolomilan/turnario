@@ -1,46 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-51 -51 614 614" width="512" height="512">
   <title>Turnario</title>
-  <defs>
-    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C1322"/><stop offset="1" stop-color="#170207"/></linearGradient>
-    <radialGradient id="tgl" cx=".25" cy=".15" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <linearGradient id="tbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F4E8EA"/></linearGradient>
-    <linearGradient id="thead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6A5C"/><stop offset="1" stop-color="#E33A2C"/></linearGradient>
-    <linearGradient id="tmet" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#DCC3C7"/><stop offset=".45" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9A9AE"/></linearGradient>
-    <linearGradient id="tsun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE15A"/><stop offset="1" stop-color="#FFBE00"/></linearGradient>
-    <filter id="tsh" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#2E040B" flood-opacity=".38"/></filter>
-    <clipPath id="tface"><circle cx="256" cy="292" r="128"/></clipPath>
-  </defs>
-  <rect width="512" height="512" fill="url(#tbg)"/>
-  <rect width="512" height="512" fill="url(#tgl)"/>
-  <g transform="translate(256 262) scale(.74) translate(-256 -262)">
-  <g filter="url(#tsh)">
-    <rect x="238" y="100" width="36" height="34" rx="6" fill="url(#tmet)"/>
-    <rect x="212" y="72" width="88" height="34" rx="17" fill="url(#tmet)"/>
-    <rect x="222" y="86" width="68" height="4" rx="2" fill="#C9A9AE" opacity=".6"/>
-    <g transform="rotate(44 256 292)"><rect x="243" y="118" width="26" height="32" rx="7" fill="url(#tmet)"/></g>
-    <circle cx="256" cy="292" r="160" fill="url(#tbody)"/>
-  </g>
-  <!-- ghiera: tacche e giro del cronometro -->
-  <circle cx="256" cy="292" r="144" fill="none" stroke="#E6D3D6" stroke-width="10" stroke-dasharray="2.5 12.58" transform="rotate(-90 256 292)"/>
-  <circle cx="256" cy="292" r="144" fill="none" stroke="url(#tsun)" stroke-width="12" stroke-linecap="round" stroke-dasharray="590 400" transform="rotate(-90 256 292)"/>
-  <circle cx="256" cy="148" r="9" fill="#FFBE00"/>
-  <!-- quadrante = foglio di calendario -->
-  <g clip-path="url(#tface)">
-    <rect x="100" y="150" width="312" height="86" fill="url(#thead)"/>
-    <rect x="100" y="236" width="312" height="200" fill="#FFFFFF"/>
-    <rect x="100" y="236" width="312" height="5" fill="#000" opacity=".08"/>
-  </g>
-  <circle cx="256" cy="292" r="128" fill="none" stroke="#EEDFE1" stroke-width="3"/>
-  <!-- anelli -->
-  <g fill="#3A0811"><rect x="200" y="176" width="16" height="44" rx="8"/><rect x="296" y="176" width="16" height="44" rx="8"/></g>
-  <g fill="#fff" opacity=".35"><rect x="203" y="180" width="5" height="15" rx="2.5"/><rect x="299" y="180" width="5" height="15" rx="2.5"/></g>
+  <!-- fondo blu (#0A66C2) -->
+  <rect x="-51" y="-51" width="614" height="614" fill="#0A66C2"/>
+  <!-- anelli del calendario -->
+  <rect x="178" y="92" width="30" height="72" rx="15" fill="#FFFFFF"/>
+  <rect x="304" y="92" width="30" height="72" rx="15" fill="#FFFFFF"/>
+  <!-- foglio -->
+  <path d="M152 124h208a48 48 0 0 1 48 48v188a48 48 0 0 1-48 48H152a48 48 0 0 1-48-48V172a48 48 0 0 1 48-48z" fill="#FFFFFF"/>
+  <rect x="104" y="196" width="304" height="10" fill="#0A66C2" opacity=".16"/>
   <!-- giorni -->
-  <g fill="#F2E4E6">
-    <rect x="161" y="258" width="40" height="32" rx="9"/><rect x="211" y="258" width="40" height="32" rx="9"/><rect x="261" y="258" width="40" height="32" rx="9"/><rect x="311" y="258" width="40" height="32" rx="9"/>
-    <rect x="161" y="302" width="40" height="32" rx="9"/><rect x="211" y="302" width="40" height="32" rx="9"/><rect x="311" y="302" width="40" height="32" rx="9"/>
-    <rect x="176" y="346" width="40" height="30" rx="9"/><rect x="226" y="346" width="40" height="30" rx="9"/><rect x="276" y="346" width="40" height="30" rx="9"/>
+  <g fill="#0A66C2" opacity=".22">
+    <rect x="146" y="234" width="50" height="44" rx="12"/><rect x="231" y="234" width="50" height="44" rx="12"/><rect x="316" y="234" width="50" height="44" rx="12"/>
+    <rect x="146" y="306" width="50" height="44" rx="12"/>
   </g>
-  <rect x="261" y="302" width="40" height="32" rx="9" fill="url(#tsun)"/>
-  <path d="M271 318.5l6.5 6.5 13-13" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
+  <!-- il turno fatto -->
+  <rect x="231" y="306" width="50" height="44" rx="12" fill="#0A66C2"/>
+  <path d="M243 328.5l9 9 18-18" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- orologio: gli orari dei turni -->
+  <circle cx="372" cy="376" r="82" fill="#0A66C2"/>
+  <circle cx="372" cy="376" r="66" fill="#FFFFFF"/>
+  <circle cx="372" cy="376" r="54" fill="none" stroke="#0A66C2" stroke-width="5" stroke-dasharray="3 25.27" opacity=".45" transform="rotate(-90 372 376)"/>
+  <path d="M372 340v36l24 16" fill="none" stroke="#0A66C2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="372" cy="376" r="8" fill="#0A66C2"/>
 </svg>
