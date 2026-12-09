@@ -3464,11 +3464,24 @@ D.bug_report = async (user, p) => {
 D.upload_url = async (user, p) => {
   if (!user) fail(401, 'Accedi di nuovo.');
   await limit('upl:' + user.id, 40, 3600);
-  const kind = p.kind === 'planning' ? 'planning' : 'bug', mime = String(p.type || '').toLowerCase().slice(0, 100), size = Number(p.size) || 0;
+  const kind = p.kind === 'planning' ? 'planning' : p.kind === 'chat' ? 'chat' : 'bug', mime = String(p.type || '').toLowerCase().slice(0, 100), size = Number(p.size) || 0;
   const name = String(p.name || 'file').replace(/[^\w.\- ]+/g, '_').slice(-80);
   if (!isUuid(p.ref)) fail(400, 'Riferimento non valido.');
   let biz: string | null = null;
-  if (kind === 'bug') {
+  const isVid = /^video\//.test(mime) || /\.(mov|mp4|m4v|3gp|webm|avi|mkv)$/i.test(name), isImg = /^image\//.test(mime) || /\.(jpe?g|jfif|png|gif|webp|heic|heif|avif|bmp|tiff?|dng)$/i.test(name);
+  if (kind === 'chat') {
+    // allegati della chat: fino a 30 foto, oppure 1 video (max 45 s, controllato sul telefono), oppure documenti; solo l'autore del messaggio, entro 15 minuti
+    if (/\.(exe|bat|cmd|com|scr|msi|apk|js|vbs|ps1|sh|jar|dll)$/i.test(name)) fail(400, 'Questo tipo di file non si può inviare.');
+    if (size > (isVid ? 50 : isImg ? 20 : 25) * 1024 * 1024) fail(400, isVid ? 'Il video supera 50 MB: registrane uno più corto (massimo 45 secondi) o in qualità più bassa.' : 'Il file è troppo grande (massimo ' + (isImg ? 20 : 25) + ' MB).');
+    const cm = (await q(db.from('chat_messages').select('id,member_id,business_id,created_at').eq('id', p.ref)) as any[])[0];
+    const mm = cm ? (await q(db.from('members').select('id').eq('id', cm.member_id).eq('user_id', user.id)) as any[])[0] : null;
+    if (!cm || !mm || Date.now() - Date.parse(cm.created_at) > 15 * 60e3) fail(403, 'Messaggio non trovato.');
+    const prev = await q(db.from('uploads').select('mime,name').eq('ref_id', p.ref)) as any[];
+    const vidPrev = prev.some((x: any) => /^video\//.test(x.mime || '') || /\.(mov|mp4|m4v|3gp|webm|avi|mkv)$/i.test(x.name || ''));
+    if (isVid && prev.length) fail(400, 'Un video va inviato da solo.');
+    if (vidPrev) fail(400, 'Con un video non si possono allegare altri file.');
+    biz = cm.business_id;
+  } else if (kind === 'bug') {
     const media = /^(image|video)\//.test(mime) || /\.(jpe?g|jfif|png|gif|webp|heic|heif|avif|bmp|tiff?|dng|mov|mp4|m4v|3gp|webm|avi|mkv)$/i.test(name);
     if (!media || /pdf/.test(mime) || /\.pdf$/i.test(name)) fail(400, 'Si possono allegare solo foto (qualsiasi formato) e video, niente PDF.');
     if (size > 50 * 1024 * 1024) fail(400, 'Il file supera 50 MB: registra un video più corto.');
@@ -3484,7 +3497,7 @@ D.upload_url = async (user, p) => {
     biz = p.ref;
   }
   const n = (await q(db.from('uploads').select('id').eq('ref_id', p.ref)) as any[]).length;
-  if (n >= (kind === 'bug' ? 4 : 6)) fail(400, 'Hai già allegato il numero massimo di file.');
+  if (n >= (kind === 'bug' ? 4 : kind === 'chat' ? 30 : 6)) fail(400, kind === 'chat' ? 'Massimo 30 file per messaggio.' : 'Hai già allegato il numero massimo di file.');
   const ext = (name.match(/\.([a-z0-9]{1,6})$/i)?.[1] || mime.split('/')[1] || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
   const path = `${kind}/${p.ref}/${crypto.randomUUID()}.${ext}`;
   const { data, error } = await db.storage.from('allegati').createSignedUploadUrl(path);
@@ -3496,11 +3509,14 @@ D.upload_done = async (user, p) => {
   if (!user) fail(401, 'Accedi di nuovo.');
   const u = (await q(db.from('uploads').select('id,path,kind,ref_id,business_id').eq('path', String(p.path || ''))) as any[])[0]; if (!u) fail(404, 'File non trovato.');
   const dev = (await q(db.from('platform_admins').select('user_id').eq('user_id', user.id)) as any[]).length > 0;
-  const mine = u.kind === 'bug'
+  const mine = u.kind === 'chat'
+    ? await (async () => { const cm = (await q(db.from('chat_messages').select('member_id').eq('id', u.ref_id)) as any[])[0];
+        return !!cm && (await q(db.from('members').select('id').eq('id', cm.member_id).eq('user_id', user.id)) as any[]).length > 0; })()
+    : u.kind === 'bug'
     ? (await q(db.from('bug_reports').select('id').eq('id', u.ref_id).eq('user_id', user.id)) as any[]).length > 0
     : (await q(db.from('members').select('id').eq('business_id', u.business_id).eq('user_id', user.id).eq('role', 'manager').eq('active', true)) as any[]).length > 0;
   if (!dev && !mine) fail(403, 'File non tuo.');
-  await q(db.from('uploads').update({ uploaded: true }).eq('id', u.id));
+  await q(db.from('uploads').update({ uploaded: true, ...(u.kind === 'chat' ? { processed_at: new Date().toISOString(), note: 'chat' } : {}) }).eq('id', u.id));
   return { ok: true };
 };
 D.dev_push_subscribe = async (user, p) => {
@@ -3805,10 +3821,10 @@ H.agent_inbox = async (_me, p) => {
   if (p.done) { await q(db.from('uploads').update({ processed_at: new Date().toISOString(), note: String(p.note || '').slice(0, 500) || null }).eq('ref_id', p.done).is('processed_at', null)); return { ok: true }; }
   // conservazione: allegati cancellati 15 giorni dopo la chiusura (al massimo 90 giorni), segnalazioni delle persone chiuse da 15 giorni cancellate
   const d15 = new Date(Date.now() - 15 * 864e5).toISOString();
-  const old = await q(db.from('uploads').select('id,path').or(`created_at.lt.${new Date(Date.now() - 90 * 864e5).toISOString()},processed_at.lt.${d15}`).limit(100)) as any[];
+  const old = await q(db.from('uploads').select('id,path').neq('kind', 'chat').or(`created_at.lt.${new Date(Date.now() - 90 * 864e5).toISOString()},processed_at.lt.${d15}`).limit(100)) as any[];
   await db.from('bug_reports').delete().eq('status', 'fixed').lt('closed_at', d15).not('kind', 'in', '(auto,test)');
   if (old.length) { await db.storage.from('allegati').remove(old.map((x: any) => x.path)); await db.from('uploads').delete().in('id', old.map((x: any) => x.id)); }
-  const ups = await q(db.from('uploads').select('*').eq('uploaded', true).is('processed_at', null).order('created_at').limit(30)) as any[];
+  const ups = await q(db.from('uploads').select('*').eq('uploaded', true).is('processed_at', null).neq('kind', 'chat').order('created_at').limit(30)) as any[];
   const files = [];
   for (const u of ups) { const { data } = await db.storage.from('allegati').createSignedUrl(u.path, 3600); files.push({ kind: u.kind, ref: u.ref_id, business_id: u.business_id, name: u.name, mime: u.mime, size: u.size, url: data?.signedUrl || null }); }
   return { ok: true, files };
@@ -3952,6 +3968,16 @@ async function chatRecipients(me: Me, t: any, cx: any) {
   return [...new Set(ids)].filter((id) => id !== me.id);
 }
 const chatOut = (m: any, me: Me) => ({ id: m.id, member_id: m.member_id, mine: m.member_id === me.id, created_at: m.created_at, deleted: !!m.deleted_at, text: m.deleted_at ? '' : m.text });
+// allegati: link temporanei (1 ora) solo per chi può leggere la conversazione
+async function chatFiles(rows: any[]) {
+  const ids = rows.filter((m) => !m.deleted_at).map((m) => m.id); if (!ids.length) return {} as Record<string, any[]>;
+  const ups = await q(db.from('uploads').select('ref_id,path,name,mime,size').eq('kind', 'chat').eq('uploaded', true).in('ref_id', ids).order('created_at')) as any[];
+  if (!ups.length) return {} as Record<string, any[]>;
+  const { data } = await db.storage.from('allegati').createSignedUrls(ups.map((u: any) => u.path), 3600);
+  const out: Record<string, any[]> = {};
+  ups.forEach((u: any, i: number) => (out[u.ref_id] ||= []).push({ name: u.name, mime: u.mime, size: u.size, url: data?.[i]?.signedUrl || null }));
+  return out;
+}
 
 H.chat_list = async (me) => {
   needMember(me);
@@ -3984,24 +4010,29 @@ H.chat_messages = async (me, p) => {
   const r = (await q(db.from('chat_reads').select('last_read_at,muted').eq('member_id', me.id).eq('thread_id', t.id)) as any[])[0];
   const newest = rows.length ? rows[rows.length - 1].created_at : null;
   if (newest && (!r?.last_read_at || r.last_read_at < newest)) await db.from('chat_reads').upsert({ member_id: me.id, thread_id: t.id, last_read_at: newest, muted: !!r?.muted });
-  return { thread_id: t.id, kind: t.kind, muted: !!r?.muted, days: cx.days, messages: rows.map((m) => chatOut(m, me)) };
+  const files = await chatFiles(rows);
+  // pulizia: gli allegati dei messaggi scaduti si cancellano
+  try { const old = await q(db.from('uploads').select('id,path').eq('kind', 'chat').eq('business_id', me.business_id).lt('created_at', cx.cutoff).limit(50)) as any[];
+    if (old.length) { await db.storage.from('allegati').remove(old.map((x: any) => x.path)); await db.from('uploads').delete().in('id', old.map((x: any) => x.id)); } } catch (_) { /* no */ }
+  return { thread_id: t.id, kind: t.kind, muted: !!r?.muted, days: cx.days, messages: rows.map((m) => ({ ...chatOut(m, me), files: files[m.id] || [] })) };
 };
 H.chat_send = async (me, p) => {
   needMember(me);
   const cx = await chatCtx(me), t = await chatThread(me, p.thread_id, cx);
   const text = String(p.text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
-  if (!text) fail(400, 'Scrivi un messaggio.');
+  const nf = Math.max(0, Math.min(30, Math.round(Number(p.files) || 0)));
+  if (!text && !nf) fail(400, 'Scrivi un messaggio.');
   if (text.length > CHAT_MAX) fail(400, `Messaggio troppo lungo: massimo ${CHAT_MAX} caratteri.`);
   if (t.kind === 'dm') {
     const other = t.a_member === me.id ? t.b_member : t.a_member;
     if (!((await q(db.from('members').select('id').eq('id', other).eq('business_id', me.business_id).eq('active', true)) as any[]).length)) fail(409, 'Questa persona non fa più parte dell\'hotel.');
   }
   await limit('chat:' + me.id, 20, 60); await limit('chatday:' + me.id, 400, 86400); await limit('chatbiz:' + me.business_id, 3000, 86400);
-  const m = await q(db.from('chat_messages').insert({ thread_id: t.id, business_id: me.business_id, member_id: me.id, text }).select().single()) as any;
+  const m = await q(db.from('chat_messages').insert({ thread_id: t.id, business_id: me.business_id, member_id: me.id, text: text || '📎' }).select().single()) as any;
   await Promise.all([db.from('chat_threads').update({ last_at: m.created_at }).eq('id', t.id),
     db.from('chat_reads').upsert({ member_id: me.id, thread_id: t.id, last_read_at: m.created_at }, { onConflict: 'member_id,thread_id', ignoreDuplicates: false })]);
   // push breve "Nome: messaggio" (passa da sendPush, che rispetta le ore di silenzio); nessuna riga in notifications
-  const flat = text.replace(/\s+/g, ' '), push = `${first(me)}: ${flat.length > 90 ? flat.slice(0, 89) + '…' : flat}`;
+  const flat = (text || (nf === 1 ? '📎 1 allegato' : `📎 ${nf} allegati`)).replace(/\s+/g, ' '), push = `${first(me)}: ${flat.length > 90 ? flat.slice(0, 89) + '…' : flat}`;
   const to = await chatRecipients(me, t, cx);
   await Promise.all(to.map((id) => sendPush(id, push).catch((e) => console.warn('chat push', e?.message))));
   return { ok: true, item: chatOut(m, me) };
