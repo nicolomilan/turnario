@@ -2368,6 +2368,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
   S.push({id:'people',q:'Chi lavora nella struttura?',hint:'Scrivi una persona per riga: nome (senza cognome), reparto, ruolo, email (facoltativa). Per i part time aggiungi "part time 24".',type:'single',options:[['list','Scrivo l\'elenco','',1],['demo','Crea persone di prova','Nomi finti, per provare subito'],['later','Le aggiungo dopo','']],otherPh:'Mario Rossi, Ricevimento, Front Office manager, mario@hotel.it\nGiulia Bianchi, Ricevimento, receptionist, part time 24',otherFor:'list',aiSchema:'{"people":[{"name":"","dept":"nome reparto","job":"","email":"","part":false,"weekly_hours":40}]}'});
   if(wzPeopleList().length)S.push({id:'org',q:'Chi fa i turni di ogni reparto?',hint:'Ho provato a indovinarlo dai ruoli: controlla. Il direttore vede e approva tutto.',type:'org'});
   S.push({id:'who',q:'Chi prepara i turni dei reparti?',hint:'Di solito ogni capo reparto fa i turni del suo reparto e la direzione li controlla. Potrai cambiarlo quando vuoi in Regole.',type:'single',options:[['capi','Ogni capo reparto fa il suo','La direzione li vede, li commenta e li approva',1],['dir','La direzione fa i turni di tutti','Anche dei reparti che hanno un capo']]});
+  S.push({id:'times',q:'Capita spesso che qualcuno faccia un orario diverso dal turno?',hint:'Per esempio: entra 30 minuti prima, o il turno "centrale" con l\'orario deciso il giorno prima. Gli orari diversi finiscono in una sezione di note sotto la griglia.',type:'single',options:[['rare','Raramente','Gli orari dei turni sono quasi sempre quelli',1],['often','Spesso','Mostra sempre le note sugli orari'],['central','Spesso, e usiamo un turno centrale','Una persona la mattina, una la sera e una centrale con orario deciso il giorno prima']]});
   S.push({id:'rest',q:'Quali regole di riposo vuoi rispettare?',hint:'Quelle consigliate sono già selezionate (CCNL e buona pratica).',type:'multi',options:[['rest11','Almeno 11 ore tra due turni','',1],['night2','2 giorni liberi dopo le notti','',1],['max5','Massimo 5 giorni di fila (6 solo se serve)','',1],['nosingle','Niente giorni di lavoro isolati','',1],['wk','Almeno un weekend libero al mese','',1],['blk','Almeno 3 giorni di riposo di fila al mese','',1]],def:['rest11','night2','max5','nosingle','wk','blk'],otherPh:'Es. massimo 4 notti di fila'});
   S.push({id:'flex',q:'Quando mancano persone, quanto essere rigidi con queste regole?',hint:'Puoi cambiarlo quando vuoi in Regole › Regole flessibili, regola per regola, con la percentuale.',type:'single',options:[['strict','Sempre rispettate','Se non bastano le persone, il turno resta scoperto e ti avviso',1],['clop','Consenti la chiusura-apertura quando serve','Es. sera fino alle 23 e mattina dopo alle 7 (minimo 8 ore di riposo)'],['soft','Flessibili quando serve a coprire i turni','Chiusura-apertura, qualche giorno di fila in più, riposi dopo le notti più corti'],['later','Lo decido dopo','']]});
   if(wzPeopleList().length)S.push({id:'dirwe',q:'E la direzione nel weekend?',hint:'Diventano regole del generatore.',type:'single',options:[['a','Direttore mai nel weekend, vice al massimo 1 al mese','',1],['b','Direttore mai nel weekend',''],['c','Nessuna regola particolare','']],extra:'dirwe'});
@@ -2445,7 +2446,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   const notes=Object.entries(wzState().ans).filter(([k,a])=>a.other&&!/^sh_|people/.test(k)).map(([k,a])=>`${k}: ${a.other}`);
   return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',pms:(p=>p.other||(p.choice&&p.choice!=='none'?p.choice:''))(wzA('pms')),notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
-    rules:{dirEditsAll:wzA('who').choice==='dir',flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
+    rules:{dirEditsAll:wzA('who').choice==='dir',customTimes:wzA('times').choice==='rare'||!wzA('times').choice?'rare':'often',wantCentrale:wzA('times').choice==='central',flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',
       availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',availabilityLate:wzA('avail').late||'pref',publishBy:+(wzA('avail').pub||25),draftShare:wzA('avail').draft==='auto'?'auto':'manual',
       offerExpiryMode:(wzA('expiry').choice??'auto')==='auto'?'auto':'fixed',offerExpiryH:(wzA('expiry').choice??'auto')==='auto'?12:+wzA('expiry').choice},
     direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null,events:wzA('dirwe').ev!==false},
@@ -3132,7 +3133,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v86';
+const APP_V='v87';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4808,6 +4809,38 @@ A.dirallask=function(){confirmBox('Vuoi preparare tu anche i turni dei reparti c
   return`<h2>Turni</h2>${seg}<div class="toolbar">${monthPicker('f-month',list)}</div>
    <div class="card info"><b>I turni di ${h(dp.name)} li prepara ${cap?h(cap.name):'il capo reparto'}.</b><br>Tu li vedi (anche la bozza) e puoi commentarli o approvarli. <button class="link" data-act="dirallask">Voglio prepararli anch'io</button></div>
    ${notGenerated()?'<div class="card empty">I turni di questo mese non sono ancora stati preparati.</div>':`<div class="card" style="overflow-x:auto">${grid(dp.id,{editable:false})}</div>`}`}})();
+</script>
+<script>
+/* --- v87 orari su misura: note sotto la griglia, scorciatoie ±30 min, turno "centrale" con orario deciso il giorno prima --- */
+const isTbd=(depId,code)=>!!code&&((rules().tbd||{})[depId]||[]).includes(code);
+function hoursNotes(depId,editable){const ids=new Set(D.members.filter(m=>m.department_id===depId).map(m=>m.id)),pre=ui.month+'-',today=todayStr();
+  const A0=D.assignments.filter(a=>ids.has(a.member_id)&&a.day.startsWith(pre)&&a.code&&a.code!=='R');
+  const cust=A0.filter(a=>a.custom_start).sort((a,b)=>a.day.localeCompare(b.day));
+  const tbd=A0.filter(a=>!a.custom_start&&isTbd(depId,a.code)&&a.day>=today).sort((a,b)=>a.day.localeCompare(b.day)).slice(0,10);
+  if(!cust.length&&!tbd.length&&rules().customTimes!=='often')return'';
+  const dd=ds=>new Date(ds+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'numeric'});
+  const di=ds=>+ds.slice(8)-1;
+  const row=a=>{const s=sdef(depId,a.code)||{};const st=s.start_time||'',diff=st&&a.custom_start?((+a.custom_start.slice(0,2)*60+ +a.custom_start.slice(3))-(+st.slice(0,2)*60+ +st.slice(3))):0;
+    const why=Math.abs(diff)>180?"":diff<0?` · entra ${-diff} min prima`:diff>0?` · entra ${diff} min dopo`:'';
+    return`<li><b>${dd(a.day)}</b> · ${h(name(a.member_id))}: <b>${a.custom_start}–${a.custom_end}</b> <span class="muted">(turno ${h(s.name||a.code)} ${shTimes(s)}${why})</span>${editable?` <button class="link" data-act="hnedit" data-v="${a.member_id}|${di(a.day)}">cambia</button>`:''}</li>`};
+  return`<div class="card hnotes" style="margin-top:12px"><h3 style="margin-top:0">📝 Note sugli orari · ${monthLabel(ui.month)}</h3>
+   ${tbd.length?`<p style="margin:4px 0"><b>Orario da comunicare</b> (turni decisi il giorno prima):</p><ul style="margin:4px 0 10px 18px;padding:0">${tbd.map(a=>`<li><b>${dd(a.day)}</b> · ${h(name(a.member_id))} · ${h((sdef(depId,a.code)||{}).name||a.code)}${editable?` <button class="primary sm" data-act="hnedit" data-v="${a.member_id}|${di(a.day)}">Metti l'orario</button>`:' · <span class="muted">orario in arrivo il giorno prima</span>'}</li>`).join('')}</ul>`:''}
+   ${cust.length?`<ul style="margin:4px 0 0 18px;padding:0">${cust.map(row).join('')}</ul>`:`<p class="muted" style="margin:4px 0 0">Nessun orario diverso dal solito questo mese.${editable?' Per cambiarlo a una persona tocca "Orari" sopra la griglia, poi il turno.':''}</p>`}</div>`}
+(function(){const _g87=grid;grid=function(depId,o){const x=_g87.apply(this,arguments);try{if(!D||!depId||!D.assignments)return x;return x+hoursNotes(depId,!!(o&&o.editable)&&canEditTeam(depId))}catch(e){return x}}})();
+A.hnedit=function(v){const p=ui.lockMode;ui.lockMode='h';try{A.cell(v)}finally{ui.lockMode=p}};
+// scorciatoie nel riquadro dell'orario
+const _cell87=A.cell;A.cell=function(v){const r=_cell87.apply(this,arguments);if(ui.lockMode==='h'){const e=document.getElementById('ch-e');if(e&&!document.getElementById('ch-q')){const q=document.createElement('div');q.id='ch-q';q.className='aschips';q.style.margin='4px 0 8px';
+  q.innerHTML=[['s',-30,'Entra 30 min prima'],['s',30,'Entra 30 min dopo'],['e',-30,'Esce 30 min prima'],['e',30,'Esce 30 min dopo']].map(([k,m,l])=>`<button class="chip" type="button" data-act="chq" data-v="${k}|${m}">${l}</button>`).join('');e.closest('.two').after(q)}}return r};
+A.chq=function(v){const[k,m]=v.split('|'),i=document.getElementById(k==='s'?'ch-s':'ch-e');if(!i||!i.value)return;let t=+i.value.slice(0,2)*60+ +i.value.slice(3)+ +m;t=(t+1440)%1440;i.value=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+// Regole: quali turni hanno l'orario deciso il giorno prima
+function tbdCard(){if(!isMgr()&&!editableTeams().length)return'';const T=rules().tbd||{};const teams=editableTeams();if(!teams.length)return'';
+  return`<div class="card"><h3>Turni con orario deciso il giorno prima</h3><p class="muted" style="font-size:13px;margin:0 0 8px">Per esempio il turno <b>centrale</b>: si usa quando c'è una persona la mattina e una la sera, e l'orario preciso si comunica il giorno prima. Nella griglia trovi l'elenco "Orario da comunicare"; quando metti l'orario, la persona riceve un avviso.</p>
+   ${teams.map(dp=>{const sh=shiftsOf(dp.id).filter(s=>s.code!=='R');const has=sh.some(s=>/central/i.test(s.name||''));return`<div style="margin:6px 0"><b style="font-size:14px">${h(dp.name)}</b><div class="aschips">${sh.map(s=>`<button class="chip ${((T[dp.id]||[]).includes(s.code))?'on':''}" data-act="tbdtog" data-v="${dp.id}|${s.code}">${h(s.code)} · ${h(s.name||'')}${((T[dp.id]||[]).includes(s.code))?' ✓':''}</button>`).join('')}${has?'':`<button class="chip" data-act="tbdnew" data-v="${dp.id}">+ Crea il turno Centrale</button>`}</div></div>`}).join('')}</div>`}
+A.tbdtog=function(v){const[dep,code]=v.split('|'),T={...(rules().tbd||{})},L=new Set(T[dep]||[]);L.has(code)?L.delete(code):L.add(code);T[dep]=[...L];run(()=>api('save_settings',{rules:{...rules(),tbd:T},shifts:[]}),L.has(code)?'Orario deciso il giorno prima':'Orario fisso')};
+A.tbdnew=async function(dep){const used=new Set(shiftsOf(dep).map(s=>s.code));const code=['CE','CN','CT','Z'].find(c=>!used.has(c));
+  try{await api('add_shift',{department_id:dep,code,name:'Centrale',start_time:'10:00',end_time:'18:00',need:0,break_min:30});const T={...(rules().tbd||{})};T[dep]=[...new Set([...(T[dep]||[]),code])];
+    await run(()=>api('save_settings',{rules:{...rules(),tbd:T},shifts:[]}),`Turno Centrale (${code}) creato: orario indicativo 10–18, si decide il giorno prima`)}catch(e){toast(e.message)}};
+(function(){const _vr87=V.regole;if(_vr87)V.regole=function(){const x=_vr87.apply(this,arguments);const c=tbdCard();return c?x.replace(/(<\/h2>)/,'$1'+c):x}})();
 </script>
 </body>
 </html>

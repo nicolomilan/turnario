@@ -912,6 +912,8 @@ H.save_settings = async (me, p) => {
   if (['approve', 'notify'].includes(r.swapMode)) (rules as any).swapMode = r.swapMode;
   if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
   if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
+  if (r.tbd && typeof r.tbd === 'object') (rules as any).tbd = Object.fromEntries(Object.entries(r.tbd).slice(0, 50).map(([k, v]: any) => [String(k).slice(0, 40), (Array.isArray(v) ? v : []).slice(0, 10).map((x: any) => String(x).slice(0, 2))]));
+  if (['often', 'rare'].includes(r.customTimes)) (rules as any).customTimes = r.customTimes;
   if (typeof r.pms === 'string') (rules as any).pms = r.pms.trim().slice(0, 40) || undefined;
   // le altre impostazioni salvate nelle regole (presenze, report direzione, camere…) restano com'erano
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
@@ -2870,6 +2872,14 @@ H.set_cell_hours = async (me, p) => {
   const br = p.break == null || p.break === '' ? null : Math.max(0, Math.min(180, Math.round(Number(p.break) || 0)));
   await q(db.from('assignments').update({ custom_start: t(p.start), custom_end: t(p.end), custom_break: t(p.start) && t(p.end) ? br : null }).eq('member_id', m.id).eq('day', p.day));
   await db.from('cell_locks').upsert({ business_id: me.business_id, member_id: m.id, day: p.day });
+  // turni pubblicati: chi lavora riceve subito l'orario (serve per i turni "centrali" comunicati il giorno prima)
+  try {
+    const pub = (await q(db.from('publications').select('department_id').eq('month', String(p.day).slice(0, 7) + '-01').eq('department_id', m.department_id)) as any[]).length;
+    if (pub && String(p.day) >= todayRome()) {
+      const dd = String(p.day).split('-').reverse().slice(0, 2).join('/');
+      await notify(m, t(p.start) && t(p.end) ? `🕘 Il tuo orario del ${dd}: ${p.start}–${p.end}.` : `🕘 Il ${dd} torni all'orario normale del turno.`);
+    }
+  } catch (_) { /* l'avviso non blocca il salvataggio */ }
   return { ok: true };
 };
 
@@ -3619,6 +3629,7 @@ D.dev_setup_apply = async (u, p) => {
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
     dirEditsAll: r.dirEditsAll === true,
+    customTimes: ['often', 'rare'].includes(r.customTimes) ? r.customTimes : undefined, wantCentrale: r.wantCentrale === true || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };
   const biz = await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(Number(c.lat)) ? Number(c.lat) : null, lng: Number.isFinite(Number(c.lng)) ? Number(c.lng) : null, address: str(c.address, 200) || null, rules }).select().single()) as any;
