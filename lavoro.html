@@ -47,7 +47,7 @@ function draw(){const L=document.getElementById('list'),C=document.getElementByI
   L.innerHTML=`<h2 style="margin-top:6px">${h(CITY)}</h2>`+O.map(x=>`<div class="card"><span class="tag">${h(DATA.kinds[x.kind]||x.kind)}</span><h2 style="margin-top:8px">Un hotel a ${h(x.city)}${x.role?' cerca: '+h(x.role):''}</h2>
    ${x.hours||x.period?`<p style="margin:6px 0 0;font-size:14px">${[x.hours,x.period].filter(Boolean).map(h).join(' · ')}</p>`:''}
    ${OPEN===x.id?form(x):`<button class="primary" onclick="OPEN='${x.id}';draw()">Candidati in 2 minuti</button>`}</div>`).join('')}
-function form(x){return`<div id="f-${x.id}"><label>Nome e cognome</label><input id="n" autocomplete="name"><label>Telefono o email</label><input id="c" autocomplete="tel">
+function form(x){return`<div id="f-${x.id}"><label>Nome</label><input id="n" autocomplete="given-name"><label>Email</label><input id="c" type="email" autocomplete="email">
   <label>Sei maggiorenne? (serve solo per le regole sui minorenni: l'età non viene chiesta)</label><select id="a" onchange="document.getElementById('gw').style.display=this.value==='meno di 18'?'':'none'"><option value="" selected disabled>Scegli…</option><option value="maggiorenne">Sì, ho almeno 18 anni</option><option value="meno di 18">No, ho meno di 18 anni</option></select>
   <div id="gw" style="display:none" class="check"><input type="checkbox" id="g"><span>Un genitore (o chi ne fa le veci) è d'accordo con questa candidatura</span></div>
   ${(x.questions||[]).map((q,i)=>q.type==='yesno'?`<label>${h(q.q)}</label><div class="yn"><label><input type="radio" name="q${i}" value="Sì"> Sì</label><label><input type="radio" name="q${i}" value="No"> No</label></div>`:`<label>${h(q.q)}</label><textarea id="q${i}" rows="2"></textarea>`).join('')}

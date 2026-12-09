@@ -613,7 +613,7 @@ function vSignup(){
   <form class="card" id="f-signup">${ui.err?`<div class="err">${h(ui.err)}</div>`:''}
   <label class="f">Nome dell'attività<input name="business_name" placeholder="Es. Hotel Bellavista" required></label>
   <label class="f">Tipo<select name="kind"><option value="hotel">Hotel con ristorante</option><option value="ristorante">Ristorante</option></select></label>
-  <label class="f">Il tuo nome e cognome<input name="name" required></label>
+  <label class="f">Il tuo nome<input name="name" placeholder="Es. Giorgio" autocomplete="given-name" required></label>
   <label class="f">Email<input type="email" name="email" autocomplete="username" required></label>
   <label class="f">Password (almeno 8 caratteri)<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
   <label class="f">Hai già un planning? Allegalo (facoltativo)<input type="file" id="su-plan" multiple></label>
@@ -795,7 +795,7 @@ V.staff=()=>{
   return`<h2>Personale</h2>${D.departments.map(dp=>`<div class="card"><h3>${h(dp.name)}</h3>${employees(dp.id).map(row).join('')||'<div class="empty">Nessuno</div>'}</div>`).join('')}
   <div class="card"><h3>Responsabili</h3>${mgrs.map(row).join('')}</div>
   <div class="card"><h3>Aggiungi una persona</h3><p class="muted">Creo il suo account con una password temporanea che potrai girargli. Dopo il primo accesso potrà cambiarla.</p>
-  <label class="f">Nome e cognome<input id="n-name" placeholder="Es. Anna Verdi"></label><label class="f">Email<input id="n-email" type="email" placeholder="anna@esempio.it"></label>
+  <label class="f">Nome<input id="n-name" placeholder="Es. Anna"></label><p class="muted" style="margin:-4px 0 8px;font-size:13px">Basta il nome, senza cognome. Se due persone si chiamano uguale, aggiungi l’iniziale (es. Anna V.).</p><label class="f">Email<input id="n-email" type="email" placeholder="anna@esempio.it"></label>
   <div class="two"><label class="f">Reparto<select id="n-dept">${D.departments.map(d=>`<option value="${d.id}">${h(d.name)}</option>`).join('')}<option value="__mgr">— Responsabile —</option></select></label><label class="f">Ruolo<input id="n-job" placeholder="Es. Receptionist"></label></div>
   <button class="primary" data-act="addemp">Aggiungi</button></div>`;
 };
@@ -1113,7 +1113,7 @@ V.staff=()=>{
     ${employees(dp.id).map(row).join('')||'<div class="empty">Nessuno</div>'}</div>`).join('')}
   ${noTeam.length?`<div class="card"><h3>Senza team</h3>${noTeam.map(row).join('')}</div>`:''}
   <div class="card"><h3>Aggiungi una persona</h3><p class="muted">${ui.dev?'Lascia vuota l\'email per creare una persona di prova senza account.':'Creo il suo account con una password temporanea da girargli.'}</p>
-  <label class="f">Nome e cognome<input id="n-name" placeholder="Es. Anna Verdi"></label><label class="f">Email<input id="n-email" type="email" placeholder="anna@esempio.it"></label>
+  <label class="f">Nome<input id="n-name" placeholder="Es. Anna"></label><p class="muted" style="margin:-4px 0 8px;font-size:13px">Basta il nome, senza cognome. Se due persone si chiamano uguale, aggiungi l’iniziale (es. Anna V.).</p><label class="f">Email<input id="n-email" type="email" placeholder="anna@esempio.it"></label>
   <div class="two"><label class="f">Team<select id="n-dept">${D.departments.map(d=>`<option value="${d.id}">${h(d.name)}</option>`).join('')}<option value="__mgr">— Direzione (senza team) —</option></select></label><label class="f">Ruolo<input id="n-job" placeholder="Es. Receptionist"></label></div>
   <label class="f">Mansioni (separate da virgola)<input id="n-skills" list="skills-list" placeholder="Es. cameriere"></label><datalist id="skills-list">${allSkills().map(x=>`<option value="${h(x)}">`).join('')}</datalist>
   <button class="primary" data-act="addemp">Aggiungi</button></div>`;
@@ -2289,7 +2289,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
     if(d.type==='sala')S.push({id:'roles_'+d.key,q:`${d.name}: chi ci lavora?`,hint:'Se camerieri e cuochi sono nello stesso team, per ogni turno ti chiedo quanti ne servono di ciascuno.',type:'single',options:[['sala','Solo camerieri','La cucina è un reparto a parte',hasCuc],['both','Camerieri e cucina insieme','Un solo team, con i due ruoli',!hasCuc]]});
     S.push({id:'sh_'+d.key,q:`${d.name}: che orari fate?`,hint:'Scegli quante ore e la pausa, poi l\'inizio di ogni turno: la fine la calcolo io.',type:'shifts',dept:d.key,otherPh:'Es. 6:45-15:15 pausa 30, 14:45-23:15 pausa 30 · spezzato: 10-14 e 18-22',aiSchema:'{"shifts":[{"name":"","start_time":"HH:MM","end_time":"HH:MM","start2":"HH:MM o null","end2":"HH:MM o null","break_min":0,"need":1,"needWeekend":1}]}'});
     S.push({id:'need_'+d.key,q:`${d.name}: quante persone servono?`,hint:d.both?'Per ogni turno: camerieri e cuochi, nei giorni feriali e nel weekend.':'Per ogni turno: nei giorni feriali e nel weekend.',type:'needs',dept:d.key})});
-  S.push({id:'people',q:'Chi lavora nella struttura?',hint:'Scrivi una persona per riga: nome e cognome, reparto, ruolo, email (facoltativa). Per i part time aggiungi "part time 24".',type:'single',options:[['list','Scrivo l\'elenco','',1],['demo','Crea persone di prova','Nomi finti, per provare subito'],['later','Le aggiungo dopo','']],otherPh:'Mario Rossi, Ricevimento, Front Office manager, mario@hotel.it\nGiulia Bianchi, Ricevimento, receptionist, part time 24',otherFor:'list',aiSchema:'{"people":[{"name":"","dept":"nome reparto","job":"","email":"","part":false,"weekly_hours":40}]}'});
+  S.push({id:'people',q:'Chi lavora nella struttura?',hint:'Scrivi una persona per riga: nome (senza cognome), reparto, ruolo, email (facoltativa). Per i part time aggiungi "part time 24".',type:'single',options:[['list','Scrivo l\'elenco','',1],['demo','Crea persone di prova','Nomi finti, per provare subito'],['later','Le aggiungo dopo','']],otherPh:'Mario Rossi, Ricevimento, Front Office manager, mario@hotel.it\nGiulia Bianchi, Ricevimento, receptionist, part time 24',otherFor:'list',aiSchema:'{"people":[{"name":"","dept":"nome reparto","job":"","email":"","part":false,"weekly_hours":40}]}'});
   if(wzPeopleList().length)S.push({id:'org',q:'Chi fa i turni di ogni reparto?',hint:'Ho provato a indovinarlo dai ruoli: controlla. Il direttore vede e approva tutto.',type:'org'});
   S.push({id:'rest',q:'Quali regole di riposo vuoi rispettare?',hint:'Quelle consigliate sono già selezionate (CCNL e buona pratica).',type:'multi',options:[['rest11','Almeno 11 ore tra due turni','',1],['night2','2 giorni liberi dopo le notti','',1],['max5','Massimo 5 giorni di fila (6 solo se serve)','',1],['nosingle','Niente giorni di lavoro isolati','',1],['wk','Almeno un weekend libero al mese','',1],['blk','Almeno 3 giorni di riposo di fila al mese','',1]],def:['rest11','night2','max5','nosingle','wk','blk'],otherPh:'Es. massimo 4 notti di fila'});
   S.push({id:'flex',q:'Quando mancano persone, quanto essere rigidi con queste regole?',hint:'Puoi cambiarlo quando vuoi in Regole › Regole flessibili, regola per regola, con la percentuale.',type:'single',options:[['strict','Sempre rispettate','Se non bastano le persone, il turno resta scoperto e ti avviso',1],['clop','Consenti la chiusura-apertura quando serve','Es. sera fino alle 23 e mattina dopo alle 7 (minimo 8 ore di riposo)'],['soft','Flessibili quando serve a coprire i turni','Chiusura-apertura, qualche giorno di fila in più, riposi dopo le notti più corti'],['later','Lo decido dopo','']]});
@@ -3027,7 +3027,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v76';
+const APP_V='v77';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],

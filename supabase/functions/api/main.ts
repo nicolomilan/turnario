@@ -1165,7 +1165,8 @@ H.job_apply = async (_me, p) => {
   const post = (await q(db.from('job_posts').select('*').eq('id', String(p.post_id || '')).eq('status', 'open')) as any[])[0];
   if (!post) fail(404, 'Annuncio non più disponibile.');
   const name = String(p.name || '').trim().slice(0, 80), contact = String(p.contact || '').trim().slice(0, 120);
-  if (name.length < 2 || contact.length < 5) fail(400, 'Scrivi nome e un contatto (telefono o email).');
+  if (name.length < 2) fail(400, 'Scrivi il tuo nome.');
+  if (!validEmail(cleanEmail(contact))) fail(400, 'Scrivi un’email valida: l’hotel ti risponde lì.');
   if (!p.privacy) fail(400, 'Serve il consenso al trattamento dei dati per la candidatura.');
   const minor = p.age_band === 'meno di 18'; if (minor && !p.guardian_ok) fail(400, 'Se hai meno di 18 anni serve il consenso di un genitore.');
   const qs = post.questions || [];
