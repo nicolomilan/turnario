@@ -251,8 +251,73 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .phones,.duo{perspective:1000px}
 .anim .words.rv{opacity:1;translate:none;filter:none}
 @media (prefers-reduced-motion:reduce){.progress,.scan{display:none}#go[disabled] .spin{animation:none}}
+/* ===== livello "premium": scorrimento guidato, luci, bordi vivi ===== */
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+.scene{display:none}
+.pinok .pin{height:330vh;position:relative}
+.pinok .pin-in{position:sticky;top:52px;height:calc(100vh - 52px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(40px,6vw,96px);align-items:center}
+.pinok #come{padding-bottom:0}
+.pinok .steps{grid-template-columns:1fr;margin:0;gap:34px}
+.pinok #pin .steps>div.in{transition:opacity .6s var(--ease)}
+.pinok #pin .steps>div.in:not(.on){opacity:.32}
+.pinok .steps div::after{width:100%;transform:scaleX(var(--sp,0))!important;transition:none!important}
+.pinok .steps div::before{transform:none!important}
+.pinok .scene{display:block;position:relative;aspect-ratio:5/4;border-radius:32px;background:var(--tile2);box-shadow:0 50px 100px -50px rgba(0,30,80,.45),0 0 0 1px var(--line2);overflow:hidden}
+.sc{position:absolute;inset:0;opacity:0;transform:scale(.96);filter:blur(8px);transition:opacity .7s var(--ease),transform .9s var(--ease),filter .7s var(--ease);--p:0}
+.sc.on{opacity:1;transform:none;filter:none}
+.file{position:absolute;left:8%;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;background:var(--tile);font-size:15px;font-weight:600;box-shadow:0 10px 24px -14px rgba(0,0,0,.35);
+  transform:translate(calc(var(--p) * var(--tx)),calc(var(--p) * var(--ty))) scale(calc(1 - var(--p) * .55));opacity:clamp(0,calc(1.25 - var(--p) * 1.6),1)}
+.file svg{width:20px;height:20px;color:var(--blue)}
+.f1{top:9%;--tx:180px;--ty:150px}.f2{top:22%;left:30%;--tx:60px;--ty:110px}.f3{top:35%;left:12%;--tx:140px;--ty:40px}
+.sk{position:absolute;left:8%;right:8%;bottom:8%;background:var(--tile);border-radius:20px;padding:18px 20px;opacity:clamp(0,calc(var(--p) * 3 - .5),1);transform:translateY(calc((1 - clamp(0,var(--p) * 2,1)) * 30px))}
+.skh{display:flex;justify-content:space-between;font-size:14px;margin-bottom:10px}.skh span{color:var(--ink3)}
+.skr{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px;height:30px;opacity:clamp(0,calc(var(--p) * 5 - 1.2 - var(--n) * .7),1)}
+.skr i{font-style:normal;font-weight:600;font-size:14px}
+.skr u{height:12px;border-radius:6px;background:linear-gradient(90deg,#D97706 0 22%,transparent 22% 27%,#2563EB 27% 52%,transparent 52% 57%,#5B3FD1 57% 74%,transparent 74% 79%,#D97706 79%);opacity:.75;transform-origin:0 50%;transform:scaleX(clamp(0,calc(var(--p) * 4 - 1.4 - var(--n) * .5),1))}
+.fan{position:absolute;inset:0;display:grid;place-items:center}
+.mini{position:absolute;width:56%;background:var(--tile);border-radius:20px;padding:16px;box-shadow:0 24px 40px -24px rgba(0,0,0,.4);
+  transform:translateX(calc(var(--k) * var(--p) * 46%)) rotate(calc(var(--k) * var(--p) * 7deg)) translateY(calc(var(--k) * var(--k) * var(--p) * 22px)) scale(calc(1 - var(--k) * var(--k) * var(--p) * .12))}
+.mini b{display:block;font-size:14px;margin-bottom:10px}
+.mini.sel{z-index:2;box-shadow:0 30px 60px -24px rgba(0,40,100,.5),0 0 0 clamp(0px,calc((var(--p) - .6) * 8px),3px) var(--blue)}
+.mg{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.mg i{aspect-ratio:1;border-radius:4px}
+.lock{position:absolute;inset:0;padding:8% 9%;color:#fff;text-align:center;background:radial-gradient(120% 80% at 20% 0%,#4DA3FF 0%,#0A66C2 40%,#062a57 100%)}
+.clock{font-size:clamp(56px,7vw,92px);font-weight:700;letter-spacing:-.04em;line-height:1;margin-top:4%}
+.date{font-weight:500;opacity:.85;margin-top:6px}
+.noti{position:absolute;left:7%;right:7%;display:flex;gap:12px;align-items:center;text-align:left;padding:14px 16px;border-radius:22px;background:rgba(255,255,255,.72);color:#1d1d1f;backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);box-shadow:0 20px 40px -20px rgba(0,0,0,.5)}
+.noti img{width:38px;height:38px;border-radius:9px}
+.noti b{display:block;font-size:14px}.noti span{font-size:14px;color:#424245}
+.n1{top:46%;opacity:clamp(0,calc(var(--p) * 4 - .4),1);transform:translateY(calc((1 - clamp(0,var(--p) * 3 - .2,1)) * -60px)) scale(calc(.9 + clamp(0,var(--p) * 3 - .2,1) * .1))}
+.n2{top:68%;opacity:clamp(0,calc(var(--p) * 4 - 2.2),1);transform:translateY(calc((1 - clamp(0,var(--p) * 3 - 1.5,1)) * -60px)) scale(calc(.9 + clamp(0,var(--p) * 3 - 1.5,1) * .1))}
+/* testo che si accende scorrendo */
+.lit .lw{transition:opacity .25s linear}
+.anim .lit{font-size:clamp(22px,2.4vw,30px);line-height:1.3;color:var(--nightInk)}
+/* luce che segue il mouse sulle tessere */
+.bento>div{position:relative;overflow:hidden;isolation:isolate}
+.bento>div::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .4s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--blue) 14%,transparent),transparent 65%)}
+.bento .accent::before{background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.22),transparent 65%)}
+@media (hover:hover){.bento>div:hover::before{opacity:1}}
+/* gestionali che scorrono */
+.pms{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);margin-inline:-8px}
+.pms .track{display:flex;gap:8px;width:max-content;padding-inline:8px}
+.anim .pms .track{animation:marq 26s linear infinite}
+@media (hover:hover){.pms:hover .track{animation-play-state:paused}}
+@keyframes marq{to{transform:translateX(-50%)}}
+.pms .dup{display:none}
+html:not(.anim) .pms .track{flex-wrap:wrap;width:auto}
+/* bordo vivo del piano Completo */
+.plan.pro{border:2px solid transparent;background:linear-gradient(var(--tile2),var(--tile2)) padding-box,conic-gradient(from var(--a),var(--blue) 0deg,#9fd0ff 50deg,var(--blue) 110deg,color-mix(in srgb,var(--blue) 35%,transparent) 220deg,var(--blue) 360deg) border-box}
+.anim .plan.pro{animation:beam 5s linear infinite}
+.anim .plan.pro.in{animation:beam 5s linear infinite,glow 2.4s var(--ease) .6s both}
+@keyframes beam{to{--a:360deg}}
+/* bagliore dietro il telefono nella sezione nera */
+.dark .duo{position:relative}
+.dark .duo>*{position:relative;z-index:1}
+.dark .duo::after{content:"";position:absolute;right:-4%;top:50%;width:min(640px,90vw);aspect-ratio:1;translate:0 -50%;border-radius:50%;background:radial-gradient(circle,rgba(45,140,235,.55),rgba(10,102,194,.18) 40%,transparent 68%);opacity:var(--g,0);pointer-events:none;z-index:0}
+.btn{will-change:translate}
+.board{transform-origin:50% 0;will-change:transform}
 </style>
-<script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('anim');try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
+<script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"></div>
@@ -292,14 +357,27 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 
   <section class="tile-bg" id="come">
-    <div class="wrap">
-      <h2 class="h2 center">Tre passi.<br>Poi ci pensa lui.</h2>
+    <div class="wrap"><h2 class="h2 center">Tre passi.<br>Poi ci pensa lui.</h2></div>
+    <div class="pin" id="pin"><div class="pin-in wrap">
       <div class="steps">
         <div><em>Una volta</em><h3>Carichi il planning che usi oggi</h3><p>Excel, PDF o anche una foto: reparti, persone e orari si impostano da lì. A te resta solo controllare.</p></div>
         <div><em>Ogni mese</em><h3>Scegli tra tre versioni</h3><p>Equilibrata, più comoda o più equa. Tieni le caselle che ti vanno bene e rifai solo il resto.</p></div>
         <div><em>Prima di pubblicare</em><h3>Controlli e pubblichi</h3><p>Turnario controlla coperture e ferie. Poi i turni arrivano a tutti, anche nel calendario del telefono.</p></div>
       </div>
-    </div>
+      <div class="scene" aria-hidden="true">
+        <div class="sc s1">
+          <div class="file f1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>planning-dicembre.xlsx</div>
+          <div class="file f2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>turni-reception.pdf</div>
+          <div class="file f3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 17l-6-5-8 7"/></svg>foto-bacheca.jpg</div>
+          <div class="sk"><div class="skh"><b>Reception</b><span>3 turni · 4 persone</span></div><div class="skr" style="--n:0"><i>Anna</i><u></u></div><div class="skr" style="--n:1"><i>Luca</i><u></u></div><div class="skr" style="--n:2"><i>Sara</i><u></u></div><div class="skr" style="--n:3"><i>Marco</i><u></u></div></div>
+        </div>
+        <div class="sc s2"><div class="fan"><div class="mini" style="--k:-1"><b>Più comodo</b><div class="mg"></div></div><div class="mini" style="--k:1"><b>Più equo</b><div class="mg"></div></div><div class="mini sel" style="--k:0"><b>Equilibrato</b><div class="mg"></div></div></div></div>
+        <div class="sc s3"><div class="lock"><div class="clock">9:41</div><div class="date">lunedì 29 dicembre</div>
+          <div class="noti n1"><img src="icons/icon-192.png?v=94" alt=""><div><b>Turnario</b><span>Turni di gennaio pubblicati. Domani: Mattina 07:00–15:00</span></div></div>
+          <div class="noti n2"><img src="icons/icon-192.png?v=94" alt=""><div><b>Turnario</b><span>Sara ha accettato il cambio del 9 gennaio.</span></div></div>
+        </div></div>
+      </div>
+    </div></div>
   </section>
 
   <section>
@@ -324,7 +402,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
     <div class="wrap duo">
       <div>
         <h2 class="h2">La giornata sotto controllo.</h2>
-        <p class="sub">Per la direzione: le richieste da decidere in cima, gli avvisi importanti subito. Di notte, se vuoi, aspettano il mattino.</p>
+        <p class="sub lit">Per la direzione: le richieste da decidere in cima, gli avvisi importanti subito. Di notte, se vuoi, aspettano il mattino.</p>
         <div class="trio" style="grid-template-columns:1fr;gap:26px;margin-top:44px">
           <div><h3>Oggi in struttura</h3><p>Chi è in turno adesso, reparto per reparto.</p></div>
           <div><h3>Ogni modifica registrata</h3><p>Chi ha cambiato cosa e quando, e si può annullare.</p></div>
@@ -339,7 +417,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
     <div class="wrap">
       <h2 class="h2 center">Pensato per come<br>lavora un hotel.</h2>
       <div class="bento">
-        <div class="w4 accent"><div class="pms" aria-label="Alcuni gestionali da cui esportare le occupazioni"><span>OPERA</span><span>Protel</span><span>Mews</span><span>Ericsoft</span><span>Scrigno</span><span>Hotel in Cloud</span><span>e altri</span></div><h3>Il personale che serve, dall'occupazione.</h3><p>Carichi le camere occupate dal gestionale dell'hotel (file CSV o Excel) e segni fiere e congressi: Turnario calcola quante persone servono ogni giorno.</p></div>
+        <div class="w4 accent"><div class="pms" aria-label="Alcuni gestionali da cui esportare le occupazioni"><div class="track"><span>OPERA</span><span>Protel</span><span>Mews</span><span>Ericsoft</span><span>Scrigno</span><span>Hotel in Cloud</span><span>e altri</span><span aria-hidden="true" class="dup"></span></div></div><h3>Il personale che serve, dall'occupazione.</h3><p>Carichi le camere occupate dal gestionale dell'hotel (file CSV o Excel) e segni fiere e congressi: Turnario calcola quante persone servono ogni giorno.</p></div>
         <div class="w2"><div class="big-num">3</div><h3>versioni ogni mese</h3><p class="roll" aria-hidden="true"><span>Equilibrata</span><span>Più comoda</span><span>Più equa</span><span>Equilibrata</span></p><p class="sr">Equilibrata, più comoda, più equa.</p></div>
         <div class="w2"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina: orari e contratti diversi, full time, part time, a chiamata.</p></div>
         <div class="w2"><h3>Timbrature a confronto</h3><p>Il file del sistema che usi già (Zucchetti, Fluida, Solari…) confrontato con i turni: ritardi e timbrature mancanti.</p></div>
@@ -442,6 +520,44 @@ if(red||!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
 var T=', opacity .9s, translate 1.1s, filter .9s';document.querySelectorAll('.phone').forEach(function(p){
  p.addEventListener('pointermove',function(e){var r=p.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5,m=Math.min(Math.hypot(x,y)*22,12);p.style.transition='rotate .15s'+T;p.style.rotate=(-y).toFixed(3)+' '+x.toFixed(3)+' 0 '+m.toFixed(1)+'deg'});
  p.addEventListener('pointerleave',function(){p.style.transition='rotate .7s cubic-bezier(.16,1,.3,1)'+T;p.style.rotate=''})});
+})();
+</script>
+<script>
+/* motore dello scorrimento: un solo ciclo per tutti gli effetti legati allo scroll */
+(function(){var d=document.documentElement,anim=d.classList.contains('anim'),clamp=function(v){return v<0?0:v>1?1:v};
+var heroTxt=document.querySelector('.hero>.wrap'),board=document.getElementById('board'),gw=document.querySelector('.gridwrap');
+var pin=document.getElementById('pin'),steps=[].slice.call(document.querySelectorAll('#pin .steps>div')),scs=[].slice.call(document.querySelectorAll('.sc'));
+var dark=document.querySelector('section.dark'),lit=document.querySelector('.lit'),lws=[];
+/* la parola per parola del testo della direzione */
+if(anim&&lit){var f=document.createDocumentFragment();lit.textContent.split(/(\s+)/).forEach(function(t){if(/^\s+$/.test(t)){f.appendChild(document.createTextNode(t));return}var sp=document.createElement('span');sp.className='lw';sp.textContent=t;lws.push(sp);f.appendChild(sp)});lit.textContent='';lit.appendChild(f)}
+/* tabelline delle tre versioni */
+var COL=['#D97706','#2563EB','#5B3FD1',null];document.querySelectorAll('.mg').forEach(function(g,k){var h='';for(var i=0;i<40;i++){var c=COL[(i*7+k*3+(i>>2))%4];h+='<i style="background:'+(c?c+'33':'var(--line2)')+';'+(c?'box-shadow:inset 0 0 0 1px '+c+'55':'')+'"></i>'}g.innerHTML=h});
+/* calendario che scorre da solo mentre si scende, ma si può anche trascinare a mano */
+var gx=null,gTarget=0,userT=0,chase=0;
+if(gw){['pointerdown','wheel','touchstart'].forEach(function(ev){gw.addEventListener(ev,function(e){if(ev!=='wheel'||Math.abs(e.deltaX)>Math.abs(e.deltaY))userT=Date.now()},{passive:true})});}
+var lastY=scrollY,ticking=0;
+function frame(){ticking=0;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
+ if(gw){var max=gw.scrollWidth-gw.clientWidth;if(max>4){var r=gw.getBoundingClientRect(),p=clamp((vh*.85-r.top)/(vh*.6));gTarget=p*max;
+   if(Date.now()-userT<700){chase=0;gx=gw.scrollLeft}else{if(moved)chase=1;if(chase){if(gx===null)gx=gw.scrollLeft;gx+=(gTarget-gx)*.2;if(Math.abs(gTarget-gx)<.5){gx=gTarget;chase=0}gw.scrollLeft=gx;if(chase)req()}}}}
+ if(!anim)return;
+ var h=clamp(y/(vh*.7));if(heroTxt){heroTxt.style.opacity=1-h*.85;heroTxt.style.transform='translateY('+(-h*70)+'px) scale('+(1-h*.06)+')'}
+ if(board){var br=board.getBoundingClientRect(),b=clamp((vh-br.top)/(vh*.75));board.style.transform='perspective(1600px) rotateX('+((1-b)*16).toFixed(2)+'deg) scale('+(.93+b*.07).toFixed(4)+')'}
+ if(pin&&d.classList.contains('pinok')){var pr=pin.getBoundingClientRect(),P=clamp(-pr.top/(pr.height-vh+52)),x=P*3,i=Math.min(2,Math.floor(x));
+   steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--sp',clamp(x-k).toFixed(3))});
+   scs.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--p',clamp((x-k)*1.15).toFixed(3))})}
+ if(dark){var dr=dark.getBoundingClientRect();dark.style.setProperty('--g',clamp((vh-dr.top)/(vh*.9))*clamp(dr.bottom/(vh*.8)))}
+ if(lit&&lws.length){var lr=lit.getBoundingClientRect(),q=clamp((vh*.85-lr.top)/(vh*.45)),n=lws.length;lws.forEach(function(w,k){w.style.opacity=(.22+.78*clamp(q*n*1.15-k)).toFixed(3)})}
+}
+function req(){if(!ticking){ticking=1;requestAnimationFrame(frame)}}
+addEventListener('scroll',req,{passive:true});addEventListener('resize',req);req();setTimeout(req,600);
+if(!anim)return;
+/* pulsanti "magnetici" e luce sulle tessere (solo mouse) */
+if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+ document.querySelectorAll('.hero .btn-blue,.end .btn-blue,.plan .btn-blue').forEach(function(b){b.addEventListener('pointermove',function(e){var r=b.getBoundingClientRect();b.style.transition='translate .2s';b.style.translate=((e.clientX-r.left-r.width/2)*.18).toFixed(1)+'px '+((e.clientY-r.top-r.height/2)*.3).toFixed(1)+'px'});b.addEventListener('pointerleave',function(){b.style.transition='translate .6s cubic-bezier(.16,1,.3,1)';b.style.translate=''})});
+ document.querySelectorAll('.bento>div').forEach(function(t){t.addEventListener('pointermove',function(e){var r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')})});
+}
+/* gestionali: raddoppio la fila per lo scorrimento continuo */
+var tr=document.querySelector('.pms .track');if(tr){[].slice.call(tr.querySelectorAll('span:not(.dup)')).forEach(function(c){var k=c.cloneNode(true);k.setAttribute('aria-hidden','true');tr.appendChild(k)})}
 })();
 </script>
 <script type="module">

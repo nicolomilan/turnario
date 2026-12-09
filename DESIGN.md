@@ -21,3 +21,10 @@ Apertura che sale e si mette a fuoco; caselle dei turni che cadono in sequenza; 
 
 ## Componenti
 Controllo a segmenti per il reparto, griglia dei turni vera (logic.js), tessere a mosaico di larghezze diverse, due piani prezzo, domande con <details>.
+
+## Scorrimento guidato (v98)
+- Apertura: il testo sfuma e sale mentre si scende; la griglia parte inclinata in prospettiva e si raddrizza.
+- Calendario: sul telefono scorre da solo verso destra mentre si scende; si può comunque trascinare a mano (il tocco ha la precedenza per 0,7 s).
+- "Come funziona" (computer): sezione fissata per tre schermate; a sinistra i passi con la barra che si riempie, a destra una scena per passo (file che entrano nella griglia, tre versioni a ventaglio, schermata bloccata con notifiche).
+- Testo della direzione che si accende parola per parola; bagliore blu dietro il telefono.
+- Luce che segue il mouse sulle tessere, gestionali in scorrimento continuo, bordo vivo rotante sul piano Completo, pulsanti magnetici.
