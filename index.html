@@ -3104,7 +3104,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v82';
+const APP_V='v83';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4375,7 +4375,7 @@ async function loadMsgs(first){if(CH.mloading||!CH.open)return;CH.mloading=true;
 function tick(){if(!D||ui.view!=='app'||ui.tab!=='chat'||chatOff()||document.hidden){clearInterval(CH.timer);CH.timer=null;return}if(CH.open)loadMsgs();else if(!CH.rmode)loadList()}
 window.__chatTick=tick;
 function poll(){if(!CH.timer)CH.timer=setInterval(tick,8000)}
-function info(){return`<h2>Chat</h2><div class="card"><h3 style="margin-top:0">Prima di iniziare</h3><p>La chat è per comunicazioni di lavoro. La direzione non legge i messaggi diretti. I messaggi spariscono dopo ${days()} giorni. Non usarla per dati sanitari o personali delicati.</p><button class="primary" data-act="chatok">Ho capito</button></div>`}
+function info(){return`<h2>Chat</h2><div class="card"><h3 style="margin-top:0">Prima di iniziare</h3><p>La chat è per comunicazioni di lavoro. La direzione non legge i messaggi diretti. I messaggi spariscono dopo ${days()} giorni. Non usarla per dati sanitari o personali delicati.</p><p class="muted" style="font-size:13px">🔒 <b>I messaggi sono protetti con crittografia</b>, durante l'invio e sul server in Unione Europea (Francoforte, Germania). Li leggono solo i colleghi della tua struttura che fanno parte della conversazione: nessun altro hotel, nessuna pubblicità.</p><button class="primary" data-act="chatok">Ho capito</button></div>`}
 function listView(){const T=CH.list.threads||[],ic={hotel:'🏨',team:'👥',dm:'💬'};
   const row=t=>{const l=t.last;return`<div class="card chat-row" data-act="chatopen" data-v="${t.id}"><span style="font-size:22px">${ic[t.kind]||'💬'}</span><div class="grow"><b>${h(tName(t))}</b>${t.muted?' <span title="Notifiche spente">🔕</span>':''}<small>${l?h(fName(l.member_id)+': '+(l.deleted?'messaggio cancellato':l.text)):'Nessun messaggio'}</small></div>${t.unread?`<i class="badge">${t.unread}</i>`:''}</div>`};
   const grp=T.filter(t=>t.kind!=='dm'),dm=T.filter(t=>t.kind==='dm');
@@ -4719,6 +4719,14 @@ A.asrate=async function(v){const[id,n]=v.split('|');try{await api('bug_rate',{id
 A.asidea=async function(){const t=(document.getElementById('as-idea')||{}).value||'';if(t.trim().length<5)return toast('Scrivi quale funzione vorresti');
   const b=document.querySelector('[data-act=asidea]');if(b){b.disabled=true;b.textContent='Invio…'}
   try{const r=await api('idea',{text:t,role:isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente',version:APP_V});AS.tab='q';AS.log.push({html:'💡 '+h(r.message)});asRender()}catch(e){toast(e.message);if(b){b.disabled=false;b.textContent="Invia l'idea"}}};
+</script>
+<script>
+/* --- v83 chat: nota sulla sicurezza sempre visibile --- */
+(function(){const _vc=V.chat;V.chat=function(){const x=_vc.apply(this,arguments);if(!/class="card"|chat/.test(x)||/Prima di iniziare|Carico…/.test(x))return x;
+  const ban=`<div class="e2e" role="note">🔒 I messaggi sono protetti con crittografia, durante l'invio e sul server in Unione Europea (Francoforte). Solo le persone di questa conversazione possono leggerli (la direzione non legge i messaggi diretti) e nessun altro hotel. <button class="link" data-act="chatsec">Scopri di più</button></div>`;
+  return x.replace(/(<h2>[^<]*<\/h2>)/,'$1'+ban)}})();
+(function(){const st=document.createElement('style');st.textContent=`.e2e{margin:8px auto 12px;max-width:520px;padding:8px 12px;border-radius:10px;background:rgba(255,214,102,.16);color:inherit;font-size:12.5px;line-height:1.45;text-align:center}.e2e .link{font-size:12.5px;padding:0;margin-left:2px}`;document.head.appendChild(st)})();
+A.chatsec=()=>modal(`<h3>🔒 Sicurezza della chat</h3><p>I messaggi viaggiano cifrati (HTTPS/TLS) e sono salvati cifrati su server in Unione Europea, a Francoforte (Germania), come prevede il GDPR.</p><p>Li possono leggere solo le persone che fanno parte della conversazione. La direzione non legge i messaggi diretti, gli altri hotel non vedono nulla e non c'è pubblicità.</p><p>I messaggi si cancellano da soli dopo il periodo impostato dalla struttura.</p>`,`<button class="primary" data-act="mclose">Ho capito</button>`);
 </script>
 </body>
 </html>
