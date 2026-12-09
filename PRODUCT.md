@@ -24,6 +24,7 @@ Browser su computer e telefono, niente da installare (PWA). Import del planning 
 - Demo pubblica senza registrazione: `demo.html` (fino a 4 persone per reparto).
 - Richiesta di preventivo: `preventivo.js` (azione `lead`).
 - Prezzi confermati dal titolare (dicembre 2026), canone mensile per struttura: **Turni 109 €/mese**, **Completo 169 €/mese** (Completo = Turni + portale lavoro). Attivazione non decisa: rimandare al preventivo.
+- Sito di presentazione in 10 lingue (it, en UK/US, de, fr, es, pt, nl, pl, el, hr): traduzioni in `sito-i18n.js`, scelta salvata nel browser e in `?lang=`. L'app è solo in italiano e inglese: non dire il contrario.
 - Sito statico su GitHub Pages, tutto deve restare gratuito. Repo pubblico: niente dati personali.
 - Dati su server in Europa; di ogni persona servono solo nome (senza cognome) ed email.
 

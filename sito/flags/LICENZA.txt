@@ -1,0 +1,1 @@
+Bandiere: flag-icons (https://github.com/lipis/flag-icons), licenza MIT, Copyright (c) 2013 Panayiotis Lipiridis.

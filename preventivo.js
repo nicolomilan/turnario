@@ -2,6 +2,7 @@
 (function(){
   var API='https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f';
   var src=document.currentScript&&document.currentScript.dataset.source||'sito';
+  var t=function(x){return window.T?window.T(x):x};
   var css='.pv-fab{position:fixed;z-index:900;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;border:0;border-radius:999px;background:var(--act,#7A1B2E);color:#fff;font:650 15px/1 var(--body,system-ui,sans-serif);box-shadow:0 12px 30px -10px rgba(0,0,0,.55);cursor:pointer}'+
     '.pv-fab:focus-visible{outline:2px solid #fff;outline-offset:3px}.pv-back{position:fixed;inset:0;z-index:950;background:rgba(10,5,6,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}'+
     '@media(min-width:640px){.pv-back{align-items:center}}.pv-box{width:100%;max-width:460px;max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--ink,#111);border-radius:20px;padding:22px;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);font:400 16px/1.5 var(--body,system-ui,sans-serif)}'+
@@ -12,22 +13,22 @@
   var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function open(){if(document.querySelector('.pv-back'))return;var d=document.createElement('div');d.className='pv-back';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','pv-t');
-    d.innerHTML='<form class="pv-box" novalidate><h3 id="pv-t">Chiedi un preventivo</h3><p>Dicci qualcosa della struttura: ti rispondiamo entro un giorno lavorativo con un prezzo su misura. Nessun impegno.</p>'+
-      '<label for="pv-n">Nome</label><input id="pv-n" name="name" autocomplete="name" required>'+
-      '<label for="pv-b">Hotel o ristorante</label><input id="pv-b" name="business" autocomplete="organization">'+
-      '<label for="pv-c">Email o telefono</label><input id="pv-c" name="contact" autocomplete="email" required>'+
-      '<label for="pv-s">Quante persone fanno i turni (circa)</label><input id="pv-s" name="staff" type="number" inputmode="numeric" min="1" max="5000">'+
-      '<label for="pv-m">Messaggio (facoltativo)</label><textarea id="pv-m" name="message" rows="3"></textarea><input class="pv-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">'+
-      '<div class="pv-msg" role="status"></div><div class="pv-row"><button type="button" class="pv-x">Chiudi</button><button type="submit" class="pv-ok">Invia la richiesta</button></div></form>';
+    d.innerHTML='<form class="pv-box" novalidate><h3 id="pv-t">'+t('Chiedi un preventivo')+'</h3><p>'+t('Dicci qualcosa della struttura: ti rispondiamo entro un giorno lavorativo con un prezzo su misura. Nessun impegno.')+'</p>'+
+      '<label for="pv-n">'+t('Nome')+'</label><input id="pv-n" name="name" autocomplete="name" required>'+
+      '<label for="pv-b">'+t('Hotel o ristorante')+'</label><input id="pv-b" name="business" autocomplete="organization">'+
+      '<label for="pv-c">'+t('Email o telefono')+'</label><input id="pv-c" name="contact" autocomplete="email" required>'+
+      '<label for="pv-s">'+t('Quante persone fanno i turni (circa)')+'</label><input id="pv-s" name="staff" type="number" inputmode="numeric" min="1" max="5000">'+
+      '<label for="pv-m">'+t('Messaggio (facoltativo)')+'</label><textarea id="pv-m" name="message" rows="3"></textarea><input class="pv-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">'+
+      '<div class="pv-msg" role="status"></div><div class="pv-row"><button type="button" class="pv-x">'+t('Chiudi')+'</button><button type="submit" class="pv-ok">'+t('Invia la richiesta')+'</button></div></form>';
     document.body.appendChild(d);var f=d.querySelector('form'),m=d.querySelector('.pv-msg'),close=function(){d.remove();document.removeEventListener('keydown',k)},k=function(e){if(e.key==='Escape')close()};
     document.addEventListener('keydown',k);d.addEventListener('click',function(e){if(e.target===d)close()});d.querySelector('.pv-x').onclick=close;setTimeout(function(){d.querySelector('#pv-n').focus()},30);
-    f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('.pv-ok'),x={action:'lead',source:src};new FormData(f).forEach(function(v,k2){x[k2]=v});
-      if(!x.name||String(x.name).trim().length<2){m.textContent='Scrivi il tuo nome.';return}if(!x.contact){m.textContent='Scrivi un\'email o un numero di telefono.';return}
-      b.disabled=true;b.textContent='Invio…';fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(x)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Invio non riuscito');return j})})
-        .then(function(j){f.innerHTML='<h3>Richiesta inviata ✅</h3><p>'+esc(j.message||'Grazie! Ti ricontattiamo presto.')+'</p><div class="pv-row"><button type="button" class="pv-ok pv-x">Chiudi</button></div>';f.querySelector('.pv-x').onclick=close})
-        .catch(function(err){m.textContent=err.message+' Riprova tra poco.';b.disabled=false;b.textContent='Invia la richiesta'})}}
+    f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('.pv-ok'),x={action:'lead',source:src};new FormData(f).forEach(function(v,k2){x[k2]=v});if(window.LANG_CODE&&window.LANG_CODE!=='it')x.message='[lingua: '+window.LANG_CODE+'] '+(x.message||'');
+      if(!x.name||String(x.name).trim().length<2){m.textContent=t('Scrivi il tuo nome.');return}if(!x.contact){m.textContent=t('Scrivi un\'email o un numero di telefono.');return}
+      b.disabled=true;b.textContent=t('Invio…');fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(x)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Invio non riuscito');return j})})
+        .then(function(j){f.innerHTML='<h3>'+t('Richiesta inviata')+' ✅</h3><p>'+esc((window.LANG&&window.LANG!=='it')?t('Grazie! Ti ricontattiamo presto.'):(j.message||'Grazie! Ti ricontattiamo presto.'))+'</p><div class="pv-row"><button type="button" class="pv-ok pv-x">'+t('Chiudi')+'</button></div>';f.querySelector('.pv-x').onclick=close})
+        .catch(function(err){m.textContent=err.message+' '+t('Riprova tra poco.');b.disabled=false;b.textContent=t('Invia la richiesta')})}}
   window.apriPreventivo=open;
-  function fab(){if(document.querySelector('.pv-fab'))return;var b=document.createElement('button');b.className='pv-fab';b.type='button';b.innerHTML='💬 Contattaci per un preventivo';b.onclick=open;document.body.appendChild(b)}
+  function fab(){if(document.querySelector('.pv-fab'))return;var b=document.createElement('button');b.className='pv-fab';b.type='button';b.innerHTML='💬 '+t('Contattaci per un preventivo');b.onclick=open;document.body.appendChild(b)}
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-preventivo]');if(t){e.preventDefault();open()}});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fab);else fab();
 })();
