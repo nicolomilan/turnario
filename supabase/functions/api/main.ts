@@ -720,6 +720,8 @@ H.publish_month = async (me, p) => {
 };
 H.unpublish_month = async (me, p) => {
   needMember(me);
+  // una volta pubblicati i turni non tornano indietro: si riaprono solo su richiesta, dal nostro team
+  if (!(me as any)._dev) fail(403, 'I turni pubblicati non tornano in bozza. Per riaprirli chiedi al nostro team: la richiesta arriva con priorità.');
   if (!isMonth(p.month)) fail(400, 'Mese non valido.');
   const all = await q(db.from('departments').select('*').eq('business_id', me.business_id)) as any[];
   const depts = all.filter((d: any) => (me.role === 'manager' || schedulesDept(me, d)) && (!p.department_id || d.id === p.department_id));
@@ -753,6 +755,17 @@ H.toggle_lock = async (me, p) => {
   return { ok: true, locked: on };
 };
 
+// blocca (o sblocca) tutti i turni di un giorno di un team: es. si mostra la bozza garantendo che i primi giorni non cambiano
+H.lock_day = async (me, p) => {
+  needMember(me);
+  if (!isDate(p.day)) fail(400, 'Data non valida.');
+  await needTeamEditor(me, p.department_id);
+  const ms = await q(db.from('members').select('id').eq('business_id', me.business_id).eq('department_id', p.department_id).eq('active', true)) as any[];
+  const ids = ms.map((m: any) => m.id); if (!ids.length) return { ok: true, locked: !!p.on };
+  await q(db.from('cell_locks').delete().in('member_id', ids).eq('day', p.day));
+  if (p.on) await q(db.from('cell_locks').insert(ids.map((id: string) => ({ business_id: me.business_id, member_id: id, day: p.day }))));
+  return { ok: true, locked: !!p.on };
+};
 // Equità nel tempo: notti, weekend e festivi degli ultimi 12 mesi (per il Report)
 H.fairness = async (me, p) => {
   needMember(me);
@@ -1131,7 +1144,9 @@ H.job_save = async (me, p) => {
   const bad = cleanQ(p.questions).find((x: any) => badQuestion(x.q));
   if (bad) fail(400, `Questa domanda non si può fare a chi si candida (riguarda la vita privata, la salute, la famiglia, l'età, le opinioni o l'origine): "${bad.q}". Toglila o riformulala sul lavoro.`);
   const biz = await q(db.from('businesses').select('name,rules').eq('id', me.business_id).single()) as any;
-  const row = { title, kind, role: String(p.role || '').slice(0, 80) || null, description: String(p.description || '').slice(0, 3000), hours: String(p.hours || '').slice(0, 120) || null, period: String(p.period || '').slice(0, 120) || null, city: String(p.city || biz.rules?.city || '').slice(0, 80) || null, questions: cleanQ(p.questions), updated_at: new Date().toISOString() };
+  // la città è quella dell'hotel: se manca, la prima che scrive la direzione resta salvata nell'hotel
+  if (!biz.rules?.city && String(p.city || '').trim()) { biz.rules = { ...(biz.rules || {}), city: String(p.city).trim().slice(0, 80) }; await q(db.from('businesses').update({ rules: biz.rules }).eq('id', me.business_id)); }
+  const row = { title, kind, role: String(p.role || '').slice(0, 80) || null, description: String(p.description || '').slice(0, 3000), hours: String(p.hours || '').slice(0, 120) || null, period: String(p.period || '').slice(0, 120) || null, city: String(biz.rules?.city || p.city || '').slice(0, 80) || null, questions: cleanQ(p.questions), updated_at: new Date().toISOString() };
   if (p.id) { const ok = (await q(db.from('job_posts').select('id').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!ok) fail(404, 'Annuncio non trovato.'); await q(db.from('job_posts').update({ ...row, status: p.status === 'closed' ? 'closed' : 'open' }).eq('id', p.id)); return { ok: true, id: p.id }; }
   const r = await q(db.from('job_posts').insert({ ...row, business_id: me.business_id, created_by: me.id }).select('id').single()) as any;
   await log(me.business_id, `${me.name} ha pubblicato l'annuncio "${title}".`);
@@ -1814,13 +1829,17 @@ const CODE_AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(12)); const c = [...r].map((x) => CODE_AB[x % CODE_AB.length]).join(''); return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`; };
 const normCode = (c: string) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 async function sha256(t: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+// direzione = direttore e vice (chi firma il contratto): ruolo di direzione o mansione con "diret"/"direzione"
+const isDirezione = (m: any) => !!m && (m.role === 'manager' || /diret|direzione/i.test(String(m.job || '')));
 H.bug_report = async (me, p) => {
   const text = String(p.text || '').trim().slice(0, 3000); if (text.length < 5) fail(400, 'Scrivi cosa è successo.');
+  const reopen = p.reason === 'riapri_turni', priority = reopen || isDirezione(me);
   const br = await q(db.from('bug_reports').insert({ business_id: me?.business_id || null, member_id: me?.id || null, user_id: me?.user_id || null, page: String(p.page || '').slice(0, 80), role: String(p.role || '').slice(0, 40),
-    text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20) }).select('id').single()) as any;
-  // al titolare la passa il Direttore (filtro): qui niente notifica diretta
-  try { await devAlarm('Segnalazione di una persona', `${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`, false, 'alarm', br?.id || null); } catch (_) { /* non blocca */ }
-  return { ok: true, id: br?.id || null, message: 'Grazie! La segnalazione è arrivata: la controlla l\'assistente automatico.' };
+    text, ua: String(p.ua || '').slice(0, 300), app_version: String(p.version || '').slice(0, 20), priority, reason: reopen ? 'riapri_turni' : null }).select('id').single()) as any;
+  try { await devAlarm(priority ? '⭐ Segnalazione di rilievo' : 'Segnalazione di una persona', `${me?.name ? me.name + ' · ' : ''}${p.page ? 'Pagina ' + String(p.page).slice(0, 40) + ': ' : ''}${text.slice(0, 200)}`, priority, 'alarm', br?.id || null); } catch (_) { /* non blocca */ }
+  return { ok: true, id: br?.id || null, priority, message: priority
+    ? 'Grazie! Il nostro team ha preso in visione la tua segnalazione con priorità: la sistemiamo al più presto.'
+    : 'Grazie! Il nostro team ha preso in visione la segnalazione: la correggeremo al più presto.' };
 };
 // Sentinella: errori dell'app registrati in automatico (raggruppati se si ripetono)
 // niente dati personali nei messaggi d'errore: email, numeri lunghi (telefoni, codici) e token diventano segnaposto

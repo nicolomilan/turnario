@@ -271,6 +271,19 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12px}
 .loading{position:fixed;top:0;left:0;height:3px;border-radius:0 3px 3px 0;background:var(--accent);z-index:70;animation:ld 1.2s ease-in-out infinite}
 @keyframes ld{0%{width:0;left:0}50%{width:60%;left:20%}100%{width:0;left:100%}}
 .splash{display:grid;place-items:center;height:80vh;color:var(--muted)}
+/* caricamento a tema mare: una goccia che si riempie con le onde e qualche bolla */
+.sea{display:grid;justify-items:center;gap:10px}.sea b{font-size:22px;color:var(--ink,#fff);letter-spacing:-.02em}.sea span{font-size:14px}
+.sea-orb{position:relative;width:110px;height:110px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.18),rgba(10,60,110,.35) 60%,rgba(5,25,50,.6));box-shadow:inset 0 0 0 2px rgba(120,190,255,.35),0 10px 40px rgba(40,140,255,.25)}
+.sea-orb .wv{position:absolute;left:0;width:200%;height:70%;bottom:-8%;animation:seaw 2.6s linear infinite}.sea-orb .wv path{fill:rgba(64,160,255,.55)}
+.sea-orb .w2{animation-duration:3.8s;animation-direction:reverse;bottom:-14%}.sea-orb .w2 path{fill:rgba(20,110,220,.7)}
+.sea-orb::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 0,rgba(10,132,255,.25) 100%);animation:seaf 3s ease-in-out infinite alternate}
+.sea-orb i{position:absolute;bottom:6px;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:inset -1px -1px 2px rgba(0,0,0,.15);animation:seab 2.4s ease-in infinite;opacity:0}
+.sea-orb i:nth-child(3){left:22%;animation-delay:.2s}.sea-orb i:nth-child(4){left:45%;width:5px;height:5px;animation-delay:.9s}.sea-orb i:nth-child(5){left:63%;animation-delay:1.4s}.sea-orb i:nth-child(6){left:35%;width:4px;height:4px;animation-delay:1.9s}.sea-orb i:nth-child(7){left:75%;width:5px;height:5px;animation-delay:.6s}
+@keyframes seaw{to{transform:translateX(-50%)}}@keyframes seaf{from{transform:translateY(12%)}to{transform:translateY(-6%)}}
+@keyframes seab{0%{transform:translateY(0) scale(.6);opacity:0}20%{opacity:.9}100%{transform:translateY(-95px) scale(1.1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sea-orb .wv,.sea-orb::after,.sea-orb i{animation:none}.sea-orb i{display:none}}
+main.still{animation:none}
+.grid th.dlk{cursor:pointer}.grid th.dlk:hover{background:var(--accent-soft)}.grid th .dlki{font-size:10px}
 
 @media (max-width:520px){h2{font-size:30px}.impact{grid-template-columns:1fr}.shiftrow{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.stats b{font-size:24px}}
 @media (min-width:900px){main{padding-top:24px}}
@@ -296,8 +309,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.45}
 .needrow{display:grid;grid-template-columns:1.3fr 1fr .7fr auto;gap:6px;align-items:center;margin-bottom:6px}
 .needrow input,.needrow select{min-height:40px;padding:8px 10px;font-size:15px}
 .skill{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--glass-soft);border:1px solid var(--hair);margin-left:4px;color:var(--ink2)}
-.evrow td{height:12px;padding:0}
-.evrow td span{display:block;height:8px;margin:2px 1px;border-radius:4px}
+.evrow td{height:24px;padding:0;position:relative;overflow:visible}
+.evrow td span{display:block;height:18px;margin:3px 0;border-radius:0;position:relative}.evrow td.evs span{border-radius:9px 0 0 9px;margin-left:2px}.evrow td.eve span{border-radius:0 9px 9px 0;margin-right:2px}.evrow td.evs.eve span{border-radius:9px}
+.evrow td span em{position:absolute;left:7px;top:0;line-height:18px;font-size:11px;font-weight:700;font-style:normal;color:#1a1300;white-space:nowrap;z-index:2;pointer-events:none;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.evrow td.sticky{font-weight:700;color:#FF9F0A}
 .evrow td.ev-busy span{background:#FF9F0A}.evrow td.ev-quiet span{background:#34C759}.evrow td.ev-info span{background:#64D2FF}
 .evrow td[data-act]{cursor:pointer}
 .tag.ev-busy{background:var(--warn-soft);color:var(--warn)}.tag.ev-quiet{background:var(--ok-soft);color:var(--ok)}.tag.ev-info{background:var(--info-soft);color:var(--info)}
@@ -360,7 +375,7 @@ body:has(#modal .back) .asfab,body:has(#wz) .asfab{display:none}
 </style>
 </head>
 <body>
-<div id="app"><div class="splash">Caricamento…</div></div>
+<div id="app"><div class="splash" role="status" aria-label="Caricamento"><div class="sea"><div class="sea-orb"><svg class="wv w1" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20 Q30 6 60 20 T120 20 T180 20 T240 20 V40 H0Z"/></svg><svg class="wv w2" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 Q30 34 60 22 T120 22 T180 22 T240 22 V40 H0Z"/></svg><i></i><i></i><i></i><i></i><i></i></div><b>Turnario</b><span>Arrivano i turni…</span></div></div></div>
 <div id="modal"></div>
 <div id="toast"></div>
 <div id="busy"></div>
@@ -472,6 +487,9 @@ function violFlagsCtx(id,depId){const pre=ctxOf(id,-1),post=ctxOf(id,1),seq=seqO
 function violFlags(seq,depId){const f=Array(seq.length).fill(false),N=nightSet(depId),k=restN();let run=0;for(let d=0;d<seq.length;d++){if(seq[d]==='R'){run=0;continue}run++;if(run>exCap())f[d]=true;if(d>0&&seq[d-1]!=='R'&&!gapOk(depId,seq[d-1],seq[d]))f[d]=true;if(k>0&&!nightRestOk(seq,d,seq[d],N,k))f[d]=true}return f}
 
 /* ===== rete ===== */
+// nuovo turno: la sigla segue il nome (Mattina → M, Colazione → C) finché non la scrivi tu
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='s-name'){const c=document.getElementById('s-code');if(c&&(!c.value||c.dataset.auto)){c.value=(e.target.value.trim()[0]||'').toUpperCase();c.dataset.auto=c.value?'1':''}}if(e.target&&e.target.id==='s-code')delete e.target.dataset.auto});
+const QUI=()=>/iPhone|iPad|Android|Mobi/i.test(navigator.userAgent)?'questo telefono':'questo computer';
 function busy(on){ui.busy+=on?1:-1;document.getElementById('busy').className=ui.busy>0?'loading':''}
 async function api(action,payload={}){
   // aggiornamenti in sottofondo (chat, riepiloghi): niente barra di caricamento
@@ -479,7 +497,9 @@ async function api(action,payload={}){
   if(!bg)busy(true);
   try{
     const s=session||(await sb.auth.getSession()).data.session;
-    const r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body:JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})})});
+    const go=()=>fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body:JSON.stringify({action,...payload,...(ui.asMember&&!action.startsWith('dev_')?{as_member:ui.asMember}:{})})});
+    // "Load failed"/"Failed to fetch": richiesta interrotta (tocchi veloci, rete che cambia). Le letture si riprovano da sole, il resto dà un messaggio chiaro
+    let r;try{r=await go()}catch(e){if(/^(dev_status|dev_bugs|dev_reports|my_|team_|chat_list|chat_messages|notify_prefs_get|att_report|att_imports|.*_list|.*_get|.*_status)/.test(action)){await new Promise(x=>setTimeout(x,500));try{r=await go()}catch(_){throw new Error('Connessione interrotta: riprova tra un attimo.')}}else throw new Error('Connessione interrotta: controlla se la modifica è stata salvata e riprova.')}
     const j=await r.json().catch(()=>({error:'Risposta non valida dal server.'}));
     if(!r.ok)throw new Error(j.error||'Errore '+r.status);
     return j;
@@ -490,7 +510,10 @@ async function loadAll(){
   busy(true);
   try{
     const uid=session.user.id;BOOT.step='verifica account';
-    if(ui.dev===undefined){try{const r=await api('dev_status');ui.dev=!!r.dev;ui.devNotes=r.dev_reads_notes}catch(e){ui.dev=false}}
+    if(ui.dev===undefined){for(let i=0;i<3&&ui.dev===undefined;i++){try{const r=await api('dev_status');ui.dev=!!r.dev;ui.devNotes=r.dev_reads_notes}catch(e){
+      // solo un "no" del server vuol dire "non sviluppatore"; un errore di rete (Load failed, pagina che si ricarica) si riprova
+      if(/sviluppat|403|permess|autorizz/i.test(String(e.message))){ui.dev=false;break}if(i<2)await new Promise(r=>setTimeout(r,700*(i+1)))}}
+      if(ui.dev===undefined)throw new Error('Connessione instabile: non riesco a verificare l\'account. Riprova.')}
     let me=null;
     if(ui.dev&&ui.asMember){me=(await sel(sb.from('members').select('*').eq('id',ui.asMember).eq('active',true)))[0]||null;if(!me)ui.asMember=null}
     if(!me&&!(ui.dev&&ui.devHome)){const rows=await sel(sb.from('members').select('*').eq('user_id',uid).eq('active',true));let bk=null;try{bk=localStorage.getItem('turnario:biz')}catch(_){}me=rows.find(r=>r.business_id===bk)||rows[0]||null}
@@ -593,7 +616,8 @@ function _render(){
   if(!ui.tab||!items.some(t=>t.id===ui.tab))ui.tab='dashboard';
   const b=badge();
   const imp=ui.asMember?`<div class="impbar"><span>Vedi come <b>${h(D.me.name)}</b> · ${h(D.me.job||(isMgr()?'Direzione':''))}</span><button class="ghost sm" data-act="impchoose">Cambia</button><button class="ghost sm" data-act="impexit">Esci</button></div>`:'';
-  app.innerHTML=operaHeader(b)+imp+`<main>${operaCrumb()}${V[ui.tab]()}</main>`+operaBottom(b);
+  const same=_render.last===ui.tab+'|'+ui.dept+'|'+ui.month;_render.last=ui.tab+'|'+ui.dept+'|'+ui.month;
+  app.innerHTML=operaHeader(b)+imp+`<main${same?' class="still"':''}>${operaCrumb()}${V[ui.tab]()}</main>`+operaBottom(b);
 }
 
 /* ===== accesso ===== */
@@ -617,7 +641,7 @@ function vSignup(){
   <label class="f">Email<input type="email" name="email" autocomplete="username" required></label>
   <label class="f">Password (almeno 8 caratteri)<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
   <label class="f">Hai già un planning? Allegalo (facoltativo)<input type="file" id="su-plan" multiple></label>
-  <p class="muted" style="margin-top:-4px;font-size:13px">Excel, PDF, una foto o qualsiasi altro file, fino a 6 file da 20 MB. Lo legge l'assistente automatico e imposta da lì reparti, persone e orari.</p>
+  <p class="muted" style="margin-top:-4px;font-size:13px">Excel, PDF, una foto o qualsiasi altro file, fino a 6 file da 20 MB. Lo legge il nostro team e imposta da lì reparti, persone e orari.</p>
   <button class="primary" style="width:100%">Crea e accedi</button></form>
   <div style="text-align:center"><button class="link" data-act="go" data-v="login">Ho già un account</button></div></div>`;
 }
@@ -732,8 +756,11 @@ function grid(depId,{editable=false,meId=null}={}){
   const n=daysIn(),emps=employees(depId),days=[...Array(n).keys()],sh=shiftsOf(depId);
   if(!emps.length)return'<div class="card empty">Nessuna persona in questo reparto.</div>';
   const evs=days.map(d=>eventsOn(dateOf(d)));
-  const head=`<tr><th class="sticky">${h((dept(depId)||{}).name)}</th>${days.map(d=>`<th class="${isWe(d)?'we':''} ${isHol(d)?'hol':''}" ${isHol(d)?`title="${h(holidayName(dateOf(d)))}"`:''}>${GG[dow(d)][0]}<br>${d+1}</th>`).join('')}<th>Gg</th></tr>`
-    +(evs.some(x=>x.length)?`<tr class="evrow"><td class="sticky">Eventi</td>${evs.map((x,d)=>x.length?`<td class="ev-${x.some(e=>e.impact==='busy')?'busy':x.some(e=>e.impact==='quiet')?'quiet':'info'}" data-act="evday" data-v="${dateOf(d)}" title="${h(x.map(e=>e.name).join(', '))}"><span></span></td>`:'<td></td>').join('')}<td></td></tr>`:'')
+  // con i turni modificabili, toccando il giorno in alto si bloccano (o sbloccano) tutti i turni di quel giorno
+  const dayLocked=d=>emps.length&&emps.every(m=>D.locks.has(m.id+'|'+dateOf(d)));
+  const head=`<tr><th class="sticky">${h((dept(depId)||{}).name)}</th>${days.map(d=>`<th class="${isWe(d)?'we':''} ${isHol(d)?'hol':''} ${editable?'dlk':''}" ${editable?`data-act="daylock" data-v="${depId}|${d}" title="Tocca per bloccare tutti i turni di questo giorno"`:isHol(d)?`title="${h(holidayName(dateOf(d)))}"`:''}>${GG[dow(d)][0]}<br>${d+1}${editable&&dayLocked(d)?'<br><span class="dlki">🔒</span>':''}</th>`).join('')}<th>Gg</th></tr>`
+    +(evs.some(x=>x.length)?`<tr class="evrow"><td class="sticky">Eventi</td>${evs.map((x,d)=>{if(!x.length)return'<td></td>';const nm=x.map(e=>e.name).join(', '),pv=(evs[d-1]||[]).map(e=>e.name).join(', '),nx=(evs[d+1]||[]).map(e=>e.name).join(', ');
+      return`<td class="ev-${x.some(e=>e.impact==='busy')?'busy':x.some(e=>e.impact==='quiet')?'quiet':'info'} ${pv!==nm?'evs':''} ${nx!==nm?'eve':''}" data-act="evday" data-v="${dateOf(d)}" title="${h(nm)}"><span>${pv!==nm?`<em>📅 ${h(nm)}</em>`:''}</span></td>`}).join('')}<td></td></tr>`:'')
     +(days.some(d=>occPct(d)!=null)?`<tr class="occrow"><td class="sticky">Occ. %</td>${days.map(d=>{const p=occPct(d);return`<td class="${p==null?'':p>=85?'hi':p<=40?'lo':''}">${p==null?'':p}</td>`}).join('')}<td></td></tr>`:'');
   const rows=emps.map(e=>{const seq=seqOf(e.id),vf=violFlagsCtx(e.id,depId),sf=softFlagsCtx(e.id);
     return`<tr class="${e.id===meId?'me':''}"><td class="sticky">${h(e.name)}</td>${seq.map((c,d)=>{const s=sdef(depId,c);
@@ -962,7 +989,7 @@ function addHotelSheet(name,lat,lng,address){
   <div class="toggle"><input type="checkbox" id="nh-demo" checked><label for="nh-demo">Crea organigramma e personale di prova (nomi finti)</label></div>
   <div class="toggle"><input type="checkbox" id="nh-shifts" checked><label for="nh-shifts">Genera già i turni di prova (mese in corso e prossimo, non pubblicati)</label></div>
   <label class="f">Hai già un planning? Allegalo (Excel, PDF, foto o qualsiasi file)<input type="file" id="nh-plan" multiple></label>
-  <p class="muted" style="font-size:13px;margin-top:-4px">Lo legge l'assistente automatico e prepara reparti, persone e turni come nel tuo file.</p>
+  <p class="muted" style="font-size:13px;margin-top:-4px">Lo legge il nostro team e prepara reparti, persone e turni come nel tuo file.</p>
   <div class="toggle"><input type="checkbox" id="nh-dir" checked><label for="nh-dir">La direzione non ha limiti sui giorni "non posso" (con più giorni di fila propongo le ferie)</label></div>
   <p class="muted"><b>Installazione guidata</b>: una serie di domande e configuro tutto io (reparti, turni, persone, regole, contratti, presenze, report). <b>Aggiunta rapida</b>: Direzione, Front Office e Ristorante con valori di base.</p>`,
   `<button class="ghost" data-act="mclose">Annulla</button><button class="ghost" data-act="addhotelok" data-v="${lat},${lng}">Aggiunta rapida</button><button class="primary" data-act="wzstart" data-v="${lat},${lng}">Installazione guidata</button>`);
@@ -1161,7 +1188,7 @@ Object.assign(A,{
   addfound(v){const x=JSON.parse(decodeURIComponent(v));addHotelSheet(x.nm,x.la,x.lo,x.addr)},
   addhotelok(v){const[la,lo]=v.split(',').map(Number);const g=id=>document.getElementById(id)||{};const p={name:g('nh-name').value,address:g('nh-addr').value,lat:la,lng:lo,demo:g('nh-demo').checked,demoShifts:!!g('nh-shifts').checked&&!!g('nh-demo').checked,dirNoLimit:g('nh-dir').checked!==false};const fl=[...(g('nh-plan').files||[])];closeModal();
     if(p.demoShifts)toast('Creo l\'hotel e genero i turni di prova: ci vuole circa un minuto');
-    run2(async()=>{const r=await api('dev_create_hotel',p);if(fl.length&&r.business_id){try{await upFiles('planning',r.business_id,fl);toast('Planning caricato: lo legge l\'assistente automatico')}catch(e){toast('Hotel creato, ma il planning non si è caricato: '+e.message)}}return r},'Hotel aggiunto')},
+    run2(async()=>{const r=await api('dev_create_hotel',p);if(fl.length&&r.business_id){try{await upFiles('planning',r.business_id,fl);toast('Planning caricato: lo legge il nostro team')}catch(e){toast('Hotel creato, ma il planning non si è caricato: '+e.message)}}return r},'Hotel aggiunto')},
   locate(v){ui.locating=v;toast('Tocca la mappa nel punto dell\'hotel');scrollTo(0,0)},
   delhotel(v){const b=(ui.hotels||[]).find(x=>x.id===v);if(!b)return;
     modal(`<h3>Eliminare ${h(b.name)}?</h3><p>Si cancellano <b>per sempre</b>: personale e account di accesso, turni, ferie, richieste, chat, note e presenze. Non si può annullare e non c'è un cestino.</p><p class="muted">Se vuoi solo provare, usa l'Hotel Prova.</p>`,
@@ -1457,7 +1484,7 @@ V.turni=()=>{
     <p class="muted">Finché non pubblichi, i turni restano in <b>bozza</b>: li vedi solo tu${isMgr()?'':' e la direzione'}.</p>
     <button class="primary" data-act="genfull">Calcola le versioni</button></div>${eventsCard(false)}`;
   const pub=isPublished(depId);
-  const pubbar=P?'':pub?`<div class="pubbar pub"><div><b>Pubblicato</b><small>Il team vede questi turni e li ha nel calendario.</small></div><button class="ghost sm" data-act="unpublish">Riporta in bozza</button></div>`
+  const pubbar=P?'':pub?`<div class="pubbar pub"><div><b>Pubblicato</b><small>Il team vede questi turni e li ha nel calendario.</small></div>${ui.dev?'<button class="ghost sm" data-act="unpublish">Riapri (solo team Turnario)</button>':'<button class="ghost sm" data-act="reopenask">Chiedi di riaprire</button>'}</div>`
     :`<div class="pubbar draft"><div><b>Bozza</b><small>La vedi solo tu${isMgr()?'':' e la direzione'}. Il team non riceve ancora nulla.</small></div><div class="row">${isMgr()&&teams.filter(t=>!isPublished(t.id)).length>1?'<button class="ghost sm" data-act="publishall">Pubblica tutti i team</button>':''}<button class="primary sm" data-act="publish">Pubblica</button></div></div>`;
   const prevbar=P?`<div class="prevbar"><div class="grow"><b>Anteprima · ${h(P.variants.find(x=>x.key===P.key).label)}</b><br><small class="muted">${P.from>0?`Dal ${fmt(P.from)} · `:''}non ancora applicata</small></div><button class="ghost sm" data-act="vchoose">Versioni</button><button class="ghost sm" data-act="vcancel">Annulla</button><button class="primary sm" data-act="vapply" data-v="${P.key}">Applica</button></div>`:'';
   return withPreview(()=>{
@@ -1532,12 +1559,19 @@ Object.assign(A,{
     const r=await run(()=>api('apply_plan',{draft_id:P.draft,key:v}));
     if(r){ui.preview=null;render();toast(r.changed?`Applicato: ${r.changed} celle aggiornate${isPublished(P.dept)?'':' · ricordati di pubblicare'}`:'Nessuna cella da cambiare')}},
   lockmode(v){ui.lockMode=v==='1';render()},
+  async daylock(v){const[dep,d]=v.split('|'),ds=dateOf(+d),emps=employees(dep),on=!emps.every(m=>D.locks.has(m.id+'|'+ds));
+    emps.forEach(m=>on?D.locks.add(m.id+'|'+ds):D.locks.delete(m.id+'|'+ds));render();
+    try{await api('lock_day',{department_id:dep,day:ds,on});toast(on?`🔒 ${fmtS(ds)} bloccato: questi turni non cambiano più, nemmeno rigenerando`:`${fmtS(ds)} sbloccato`)}catch(e){toast(e.message);scheduleReload()}},
   cell(v,t,ev){const[id,d]=v.split('|');const key=id+'|'+dateOf(+d);
     if(ui.lockMode){const on=!D.locks.has(key);on?D.locks.add(key):D.locks.delete(key);render();
       api('toggle_lock',{member_id:id,day:dateOf(+d),on}).catch(e=>{toast(e.message);scheduleReload()});return}
     D.locks.add(key);_cell(v,t,ev)},
   publish(){const dp=dept(ui.dept);confirmBox(`Pubblicare i turni di <b>${h(dp.name)}</b> per ${monthLabel(ui.month)}? Ogni persona del team riceve una notifica e li trova nel calendario del telefono.`,'Pubblica',()=>run(()=>api('publish_month',{month:ui.month,department_id:ui.dept}),'Turni pubblicati'))},
   publishall(){confirmBox(`Pubblicare i turni di <b>tutti i team</b> per ${monthLabel(ui.month)}?`,'Pubblica tutti',()=>run(()=>api('publish_month',{month:ui.month}),'Turni pubblicati'))},
+  reopenask(){modal(`<h3>Chiedi di riaprire i turni</h3><p class="muted" style="margin-top:0">I turni pubblicati di <b>${h(dept(ui.dept).name)}</b> · ${h(monthLabel(ui.month))} non si possono rimettere in bozza: è una garanzia per chi lavora. Se serve davvero, scrivi il motivo: la richiesta arriva con <b>priorità</b> al nostro team, che la valuta e ti risponde. Per cambiare solo qualche giorno non serve: modifica le celle, resta tutto nello storico.</p><label class="f">Motivo<textarea id="ro-why" rows="4" placeholder="Es. abbiamo sbagliato reparto, sono da rifare le prime due settimane"></textarea></label>`,
+    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="reopensend">Invia la richiesta</button>`)},
+  async reopensend(){const t=(document.getElementById('ro-why')||{}).value||'';if(t.trim().length<5)return toast('Scrivi il motivo');
+    try{const r=await api('bug_report',{reason:'riapri_turni',text:`Riaprire i turni di ${dept(ui.dept).name} · ${monthLabel(ui.month)}. Motivo: ${t}`,page:'turni',role:isMgr()?'direzione':'responsabile',ua:navigator.userAgent,version:APP_V});closeModal();toast(r.message)}catch(e){toast(e.message)}},
   unpublish(){confirmBox(`Riportare in bozza ${h(dept(ui.dept).name)}? Il team non vedrà più questo mese finché non lo ripubblichi.`,'Riporta in bozza',()=>run(()=>api('unpublish_month',{month:ui.month,department_id:ui.dept}),'Riportato in bozza'),true)},
   async history(){try{const r=await api('history',{month:ui.month});
     const lab=c=>c==='R'?'riposo':c;
@@ -1823,7 +1857,9 @@ Object.assign(A,{
   function enhance(root){(root.querySelectorAll?root:document).querySelectorAll('input[type=password]:not([data-pw])').forEach(inp=>{
     inp.dataset.pw='1';const w=document.createElement('span');w.className='pwwrap';inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
     const b=document.createElement('button');b.type='button';b.className='pwbtn';b.innerHTML=EYE;b.setAttribute('aria-label','Mostra la password');
-    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const show=inp.type==='password';inp.type=show?'text':'password';b.innerHTML=show?NOEYE:EYE;b.setAttribute('aria-label',show?'Nascondi la password':'Mostra la password');inp.focus({preventScroll:true})});
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const show=inp.type==='password';
+      // password messa dal browser (salvata): il browser non la fa vedere per sicurezza, lo diciamo invece di non fare nulla
+      let af=false;try{af=inp.matches(':autofill')}catch(_){try{af=inp.matches(':-webkit-autofill')}catch(__){}}if(show&&af){toast('La password l\'ha inserita il browser: per sicurezza non la mostra. Se vuoi vederla, cancellala e riscrivila.');return}inp.type=show?'text':'password';b.innerHTML=show?NOEYE:EYE;b.setAttribute('aria-label',show?'Nascondi la password':'Mostra la password');inp.focus({preventScroll:true})});
     w.appendChild(b)})}
   new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)enhance(n)}).observe(document.body,{childList:true,subtree:true});
   enhance(document);
@@ -2841,7 +2877,7 @@ A.profile=function(){_profCI.apply(this,arguments);const box=document.querySelec
   el.innerHTML='<b>Notifiche sul telefono</b><div id="push-st" class="muted" style="font-size:13px">Controllo…</div>';const lab=box.querySelector('label.f');if(lab)lab.before(el);else box.appendChild(el);
   pushState().then(st=>{const t=document.getElementById('push-st');if(!t)return;
     if(st==='nosupport'||(isIOS()&&!isStandalone()))t.innerHTML=isIOS()?'Su iPhone le notifiche arrivano solo se Turnario è sulla schermata Home: in Safari tocca Condividi › <b>Aggiungi alla schermata Home</b>, apri l\'app da lì e torna qui.':'Questo browser non supporta le notifiche.';
-    else t.innerHTML=st==='on'?'Attive su questo telefono.<div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="pushtest">Prova</button><button class="ghost sm danger" data-act="pushoff">Disattiva</button></div>':'Turni pubblicati, cambi, richieste e annunci ti arrivano subito.<div class="row" style="margin-top:8px"><button class="primary sm" data-act="pushon">Attiva le notifiche</button></div>'}).catch(()=>{})};
+    else t.innerHTML=st==='on'?'Attive su '+QUI()+'.<div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="pushtest">Prova</button><button class="ghost sm danger" data-act="pushoff">Disattiva</button></div>':'Turni pubblicati, cambi, richieste e annunci ti arrivano subito.<div class="row" style="margin-top:8px"><button class="primary sm" data-act="pushon">Attiva le notifiche</button></div>'}).catch(()=>{})};
 Object.assign(A,{
   async pushon(){try{const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Permesso negato: puoi riattivarlo dalle impostazioni del telefono');
     const reg=await navigator.serviceWorker.ready;const{key}=await api('push_key');if(!key)return toast('Notifiche non configurate sul server');
@@ -2999,13 +3035,14 @@ const _renderSt=render;render=function(){_renderSt.apply(this,arguments);try{con
   main.insertAdjacentHTML('afterbegin',`<div class="stbar ${S.level}" style="border-radius:14px;margin:0 0 12px">${S.level==='maintenance'?'🛠️':'ℹ️'} ${h(S.message)} <a href="status.html" target="_blank" rel="noopener">Stato</a></div>`)}catch(_){}};
 const _renderDevS=renderDev;
 renderDev=function(){_renderDevS.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('st-card'))return;const S=ui.st||{level:'ok'};loadStatus();
-  main.insertAdjacentHTML('beforeend',`<div class="card" id="st-card"><h3>Stato del servizio</h3><p class="muted" style="margin-top:0">Il messaggio compare in cima all'app per tutti e nella <a href="status.html" target="_blank">pagina di stato</a>.</p>
+  main.insertAdjacentHTML('afterbegin',`<div class="card" id="st-card"><h3>📢 Messaggio in cima all'app</h3><p class="muted" style="margin-top:0">È la striscia blu che vedono <b>tutti gli hotel</b> sopra la pagina (e nella <a href="status.html" target="_blank">pagina di stato</a>). Per toglierla premi <b>Togli il messaggio</b>. Per scriverne uno: scegli Avviso o Manutenzione, scrivi e premi Pubblica.</p>
   <div class="seg">${[['ok','Tutto funziona'],['info','Avviso'],['maintenance','Manutenzione']].map(([k,l])=>`<button class="${(S.level||'ok')===k?'on':''}" data-act="stlevel" data-v="${k}">${l}</button>`).join('')}</div>
   <label class="f" style="margin-top:8px">Messaggio<input id="st-msg" maxlength="300" value="" placeholder="Es. Stasera dalle 23 alle 23:30 aggiornamento"></label><button class="primary sm" data-act="stsave">Pubblica</button>
   <div id="st-live" style="margin-top:12px">${stLive(S)}</div></div>`)};
 function stLive(S){if(!S||!S.level)return'';const t=S.updated_at?new Date(S.updated_at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   if(S.level==='ok'||!S.message)return`<div class="info">✅ <b>Ora pubblicato: tutto funziona.</b> Nessun messaggio in cima all'app.${t?` <small class="muted">· ${t}</small>`:''}</div>`;
-  return`<div class="info"><b>Ora pubblicato${t?` dalle ${t}`:''}</b> · lo vedono tutti così:</div><div class="stbar ${S.level}" style="border-radius:12px;margin-top:6px">${S.level==='maintenance'?'🛠️':'ℹ️'} ${h(S.message)}</div>`}
+  return`<div class="info"><b>Ora pubblicato${t?` dalle ${t}`:''}</b> · lo vedono tutti così:</div><div class="stbar ${S.level}" style="border-radius:12px;margin-top:6px">${S.level==='maintenance'?'🛠️':'ℹ️'} ${h(S.message)}</div><button class="ghost sm danger" style="margin-top:8px" data-act="stoff">✕ Togli il messaggio</button>`}
+A.stoff=async function(){try{await api('dev_set_status',{level:'ok',message:''});ui.st={level:'ok',updated_at:new Date().toISOString()};const L=document.getElementById('st-live');if(L)L.innerHTML=stLive(ui.st);document.querySelectorAll('[data-act=stlevel]').forEach(b=>b.classList.toggle('on',b.dataset.v==='ok'));toast('Messaggio tolto: non lo vede più nessuno')}catch(e){toast(e.message)}};
 A.stlevel=function(v){document.querySelectorAll('[data-act=stlevel]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))};
 A.stsave=async function(){const lv=(document.querySelector('[data-act=stlevel].on')||{}).dataset?.v||'ok',msg=document.getElementById('st-msg').value;const b=document.querySelector('[data-act=stsave]');if(lv!=='ok'&&!msg.trim())return toast('Scrivi il messaggio da mostrare');
   try{if(b){b.disabled=true;b.textContent='Pubblico…'}await api('dev_set_status',{level:lv,message:msg});const{data}=await sb.from('app_status').select('*').eq('id',1).maybeSingle();ui.st=data||{level:lv,message:msg,updated_at:new Date().toISOString()};
@@ -3018,9 +3055,15 @@ const TOUR={
   dir:[['Report direzione','Ogni mese i numeri che contano: straordinari, ferie, equità, costi, puntualità nel pubblicare.'],['Costi e produttività','Costo del personale e turni per camera occupata, team per team.'],['Presenze e timbrature','Carichi l\'Excel del rilevatore presenze e ti mostro ritardi, timbrature mancate e uscite anticipate.'],['Export per il consulente','Il foglio presenze del mese nel formato del tuo consulente.'],['Personale','Aggiungi persone (anche senza email: entrano con codice o QR) e decidi chi fa i turni di ogni team.']]};
 const FAQ=[['L\'icona sulla Home è quella vecchia','Su Android si aggiorna da sola entro un giorno (a volte il telefono chiede di confermare). Su iPhone no: tieni premuta l\'icona › Rimuovi app, poi apri Turnario in Safari › Condividi › Aggiungi alla schermata Home. I dati restano.'],['Non vedo i turni del mese','Il responsabile non li ha ancora pubblicati: le bozze le vede solo chi fa i turni.'],['Ho dimenticato la password','Chiedi al responsabile: ti genera una password temporanea, oppure un codice o QR per entrare.'],['Come metto i turni nel calendario del telefono?','Profilo › Collega il calendario. Si aggiornano da soli anche dopo gli scambi.'],['Le notifiche non arrivano su iPhone','Turnario deve essere sulla schermata Home (Safari › Condividi › Aggiungi alla schermata Home) e va aperto da lì, poi Profilo › Attiva.'],['Posso cambiare un turno con un collega?','Sì: "Chiedi un giorno libero" propone lo scambio ai colleghi compatibili, oppure metti il turno in bacheca.'],['Perché ho questi turni?','In I miei turni tocca "Perché questi turni?": ti spiego come li ho distribuiti.'],['Ho perso il telefono','Chiedi al responsabile di disconnetterti da tutti i dispositivi, oppure fallo tu dal Profilo da un altro dispositivo.'],['Chi vede le mie note?','Le note riservate le vedono solo i responsabili del tuo team e la direzione.'],['Il turno mi sembra sbagliato','Scrivi al responsabile: può correggere la cella e la modifica resta nel registro.']];
 const roleKey=()=>isMgr()?'dir':editableTeams().length?'lead':'emp';
-function tourShow(i){const st=TOUR[roleKey()],s=st[i];modal(`<small class="muted">${i+1} di ${st.length}</small><h3>${h(s[0])}</h3><p>${h(s[1])}</p><div class="tourdots">${st.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>`,
+function tourShow(i){const st=TOUR[roleKey()],s=st[i];modal(`<small class="muted">${i+1} di ${st.length}</small><h3>${h(s[0])}</h3><p>${h(s[1])}</p><div class="tourdots">${st.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div><small class="muted" style="display:block;text-align:center;margin-top:6px">Scorri a sinistra o tocca Avanti</small>`,
   `<button class="ghost" data-act="tourend">Salta</button>${i<st.length-1?`<button class="primary" data-act="tourgo" data-v="${i+1}">Avanti</button>`:'<button class="primary" data-act="tourend">Inizia</button>'}`)}
-A.tourgo=v=>tourShow(+v);A.tourend=function(){try{localStorage.setItem('turnario:tour:'+roleKey(),'1')}catch(_){}closeModal()};
+A.tourgo=v=>tourShow(+v);
+// guida: si va avanti anche scorrendo con il dito (a sinistra avanti, a destra indietro) e con le frecce della tastiera
+(function(){let x0=null,y0=null,cur=()=>{const d=document.querySelector('#modal .tourdots');if(!d)return-1;return[...d.children].findIndex(i=>i.classList.contains('on'))};
+  const step=dir=>{const i=cur(),n=(TOUR[roleKey()]||[]).length;if(i<0)return;const j=i+dir;if(j>=0&&j<n)tourShow(j);else if(j>=n)A.tourend()};
+  document.addEventListener('touchstart',e=>{if(cur()<0)return;x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+  document.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4)step(dx<0?1:-1)},{passive:true});
+  document.addEventListener('keydown',e=>{if(cur()<0)return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)})})();A.tourend=function(){try{localStorage.setItem('turnario:tour:'+roleKey(),'1')}catch(_){}closeModal()};
 A.tourstart=()=>tourShow(0);
 V.guida=()=>{const q=(ui.faqQ||'').toLowerCase(),f=FAQ.filter(([a,b])=>!q||(a+b).toLowerCase().includes(q));
   return`<h2>Guida</h2><div class="card"><h3>Il giro dell'app</h3><p class="muted" style="margin-top:0">Cinque passaggi pensati per il tuo ruolo.</p><button class="primary sm" data-act="tourstart">Inizia il giro</button></div>
@@ -3035,7 +3078,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v78';
+const APP_V='v79';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3077,7 +3120,7 @@ const KB=[
  ['Come aggiungo una persona?','aggiungere persona dipendente nuovo assunto personale','Menu › Dipendenti e responsabili: aggiungi nome, team e mansione. Se non ha email, spunta "Senza email" e le dai un codice o QR.','staff','dir'],
  ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
  ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
- ['Come segnalo un problema?','bug problema errore segnalare non funziona','Qui accanto, nella scheda "Segnala un problema": scrivi cosa è successo e allo sviluppatore arriva anche la pagina e il dispositivo.','','all'],
+ ['Come segnalo un problema?','bug problema errore segnalare non funziona','Tocca la coccinella 🐞, oppure qui accanto la scheda "Segnala un problema": scrivi cosa è successo, allega o incolla uno screenshot. Il nostro team la vede subito, con la pagina e il dispositivo.','','all'],
  ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
  ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole flessibili scegli per ogni regola quanto rispettarla: 100% sempre, 0% si può ignorare. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo di 8 ore.','flex','dir'],
  ['Come registro un errore di un dipendente con le prove?','errore dipendente prove foto documenti contestazione disciplinare licenziamento registro provvedimenti ricevuta giustificazioni','Menu › Direzione › Registro provvedimenti: crea l\'episodio con data, costo e prove (foto e documenti, anche incollati), poi invia la contestazione: il dipendente conferma la lettura e ha 5 giorni per le giustificazioni. Tutto resta nello storico e si stampa il fascicolo.','provv','dir']
@@ -3109,7 +3152,7 @@ Object.assign(A,{
   asq(v){A.asask(v)},
   asask(v){const i=document.getElementById('as-q'),q=typeof v==='string'&&v?v:(i?i.value:'');if(!q.trim())return;AS.log.push({me:true,t:q});const R=askKB(q);
     AS.log.push({html:R.length?R.map((e,k)=>`<div style="${k?'margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)':''}"><b>${h(e[0])}</b><br>${h(e[2])}${e[3]&&D&&navItems().some(x=>x.id===e[3]&&x.show)?`<br><button class="ghost sm" style="margin-top:6px" data-act="asgo" data-v="${e[3]}">Apri</button>`:''}</div>`).join('')
-      :'Non ho trovato una risposta. Prova con altre parole, guarda "Guida e domande" nel menu, oppure scrivi allo sviluppatore nella scheda "Segnala un problema".'});if(AS.log.length>30)AS.log=AS.log.slice(-30);asRender()},
+      :'Non ho trovato una risposta. Prova con altre parole, guarda "Guida e domande" nel menu, oppure scrivi al nostro team nella scheda "Segnala un problema".'});if(AS.log.length>30)AS.log=AS.log.slice(-30);asRender()},
   asgo(v){AS.open=false;ui.tab=v;ui.preview=null;render();window.scrollTo(0,0)},
   async asbug(){const t=(document.getElementById('as-bug')||{}).value||'';if(t.trim().length<5)return toast('Scrivi cosa è successo');
     try{const r=await api('bug_report',{text:t,page:ui.tab||ui.view||'',role:!D?'':isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente',ua:navigator.userAgent,version:APP_V});AS.tab='q';AS.log.push({html:'✅ '+h(r.message)});asRender()}catch(e){toast(e.message)}},
@@ -3121,13 +3164,13 @@ renderDev=function(){_renderDevB.apply(this,arguments);const main=document.query
   main.insertAdjacentHTML('beforeend',`<div class="card" id="bug-card"><h3>Segnalazioni</h3><div id="bug-list" class="muted">Carico…</div></div>`);
   api('dev_bugs',{v:typeof APP_V!=='undefined'?APP_V:''}).then(r=>{const L=document.getElementById('bug-list');if(!L)return;L.classList.remove('muted');
     // due gruppi: scritte dalle persone e trovate dai robot (errori automatici e collaudo); le risolte chiuse in fondo
-    const ppl=r.items.filter(b=>b.kind==='user'),bot=r.items.filter(b=>b.kind!=='user');
+    const top=r.items.filter(b=>b.kind==='user'&&b.priority),ppl=r.items.filter(b=>b.kind==='user'&&!b.priority),bot=r.items.filter(b=>b.kind!=='user');
     const when=d=>new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     const row=b=>{const fx=b.status==='fixed';return`<div class="bprow" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${fx?'✅ Risolta':b.status==='seen'?'🟡 Presa in carico':'🔴 Da guardare'}</b>${b.count>1?` · ${b.count} volte`:''} · <small class="muted">${when(b.last_at||b.created_at)}${b.kind==='user'?` · ${h(b.business||'—')} · ${h(b.member||'')} ${h(b.role||'')}`:''} · pagina ${h(b.page||'—')}</small>${b.dev_note?`<div class="muted" style="font-size:13px;margin-top:2px">${fx?'✅':'🔧'} ${h(b.dev_note)}</div>`:''}${bugText(b.text)}${b.kind==='user'&&b.ua?`<small class="muted">${h(b.ua.slice(0,90))}</small>`:''}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${fx?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|new">Riapri</button>`:`${b.status==='new'?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|seen">Presa in carico</button>`:''}<button class="primary sm" data-act="bugst" data-v="${b.id}|fixed">Risolta</button>`}</div></div>`};
     const grp=(t,sub,L)=>{const open=L.filter(b=>b.status!=='fixed'),done=L.filter(b=>b.status==='fixed');
       return`<h4 style="margin:14px 0 2px">${t} <small class="muted" style="font-weight:500">· ${open.length?open.length+' da guardare':'tutto risolto'}</small></h4><small class="muted">${sub}</small>${open.map(row).join('')||'<p class="muted" style="margin:6px 0">Niente da guardare.</p>'}${done.length?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer">Risolte (${done.length}) ▾</summary>${done.map(row).join('')}</details>`:''}`};
-    L.innerHTML=grp('💬 Dalle persone','Scritte da chi usa l\'app con "Segnala un problema".',ppl)+grp('🤖 Dai robot','Errori automatici dell\'app e collaudo. Si chiudono da soli quando il collaudo torna verde o l\'errore non si ripete dopo una versione nuova.',bot)}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
+    L.innerHTML=grp('⭐ Segnalazioni di rilievo','Dalla direzione (direttore e vice: chi firma il contratto) e tutte le richieste di riaprire turni già pubblicati. Hanno la precedenza, anche se sono piccole cose.',top.map(b=>({...b,text:(b.reason==='riapri_turni'?'🔓 RICHIESTA DI RIAPRIRE TURNI PUBBLICATI\n':'')+b.text})))+grp('💬 Dalle persone','Scritte da chi usa l\'app con "Segnala un problema".',ppl)+grp('🤖 Dai robot','Errori automatici dell\'app e collaudo. Si chiudono da soli quando il collaudo torna verde o l\'errore non si ripete dopo una versione nuova.',bot)}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
 // testi lunghi (es. errori con l'elenco delle righe): prime righe in vista, il resto in una tendina; mai più larghi dello schermo
 function bugText(t){const L=String(t||'').split('\n'),W='white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin-top:4px';
   if(L.length<=3&&String(t||'').length<=300)return`<div style="${W}">${h(t||'')}</div>`;
@@ -3153,7 +3196,7 @@ const _renderDS=render;render=function(){_renderDS.apply(this,arguments);try{if(
 const _turniDS=V.turni;
 V.turni=()=>{let h0=_turniDS();if(ui.preview||!ui.dept||!canEditTeam(ui.dept)||isPublished(ui.dept)||!D.months.includes(ui.month))return h0;
   const on=isShared(ui.dept);return h0.replace('data-act="history">Storico</button>',`data-act="history">Storico</button><button class="ghost sm ${on?'on':''}" data-act="drshare" data-v="${on?0:1}">${on?'👁 Bozza visibile al team':'Mostra la bozza al team'}</button>`)};
-A.drshare=async function(v){const on=v==='1';if(on)return confirmBox(`Mostrare la bozza di ${monthLabel(ui.month)} a ${h(dept(ui.dept).name)}? I dipendenti la vedono con la scritta "Bozza" e vengono avvisati.`,'Mostra',async()=>{await run(()=>api('share_draft',{department_id:ui.dept,month:ui.month,on:true}));await loadAll();render()});
+A.drshare=async function(v){const on=v==='1';if(on)return confirmBox(`<b>Stai rendendo visibile la bozza dei turni ai tuoi dipendenti: sei sicuro?</b><br>${h(dept(ui.dept).name)} · ${monthLabel(ui.month)}. La vedono con la scritta "Bozza" (può ancora cambiare) e ricevono un avviso. Non è la pubblicazione ufficiale: quella la fai dopo con "Pubblica".`,'Sì, mostra la bozza',async()=>{await run(()=>api('share_draft',{department_id:ui.dept,month:ui.month,on:true}));await loadAll();render()});
   await run(()=>api('share_draft',{department_id:ui.dept,month:ui.month,on:false}));await loadAll();render()};
 // disponibilità: oltre il limite si prepara la richiesta di ferie
 const _avtapDS=A.avtap;
@@ -3536,7 +3579,7 @@ function dirCard(){const main=document.querySelector('#app main');if(!main||docu
   main.insertAdjacentHTML('afterbegin',`<div class="card" id="dir-card"><h3>Il Direttore</h3><div id="dir-push" class="muted" style="margin-top:0">…</div><div id="dir-list" class="muted">Carico…</div></div>`);
   api('dev_reports',{read:true}).then(r=>{const P=document.getElementById('dir-push'),L=document.getElementById('dir-list');if(!L)return;
     P.innerHTML=r.push?`Notifiche attive su ${r.push} ${r.push>1?'dispositivi':'dispositivo'}. <button class="link" data-act="dirtest">Prova</button> · <button class="link" data-act="diroff">Disattiva qui</button>`
-      :`Ricevi il report di ogni mattina e gli allarmi come notifica. <div style="margin-top:8px"><button class="primary sm" data-act="diron">Attiva le notifiche su questo telefono</button></div><small>Su iPhone funziona con Turnario aggiunto alla schermata Home (Condividi › Aggiungi a Home).</small>`;
+      :`Ricevi il report di ogni mattina e gli allarmi come notifica. <div style="margin-top:8px"><button class="primary sm" data-act="diron">Attiva le notifiche su ${QUI()}</button></div><small>Su iPhone funziona con Turnario aggiunto alla schermata Home (Condividi › Aggiungi a Home).</small>`;
     const Q=r.items.filter(x=>x.kind==='decision'&&!x.answered_at);
     if(Q.length)P.insertAdjacentHTML('beforebegin',`<div class="dq-wrap">${Q.map(x=>`<div class="dq"><div class="dq-k">🟡 Serve la tua decisione</div><b>${h(x.title)}</b><div class="dq-b">${h(x.body)}</div>
       <div class="dq-o">${(Array.isArray(x.options)?x.options:[]).map(o=>`<button class="ghost" data-act="dirans" data-v="${x.id}|${h(String(o))}">${h(String(o))}</button>`).join('')}<button class="ghost" data-act="dirother" data-v="${x.id}">Altro…</button></div></div>`).join('')}</div>`);
@@ -3563,7 +3606,7 @@ Object.assign(A,{
     const reg=await navigator.serviceWorker.ready;const{key}=await api('dev_push_key');if(!key)return toast('Notifiche non configurate sul server');
     const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
     await api('dev_push_subscribe',{sub:sub.toJSON(),ua:navigator.userAgent});toast('Notifiche del Direttore attive');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
-  async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su questo telefono');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
+  async diroff(){try{const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();if(s)await api('dev_push_subscribe',{sub:s.toJSON(),off:true});toast('Disattivate su '+QUI()+'');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
   async dirtest(){try{const r=await api('dev_push_test');toast(r.sent?'Inviata: arriva tra pochi secondi':'Nessun telefono iscritto')}catch(e){toast(e.message)}},
   dirgo(){ui.dirScroll=true;closeModal();A.devhome()},
   async dirans(v){const i=v.indexOf('|'),id=v.slice(0,i),ans=v.slice(i+1);try{await api('dev_answer',{id,answer:ans});toast('Risposta inviata al Direttore');['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});(window.dirCard2||dirCard)()}catch(e){toast(e.message)}},
@@ -3656,7 +3699,7 @@ const _vs=versionsSheet;versionsSheet=function(){_vs.apply(this,arguments);const
 
 // --- bozza: dopo aver applicato una versione chiede se mostrarla al team; riquadro rapido nella pagina dei turni ---
 const shareAsk=dep=>{if(!dep||!canEditTeam(dep)||isPublished(dep)||isShared(dep)||rules().draftShare==='auto')return;
-  confirmBox(`Vuoi mostrare la bozza di <b>${h(monthLabel(ui.month))}</b> a chi riceve i turni di <b>${h(dept(dep).name)}</b>? La vedono con la scritta "Bozza" e ricevono un avviso. Puoi nasconderla quando vuoi.`,'Mostra la bozza',async()=>{await run(()=>api('share_draft',{department_id:dep,month:ui.month,on:true}),'Bozza visibile al team');await loadAll();render()})};
+  confirmBox(`<b>Stai rendendo visibile la bozza dei turni ai tuoi dipendenti: sei sicuro?</b><br>${h(monthLabel(ui.month))} · chi riceve i turni di <b>${h(dept(dep).name)}</b>. La vedono con la scritta "Bozza" e ricevono un avviso. Puoi nasconderla quando vuoi.`,'Sì, mostra la bozza',async()=>{await run(()=>api('share_draft',{department_id:dep,month:ui.month,on:true}),'Bozza visibile al team');await loadAll();render()})};
 const _vap=A.vapply;A.vapply=async function(v){const dep=ui.preview&&ui.preview.dept;await _vap.apply(this,arguments);if(!ui.preview&&dep)setTimeout(()=>shareAsk(dep),350)};
 const _vt=V.turni;V.turni=()=>{const h0=_vt();try{const dep=ui.dept;if(ui.preview||!dep||!canEditTeam(dep)||isPublished(dep)||!D.months.includes(ui.month)||typeof isShared!=='function')return h0;
   const on=isShared(dep);const card=on?`<div class="drcard" style="background:var(--ok-soft)"><div class="grow">👁 La bozza di ${h(monthLabel(ui.month))} è <b>visibile al team</b>.</div><button class="ghost sm" data-act="drshare" data-v="0">Nascondi</button></div>`
@@ -4013,10 +4056,10 @@ V.assumi=()=>{if(!isMgr())return'<h2>Valuta un\'assunzione</h2><div class="card 
   const team=S.dept||(teams[0]||{}).id,month=S.month||nextMonth();
   return`<h2>Valuta un'assunzione</h2><p class="muted">Prova come sarebbero i turni con una persona in più, quanto costerebbe e quale contratto copre meglio. Non cambia nulla: è solo una simulazione.</p>
   <div class="card"><div class="two"><label class="f">Team<select id="hs-d">${teams.map(d=>`<option value="${d.id}" ${d.id===team?'selected':''}>${h(d.name)}</option>`).join('')}</select></label><label class="f">Mese<input type="month" id="hs-m" value="${month}"></label></div>
-   <div class="two"><label class="f">Paga oraria lorda (€)<input id="hs-c" type="number" min="0" step="0.5" inputmode="decimal" value="${S.hourly??''}" placeholder="es. 10"></label><label class="f">Costo azienda = lordo ×<input id="hs-k" type="number" min="1" max="2" step="0.05" value="${S.factor||1.4}"></label></div>
-   <small class="muted">1,4 è una stima di contributi, TFR e ratei. Per il dato preciso chiedi al consulente del lavoro.</small>
-   <div style="margin-top:10px"><button class="primary" data-act="hsrun">${S.busy?'Calcolo… (circa '+OPTS.length*5+' secondi)':'Calcola'}</button></div></div>
-  ${S.res?result(S):''}`};
+   <div class="two"><label class="f">Paga oraria lorda (€)<input id="hs-c" type="number" min="0" step="0.5" inputmode="decimal" value="${S.hourly??''}" placeholder="es. 10"></label><label class="f">Quanto costa in più all'azienda<select id="hs-k">${[[1.3,'+30% (stima bassa)'],[1.4,'+40% (stima media, consigliata)'],[1.5,'+50% (stima alta)']].map(([v,l])=>`<option value="${v}" ${(S.factor||1.4)==v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+   <small class="muted">Oltre alla paga lorda l'azienda paga contributi, TFR, tredicesima e ferie: di solito circa il 40% in più. Esempio: 10 € lordi l'ora costano all'azienda circa 14 €. Per il dato preciso chiedi al consulente del lavoro.</small>
+   <div style="margin-top:10px"><button class="primary" data-act="hsrun" ${S.busy?'disabled':''}>${S.busy?'Provo i turni con una persona in più… (circa '+OPTS.length*5+' secondi)':'Calcola'}</button></div></div>
+  <div id="hs-res">${S.err?`<div class="card"><b>Il calcolo non è riuscito.</b><p class="muted" style="margin:6px 0 0">${h(S.err)}</p><small class="muted">Di solito succede se il team non ha ancora turni o persone per quel mese: controlla in Turni e riprova.</small></div>`:S.res?result(S):''}</div>`};
 function hoursOf(rows,shifts){let m=0;for(const[,,c]of rows){const s=shifts.find(x=>x.code===c);if(s)m+=netMin(s)}return m/60}
 function result(S){const R=S.res,base=R.base;if(!base)return'';const rows=OPTS.slice(1).filter(([k])=>R[k]).map(([k,l])=>{const r=R[k],hrs=hoursOf(r.rows,R.shifts),cost=hrs*(S.hourly||0)*(S.factor||1.4),gain=base.uncovered-r.uncovered,days=new Set(r.rows.map(x=>x[1])).size;return{k,l,r,hrs,cost,gain,days,per:gain>0&&cost>0?cost/gain:null}});
   const best=(()=>{const g=rows.filter(x=>x.gain>0);if(!g.length)return null;return g.sort((a,b)=>(a.per??1e9)-(b.per??1e9)||b.gain-a.gain)[0].k})();
@@ -4031,11 +4074,11 @@ function result(S){const R=S.res,base=R.base;if(!base)return'';const rows=OPTS.s
   <h3 style="margin-top:14px">I turni della persona nuova · ${h(sel.l)}</h3><div class="hmini">${['L','M','M','G','V','S','D'].map(x=>`<div style="background:none;font-weight:700">${x}</div>`).join('')}${(()=>{const n=daysIn(S.month),f=(new Date(S.month+'-01').getDay()+6)%7;let o='';for(let i=0;i<f;i++)o+='<div style="background:none"></div>';const by={};sel.r.rows.forEach(r=>by[r[1]]=r[2]);for(let d=0;d<n;d++)o+=`<div class="${by[d]?'w':''}">${d+1}${by[d]?`<br>${h(by[d])}`:''}</div>`;return o})()}</div>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="ghost" data-act="hsjob" data-v="${sel.k}">Cerca questo profilo con un annuncio</button></div></div>`}
 Object.assign(A,{
- async hsrun(){const g=k=>(document.getElementById(k)||{}).value;const S=ui.hs=Object.assign(ui.hs||{},{dept:g('hs-d'),month:g('hs-m'),hourly:Number(g('hs-c'))||0,factor:Number(g('hs-k'))||1.4,busy:true,res:null,sel:null});render();
+ async hsrun(){const g=k=>(document.getElementById(k)||{}).value;if(ui.hs&&ui.hs.busy)return;const S=ui.hs=Object.assign(ui.hs||{},{dept:g('hs-d'),month:g('hs-m'),hourly:Number(g('hs-c'))||0,factor:Number(g('hs-k'))||1.4,busy:true,res:null,sel:null,err:''});render();
    try{const call=c=>api('generate',{month:S.month,department_id:S.dept,simulate:{exclude:[],extra:c?1:0,contract:c||undefined}});const res={};
      const out=await Promise.all(OPTS.map(([,,c])=>call(c).catch(e=>({error:e.message}))));
      OPTS.forEach(([k],i)=>{const o=out[i];if(o&&o.variants&&o.variants[0]){res[k]={...o.variants[0].metrics,rows:o.variants[0].rows||[]};res.shifts=res.shifts||o.shifts;if(!S.hourly&&o.hourlyCost)S.hourly=o.hourlyCost}});
-     if(!res.base)throw new Error((out[0]&&out[0].error)||'Calcolo non riuscito');S.res=res}catch(e){toast(e.message)}S.busy=false;render()},
+     if(!res.base)throw new Error((out[0]&&out[0].error)||'Calcolo non riuscito');S.res=res}catch(e){S.err=e.message}S.busy=false;render();setTimeout(()=>{const r=document.getElementById('hs-res');if(r&&r.firstElementChild&&r.scrollIntoView)r.scrollIntoView({behavior:'smooth',block:'start'})},60)},
  hssel(k){ui.hs.sel=k;render()},
  hsjob(k){const m={ft:'junior',pt4:'junior',pt3:'studente',we:'studente',call:'chiamata'}[k]||'junior';const S=ui.hs;ui.tab='lavoro';ui.jobDraft={kind:m,title:`${dept(S.dept).name}: cerchiamo ${({ft:'una persona a tempo pieno',pt4:'una persona part time',pt3:'una persona part time',we:'una persona per i fine settimana',call:'una persona a chiamata'})[k]}`,hours:({ft:'5 giorni a settimana',pt4:'4 giorni a settimana',pt3:'3 giorni a settimana',we:'venerdì, sabato e domenica',call:'quando serve, circa 2 giorni a settimana'})[k],period:monthLabel(S.month)};render();setTimeout(()=>A.jobnew(),50)}});
 // ================= PAGINA PER CHI CERCA LAVORO (dentro Turnario) =================
@@ -4044,6 +4087,7 @@ V.lavpub=()=>`<h2>Pagina per chi cerca lavoro</h2><p class="muted">È la pagina 
  <small class="muted" style="display:block;margin-top:8px">Mettila sul sito della scuola, nei gruppi di studenti o in bacheca. Le tue ricerche si gestiscono in "Cerca personale".</small></div>`;
 // ================= CERCA PERSONALE (ricerche anonime) =================
 const QBANK={
+ 'Per ragazzi e alternanza scuola-lavoro':['Che scuola frequenti e in che classe sei?','Che materia ti piace di più a scuola?','Cosa ti incuriosisce del lavoro in hotel?','Hai mai visto da vicino come funziona un hotel o un ristorante?','Ti piace stare in mezzo alla gente o preferisci lavorare dietro le quinte?','Come ti descriverebbero i tuoi amici in tre parole?','Che cosa fai nel tempo libero?','Fai sport o fai parte di una squadra o di un gruppo?','Ti è mai capitato di aiutare a organizzare una festa, una gita o un evento?','Come reagisci se qualcosa non va come previsto?','Ti trovi a tuo agio a parlare con persone che non conosci?','Che lingue studi a scuola? Te la caveresti a dare un\'informazione a un turista?','?Ti piacerebbe provare più reparti (ricevimento, sala, cucina, piani)?','Che cosa speri di imparare in queste settimane?','C\'è un lavoro che sogni di fare da grande?','?Ti piace lavorare in squadra?','Come organizzi la giornata quando hai tanti impegni?','Racconta una volta in cui hai imparato qualcosa di nuovo in poco tempo','?Riesci ad arrivare puntuale la mattina presto?','?Hai già un mezzo per arrivare in hotel (bus, bici, accompagnato)?','Cosa faresti se un ospite ti chiedesse qualcosa che non sai?','Ti piace di più fare cose pratiche con le mani o parlare con le persone?','Che cosa ti mette di buon umore?','Hai già fatto un\'altra esperienza di alternanza? Com\'è andata?','C\'è qualcosa che vuoi dirci di te che non ti abbiamo chiesto?'],
  'Motivazione':['Perché vorresti lavorare in hotel?','Che cosa ti piace di questo lavoro?','Dove ti vedi tra un anno?','Che cosa vorresti imparare nei primi tre mesi?','Perché proprio questo reparto?','Perché dovremmo scegliere te? Dillo in due righe'],
  'Esperienza':['Hai già lavorato a contatto con il pubblico? (anche volontariato, sport, eventi)','Raccontaci un lavoro o un\'attività di cui sei orgoglioso','Che cosa hai imparato dall\'ultima esperienza?','Hai mai lavorato in un bar, ristorante o hotel?','Che corsi o attestati hai (HACCP, primo soccorso, sicurezza, lingue)?','Che lavoro fai o hai fatto finora?'],
  'Disponibilità e orari':['Quante ore a settimana puoi lavorare?','In che giorni e orari sei di solito libero?','?Sei disponibile nei fine settimana?','?Puoi lavorare la sera?','?Puoi fare turni che iniziano presto la mattina?','Con quanto preavviso puoi venire?','Da quando puoi iniziare?','Per quanti mesi saresti disponibile?','?Saresti disponibile nei mesi estivi?'],
@@ -4057,7 +4101,7 @@ const BAD=/(incint|gravid|matern|figli|bambin|sposat|matrimon|fidanzat|convivent
 window.QBANK=QBANK;window.QCOUNT=QCOUNT;window.BAD=BAD;
 const QPRE={junior:['Perché vorresti lavorare in hotel?','Hai già lavorato a contatto con il pubblico? (anche volontariato, sport, eventi)','Che lingue parli e quanto bene?','?Sei disponibile nei fine settimana?','Che cosa vorresti imparare nei primi tre mesi?'],
  apprendista:['Che scuola o corso hai frequentato?','Che mestiere vorresti imparare (cucina, sala, ricevimento, piani)?','Quanti mesi saresti disponibile?'],
- pcto:['Che scuola frequenti e che classe?','In che periodo la scuola prevede l\'alternanza?','Che reparto ti interessa di più?','?La scuola ha già una convenzione con un hotel?'],
+ pcto:['Che scuola frequenti e in che classe sei?','Cosa ti incuriosisce del lavoro in hotel?','Ti trovi a tuo agio a parlare con persone che non conosci?','?Ti piacerebbe provare più reparti (ricevimento, sala, cucina, piani)?','Che cosa speri di imparare in queste settimane?','In che periodo la scuola prevede l\'alternanza?','?La scuola ha già una convenzione con un hotel?'],
  studente:['Che cosa studi?','Quante ore a settimana puoi lavorare e in che giorni?','?Puoi lavorare la sera o nei fine settimana?','Hai esperienza anche minima (eventi, bar, volontariato)?'],
  chiamata:['In che giorni e orari sei di solito libero?','Con quanto preavviso puoi venire?','?Hai un mezzo per arrivare in hotel?','Che mansioni semplici ti senti di fare (colazioni, piani, facchinaggio, eventi)?'],
  esperienza:['Che lavoro fai o hai fatto finora?','Perché vuoi entrare nel turismo?','Che cosa hai provato a fare per entrare nel settore?','?Saresti disponibile a iniziare con un periodo di prova o affiancamento?']};
@@ -4072,12 +4116,15 @@ V.lavoro=()=>{if(!isMgr())return'<h2>Cerca personale</h2><div class="card empty"
    <a href="${/@/.test(a.contact)?'mailto:':'tel:'}${h(a.contact.replace(/\s/g,''))}">${h(a.contact)}</a><dl>${(a.answers||[]).map(q=>`<dt>${h(q.q)}</dt><dd>${h(q.a||'—')}</dd>`).join('')}${a.availability?`<dt>Disponibilità</dt><dd>${h(a.availability)}</dd>`:''}</dl>
    <div class="row" style="gap:6px;flex-wrap:wrap">${a.status==='accepted'||a.status==='hired'?`<span style="color:var(--ok);font-weight:600">✅ Scelta: vede chi siete${a.hotel_message?' · "'+h(a.hotel_message)+'"':''}</span>`:`<button class="primary sm" data-act="jobacc" data-v="${a.id}">Scegli e proponi un colloquio</button>`}${[['seen','Vista'],['hired','Assunta'],['rejected','Non adatta']].map(([k,l])=>`<button class="${a.status===k?'primary':'ghost'} sm" data-act="jobst" data-v="${a.id}|${k}">${l}</button>`).join('')}</div></div>`).join('')||'<p class="muted">Ancora nessuna candidatura.</p>'}`:''}</div>`}).join(''):'<div class="card empty">Nessuna ricerca. Creane una: in un minuto è attiva, e resti anonimo.</div>'}
  <p class="muted" style="font-size:13px">Le candidature contengono dati personali: tienile solo il tempo necessario e usale solo per la selezione. Per i minorenni l'alternanza scuola-lavoro passa sempre da una convenzione con la scuola.</p>`};
-function jobForm(x){x=x||ui.jobDraft||{};ui.jobDraft=null;const K=(ui.jobs||{}).kinds||{junior:'Junior / primo lavoro'};const cur=(x.questions&&x.questions.length?x.questions.map(q=>(q.type==='yesno'?'?':'')+q.q):QPRE[x.kind||'junior']);ui.jq=[...cur];
+function jobForm(x){x=x||ui.jobDraft||{};ui.jobDraft=null;const K0=(ui.jobs||{}).kinds,K=K0&&Object.keys(K0).length?K0:{pcto:'Alternanza scuola-lavoro (PCTO)',junior:'Junior / primo lavoro',apprendista:'Apprendistato',studente:'Studenti: qualche ora extra',chiamata:'Contratto a chiamata',esperienza:'Per farsi un\'esperienza nel settore'};if(!x.kind&&!x.id)x.kind='pcto';const cur=(x.questions&&x.questions.length?x.questions.map(q=>(q.type==='yesno'?'?':'')+q.q):QPRE[x.kind||'junior']);ui.jq=[...cur];
  modal(`<h3>${x.id?'Modifica ricerca':'Nuova ricerca di personale'}</h3><p class="muted" style="margin-top:0">Resti anonimo: fuori si vede solo la città e che tipo di persona cerca "un hotel".</p>
-  <label class="f">Chi cerchi <span class="tipi" data-tip="Junior: prima esperienza. Apprendistato: contratto con formazione. Alternanza scuola-lavoro (PCTO): studenti con convenzione della scuola. Studenti: poche ore extra. A chiamata: quando serve.">i</span><select id="j-k">${Object.entries(K).map(([k,l])=>`<option value="${k}" ${x.kind===k?'selected':''}>${h(l)}</option>`).join('')}</select></label>
+  <label class="f">Chi cerchi <span class="tipi" data-tip="Junior: prima esperienza. Apprendistato: contratto con formazione. Alternanza scuola-lavoro (PCTO): studenti con convenzione della scuola. Studenti: poche ore extra. A chiamata: quando serve.">i</span><select id="j-k">${Object.entries(K).sort((a,b)=>(b[0]==='pcto')-(a[0]==='pcto')).map(([k,l])=>`<option value="${k}" ${x.kind===k?'selected':''}>${h(l)}</option>`).join('')}</select></label>
   <label class="f">Titolo (lo vedi solo tu)<input id="j-t" maxlength="120" value="${h(x.title||'')}" placeholder="Es. Aiuto colazioni nel weekend"></label>
-  <div class="two"><label class="f">Mansione<input id="j-r" value="${h(x.role||'')}" placeholder="Es. sala colazioni"></label><label class="f">Città<input id="j-ci" value="${h(x.city||'')}" placeholder="Es. Rimini"></label></div>
-  <div class="two"><label class="f">Orario / impegno<input id="j-h" value="${h(x.hours||'')}" placeholder="Es. sab e dom 7-11"></label><label class="f">Periodo<input id="j-p" value="${h(x.period||'')}" placeholder="Es. da gennaio"></label></div>
+  <label class="f">Mansione<input id="j-r" value="${h(x.role||'')}" placeholder="Es. sala colazioni"></label>
+  ${(D.business.rules||{}).city?'':`<label class="f">Città dell'hotel (la scrivi una volta sola)<input id="j-ci" value="${h(x.city||'')}" placeholder="Es. Rimini"></label>`}
+  <div class="f" style="margin-top:8px"><b style="font-size:14px">Quando serve</b><div class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(g=>`<button type="button" class="chip jh-d ${String(x.hours||'').includes(g.toLowerCase())?'on':''}" data-g="${g.toLowerCase()}" onclick="this.classList.toggle('on')">${g}</button>`).join('')}</div>
+   <div class="two" style="margin-top:6px"><label class="f">Fascia<select id="j-hf">${['Indifferente','Mattina (7-13)','Pomeriggio (13-19)','Sera (18-24)','Notte'].map(o=>`<option ${String(x.hours||'').includes(o.split(' ')[0].toLowerCase())?'selected':''}>${o}</option>`).join('')}</select></label><label class="f">Ore a settimana<select id="j-hh">${['Da concordare','Fino a 10','10-20','20-30','Tempo pieno (40)'].map(o=>`<option>${o}</option>`).join('')}</select></label></div></div>
+  <label class="f">Periodo<select id="j-p">${['Da subito',...Array.from({length:12},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+i+1);return 'Da '+d.toLocaleDateString('it-IT',{month:'long',year:'numeric'})}),'Solo estate','Durante l\'anno scolastico'].map(o=>`<option ${x.period===o?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Note per te (non pubbliche)<textarea id="j-d" rows="2">${h(x.description||'')}</textarea></label>
   <b style="display:block;margin-top:10px">Domande per chi si candida <span class="tipi" data-tip="Sono le domande di un colloquio, semplificate. Si possono fare solo domande sul lavoro: niente famiglia, figli, gravidanza, salute, età, religione, politica, sindacato, origine o aspetto (lo vieta la legge).">i</span></b>
   <div id="jq-list"></div>
@@ -4093,7 +4140,7 @@ Object.assign(A,{
  async jobaccok(id){try{await api('job_app_status',{id,status:'accepted',message:(document.getElementById('j-msg')||{}).value});closeModal();toast('La persona ora vede chi siete');loadJobs(true)}catch(e){toast(e.message)}},jobedit(id){jobForm(ui.jobs.posts.find(x=>x.id===id))},jobopen(id){ui.jobOpen=ui.jobOpen===id?null:id;render()},
  async jobsave(id){const g=k=>(document.getElementById(k)||{}).value||'';const questions=(ui.jq||[]).map(l=>l.trim()).filter(Boolean).map(l=>l.startsWith('?')?{q:l.slice(1).trim(),type:'yesno'}:{q:l,type:'text'});
    if(!questions.length)return toast('Aggiungi almeno una domanda');const bad=questions.find(q=>BAD.test(q.q));if(bad)return toast('Togli la domanda non consentita: '+bad.q);
-   try{await api('job_save',{id:id||undefined,kind:g('j-k'),title:g('j-t')||((ui.jobs.kinds||{})[g('j-k')]||'Ricerca'),role:g('j-r'),city:g('j-ci'),hours:g('j-h'),period:g('j-p'),description:g('j-d'),questions});closeModal();toast(id?'Salvato':'Ricerca attiva: resti anonimo');loadJobs(true)}catch(e){toast(e.message)}},
+   try{await api('job_save',{id:id||undefined,kind:g('j-k'),title:g('j-t')||((ui.jobs.kinds||{})[g('j-k')]||'Ricerca'),role:g('j-r'),city:g('j-ci'),hours:(()=>{const d=[...document.querySelectorAll('.jh-d.on')].map(b=>b.dataset.g),f=g('j-hf'),o=g('j-hh');return[d.length?d.join(', '):'giorni da concordare',f&&f!=='Indifferente'?f.toLowerCase():'',o&&o!=='Da concordare'?o.toLowerCase()+' ore a settimana':''].filter(Boolean).join(' · ')})(),period:g('j-p'),description:g('j-d'),questions});closeModal();toast(id?'Salvato':'Ricerca attiva: resti anonimo');loadJobs(true)}catch(e){toast(e.message)}},
  async jobtoggle(id){const x=ui.jobs.posts.find(y=>y.id===id);try{await api('job_save',{...x,questions:x.questions,status:x.status==='open'?'closed':'open'});loadJobs(true)}catch(e){toast(e.message)}},
  async jobst(v){const[id,s]=v.split('|');try{await api('job_app_status',{id,status:s});loadJobs(true)}catch(e){toast(e.message)}},
  jobshare(){const u=pubUrl();if(navigator.share)navigator.share({title:'Lavora nel turismo',url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);toast('Link copiato')}}});
@@ -4472,23 +4519,23 @@ const LSK='pn:later';
 function bar(){const main=document.querySelector('#app main');const old=document.getElementById('pn-bar');
   const later=+(localStorage.getItem(LSK)||0);
   if(!main||ui.pushHere!==false||!can()||Notification.permission==='denied'||Date.now()<later||(!D&&!ui.dev)){if(old&&ui.pushHere!==false)old.remove();return}
-  if(old)return;main.insertAdjacentHTML('afterbegin',`<div id="pn-bar" class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px"><span style="flex:1 1 200px">🔕 <b>Notifiche spente su questo telefono.</b> ${ui.dev?'Report e allarmi del Direttore non ti arrivano.':'Turni, cambi e richieste non ti arrivano.'}</span><button class="primary sm" data-act="pnon">🔔 Attiva</button><button class="link" data-act="pnlater">Non ora</button></div>`)}
+  if(old)return;main.insertAdjacentHTML('afterbegin',`<div id="pn-bar" class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px"><span style="flex:1 1 200px">🔕 <b>Notifiche spente su ${QUI()}.</b> ${ui.dev?'Report e allarmi del Direttore non ti arrivano.':'Turni, cambi e richieste non ti arrivano.'}</span><button class="primary sm" data-act="pnon">🔔 Attiva</button><button class="link" data-act="pnlater">Non ora</button></div>`)}
 const _r=render;render=function(){_r.apply(this,arguments);try{bar();sync()}catch(e){}};
 window.pnDirLine=async function(r){const PN=document.getElementById('dir-pn');if(!PN)return;const s=await localSub();const eps=r.push_eps||[],here=!!(s&&eps.includes(s.endpoint));
   if(s&&!here){register(s,true).then(()=>{ui.pushHere=true}).catch(()=>{})}
   const on=!!s,others=eps.length-(here?1:0);ui.pushHere=on;bar();
   PN.innerHTML=`<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px">`+(on
-    ?`<span>🔔 Attive su questo telefono${others>0?` <small class="muted">(e su ${others} ${others>1?'altri dispositivi':'altro dispositivo'})</small>`:''}</span><button class="ghost sm" data-act="dirtest">Prova</button><button class="link" data-act="diroff">Disattiva qui</button>`
+    ?`<span>🔔 Attive su ${QUI()}${others>0?` <small class="muted">(e su ${others} ${others>1?'altri dispositivi':'altro dispositivo'})</small>`:''}</span><button class="ghost sm" data-act="dirtest">Prova</button><button class="link" data-act="diroff">Disattiva qui</button>`
     :!can()?`<small>🔕 Non attive qui. Su iPhone servono con Turnario aperto dalla schermata Home (Safari › Condividi › Aggiungi alla schermata Home).</small>`
     :Notification.permission==='denied'?`<small>🔕 Bloccate dalle impostazioni del telefono: Impostazioni › Notifiche › Turnario › Consenti.</small>`
-    :`<span>🔕 Non attive su questo telefono${others>0?` <small class="muted">(risultano ancora su ${others} ${others>1?'altri dispositivi':'altro dispositivo'}: se hai eliminato l'app dalla Home, quella vecchia si spegne da sola)</small>`:''}</span><button class="primary sm" data-act="pnon">🔔 Attiva qui</button>`)+`</div>`};
+    :`<span>🔕 Non attive su ${QUI()}${others>0?` <small class="muted">(risultano ancora su ${others} ${others>1?'altri dispositivi':'altro dispositivo'}: se hai eliminato l'app dalla Home, quella vecchia si spegne da sola)</small>`:''}</span><button class="primary sm" data-act="pnon">🔔 Attiva qui</button>`)+`</div>`};
 Object.assign(A,{
-  async pnon(){try{const s=await getSub(true);if(!s)return toast(Notification.permission==='denied'?'Bloccate: Impostazioni › Notifiche › Turnario › Consenti':'Permesso non dato');await register(s,false);ui.pushHere=true;const b=document.getElementById('pn-bar');if(b)b.remove();toast('🔔 Notifiche attive su questo telefono');if(ui.dev)redrawDir();if(document.getElementById('push-st'))A.profile()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
+  async pnon(){try{const s=await getSub(true);if(!s)return toast(Notification.permission==='denied'?'Bloccate: Impostazioni › Notifiche › Turnario › Consenti':'Permesso non dato');await register(s,false);ui.pushHere=true;const b=document.getElementById('pn-bar');if(b)b.remove();toast('🔔 Notifiche attive su '+QUI()+'');if(ui.dev)redrawDir();if(document.getElementById('push-st'))A.profile()}catch(e){toast(e.message||'Non riesco ad attivarle')}},
   pnlater(){try{localStorage.setItem(LSK,String(Date.now()+(ui.dev?864e5:14*864e5)))}catch(e){}const b=document.getElementById('pn-bar');if(b)b.remove()},
   diron(){return A.pnon()},pushon(){return A.pnon()}});
 // "Disattiva qui": spegne davvero questo telefono (sviluppatore e team), e la barra non insiste per un giorno
 const offHere=async()=>{const s=await localSub();if(s){const j={sub:s.toJSON(),off:true},t=[];if(ui.dev)t.push(api('dev_push_subscribe',j));if(D&&D.me&&!ui.asMember)t.push(api('push_subscribe',j));await Promise.all(t);await s.unsubscribe()}ui.pushHere=false;try{localStorage.setItem(LSK,String(Date.now()+864e5))}catch(e){}};
-A.diroff=async function(){try{await offHere();toast('Disattivate su questo telefono');redrawDir()}catch(e){toast(e.message)}};
+A.diroff=async function(){try{await offHere();toast('Disattivate su '+QUI()+'');redrawDir()}catch(e){toast(e.message)}};
 A.pushoff=async function(){try{await offHere();toast('Notifiche disattivate');A.profile()}catch(e){toast(e.message)}};
 })();
 </script>
@@ -4543,7 +4590,7 @@ async function upFiles(kind,ref,files){for(const f of files){const r=await api('
 (function(){const st=document.createElement('style');st.textContent=`.bugfab{position:fixed;z-index:250;bottom:calc(98px + env(safe-area-inset-bottom));right:66px;width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--glass,rgba(40,40,46,.9));font-size:20px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:.92;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 body:has(#modal .back) .bugfab,body:has(#wz) .bugfab{display:none}.asfiles{display:block;margin-top:10px;font-size:14px}.asfiles input{display:block;margin-top:6px;width:100%}.asfl{font-size:13px;margin-top:6px}`;document.head.appendChild(st)})();
 const _asPanelB=asPanel;asPanel=function(){let x=_asPanelB.apply(this,arguments);if(AS.tab!=='b')return x;
-  return x.replace('data-act="asbug">','data-act="asbug">').replace('<button class="primary" style="width:100%;margin-top:10px" data-act="asbug">',`<label class="asfiles">📎 Allega foto, screenshot o video (dalla galleria: JPEG, HEIC, PNG e ogni formato di immagine; niente PDF)<input type="file" id="as-files" accept="image/*,video/*,.jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.mov,.mp4" multiple></label><div class="asfl muted" id="as-fl"></div><button class="primary" style="width:100%;margin-top:10px" data-act="asbug">`)};
+  return x.replace('data-act="asbug">','data-act="asbug">').replace('<button class="primary" style="width:100%;margin-top:10px" data-act="asbug">',`<label class="asfiles">📎 Allega foto, screenshot o video, oppure incolla un'immagine con Ctrl+V (niente PDF)<input type="file" id="as-files" accept="image/*,video/*,.jpg,.jpeg,.heic,.heif,.png,.webp,.gif,.mov,.mp4" multiple></label><div class="asfl muted" id="as-fl"></div><button class="primary" style="width:100%;margin-top:10px" data-act="asbug">`)};
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='as-files'){const fs=[...e.target.files],bad=fs.filter(f=>!(/^(image|video)\//.test(f.type)||/\.(jpe?g|jfif|png|gif|webp|heic|heif|avif|bmp|tiff?|dng|mov|mp4|m4v|3gp|webm|avi|mkv)$/i.test(f.name))||/pdf/i.test(f.type+f.name));
   if(bad.length){e.target.value='';document.getElementById('as-fl').textContent='';return toast('Si possono allegare solo foto (qualsiasi formato) e video, niente PDF')}
   if(fs.length>4){e.target.value='';return toast('Massimo 4 file')}if(fs.some(f=>f.size>50*1024*1024)){e.target.value='';return toast('Un file supera 50 MB: registra un video più corto')}
@@ -4553,9 +4600,34 @@ A.asbug=async function(){const t=(document.getElementById('as-bug')||{}).value||
   try{const r=await api('bug_report',{text:t,page:ui.tab||ui.view||'',role:!D?'':isMgr()?'direzione':editableTeams().length?'responsabile':'dipendente',ua:navigator.userAgent,version:APP_V});
     let note='';if(fs.length&&r.id){try{await upFiles('bug',r.id,fs);note=` Allegati: ${fs.length}.`}catch(e){note=' Gli allegati non si sono caricati: '+e.message}}
     AS.tab='q';AS.log.push({html:'✅ '+h(r.message+note)});asRender()}catch(e){toast(e.message);if(b){b.disabled=false;b.textContent='Invia la segnalazione'}}};
+// Ctrl+V (o "Incolla" sul telefono) dentro "Segnala un problema": lo screenshot copiato diventa un allegato
+document.addEventListener('paste',e=>{if(!AS.open||AS.tab!=='b')return;const inp=document.getElementById('as-files');const fs=[...((e.clipboardData||{}).files||[])];if(!inp||!fs.length)return;e.preventDefault();
+  const dt=new DataTransfer();[...inp.files].forEach(f=>dt.items.add(f));fs.forEach((f,i)=>dt.items.add(f.name&&f.name!=='image.png'?f:new File([f],`incollato-${Date.now()}-${i+1}.${(f.type.split('/')[1]||'png').replace('jpeg','jpg')}`,{type:f.type||'image/png'})));
+  inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));toast(fs.length>1?`${fs.length} file incollati`:'Immagine incollata')});
 A.bugopen=function(){AS.open=true;AS.tab='b';asRender();setTimeout(()=>{const i=document.getElementById('as-bug');if(i)i.focus()},50)};
 const _asRenderB=asRender;asRender=function(){_asRenderB.apply(this,arguments);const el=document.getElementById('assist');if(!el)return;
   if(!AS.open&&el.querySelector('.asfab')&&!el.querySelector('.bugfab'))el.insertAdjacentHTML('beforeend','<button class="bugfab" data-act="bugopen" aria-label="Segnala un problema">🐞</button>')};
+</script>
+<script>
+/* --- v79 effetti acqua: una bolla quando il mouse entra in una sezione, onde quando si tocca. Niente con "riduci animazioni" --- */
+(function(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const st=document.createElement('style');st.textContent=`#fx{position:fixed;inset:0;pointer-events:none;z-index:9000;overflow:hidden}
+  .fxb{position:absolute;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85) 0 7%,rgba(255,255,255,.18) 14%,rgba(120,200,255,.10) 45%,rgba(160,120,255,.14) 70%,rgba(255,255,255,.35) 100%);box-shadow:inset -3px -4px 10px rgba(120,190,255,.25),inset 2px 3px 8px rgba(255,255,255,.25),0 0 0 1px rgba(255,255,255,.22);animation:fxb 1.5s cubic-bezier(.2,.7,.3,1) forwards}
+  @keyframes fxb{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}15%{opacity:1}70%{opacity:.9}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% - 70px)) scale(1);opacity:0}}
+  .fxr{position:absolute;border-radius:50%;border:2px solid rgba(100,180,255,.55);transform:translate(-50%,-50%) scale(0);animation:fxr .9s cubic-bezier(.15,.6,.3,1) forwards}
+  .fxr.f2{border-color:rgba(100,180,255,.35);animation-delay:.12s}.fxr.f3{border-color:rgba(100,180,255,.2);animation-delay:.24s}
+  @keyframes fxr{0%{transform:translate(-50%,-50%) scale(0);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}`;document.head.appendChild(st);
+  const L=document.createElement('div');L.id='fx';L.setAttribute('aria-hidden','true');document.body.appendChild(L);
+  const add=(c,x,y,sz,extra)=>{if(L.childElementCount>24)return;const e=document.createElement('i');e.className=c;e.style.cssText=`left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;${extra||''}`;L.appendChild(e);e.addEventListener('animationend',()=>e.remove(),{once:true});setTimeout(()=>e.remove(),2000)};
+  // bolla: solo con il mouse (sul telefono non c'è il "passare sopra"), una per sezione e non più di una ogni 250 ms
+  const SEL='.card,.menu-item,.pcard,.drcard,.pubbar';let last=0,cur=null;
+  if(matchMedia('(hover: hover) and (pointer: fine)').matches)document.addEventListener('pointerover',e=>{const t=e.target.closest&&e.target.closest(SEL);if(!t||t===cur)return;cur=t;const n=performance.now();if(n-last<250)return;last=n;
+    add('fxb',e.clientX,e.clientY,22+Math.random()*16,`--dx:${Math.round(Math.random()*30-15)}px`)},{passive:true});
+  document.addEventListener('pointerout',e=>{if(cur&&!(e.relatedTarget&&cur.contains(e.relatedTarget)))cur=null},{passive:true});
+  // onde: a ogni tocco o clic su qualcosa che si può premere
+  document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('button,a,[data-act],.card,label,summary');if(!t)return;
+    const sz=Math.min(180,Math.max(70,(t.getBoundingClientRect().width||80)*.8));add('fxr',e.clientX,e.clientY,sz);add('fxr f2',e.clientX,e.clientY,sz*.75);add('fxr f3',e.clientX,e.clientY,sz*.5)},{passive:true});
+})();
 </script>
 </body>
 </html>

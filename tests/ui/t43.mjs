@@ -24,7 +24,7 @@ w.eval("sel=async()=>[{id:'boss',role:'manager'}];A.impset=async(id)=>{window.__
 ok('apre l\'hotel come direzione su quella pagina',w.eval("window.__imp==='boss'&&ui.tab==='flex'"));
 ok('nessun errore',errs.length===0,errs);
 w.eval(`window.__sub=null;['dir-card','dir-dq'].forEach(i=>{const c=document.getElementById(i);if(c)c.remove()});window.dirCard2()`);await wait(300);
-{const t=(w.document.getElementById('dir-pn')||{}).textContent||'';ok('app tolta dalla Home: dice che qui sono spente, non "attive"',/Non attive su questo telefono/.test(t)&&!/Attive su questo/.test(t),t.slice(0,120));
+{const t=(w.document.getElementById('dir-pn')||{}).textContent||'';ok('app tolta dalla Home: dice che qui sono spente, non "attive"',/Non attive su questo (telefono|computer)/.test(t)&&!/Attive su questo/.test(t),t.slice(0,120));
 ok('tasto per riattivarle subito',!!w.document.querySelector('#dir-pn [data-act=pnon]'));
 ok('barra in alto con Attiva',!!w.document.querySelector('#pn-bar [data-act=pnon]'));
 w.eval(`window.__sub={endpoint:'https://push.example/nuova',toJSON(){return{endpoint:this.endpoint,keys:{p256dh:'a',auth:'b'}}},unsubscribe:async()=>{}};window.__calls=[];const _b=api;api=async(a,p)=>{__calls.push(a);return a==='dev_reports'?{push:2,push_eps:['https://push.example/qui','https://push.example/nuova'],items:[]}:_b(a,p)};A.pnon()`);await wait(300);
