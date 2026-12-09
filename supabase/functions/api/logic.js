@@ -117,6 +117,7 @@ export function softCost(code, d, mrules = [], dow = () => -1) {
     if (r.kind === 'avoid_weekday' && r.weekday === dow(d)) s += 4 * r.weight * k;
     if (r.kind === 'avoid_codes' && r.day === d && r.codes.includes(code)) s += 6 * r.weight; // richiesta a orario arrivata tardi: si prova a rispettarla
     if (r.kind === 'avoid_day' && r.day === d) s += 6 * r.weight; // "preferirei libero" indicato nelle disponibilità
+    if (r.kind === 'only_if_short' && r.shift_code === code) s += 40; // solo se manca personale: ultima scelta
   }
   return s;
 }
@@ -212,6 +213,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
   const fx = (e, md) => (fixed[e] ? fixed[e][md] : undefined);
   // squadra: coppie da separare o da unire, nuovi assunti da affiancare, lingue richieste per turno
+  const conds = team.conds || {}, condsRev = team.condsRev || {};
   const pairs = team.pairs || {}, trainees = new Set(team.trainees || []), langs = team.langs || {}, langRules = team.langRules || [];
   const isTr = (e) => trainees.has(e);
   const R = rng(seed), T0 = targetDays(n, rules), emps = memberIds;
@@ -327,6 +329,9 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
               }
             }
             if (banned) continue;
+            // "se X fa quel turno, lui fa quest'altro"
+            for (const x of conds[e] || []) if (seq[x.other] && seq[x.other][d] === x.oc) s += sl.code === x.my ? -14 : 10;
+            for (const x of condsRev[e] || []) if (sl.code === x.oc && seq[x.e] && seq[x.e][d] && seq[x.e][d] !== 'R' && seq[x.e][d] !== x.my) s += 6;
             // il nuovo assunto entra in un turno dove c'è già un collega esperto
             if (isTr(e) && !emps.some((x) => !isTr(x) && seq[x][d] === sl.code)) s += 25;
             for (const lr of langRules) if (lr.code === sl.code && (langs[e] || []).includes(lr.lang) && emps.filter((x) => seq[x][d] === sl.code && (langs[x] || []).includes(lr.lang)).length < (lr.min || 1)) s -= 12;

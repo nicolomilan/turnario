@@ -379,7 +379,7 @@ async function needNotesAccess(me: Me | null, memberId: string) {
   await needNotesFor(me, dp);
   return { m, dp };
 }
-const RULE_KINDS = ['avoid_shift', 'prefer_shift', 'only_shifts', 'max_per_month', 'unavailable_weekday', 'avoid_weekday', 'max_weekends_per_month'];
+const RULE_KINDS = ['avoid_shift', 'prefer_shift', 'only_shifts', 'max_per_month', 'unavailable_weekday', 'avoid_weekday', 'max_weekends_per_month', 'only_if_short', 'if_other'];
 async function cleanRules(me: Me, m: Member, rules: any[], source: 'pref' | 'note') {
   if (!Array.isArray(rules) || rules.length > 12) fail(400, 'Regole non valide.');
   const codes = ((await q(db.from('shift_types').select('code').eq('department_id', m.department_id)) as any[]) || []).map((x) => x.code);
@@ -387,6 +387,12 @@ async function cleanRules(me: Me, m: Member, rules: any[], source: 'pref' | 'not
     if (!RULE_KINDS.includes(r.kind)) fail(400, 'Tipo di regola non valido.');
     const row: any = { business_id: m.business_id, member_id: m.id, source, kind: r.kind, created_by: me.id, label: String(r.label || '').slice(0, 140) || r.kind };
     const w = Math.round(Number(r.weight) || 2); row.weight = Math.min(source === 'pref' ? 2 : 3, Math.max(1, w));
+    if (r.kind === 'only_if_short') { if (!codes.includes(r.shift_code)) fail(400, 'Turno non valido nella regola.'); row.shift_code = r.shift_code; row.weight = 3; }
+    if (r.kind === 'if_other') {
+      if (!codes.includes(r.shift_code) || !codes.includes((r.shift_codes || [])[0])) fail(400, 'Turni non validi nella regola.');
+      if (!r.other_member || r.other_member === m.id) fail(400, 'Scegli il collega.');
+      row.shift_code = r.shift_code; row.shift_codes = [r.shift_codes[0]]; row.other_member = r.other_member;
+    }
     if (['avoid_shift', 'prefer_shift', 'max_per_month'].includes(r.kind)) { if (!codes.includes(r.shift_code)) fail(400, 'Turno non valido nella regola.'); row.shift_code = r.shift_code; }
     if (r.kind === 'only_shifts') { const l = (r.shift_codes || []).filter((x: string) => codes.includes(x)); if (!l.length) fail(400, 'Turni non validi nella regola.'); row.shift_codes = l; }
     if (r.kind === 'max_per_month') { const v = Math.round(Number(r.value)); if (!(v >= 0 && v <= 31)) fail(400, 'Numero non valido.'); row.value = v; }
@@ -629,7 +635,12 @@ H.generate = async (me, p) => {
       (pairs[r.member_id] ||= []).push({ other: r.other_member, kind: r.kind === 'not_with' ? 'not' : 'with', code: r.shift_code || null });
       (pairs[r.other_member] ||= []).push({ other: r.member_id, kind: r.kind === 'not_with' ? 'not' : 'with', code: r.shift_code || null });
     }
-    const team = { pairs, trainees: members.filter((m: any) => ids.includes(m.id) && m.trainee_until && m.trainee_until >= first0).map((m: any) => m.id),
+    const conds: Record<string, any[]> = {}, condsRev: Record<string, any[]> = {};
+    for (const r of ruleRows) if (r.kind === 'if_other' && r.other_member && ids.includes(r.member_id) && ids.includes(r.other_member) && (r.shift_codes || [])[0]) {
+      (conds[r.member_id] ||= []).push({ other: r.other_member, oc: r.shift_codes[0], my: r.shift_code });
+      (condsRev[r.other_member] ||= []).push({ e: r.member_id, oc: r.shift_codes[0], my: r.shift_code });
+    }
+    const team = { pairs, conds, condsRev, trainees: members.filter((m: any) => ids.includes(m.id) && m.trainee_until && m.trainee_until >= first0).map((m: any) => m.id),
       langs: Object.fromEntries(members.filter((m: any) => ids.includes(m.id)).map((m: any) => [m.id, m.languages || []])), langRules: dp.lang_rules || [] };
     const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {

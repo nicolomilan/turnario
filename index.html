@@ -3133,7 +3133,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v88';
+const APP_V='v89';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4868,6 +4868,38 @@ V.stampa=function(){const E=isMgr()||editableTeams().length>0;if(E)loadOF();cons
    ${E?`<div class="card"><h3 style="margin-top:0">📄 Nel vostro formato</h3>${L.length?L.map(t=>`<div class="bprow" style="flex-wrap:wrap;gap:8px"><div style="flex:1 1 100%"><b>${h(t.name)}</b><br><small class="muted">Importato il ${prDate(t.created_at)} in "Esporta nel tuo formato"${t.data&&t.data.files?` · imparato da ${t.data.files} file`:''}</small></div><button class="ghost sm" data-act="ofprint" data-v="${t.id}|col">🎨 Colori</button><button class="ghost sm" data-act="ofprint" data-v="${t.id}|bw">⚫ Bianco e nero</button></div>`).join(''):`<p class="muted">Nessun formato importato. Se avete un vecchio file Excel dei turni, posso stamparli uguali.</p>`}
     <button class="link" style="padding-left:0;margin-top:8px" data-act="tab" data-v="formato">${L.length?'Gestisci i formati':'Importa il vostro vecchio formato'} ›</button></div>`:''}`};
 (function(){const _nv88=navItems;navItems=function(){const it=_nv88();if(D&&D.me&&!it.some(x=>x.id==='stampa')){const i=it.findIndex(x=>x.id==='formato');const o={id:'stampa',mod:'Report',label:'Stampa e PDF',key:'S',show:true};i>=0?it.splice(i,0,o):it.push(o)}return it}})();
+</script>
+<script>
+/* --- v89 preferenze della direzione: "solo se manca personale" e "se un collega fa X, lui fa Y" --- */
+(function(){const _rl=ruleLabel;ruleLabel=function(r,depId){const nm=c=>(sdef(depId,c)||{}).name||c;
+  if(r.kind==='only_if_short')return`${nm(r.shift_code)} solo se manca personale`;
+  if(r.kind==='if_other')return`Se ${(mem(r.other_member)||{}).name||'il collega'} fa ${nm((r.shift_codes||[])[0])} → ${nm(r.shift_code)}`;return _rl.apply(this,arguments)}})();
+(function(){const _pn=parseNotes;parseNotes=function(text,people,forced){const sents=String(text).replace(/([.!?;])\s+/g,'$1\n').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const cond=[],keep=[],P=people&&people.length?people:(forced?[forced]:[]);const byName=w=>P.find(p=>norm(p.name).split(' ').some(k=>k===w))||null;
+  for(const raw of sents){const t=norm(raw);const m=/\bse\s+(\w+)\s+(?:fa|ha|lavora|e|è)\s+(?:la |il |le |i |di |in )?(\w+)/.exec(t);
+    if(m){const A=byName(m[1]);const after=t.slice(m.index+m[0].length);let B=null,bi=1e9;P.forEach(p=>{if(A&&p.id===A.id)return;for(const k of norm(p.name).split(' ')){const r=new RegExp('\\b'+k+'\\b').exec(after);if(r&&r.index<bi){bi=r.index;B=p}}});if(!B&&forced&&(!A||forced.id!==A.id))B=forced;
+      if(A&&B&&A.department_id===B.department_id){const lex=shiftLex(B.department_id),oc=findShifts(m[2],lex)[0],my=findShifts(after.slice(bi<1e9?bi:0),lex)[0];
+        if(oc&&my){cond.push({person:B,text:raw,rules:[{kind:'if_other',other_member:A.id,shift_codes:[oc.code],shift_code:my.code,weight:3,label:''}]});continue}}}
+    keep.push(raw)}
+  let out=keep.length?_pn.call(this,keep.join('\n'),people,forced):[];
+  // "tranne quando manca personale" / "solo se serve": i turni esclusi diventano "solo se manca personale"
+  out=out.map(e=>{const t=norm(String(e.text));if(!/(manca|mancano|scarseggia)\w* (il )?(personale|gente|colleghi)|in emergenza|solo se serve|se proprio serve|quando non c'e nessun altro/.test(t))return e;
+    const dep=e.person.department_id,all=shiftsOf(dep).map(x=>x.code).filter(c=>c!=='R'),ex=new Set();
+    e.rules.forEach(r=>{if(r.kind==='avoid_shift'||(r.kind==='max_per_month'&&r.value===0))ex.add(r.shift_code);if(r.kind==='only_shifts')all.filter(c=>!r.shift_codes.includes(c)).forEach(c=>ex.add(c))});
+    if(!ex.size&&/di giorno|diurn/.test(t))shiftLex(dep).filter(x=>x.night).forEach(x=>ex.add(x.code));
+    if(!ex.size)return e;const rest=e.rules.filter(r=>!(r.kind==='avoid_shift'||(r.kind==='max_per_month'&&r.value===0)||r.kind==='only_shifts'));
+    return{...e,rules:[...rest,...[...ex].map(c=>({kind:'only_if_short',shift_code:c,weight:3}))]}});
+  cond.forEach(c=>{const e=out.find(x=>x.person.id===c.person.id);if(e){e.text=(e.text?e.text+' ':'')+c.text;e.rules.push(...c.rules)}else out.push({...c})});
+  out.forEach(e=>e.rules.forEach(r=>{if(!r.label)r.label=ruleLabel(r,e.person.department_id)}));return out}})();
+// regola a mano: due tipi nuovi
+const _ruleadd89=A.ruleadd;A.ruleadd=function(v){_ruleadd89.apply(this,arguments);const k=document.getElementById('ra-kind');if(!k)return;const m=mem(v);
+  k.insertAdjacentHTML('beforeend','<option value="only_if_short">Questo turno solo se manca personale</option><option value="if_other">Se un collega fa un turno, lui ne fa un altro</option>');
+  const others=D.members.filter(x=>x.department_id===m.department_id&&x.id!==m.id&&x.active!==false),sh=shiftsOf(m.department_id);
+  document.getElementById('ra-shift').closest('.two').insertAdjacentHTML('beforebegin',`<div class="two" id="ra-cond" style="display:none"><label class="f">Se il collega<select id="ra-oth">${others.map(o=>`<option value="${o.id}">${h(o.name)}</option>`).join('')}</select></label><label class="f">fa il turno<select id="ra-oc">${sh.map(s=>`<option value="${s.code}">${h(s.name)}</option>`).join('')}</select></label><p class="muted" style="grid-column:1/-1;font-size:12px;margin:0">…allora ${h(m.name)} fa il turno scelto qui sotto.</p></div>`);
+  k.addEventListener('change',()=>{document.getElementById('ra-cond').style.display=k.value==='if_other'?'':'none'})};
+const _ruleaddok89=A.ruleaddok;A.ruleaddok=async function(v){const k=(document.getElementById('ra-kind')||{}).value;if(k!=='if_other'&&k!=='only_if_short')return _ruleaddok89.apply(this,arguments);
+  const g=id=>document.getElementById(id).value,m=mem(v);const r=k==='if_other'?{kind:k,other_member:g('ra-oth'),shift_codes:[g('ra-oc')],shift_code:g('ra-shift'),weight:3}:{kind:k,shift_code:g('ra-shift'),weight:3};r.label=ruleLabel(r,m.department_id);
+  closeModal();try{await api('add_note',{member_id:v,text:'',rules:[r]});toast('Regola aggiunta');await loadPerso()}catch(e){toast(e.message)}};
 </script>
 </body>
 </html>
