@@ -215,7 +215,7 @@ async function sendOffers(c: Ctx, req: any, day: any, offs: any[]) {
     const B = c.byId.get(o.to);
     const extra = o.type === 'swap' ? ` In cambio saresti libero/a ${fmt(dateOf(c.month, o.d2))}.` : ' È una copertura senza scambio.';
     const sn = shiftName(c, A.department_id, day.shift_code);
-    if (req.kind === 'malattia') await notify(B, `Urgente: ${A.name} è assente per malattia. Puoi coprire ${fmt(day.day)} (${sn})?${extra} Il primo che accetta prende il turno.`, `Turnario: urgente, serve una copertura ${fmt(day.day)}`);
+    if (req.kind === 'malattia') await notify(B, `Urgente: ${A.name} è assente. Puoi coprire ${fmt(day.day)} (${sn})?${extra} Il primo che accetta prende il turno.`, `Turnario: urgente, serve una copertura ${fmt(day.day)}`);
     else if (req.kind === 'scambio') await notify(B, `${A.name} ti propone uno scambio: tu lavori ${fmt(day.day)} (${sn}), lui/lei lavora il tuo ${fmt(dateOf(c.month, o.d2))}. Serve poi l'ok del responsabile.`, `Turnario: ${first(A)} ti propone uno scambio`);
     else await notify(B, `${A.name} ti chiede un cambio: lavoreresti ${fmt(day.day)} (${sn}).${extra} Il primo collega che accetta ottiene il cambio.`, `Turnario: ${first(A)} ti chiede un cambio per ${fmt(day.day)}`);
   }
@@ -343,6 +343,12 @@ async function needMemberEditor(me: Me | null, m: Member) {
   if (m.department_id) return needTeamEditor(me, m.department_id);
   needManager(me);
 }
+// account da non toccare dagli hotel: sviluppatore o persona presente in più attività
+async function sharedAccount(uid: string | null) {
+  if (!uid) return false;
+  if ((await q(db.from('platform_admins').select('user_id').eq('user_id', uid)) as any[]).length) return true;
+  return (await q(db.from('members').select('id').eq('user_id', uid)) as any[]).length > 1;
+}
 async function devReadsNotes() {
   const r = (await q(db.from('platform_settings').select('value').eq('key', 'dev_reads_notes')) as any[])[0];
   return r ? r.value === true : false;
@@ -392,6 +398,7 @@ H.add_member = async (me, p) => {
   needManager(me);
   const name = String(p.name || '').trim();
   if (!name) fail(400, 'Inserisci il nome.');
+  if (p.department_id && !(await q(db.from('departments').select('id').eq('id', p.department_id).eq('business_id', me.business_id)) as any[]).length) fail(400, 'Team non valido.');
   // persona di prova (senza account) creata dallo sviluppatore
   if (me._dev && !p.email) {
     const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: demoEmail(name), role: p.role === 'manager' ? 'manager' : 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
@@ -425,10 +432,11 @@ H.remove_member = async (me, p) => {
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
   if (m.id === me.id) fail(400, 'Non puoi rimuovere te stesso.');
   const today = new Date().toISOString().slice(0, 10);
+  const keepUser = await sharedAccount(m.user_id);
   await q(db.from('members').update({ active: false, user_id: null }).eq('id', m.id));
   await q(db.from('assignments').delete().eq('member_id', m.id).gte('day', today));
   await q(db.from('offers').update({ status: 'withdrawn' }).eq('to_member', m.id).eq('status', 'pending'));
-  if (m.user_id) await db.auth.admin.deleteUser(m.user_id);
+  if (m.user_id && !keepUser) await db.auth.admin.deleteUser(m.user_id);
   await log(me.business_id, `${me.name} ha rimosso ${m.name}. Rigenera i turni per ridistribuire i suoi giorni.`);
   return { ok: true };
 };
@@ -437,6 +445,7 @@ H.reset_password = async (me, p) => {
   needManager(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
   if (!m.user_id) fail(400, 'Questa persona non ha un account.');
+  if (await sharedAccount(m.user_id)) fail(403, 'Questo account è usato anche in un\'altra attività: la password la cambia solo la persona interessata.');
   const pw = tempPassword();
   const { error } = await db.auth.admin.updateUserById(m.user_id, { password: pw, user_metadata: { name: m.name, must_change: true } });
   if (error) fail(400, error.message);
@@ -1851,6 +1860,7 @@ H.code_create = async (me, p) => {
   const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).eq('active', true)) as Member[])[0]; if (!m) fail(404, 'Persona non trovata.');
   if (m.id !== me.id) await needMemberEditor(me, m);
   if (m.role === 'manager' && me.id !== m.id) fail(403, 'La direzione accede con la sua password.');
+  if (await sharedAccount(m.user_id)) fail(403, 'Questo account è usato anche in un\'altra attività: entra con la sua password.');
   if (!m.user_id) { // account senza email: indirizzo tecnico che non riceve posta
     const u = await createAuthUser(`code-${m.id}@turnario.invalid`, crypto.randomUUID() + 'Aa1!', m.name);
     await q(db.from('members').update({ user_id: u.id }).eq('id', m.id)); }
@@ -1868,7 +1878,12 @@ H.code_revoke = async (me, p) => {
 H.code_status = async (me) => {
   needMember(me);
   const rows = await q(db.from('access_codes').select('member_id,created_at,last_used,uses').eq('business_id', me.business_id)) as any[];
-  return { items: rows };
+  if (me.role === 'manager') return { items: rows };
+  // chi fa i turni di un team vede solo i codici di quel team
+  const deps = (await q(db.from('departments').select('id').eq('business_id', me.business_id).or(`scheduler_id.eq.${me.id},deputy_id.eq.${me.id},delegate_id.eq.${me.id}`)) as any[]).map((d: any) => d.id);
+  if (!deps.length) return { items: [] };
+  const ids = new Set((await q(db.from('members').select('id').eq('business_id', me.business_id).in('department_id', deps)) as any[]).map((x: any) => x.id));
+  return { items: rows.filter((r: any) => ids.has(r.member_id)) };
 };
 H.code_login = async (_me, p) => {
   const c = normCode(p.code); if (c.length !== 12) fail(400, 'Il codice ha 12 caratteri, es. ABCD-EFGH-JKLM.');
@@ -3311,7 +3326,12 @@ D.upload_url = async (user, p) => {
 };
 D.upload_done = async (user, p) => {
   if (!user) fail(401, 'Accedi di nuovo.');
-  const u = (await q(db.from('uploads').select('id,path').eq('path', String(p.path || ''))) as any[])[0]; if (!u) fail(404, 'File non trovato.');
+  const u = (await q(db.from('uploads').select('id,path,kind,ref_id,business_id').eq('path', String(p.path || ''))) as any[])[0]; if (!u) fail(404, 'File non trovato.');
+  const dev = (await q(db.from('platform_admins').select('user_id').eq('user_id', user.id)) as any[]).length > 0;
+  const mine = u.kind === 'bug'
+    ? (await q(db.from('bug_reports').select('id').eq('id', u.ref_id).eq('user_id', user.id)) as any[]).length > 0
+    : (await q(db.from('members').select('id').eq('business_id', u.business_id).eq('user_id', user.id).eq('role', 'manager').eq('active', true)) as any[]).length > 0;
+  if (!dev && !mine) fail(403, 'File non tuo.');
   await q(db.from('uploads').update({ uploaded: true }).eq('id', u.id));
   return { ok: true };
 };
@@ -3941,6 +3961,7 @@ Deno.serve(async (req) => {
       me = (await q(db.from('members').select('*').eq('id', body.as_member).eq('active', true)) as Member[])[0] || null;
       if (!me) fail(404, 'Persona non trovata.');
       me._dev = true; me._imp = true;
+      if (['reset_password', 'code_create', 'remove_member', 'end_sessions'].includes(body.action) && !(await isDemoBiz(me.business_id))) fail(403, 'In "Vedi come" password, codici e accessi delle persone non si toccano (solo negli hotel di prova).');
     } else {
       const rows = await q(db.from('members').select('*').eq('user_id', user.id).eq('active', true)) as Member[];
       if (!rows.length) fail(403, 'Il tuo account non è collegato a nessuna attività.');
