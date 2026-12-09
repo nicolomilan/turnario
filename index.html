@@ -14,6 +14,13 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=69">
 <title>Turnario — Turni per hotel e ristoranti</title>
 <script>
+/* Chi arriva per la prima volta (senza accesso salvato) vede prima la pagina di presentazione. L'app installata, i link con codice o parametri e i test automatici restano qui. */
+(function(){try{var L=localStorage,k='turnario:sito',has=false;for(var i=0;i<L.length;i++)if(/^sb-.*-auth-token$/.test(L.key(i)))has=true;
+  if(has)L.setItem(k,'1');
+  if(has||L.getItem(k)||location.search||location.hash||navigator.webdriver||/jsdom/i.test(navigator.userAgent)||navigator.standalone||matchMedia('(display-mode: standalone)').matches)return;
+  location.replace('sito.html')}catch(e){}})();
+</script>
+<script>
 /* Sentinella: registra in automatico gli errori dell'app (niente dati personali: messaggio, pagina, dispositivo) */
 (function(){var URL_='https://tsqxwhfdkqaychjdggvs.supabase.co/functions/v1/api',KEY='sb_publishable_AuehOlLIRjVW6EGPB8bCmA_PgxtrE3f',sent=0,seen={};
   function tok(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k));return v&&v.access_token}}}catch(e){}return null}
@@ -391,7 +398,7 @@ const addD=(s,k)=>{const t=new Date(s+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+
 const monthLabel=m=>{const[y,mo]=m.split('-').map(Number);return`${MESI[mo-1]} ${y}`};
 
 /* ===== stato ===== */
-const ui={view:location.hash==='#sviluppatore'?'devboot':'login',tab:null,dept:null,month:null,draft:null,err:'',busy:0};
+const ui={view:location.hash==='#sviluppatore'?'devboot':location.hash==='#crea'?'signup':'login',tab:null,dept:null,month:null,draft:null,err:'',busy:0};
 let D=null; // dati caricati
 let session=null, channel=null;
 
@@ -599,7 +606,7 @@ function vLogin(){
   ${typeof sb.auth.signInWithPasskey==='function'&&window.PublicKeyCredential&&hasPasskeyHere()?`<button type="button" class="ghost" style="width:100%;margin-top:10px" data-act="passkeylogin">${/iPhone|iPad|Macintosh/.test(navigator.userAgent)?'Accedi con Face ID':'Accedi con passkey'}</button>`:''}
   <p class="muted" style="text-align:center">Password dimenticata? Chiedi alla direzione: ti genera una password temporanea da cambiare al primo accesso.</p></form>
   <div class="card" style="text-align:center"><b>Sei un responsabile?</b><p class="muted">Crea l'account della tua attività e aggiungi il personale.</p><button class="ghost" data-act="go" data-v="signup">Crea la tua attività</button></div>
-  <p class="muted" style="text-align:center;font-size:13px"><a href="privacy.html">Informativa privacy</a></p></div>`;
+  <p class="muted" style="text-align:center;font-size:13px"><a href="sito.html">Cos'è Turnario</a> · <a href="privacy.html">Informativa privacy</a></p></div>`;
 }
 function vSignup(){
   return`<div class="auth"><div class="hero">${LOGO.replace('width="28" height="28"','width="72" height="72"')}<h1>Turnario</h1><p>Crea la tua attività. Partirai con reparti e turni già pronti, che puoi modificare.</p></div>
@@ -3012,7 +3019,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v74';
+const APP_V='v75';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],

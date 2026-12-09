@@ -21,7 +21,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 
 ## Com'è fatto il progetto
 - Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
-  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v74).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v75).
 - Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
 - Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
   Si pubblica con uno `index.ts` di una riga:
@@ -101,3 +101,8 @@ Non introdurre servizi a pagamento. Non cambiare il nome.
 - Alla creazione dell'hotel: "Genera già i turni di prova" (`demoShifts`, funzione `fillDemo`) e caricamento del planning esistente (kind `planning`).
 - Compito pianificato "Turnario · Pronto intervento" (ogni ora 8-22): legge le segnalazioni nuove e gli allegati (azione `agent_inbox`, chiave `agent_key`), corregge, pubblica e importa i planning. Ha bisogno del connettore Supabase sul compito.
 - Turni di prova a mano: azione `demo_fill` (chiave `agent_key`) con `months`.
+
+## Pagina di presentazione (`sito.html`)
+- `sito.html` + `sito/` (caratteri e schermate con nomi di prova): chiara di base, tasto luna/sole per la modalità notte (scelta salvata in `turnario-tema`).
+- `index.html` manda a `sito.html` solo chi arriva la prima volta senza accesso salvato (chiave `turnario:sito`). Non reindirizza: app installata, link con `?` o `#`, test automatici (`navigator.webdriver`, jsdom).
+- "Crea la tua attività" apre `./#crea` (modulo di registrazione). Dalla pagina di accesso c'è il link "Cos'è Turnario".
