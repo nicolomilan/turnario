@@ -547,6 +547,13 @@ H.generate = async (me, p) => {
   // la direzione genera tutti i team; un responsabile solo i suoi
   const depts = allDepts.filter((d: any) => (me.role === 'manager' || schedulesDept(me, d)) && (!p.department_id || d.id === p.department_id));
   if (!depts.length) fail(403, 'Non gestisci i turni di nessun team.');
+  // piano Gratis: per ogni team, un solo calcolo al mese (le 3 versioni); i calcoli successivi sono del piano Turni
+  const freeRuns = biz.plan === 'free' && !p.simulate && !me._dev;
+  if (freeRuns) {
+    const used = await q(db.from('plan_runs').select('department_id').eq('business_id', b).eq('month', first0).in('department_id', depts.map((d: any) => d.id))) as any[];
+    if (used.length) { const names = [...new Set(used.map((u: any) => (depts.find((d: any) => d.id === u.department_id) || {}).name).filter(Boolean))].join(', ');
+      fail(402, `Con il piano Gratis hai 3 versioni dei turni al mese per team${names ? ` e per ${names} le hai già usate` : ''}. Puoi ancora modificare le caselle a mano; per calcolarne altre passa al piano Turni (ora con lo sconto del 50%).`); }
+  }
   let members = allMembers.filter((m: any) => depts.some((d: any) => d.id === m.department_id));
   // simulatore: "se X va via" / "se arrivano N persone" (nessun salvataggio)
   if (p.simulate) {
@@ -678,6 +685,7 @@ H.generate = async (me, p) => {
   const scope = { depts: depts.map((d: any) => d.id), from: fromIdx, members: onlyIds, month };
   await db.from('plan_drafts').delete().eq('business_id', b).eq('created_by', me.id);
   const draft = await q(db.from('plan_drafts').insert({ business_id: b, month: first0, scope, variants, created_by: me.id }).select('id').single()) as any;
+  if (freeRuns) await q(db.from('plan_runs').insert(depts.map((d: any) => ({ business_id: b, department_id: d.id, month: first0, created_by: me.id }))));
   const pubs = await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', scope.depts)) as any[];
   return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), courseWarnings: courseWarnAll, locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
     variants: variants.map((v) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows })) };

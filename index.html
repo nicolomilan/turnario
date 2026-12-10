@@ -1514,6 +1514,7 @@ V.turni=()=>{
   if(noTurns&&!P)return`<h2>Planning turni</h2>${seg}<div class="toolbar">${monthPicker('f-month',list)}</div>
     <div class="card"><h3>${monthLabel(ui.month)}: turni da generare</h3><p class="muted">Ti preparo <b>3 versioni</b> del piano di ${h(dp.name)} (equilibrata, più comoda, più equa), con coperture per mansione, riposi, festivi, preferenze, note ed equità degli ultimi 12 mesi. Le confronti, guardi l'anteprima e applichi quella che preferisci; se nessuna ti convince, ne calcoli altre, quante vuoi.</p>
     <p class="muted">Finché non pubblichi, i turni restano in <b>bozza</b>: li vedi solo tu${isMgr()?'':' e la direzione'}.</p>
+    ${(D.business&&D.business.plan==='free')?`<p class="muted freenote">Piano Gratis: <b>3 versioni dei turni al mese</b> per ogni team, cioè un calcolo. Dopo puoi sempre ritoccare le caselle a mano; per calcolarne altre serve il piano Turni.</p>`:''}
     <button class="primary" data-act="genfull">Calcola le versioni</button></div>${eventsCard(false)}`;
   const pub=isPublished(depId);
   const pubbar=P?'':pub?`<div class="pubbar pub"><div><b>Pubblicato</b><small>Il team vede questi turni e li ha nel calendario.</small></div>${ui.dev?'<button class="ghost sm" data-act="unpublish">Riapri (solo team Turnario)</button>':'<button class="ghost sm" data-act="reopenask">Chiedi di riaprire</button>'}</div>`
@@ -1544,7 +1545,7 @@ function versionsSheet(){
    ${cell(v,'nightsSpread','diff. notti')}${cell(v,'weekendSpread','diff. weekend')}${cell(v,'holidaySpread','diff. festivi')}
    ${P.hasCur?cell(v,'changes','celle cambiate'):''}${cell(v,'exceptions','6° di fila',true)}</div>
    <div class="row"><button class="ghost sm" data-act="vprev" data-v="${v.key}">Anteprima</button><button class="primary sm" data-act="vapply" data-v="${v.key}">Applica</button></div></div>`).join('')}`,
-  `<button class="ghost" data-act="vcancel">Annulla</button><button class="ghost" data-act="vmore">Calcola altre versioni</button>`);
+  `<button class="ghost" data-act="vcancel">Annulla</button>${(D.business&&D.business.plan==='free')?`<a class="ghost freemore" href="https://nicolomilan.github.io/turnario/sito.html#prezzi" target="_blank" rel="noopener" title="Con il piano Gratis hai 3 versioni dei turni al mese per team">Altre versioni con il piano Turni</a>`:`<button class="ghost" data-act="vmore">Calcola altre versioni</button>`}`);
 }
 async function computePlan(opts){
   const depId=ui.dept;
@@ -3134,7 +3135,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v109';
+const APP_V='v110';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
