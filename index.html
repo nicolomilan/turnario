@@ -1512,7 +1512,7 @@ V.turni=()=>{
   if(ui.preview&&!P)ui.preview=null;
   const noTurns=!D.months.includes(ui.month)||!D.assignments.some(a=>inMonth(a.day)&&(mem(a.member_id)||{}).department_id===depId);
   if(noTurns&&!P)return`<h2>Planning turni</h2>${seg}<div class="toolbar">${monthPicker('f-month',list)}</div>
-    <div class="card"><h3>${monthLabel(ui.month)}: turni da generare</h3><p class="muted">Ti preparo <b>3 versioni</b> del piano di ${h(dp.name)} (equilibrata, più comoda, più equa), con coperture per mansione, riposi, festivi, preferenze, note ed equità degli ultimi 12 mesi. Le confronti, guardi l'anteprima e applichi quella che preferisci.</p>
+    <div class="card"><h3>${monthLabel(ui.month)}: turni da generare</h3><p class="muted">Ti preparo <b>3 versioni</b> del piano di ${h(dp.name)} (equilibrata, più comoda, più equa), con coperture per mansione, riposi, festivi, preferenze, note ed equità degli ultimi 12 mesi. Le confronti, guardi l'anteprima e applichi quella che preferisci; se nessuna ti convince, ne calcoli altre, quante vuoi.</p>
     <p class="muted">Finché non pubblichi, i turni restano in <b>bozza</b>: li vedi solo tu${isMgr()?'':' e la direzione'}.</p>
     <button class="primary" data-act="genfull">Calcola le versioni</button></div>${eventsCard(false)}`;
   const pub=isPublished(depId);
@@ -1544,7 +1544,7 @@ function versionsSheet(){
    ${cell(v,'nightsSpread','diff. notti')}${cell(v,'weekendSpread','diff. weekend')}${cell(v,'holidaySpread','diff. festivi')}
    ${P.hasCur?cell(v,'changes','celle cambiate'):''}${cell(v,'exceptions','6° di fila',true)}</div>
    <div class="row"><button class="ghost sm" data-act="vprev" data-v="${v.key}">Anteprima</button><button class="primary sm" data-act="vapply" data-v="${v.key}">Applica</button></div></div>`).join('')}`,
-  `<button class="ghost" data-act="vcancel">Annulla</button>`);
+  `<button class="ghost" data-act="vcancel">Annulla</button><button class="ghost" data-act="vmore">Calcola altre versioni</button>`);
 }
 async function computePlan(opts){
   const depId=ui.dept;
@@ -1573,7 +1573,7 @@ Object.assign(A,{
   regen(){A.regenopt()},
   regenopt(){const dp=dept(ui.dept),n=daysIn(),t=todayIdx(),def=Math.max(0,t);
     const emps=employees(ui.dept),locks=[...(D.locks||[])].filter(k=>emps.some(e=>k.startsWith(e.id+'|'))).length;
-    modal(`<h3>Rigenera ${h(dp.name)}</h3><p class="muted">${monthLabel(ui.month)}. Calcolo 3 versioni: niente cambia finché non ne applichi una.</p>
+    modal(`<h3>Rigenera ${h(dp.name)}</h3><p class="muted">${monthLabel(ui.month)}. Calcolo nuove versioni: puoi ricalcolarne quante vuoi, e niente cambia finché non ne applichi una.</p>
     <label class="f">Da che giorno<select id="g-from">${[...Array(n).keys()].map(d=>`<option value="${d}" ${d===def?'selected':''} ${t>0&&d<t?'disabled':''}>${fmt(d)}${d===t?' (oggi)':''}</option>`).join('')}</select></label>
     <div class="toggle"><input type="checkbox" id="g-all" checked><label for="g-all">Tutto il team</label></div>
     <div class="plist" id="g-people" style="display:none">${emps.map(e=>`<label><input type="checkbox" value="${e.id}">${h(e.name)}</label>`).join('')}</div>
@@ -1585,6 +1585,7 @@ Object.assign(A,{
     if(ids&&!ids.length)return toast('Scegli almeno una persona');
     closeModal();computePlan({from:dateOf(from),member_ids:ids})},
   vchoose:versionsSheet,
+  vmore(){const P=ui.preview;closeModal();computePlan(ui.lastGen||(P&&P.from>0?{from:dateOf(P.from)}:{}))},
   vprev(v){ui.preview.key=v;closeModal();render();scrollTo(0,0)},
   vcancel(){ui.preview=null;closeModal();render()},
   async vapply(v){const P=ui.preview;closeModal();
@@ -3106,7 +3107,7 @@ A.stsave=async function(){const lv=(document.querySelector('[data-act=stlevel].o
 /* --- 50 guida in app --- */
 const TOUR={
   emp:[['I miei turni','Qui vedi i tuoi turni del mese, con il saldo ore, i corsi e la bacheca degli scambi.'],['Chiedere un giorno libero','In "Chiedi un giorno libero" scegli il giorno: i colleghi compatibili ricevono la proposta e il primo che accetta aggiorna i turni.'],['Ferie e permessi','Le chiedi in "Ferie e permessi" e vedi quanti giorni ti restano.'],['Disponibilità','Prima che escano i turni, nel tuo planning indichi i giorni "non posso" o "preferirei libero".'],['Calendario e notifiche','Nel Profilo colleghi il calendario del telefono e attivi le notifiche.']],
-  lead:[['Planning turni','Genera il mese: ti propongo tre versioni (equilibrata, più comoda, più equa) e scegli tu. Puoi bloccare celle e rifare solo alcuni giorni.'],['Pubblicare','Prima di pubblicare controllo calendario, riposi, copertura e ferie. Poi ognuno riceve i turni e li ha nel calendario.'],['Richieste e ferie','Approvi richieste e ferie, anche tutte insieme. Gli avvisi ti segnalano weekend di fila e giorni senza riposo.'],['Corsi','In "Corsi e formazione" metti un corso con orari diversi: adatto i turni di chi partecipa e dei colleghi.'],['Settimana di tutti i team','Una pagina con la settimana di ogni team, l\'occupazione e i commenti riservati ai responsabili.']],
+  lead:[['Planning turni','Genera il mese: ti propongo tre versioni (equilibrata, più comoda, più equa) e scegli tu; puoi calcolarne altre quante vuoi. Puoi bloccare celle e rifare solo alcuni giorni. Sul computer, tenendo premuto il tasto destro sulle caselle cancelli i turni; Indietro e Avanti annullano o rifanno.'],['Pubblicare','Prima di pubblicare controllo calendario, riposi, copertura e ferie. Poi ognuno riceve i turni e li ha nel calendario.'],['Richieste e ferie','Approvi richieste e ferie, anche tutte insieme. Gli avvisi ti segnalano weekend di fila e giorni senza riposo.'],['Corsi','In "Corsi e formazione" metti un corso con orari diversi: adatto i turni di chi partecipa e dei colleghi.'],['Settimana di tutti i team','Una pagina con la settimana di ogni team, l\'occupazione e i commenti riservati ai responsabili.']],
   dir:[['Report direzione','Ogni mese i numeri che contano: straordinari, ferie, equità, costi, puntualità nel pubblicare.'],['Costi e produttività','Costo del personale e turni per camera occupata, team per team.'],['Presenze e timbrature','Carichi l\'Excel del rilevatore presenze e ti mostro ritardi, timbrature mancate e uscite anticipate.'],['Export per il consulente','Il foglio presenze del mese nel formato del tuo consulente.'],['Personale','Aggiungi persone (anche senza email: entrano con codice o QR) e decidi chi fa i turni di ogni team.']]};
 const FAQ=[['L\'icona sulla Home è quella vecchia','Su Android si aggiorna da sola entro un giorno (a volte il telefono chiede di confermare). Su iPhone no: tieni premuta l\'icona › Rimuovi app, poi apri Turnario in Safari › Condividi › Aggiungi alla schermata Home. I dati restano.'],['Non vedo i turni del mese','Il responsabile non li ha ancora pubblicati: le bozze le vede solo chi fa i turni.'],['Ho dimenticato la password','Chiedi al responsabile: ti genera una password temporanea, oppure un codice o QR per entrare.'],['Come metto i turni nel calendario del telefono?','Profilo › Collega il calendario. Si aggiornano da soli anche dopo gli scambi.'],['Le notifiche non arrivano su iPhone','Turnario deve essere sulla schermata Home (Safari › Condividi › Aggiungi alla schermata Home) e va aperto da lì, poi Profilo › Attiva.'],['Posso cambiare un turno con un collega?','Sì: "Chiedi un giorno libero" propone lo scambio ai colleghi compatibili, oppure metti il turno in bacheca.'],['Perché ho questi turni?','In I miei turni tocca "Perché questi turni?": ti spiego come li ho distribuiti.'],['Ho perso il telefono','Chiedi al responsabile di disconnetterti da tutti i dispositivi, oppure fallo tu dal Profilo da un altro dispositivo.'],['Chi vede le mie note?','Le note riservate le vedono solo i responsabili del tuo team e la direzione.'],['Il turno mi sembra sbagliato','Scrivi al responsabile: può correggere la cella e la modifica resta nel registro.']];
 const roleKey=()=>isMgr()?'dir':editableTeams().length?'lead':'emp';
@@ -3133,7 +3134,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v101';
+const APP_V='v102';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3153,7 +3154,7 @@ const KB=[
  ['Come entro senza email?','codice qr senza email accesso entrare','Il responsabile crea per te un codice o un QR (scheda della persona › Codice / QR). Inquadra il QR con la fotocamera o scrivi il codice in "Entra con il codice o il QR".','','all'],
  ['Ho perso il telefono','perso telefono rubato disconnetti dispositivi sessioni','Dal Profilo, da un altro dispositivo, usa "Esci da tutti gli altri dispositivi"; oppure chiedi al responsabile di disconnetterti.','','all'],
  ['Come cambio lingua?','lingua inglese english language','Profilo › Lingua · Language: scegli English per le schermate principali.','','emp'],
- ['Come genero i turni del mese?','generare turni mese planning creare versioni','Planning turni › Genera: ti propongo tre versioni (equilibrata, più comoda, più equa), le confronti e applichi quella che preferisci. Puoi bloccare celle e rifare solo alcuni giorni.','turni','lead'],
+ ['Come genero i turni del mese?','generare turni mese planning creare versioni','Planning turni › Genera: ti propongo tre versioni (equilibrata, più comoda, più equa), le confronti e applichi quella che preferisci; con "Calcola altre versioni" ne ottieni altre, quante vuoi. Puoi bloccare celle e rifare solo alcuni giorni. Sul computer: tasto destro tenuto premuto sulle caselle = cancella i turni; Indietro/Avanti (o Ctrl+Z / Ctrl+Y) annullano o rifanno.','turni','lead'],
  ['Come pubblico i turni?','pubblicare turni pubblica controlli','In Planning turni premi Pubblica: prima controllo calendario, riposi, copertura e ferie. Gli errori bloccano, gli avvisi puoi superarli. Dopo la pubblicazione tutti vedono i turni e li hanno nel calendario.','turni','lead'],
  ['Come cambio un singolo turno?','modificare cella turno singolo cambiare mano','In Planning turni tocca la cella e scegli il turno: la modifica resta bloccata anche se rigeneri e finisce nel registro.','turni','lead'],
  ['Come approvo ferie e richieste?','approvare ferie richieste tutte insieme','In Ferie e permessi o in Richieste trovi quelle da approvare; con due o più compare "Approva tutte".','ferie','lead'],
@@ -3217,8 +3218,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='as-q'
 /* sviluppatore: segnalazioni ricevute */
 const _renderDevB=renderDev;
 renderDev=function(){_renderDevB.apply(this,arguments);const main=document.querySelector('#app main');if(!main||document.getElementById('bug-card'))return;
-  main.insertAdjacentHTML('beforeend',`<div class="card" id="bug-card"><h3>Segnalazioni</h3><div id="bug-list" class="muted">Carico…</div></div>`);
-  api('dev_bugs',{v:typeof APP_V!=='undefined'?APP_V:''}).then(r=>{const L=document.getElementById('bug-list');if(!L)return;L.classList.remove('muted');
+  main.insertAdjacentHTML('beforeend',`<div id="bug-card"><div class="card"><h3>Segnalazioni</h3><div id="bug-list" class="muted">Carico…</div></div></div>`);
+  api('dev_bugs',{v:typeof APP_V!=='undefined'?APP_V:''}).then(r=>{const L=document.getElementById('bug-card');if(!L)return;
     // due gruppi: scritte dalle persone e trovate dai robot (errori automatici e collaudo); le risolte chiuse in fondo
     const top=r.items.filter(b=>b.kind==='user'&&b.priority),ppl=r.items.filter(b=>b.kind==='user'&&!b.priority),bot=r.items.filter(b=>b.kind!=='user');
     const when=d=>new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -3226,13 +3227,20 @@ renderDev=function(){_renderDevB.apply(this,arguments);const main=document.query
       <div style="display:flex;flex-direction:column;gap:4px">${fx?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|new">Riapri</button>`:`${b.status==='new'?`<button class="ghost sm" data-act="bugst" data-v="${b.id}|seen">Presa in carico</button>`:''}<button class="primary sm" data-act="bugst" data-v="${b.id}|fixed">Risolta</button>`}</div></div>`};
     const grp=(t,sub,L)=>{const open=L.filter(b=>b.status!=='fixed'),done=L.filter(b=>b.status==='fixed');
       return`<h4 style="margin:14px 0 2px">${t} <small class="muted" style="font-weight:500">· ${open.length?open.length+' da guardare':'tutto risolto'}</small></h4><small class="muted">${sub}</small>${open.map(row).join('')||'<p class="muted" style="margin:6px 0">Niente da guardare.</p>'}${done.length?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer">Risolte (${done.length}) ▾</summary>${done.map(row).join('')}</details>`:''}`};
-    L.innerHTML=grp('⭐ Segnalazioni di rilievo','Dalla direzione (direttore e vice: chi firma il contratto) e tutte le richieste di riaprire turni già pubblicati. Hanno la precedenza, anche se sono piccole cose.',top.map(b=>({...b,text:(b.reason==='riapri_turni'?'🔓 RICHIESTA DI RIAPRIRE TURNI PUBBLICATI\n':'')+b.text})))+grp('💬 Dalle persone','Scritte da chi usa l\'app con "Segnala un problema".',ppl)+grp('🤖 Dai robot','Errori automatici dell\'app e collaudo. Si chiudono da soli quando il collaudo torna verde o l\'errore non si ripete dopo una versione nuova.',bot)}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
+    // due tendine separate: segnalazioni delle persone e errori dei robot; aperta solo se c'è qualcosa da guardare
+    const topL=top.map(b=>({...b,text:(b.reason==='riapri_turni'?'🔓 RICHIESTA DI RIAPRIRE TURNI PUBBLICATI\n':'')+b.text}));
+    const nOpen=A2=>A2.filter(b=>b.status!=='fixed').length,KEY='turnario:bugtend';let mem0={};try{mem0=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){}
+    const tend=(id,title,n,body)=>`<details class="card bugtend" data-k="${id}" ${(mem0[id]!=null?mem0[id]:n>0)?'open':''}><summary><span class="bt-t">${title}</span><span class="bt-n ${n?'on':''}">${n?n+' da guardare':'tutto risolto'}</span><span class="bt-c" aria-hidden="true">▾</span></summary><div class="bt-b">${body}</div></details>`;
+    L.innerHTML=tend('ppl','💬 Segnalazioni delle persone',nOpen(top)+nOpen(ppl),grp('⭐ Di rilievo','Dalla direzione (direttore e vice: chi firma il contratto) e tutte le richieste di riaprire turni già pubblicati. Hanno la precedenza, anche se sono piccole cose.',topL)+grp('💬 Dalle persone','Scritte da chi usa l\'app con "Segnala un problema".',ppl))
+      +tend('bot','🤖 Errori automatici (robot)',nOpen(bot),grp('🤖 Dai robot','Errori automatici dell\'app e collaudo. Si chiudono da soli quando il collaudo torna verde o l\'errore non si ripete dopo una versione nuova.',bot));
+    L.querySelectorAll('.bugtend').forEach(d=>d.addEventListener('toggle',()=>{try{const m=JSON.parse(localStorage.getItem(KEY)||'{}');m[d.dataset.k]=d.open;localStorage.setItem(KEY,JSON.stringify(m))}catch(_){}}))}).catch(e=>{const L=document.getElementById('bug-list');if(L)L.textContent=e.message})};
 // testi lunghi (es. errori con l'elenco delle righe): prime righe in vista, il resto in una tendina; mai più larghi dello schermo
 function bugText(t){const L=String(t||'').split('\n'),W='white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin-top:4px';
   if(L.length<=3&&String(t||'').length<=300)return`<div style="${W}">${h(t||'')}</div>`;
   const head=L.slice(0,2).join('\n').slice(0,240);return`<div style="${W}">${h(head)}</div><details style="margin-top:2px"><summary class="muted" style="cursor:pointer;font-size:13px">Dettagli tecnici</summary><div style="${W};font-size:12px;opacity:.8">${h(String(t).slice(head.length).trim())}</div></details>`}
 A.bugst=async function(v){const[id,st]=v.split('|');try{await api('dev_bugs',{id,status:st});const c=document.getElementById('bug-card');if(c)c.remove();renderDev()}catch(e){toast(e.message)}};
 (function(){const st=document.createElement('style');st.textContent=`.asfab{position:fixed;right:0;top:46%;z-index:250;width:40px;height:56px;border:0;border-radius:16px 0 0 16px;background:var(--accent,#0a84ff);color:#fff;font:700 22px/1 inherit;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
+.bugtend>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}.bugtend>summary::-webkit-details-marker{display:none}.bt-t{font-weight:700;font-size:18px;flex:1}.bt-n{font-size:13px;color:var(--muted,#8e8e93);white-space:nowrap}.bt-n.on{color:#ff453a;font-weight:600}.bt-c{transition:transform .25s;opacity:.6}.bugtend[open] .bt-c{transform:rotate(180deg)}.bugtend .bt-b>h4:first-child{margin-top:8px!important}#bug-card{margin-bottom:110px}
 .asback{position:fixed;inset:0;z-index:260;background:rgba(0,0,0,.35)}.asbox{position:fixed;z-index:270;right:10px;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:460px;margin-left:auto;max-height:78vh;display:flex;flex-direction:column;padding:16px;border-radius:22px;background:var(--glass-strong,#fff);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .aslog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:120px;max-height:48vh;padding:2px}.asme{align-self:flex-end;max-width:85%;padding:8px 12px;border-radius:16px 16px 4px 16px;background:var(--accent,#0a84ff);color:#fff;font-size:14px}.asit{align-self:flex-start;max-width:92%;padding:10px 12px;border-radius:16px 16px 16px 4px;background:rgba(127,127,127,.14);font-size:14px;line-height:1.45}
 .aschips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.aschips .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--hair);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left}.asin{display:flex;gap:8px;margin-top:10px;align-items:center}.asin input{flex:1}`;document.head.appendChild(st)})();
@@ -4930,6 +4938,51 @@ const _ruleaddok89=A.ruleaddok;A.ruleaddok=async function(v){const k=(document.g
   st?st.insertAdjacentHTML('afterend',html):main.insertAdjacentHTML('afterbegin',html)}})();
 A.leadload=async function(){const box=document.getElementById('lead-list');if(!box)return;box.textContent='Carico…';try{const r=await api('dev_leads');const L=r.items||[];
   box.innerHTML=L.length?L.map(x=>`<div class="bprow" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${h(x.business||'Struttura senza nome')}</b> · ${h(x.name)}${x.staff?` · ${x.staff} persone`:''}<br><small class="muted">${new Date(x.created_at).toLocaleString('it-IT')} · da ${h(x.source||'sito')}</small><br><a href="${/@/.test(x.contact)?'mailto:':'tel:'}${h(String(x.contact).replace(/\s/g,''))}">${h(x.contact)}</a>${x.message?`<p style="margin:4px 0 0;white-space:pre-wrap">${h(x.message)}</p>`:''}</div></div>`).join(''):'<p class="muted">Nessuna richiesta per ora.</p>'}catch(e){box.textContent=e.message}};
+</script>
+<script>
+/* ===== griglia: gomma col tasto destro (tieni premuto e trascina per cancellare i turni) + Indietro / Avanti ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`.gtools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}.gtools button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px}.gtools button[disabled]{opacity:.4;cursor:default}.gtools svg{width:16px;height:16px}.gtools small{color:var(--muted,#6b6b73);font-size:12px}
+.grid td.c.erasing{outline:2px dashed #B91C1C;outline-offset:-2px}.grid td.c.erasing span{opacity:.25;text-decoration:line-through}body.erase-on .grid td.c.edit{cursor:crosshair}@media (hover:none){.gtools small{display:none}}`;document.head.appendChild(st);
+ui.hist=ui.hist||{};
+const H0=()=>{const k=ui.month+'|'+ui.dept;return ui.hist[k]||(ui.hist[k]={u:[],r:[]})};
+const codeAt=(id,d)=>seqOf(id)[+d]||'R';
+function putLocal(id,ds,code){const a=D.assignments.filter(x=>!(x.member_id===id&&x.day===ds));if(code!=='R')a.push({member_id:id,day:ds,code});D.assignments=a;if(D.locks)D.locks.add(id+'|'+ds)}
+async function send(list){/* list: [{id,ds,code}] */
+  let err=null;for(const c of list){try{await api('set_cell',{member_id:c.id,day:c.ds,code:c.code})}catch(e){err=e}}
+  if(err){toast(err.message);scheduleReload();return false}
+  const f=list[0];if(f&&isPublished((mem(f.id)||{}).department_id)&&typeof askChangeNote==='function')askChangeNote(f.id,f.ds);return true}
+function record(ch){if(!ch.length)return;const S=H0();S.u.push(ch);if(S.u.length>50)S.u.shift();S.r=[];paintTools()}
+function apply(ch,back){ch.forEach(c=>putLocal(c.id,c.ds,back?c.from:c.to));render();return send(ch.map(c=>({id:c.id,ds:c.ds,code:back?c.from:c.to})))}
+A.gundo=async function(){const S=H0(),ch=S.u.pop();if(!ch)return;S.r.push(ch);await apply(ch,true);toast(ch.length>1?`Annullate ${ch.length} modifiche`:'Modifica annullata')};
+A.gredo=async function(){const S=H0(),ch=S.r.pop();if(!ch)return;S.u.push(ch);await apply(ch,false);toast(ch.length>1?`Rifatte ${ch.length} modifiche`:'Modifica rifatta')};
+/* le modifiche fatte dalla scheda della cella entrano nella cronologia */
+const _cs=A.cellset;if(_cs)A.cellset=function(v){const[id,d,code]=String(v).split('|'),from=codeAt(id,d);const r=_cs.apply(this,arguments);if(from!==code)record([{id,ds:dateOf(+d),from,to:code}]);return r};
+/* barra sopra la griglia modificabile */
+const ic={u:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 5L4 8.5 7.5 12"/><path d="M4 8.5h8a4 4 0 0 1 0 8H9"/></svg>',r:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 5L16 8.5 12.5 12"/><path d="M16 8.5H8a4 4 0 0 0 0 8h3"/></svg>'};
+function paintTools(){document.querySelectorAll('.gtools').forEach(t=>{const S=H0();t.querySelector('[data-act=gundo]').disabled=!S.u.length;t.querySelector('[data-act=gredo]').disabled=!S.r.length})}
+const _rG=render;render=function(){_rG.apply(this,arguments);try{
+  document.querySelectorAll('.gridwrap').forEach(w=>{if(!w.querySelector('td.c.edit')||(w.previousElementSibling&&w.previousElementSibling.classList.contains('gtools')))return;
+    const t=document.createElement('div');t.className='gtools';
+    t.innerHTML=`<button class="ghost sm" data-act="gundo" title="Indietro (Ctrl+Z)">${ic.u}Indietro</button><button class="ghost sm" data-act="gredo" title="Avanti (Ctrl+Y)">${ic.r}Avanti</button><small>Sul computer: tieni premuto il tasto destro e passa sulle caselle per cancellare i turni.</small>`;
+    w.parentNode.insertBefore(t,w)});paintTools()}catch(e){console.warn(e)}};
+/* gomma: tasto destro tenuto premuto */
+let er=null;
+function cellOf(e){const td=e.target.closest&&e.target.closest('td.c.edit[data-v]');return td&&!ui.lockMode?td:null}
+function mark(td){const[id,d]=td.dataset.v.split('|');const k=id+'|'+d;if(er.seen.has(k))return;er.seen.add(k);if(codeAt(id,d)==='R')return;td.classList.add('erasing');er.list.push({id,d,td})}
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.grid td.c.edit'))e.preventDefault()});
+document.addEventListener('mousedown',e=>{if(e.button!==2)return;const td=cellOf(e);if(!td)return;e.preventDefault();er={seen:new Set(),list:[]};document.body.classList.add('erase-on');mark(td)});
+document.addEventListener('mouseover',e=>{if(!er)return;if(!(e.buttons&2)){finish();return}const td=cellOf(e);if(td)mark(td)});
+document.addEventListener('mouseup',e=>{if(er&&e.button===2)finish()});
+addEventListener('blur',()=>{if(er)finish()});
+function finish(){const E=er;er=null;document.body.classList.remove('erase-on');if(!E||!E.list.length)return;
+  const ch=E.list.map(x=>({id:x.id,ds:dateOf(+x.d),from:codeAt(x.id,x.d),to:'R'}));
+  ch.forEach(c=>putLocal(c.id,c.ds,'R'));record(ch);render();
+  toast(ch.length>1?`Cancellati ${ch.length} turni · Indietro per annullare`:'Turno cancellato · Indietro per annullare');send(ch.map(c=>({id:c.id,ds:c.ds,code:'R'})))}
+/* tastiera: Ctrl+Z indietro, Ctrl+Y o Ctrl+Maiusc+Z avanti (non mentre si scrive) */
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!document.querySelector('.gtools'))return;
+  const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();A.gundo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();A.gredo()}});
+})();
 </script>
 </body>
 </html>

@@ -52,6 +52,7 @@ ok('versioni confrontate per numero',verNum('v100')>verNum('v99'));
  w.eval(`window.__c=[];const _a=api;api=async(a,p)=>{window.__c.push({a,p});if(a==='dev_bugs')return p&&p.id?{ok:true}:{items:${JSON.stringify(B)}};if(a==='dev_reports')return{push:1,items:[]};return _a(a,p)};
   window.initMap=()=>{};ui.dev=true;ui.view='dev';ui.hotels=[{id:'b1',name:'Hotel Demo',count:8}];render()`);await wait(300);
  const T=w.document.getElementById('bug-card').textContent;
+ ok('due tendine separate (persone e robot)',w.document.querySelectorAll('#bug-card details.bugtend').length===2&&w.document.querySelector('#bug-card details[data-k=ppl]').open&&/Errori automatici/.test(w.document.querySelector('#bug-card details[data-k=bot] summary').textContent));
  ok('segnalazioni divise: persone e robot',/Dalle persone · 1 da guardare/.test(T)&&/Dai robot · 1 da guardare/.test(T),T.slice(0,200));
  ok('risolte chiuse in fondo con il motivo',/Risolte \(1\)/.test(T)&&/Collaudo di nuovo verde/.test(T));
  ok('una risolta non ha "Presa in carico" ma "Riapri"',!!w.document.querySelector('[data-act=bugst][data-v="r2|new"]')&&!w.document.querySelector('[data-act=bugst][data-v="r2|seen"]'));
