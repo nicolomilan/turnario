@@ -156,20 +156,28 @@ section{padding:clamp(88px,11vw,140px) 0;scroll-margin-top:52px}
 @media (max-width:900px){.bento{grid-template-columns:1fr 1fr}.bento .w3,.bento .w4{grid-column:span 2}.bento .w2{grid-column:span 1}}
 @media (max-width:560px){.bento{grid-template-columns:1fr}.bento>div{grid-column:auto!important;min-height:0}}
 
-.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:clamp(48px,6vw,72px);max-width:900px;margin-inline:auto}
-.plan{background:var(--tile2);border:1px solid var(--line2);border-radius:28px;padding:clamp(28px,4vw,44px);display:flex;flex-direction:column}
+.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:clamp(48px,6vw,72px);max-width:1180px;margin-inline:auto}
+.plan{background:var(--tile2);border:1px solid var(--line2);border-radius:28px;padding:clamp(24px,2.4vw,34px);display:flex;flex-direction:column}
 .plan.pro{border:2px solid var(--blue)}
 .plan h3{font-size:28px;letter-spacing:-.03em}
 .plan .for{color:var(--ink3);margin-top:6px}
-.price{margin:26px 0 4px;font-size:56px;font-weight:700;letter-spacing:-.045em;line-height:1}
+.price .num{white-space:nowrap}
+.price{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:2px;margin:26px 0 4px;font-size:clamp(38px,3.4vw,48px);font-weight:700;letter-spacing:-.045em;line-height:1}
 .price small{font-size:19px;font-weight:500;letter-spacing:-.02em;color:var(--ink3);margin-left:4px}
 .per{color:var(--ink3);font-size:15px}
+.was{display:flex;align-items:center;gap:8px;margin:22px 0 -14px;color:var(--ink3);font-size:17px}
+.was s{text-decoration-thickness:1.5px}
+.off{font-size:13px;font-weight:700;color:#fff;background:#D62D20;border-radius:999px;padding:3px 9px;letter-spacing:0}
+.promo{display:flex;align-items:center;justify-content:center;gap:10px;width:fit-content;margin:28px auto 0;padding:10px 18px;border-radius:999px;background:color-mix(in srgb,#D62D20 10%,var(--tile2));color:var(--ink);font-weight:600;font-size:16px;text-align:center}
+.promo .dot{width:8px;height:8px;border-radius:50%;background:#D62D20;flex:none;box-shadow:0 0 0 0 rgba(214,45,32,.5)}
+.anim .promo .dot{animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px rgba(214,45,32,0)}100%{box-shadow:0 0 0 0 rgba(214,45,32,0)}}
 .plan ul{list-style:none;padding:0;margin:26px 0 30px;flex:1}
 .plan li{padding:12px 0 12px 30px;border-top:1px solid var(--line2);position:relative}
 .plan li svg{position:absolute;left:0;top:15px;width:18px;height:18px;color:var(--link)}
 .plan .btn{align-self:flex-start}
 .fine{color:var(--ink3);font-size:15px;margin-top:22px}
-@media (max-width:720px){.plans{grid-template-columns:1fr}}
+@media (max-width:1100px){.plans{grid-template-columns:repeat(2,minmax(0,1fr));max-width:900px}}@media (max-width:720px){.plans{grid-template-columns:1fr}}
 
 .faq{max-width:780px;margin:clamp(40px,5vw,56px) auto 0}
 .faq details{border-bottom:1px solid var(--line)}
@@ -448,13 +456,23 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   <section class="tile-bg" id="prezzi">
     <div class="wrap">
       <div class="center">
-        <h2 class="h2">Due piani. Prezzo chiaro.</h2>
-        <p class="sub" style="margin:18px auto 0;max-width:34ch">Un canone al mese per struttura, fino a 15 dipendenti.</p>
+        <h2 class="h2">Un piano per ogni struttura.</h2>
+        <p class="sub" style="margin:18px auto 0;max-width:34ch">Un canone al mese per struttura. Si parte gratis.</p>
       </div>
+      <p class="promo"><span class="dot" aria-hidden="true"></span>Sconto del 50% su tutti i piani a pagamento, disponibile ora.</p>
       <div class="plans">
         <div class="plan">
+          <h3>Gratis</h3><p class="for">Per iniziare con i turni, senza spendere.</p>
+          <p class="price"><span class="num" data-v="0">0 €</span><small>/mese</small></p><p class="per">fino a 10 dipendenti · con pubblicità</p>
+          <ul>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici e app per i dipendenti</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Pubblicità poco invasive</li>
+          </ul>
+          <a class="btn btn-blue" href="./#crea">Crea la tua attività</a>
+        </div>
+        <div class="plan">
           <h3>Turni</h3><p class="for">Tutto per fare e gestire i turni.</p>
-          <p class="price">109 €<small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p>
+          <p class="was"><s><span class="num" data-v="109">109 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="54.5">54,50 €</span><small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p>
           <ul>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici, tutte le versioni che vuoi</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie, cambi</li>
@@ -466,12 +484,21 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         </div>
         <div class="plan pro">
           <h3>Completo</h3><p class="for">Turni, più il portale per trovare personale.</p>
-          <p class="price">169 €<small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p>
+          <p class="was"><s><span class="num" data-v="169">169 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="84.5">84,50 €</span><small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p>
           <ul>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Tutto quello del piano Turni</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale lavoro per stagionali, studenti e apprendisti</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Candidati senza curriculum: rispondono a poche domande</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>L'hotel resta anonimo finché non sceglie</li>
+          </ul>
+          <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
+        </div>
+        <div class="plan">
+          <h3>Senza limiti</h3><p class="for">Tutto il Completo, per strutture grandi.</p>
+          <p class="was"><s><span class="num" data-v="199">199 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="99.5">99,50 €</span><small>/mese</small></p><p class="per">per struttura · dipendenti senza limiti</p>
+          <ul>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Tutto quello del piano Completo</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Dipendenti senza limiti</li>
           </ul>
           <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
@@ -511,9 +538,11 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=4"></script>
+<script src="sito-i18n.js?v=6"></script>
 <script>
 translatePage();
+window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
+document.querySelectorAll('.num[data-v]').forEach(function(n){n.textContent=fmtEur(+n.dataset.v)});
 (function(){var b=document.getElementById('langbtn'),m=document.getElementById('langmenu'),M=window.LANG_MENU,cur=window.LANG_CODE;
 var me=M.filter(function(x){return x[0]===cur})[0]||M[0];document.getElementById('langflag').src='sito/flags/'+me[1]+'.svg';document.getElementById('langcode').textContent=(me[0]==='en-US'?'US':me[0]==='en'?'UK':me[0].toUpperCase());
 m.innerHTML=M.map(function(x){return '<li role="option" tabindex="-1" lang="'+(x[0]==='en-US'?'en':x[0])+'" data-c="'+x[0]+'" aria-selected="'+(x[0]===cur)+'"><img class="flag" src="sito/flags/'+x[1]+'.svg" alt="" width="22" height="16" loading="lazy">'+x[2]+'<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg></li>'}).join('');
@@ -540,7 +569,7 @@ var sel='section .h2,section .big,section .sub,.steps>div,.phones .phone,.trio>d
 var els=[].slice.call(document.querySelectorAll(sel));
 els.forEach(function(e){var sib=[].filter.call(e.parentNode.children,function(x){return els.indexOf(x)>-1});e.style.setProperty('--i',Math.min(sib.indexOf(e),6));e.classList.add('rv')});
 document.querySelectorAll('.pms span').forEach(function(e,i){e.style.setProperty('--j',i)});
-function count(el){var t=parseInt(el.textContent,10),t0=null,node=el.firstChild;function f(ts){t0=t0||ts;var k=Math.min((ts-t0)/1100,1),v=Math.round(t*(1-Math.pow(1-k,4)));node.nodeValue=v+' €';if(k<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
+function count(el){var n=el.querySelector('.price .num');if(!n)return;var t=+n.dataset.v,t0=null;function f(ts){t0=t0||ts;var k=Math.min((ts-t0)/1100,1),e=1-Math.pow(1-k,4),v=k<1?Math.round(t*e):t;n.textContent=window.fmtEur(v);if(k<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');var pr=e.target.querySelector&&e.target.querySelector('.price');if(pr)count(pr);io.unobserve(e.target)})},{rootMargin:'0px 0px -10% 0px'});
 els.forEach(function(e){io.observe(e)});
 setTimeout(function(){els.forEach(function(e){if(e.getBoundingClientRect().top<innerHeight)e.classList.add('in')})},3000)})();

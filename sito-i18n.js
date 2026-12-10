@@ -36,7 +36,7 @@ var K = [
 'Foglio per il consulente','A fine mese il foglio presenze è pronto: una riga per persona, con sigle e totali.',
 'Corsi e formazione','Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.',
 'Report della direzione','Straordinari, ferie, equità dei turni e costo del personale, mese per mese.',
-'Due piani. Prezzo chiaro.','Un canone al mese per struttura, fino a 15 dipendenti.',
+'Un piano per ogni struttura.','Un canone al mese per struttura. Si parte gratis.',
 'Turni','Tutto per fare e gestire i turni.','/mese','per struttura · fino a 15 dipendenti',
 'Turni automatici, tutte le versioni che vuoi','App per i dipendenti: turni, ferie, cambi','Occupazione dal gestionale',
 'Timbrature e foglio presenze','Chat aziendale e report',
@@ -71,7 +71,18 @@ var K = [
 'Nome','Hotel o ristorante','Email o telefono','Quante persone fanno i turni (circa)','Messaggio (facoltativo)',
 'Chiudi','Invia la richiesta','Scrivi il tuo nome.',"Scrivi un'email o un numero di telefono.",'Invio…',
 'Richiesta inviata','Grazie! Ti ricontattiamo presto.','Riprova tra poco.',
-"In che lingue è l'app?","Oggi l'app è in italiano e in inglese: ognuno sceglie la sua lingua dal proprio profilo."
+"In che lingue è l'app?","Oggi l'app è in italiano e in inglese: ognuno sceglie la sua lingua dal proprio profilo.",
+'Gratis',
+'Per iniziare con i turni, senza spendere.',
+'fino a 10 dipendenti · con pubblicità',
+'Turni automatici e app per i dipendenti',
+'Pubblicità poco invasive',
+'Senza limiti',
+'Tutto il Completo, per strutture grandi.',
+'per struttura · dipendenti senza limiti',
+'Tutto quello del piano Completo',
+'Dipendenti senza limiti',
+'Sconto del 50% su tutti i piani a pagamento, disponibile ora.'
 ];
 
 var L = {};
@@ -109,7 +120,7 @@ L.en = [
 'A sheet for your payroll consultant',"At the end of the month the attendance sheet is ready: one row per person, with codes and totals.",
 'Courses and training','A course during working hours adjusts the shifts of those attending and of their colleagues.',
 'Management reports','Overtime, holidays, fairness of shifts and staff costs, month by month.',
-'Two plans. Clear pricing.','One monthly fee per property, up to 15 employees.',
+'A plan for every property.','One monthly fee per property. Start for free.',
 'Shifts','Everything to create and manage shifts.','/month','per property · up to 15 employees',
 'Automatic shifts, as many versions as you like','Staff app: shifts, holidays, swaps','Occupancy from your PMS',
 'Clock-ins and attendance sheet','Team chat and reports',
@@ -144,7 +155,18 @@ L.en = [
 'Name','Hotel or restaurant','Email or phone','How many people work shifts (roughly)','Message (optional)',
 'Close','Send request','Please enter your name.','Please enter an email or phone number.','Sending…',
 "Request sent","Thank you! We'll get back to you soon.",'Please try again shortly.',
-'Which languages is the app in?','Today the app is available in Italian and English: everyone picks their language in their profile.'
+'Which languages is the app in?','Today the app is available in Italian and English: everyone picks their language in their profile.',
+'Free',
+'To get started with shifts without spending a cent.',
+'up to 10 employees · with ads',
+'Automatic shifts and staff app',
+'Unobtrusive ads',
+'Unlimited',
+'Everything in Complete, for large properties.',
+'per property · unlimited employees',
+'Everything in the Complete plan',
+'Unlimited employees',
+'50% off all paid plans, available now.'
 ];
 L.de = [
 'Ausprobieren','So funktioniert es','Funktionen','Preise','Fragen','Anmelden','Loslegen',
@@ -180,7 +202,7 @@ L.de = [
 'Liste für das Lohnbüro','Am Monatsende ist die Anwesenheitsliste fertig: eine Zeile pro Person, mit Kürzeln und Summen.',
 'Kurse und Schulungen','Ein Kurs während der Arbeitszeit passt die Schichten der Teilnehmer und ihrer Kollegen an.',
 'Berichte für die Leitung','Überstunden, Urlaub, Gerechtigkeit der Schichten und Personalkosten, Monat für Monat.',
-'Zwei Tarife. Klare Preise.','Eine monatliche Gebühr pro Betrieb, bis zu 15 Mitarbeitende.',
+'Ein Tarif für jeden Betrieb.','Eine monatliche Gebühr pro Betrieb. Der Einstieg ist kostenlos.',
 'Dienstplan','Alles, um Dienstpläne zu erstellen und zu verwalten.','/Monat','pro Betrieb · bis zu 15 Mitarbeitende',
 'Automatische Dienstpläne, beliebig viele Versionen','App für Mitarbeiter: Schichten, Urlaub, Tausch','Belegung aus der Hotelsoftware',
 'Zeiterfassung und Anwesenheitsliste','Team-Chat und Berichte',
@@ -215,7 +237,18 @@ L.de = [
 'Name','Hotel oder Restaurant','E-Mail oder Telefon','Wie viele Personen arbeiten im Schichtdienst (ungefähr)','Nachricht (optional)',
 'Schließen','Anfrage senden','Bitte gib deinen Namen ein.','Bitte gib eine E-Mail oder Telefonnummer ein.','Wird gesendet…',
 'Anfrage gesendet','Danke! Wir melden uns bald.','Bitte versuche es gleich noch einmal.',
-'In welchen Sprachen gibt es die App?','Die App gibt es derzeit auf Italienisch und Englisch: Jeder wählt seine Sprache im eigenen Profil.'
+'In welchen Sprachen gibt es die App?','Die App gibt es derzeit auf Italienisch und Englisch: Jeder wählt seine Sprache im eigenen Profil.',
+'Kostenlos',
+'Zum Einstieg in die Dienstplanung, ohne Kosten.',
+'bis zu 10 Mitarbeitende · mit Werbung',
+'Automatische Dienstpläne und App für Mitarbeiter',
+'Dezente Werbung',
+'Unbegrenzt',
+'Alles aus Komplett, für große Betriebe.',
+'pro Betrieb · unbegrenzt viele Mitarbeitende',
+'Alles aus dem Tarif Komplett',
+'Unbegrenzt viele Mitarbeitende',
+'50 % Rabatt auf alle kostenpflichtigen Tarife, jetzt verfügbar.'
 ];
 L.fr = [
 'Essayer','Comment ça marche','Fonctionnalités','Tarifs','Questions','Se connecter','Commencer',
@@ -251,7 +284,7 @@ L.fr = [
 'Feuille pour le comptable','En fin de mois, la feuille de présence est prête : une ligne par personne, avec codes et totaux.',
 'Cours et formation','Un cours pendant les heures de travail adapte le planning des participants et de leurs collègues.',
 'Rapports de direction','Heures sup., congés, équité du planning et coût du personnel, mois par mois.',
-'Deux formules. Prix clair.','Un abonnement mensuel par établissement, jusqu’à 15 salariés.',
+'Une formule pour chaque établissement.','Un abonnement mensuel par établissement. On commence gratuitement.',
 'Planning','Tout pour créer et gérer les plannings.','/mois','par établissement · jusqu’à 15 salariés',
 'Plannings automatiques, autant de versions que vous voulez','Appli pour les salariés : horaires, congés, échanges','Occupation depuis le logiciel hôtelier',
 'Pointages et feuille de présence','Messagerie d’équipe et rapports',
@@ -286,7 +319,18 @@ L.fr = [
 'Nom','Hôtel ou restaurant','E-mail ou téléphone','Combien de personnes travaillent en horaires (environ)','Message (facultatif)',
 'Fermer','Envoyer la demande','Indiquez votre nom.','Indiquez un e-mail ou un numéro de téléphone.','Envoi…',
 'Demande envoyée','Merci ! Nous vous recontactons bientôt.','Réessayez dans un instant.',
-'En quelles langues est l’application ?','Aujourd’hui, l’application est en italien et en anglais : chacun choisit sa langue dans son profil.'
+'En quelles langues est l’application ?','Aujourd’hui, l’application est en italien et en anglais : chacun choisit sa langue dans son profil.',
+'Gratuit',
+'Pour démarrer avec les plannings, sans dépenser.',
+'jusqu’à 10 salariés · avec publicité',
+'Plannings automatiques et appli pour les salariés',
+'Publicité discrète',
+'Illimitée',
+'Toute la formule Complète, pour les grands établissements.',
+'par établissement · salariés illimités',
+'Tout ce qu’inclut la formule Complète',
+'Salariés illimités',
+'50 % de réduction sur toutes les formules payantes, disponible maintenant.'
 ];
 L.es = [
 'Pruébalo','Cómo funciona','Funciones','Precios','Preguntas','Entrar','Empezar',
@@ -322,7 +366,7 @@ L.es = [
 'Hoja para la gestoría','A final de mes la hoja de asistencia está lista: una fila por persona, con códigos y totales.',
 'Cursos y formación','Un curso en horario laboral ajusta los turnos de quien asiste y de sus compañeros.',
 'Informes de dirección','Horas extra, vacaciones, equidad de los turnos y coste de personal, mes a mes.',
-'Dos planes. Precio claro.','Una cuota mensual por establecimiento, hasta 15 empleados.',
+'Un plan para cada establecimiento.','Una cuota mensual por establecimiento. Empiezas gratis.',
 'Turnos','Todo para crear y gestionar los turnos.','/mes','por establecimiento · hasta 15 empleados',
 'Turnos automáticos, todas las versiones que quieras','App para empleados: turnos, vacaciones, cambios','Ocupación desde el PMS',
 'Fichajes y hoja de asistencia','Chat de empresa e informes',
@@ -357,7 +401,18 @@ L.es = [
 'Nombre','Hotel o restaurante','Correo o teléfono','Cuántas personas trabajan a turnos (aprox.)','Mensaje (opcional)',
 'Cerrar','Enviar solicitud','Escribe tu nombre.','Escribe un correo o un número de teléfono.','Enviando…',
 'Solicitud enviada','¡Gracias! Te contactaremos pronto.','Inténtalo de nuevo en un momento.',
-'¿En qué idiomas está la app?','Hoy la app está en italiano y en inglés: cada uno elige su idioma en su perfil.'
+'¿En qué idiomas está la app?','Hoy la app está en italiano y en inglés: cada uno elige su idioma en su perfil.',
+'Gratis',
+'Para empezar con los turnos sin gastar nada.',
+'hasta 10 empleados · con publicidad',
+'Turnos automáticos y app para empleados',
+'Publicidad poco invasiva',
+'Sin límites',
+'Todo el plan Completo, para establecimientos grandes.',
+'por establecimiento · empleados sin límite',
+'Todo lo del plan Completo',
+'Empleados sin límite',
+'50 % de descuento en todos los planes de pago, disponible ahora.'
 ];
 L.pt = [
 'Experimentar','Como funciona','Funcionalidades','Preços','Perguntas','Entrar','Começar',
@@ -393,7 +448,7 @@ L.pt = [
 'Mapa para o contabilista','No fim do mês o mapa de presenças está pronto: uma linha por pessoa, com siglas e totais.',
 'Cursos e formação','Um curso em horário de trabalho ajusta os turnos de quem participa e dos colegas.',
 'Relatórios da direção','Horas extra, férias, equidade dos turnos e custo do pessoal, mês a mês.',
-'Dois planos. Preço claro.','Uma mensalidade por estabelecimento, até 15 colaboradores.',
+'Um plano para cada estabelecimento.','Uma mensalidade por estabelecimento. Começa grátis.',
 'Turnos','Tudo para criar e gerir os turnos.','/mês','por estabelecimento · até 15 colaboradores',
 'Turnos automáticos, todas as versões que quiser','App para colaboradores: turnos, férias, trocas','Ocupação a partir do PMS',
 'Picagens e mapa de presenças','Chat da empresa e relatórios',
@@ -428,7 +483,18 @@ L.pt = [
 'Nome','Hotel ou restaurante','E-mail ou telefone','Quantas pessoas trabalham por turnos (aprox.)','Mensagem (opcional)',
 'Fechar','Enviar pedido','Escreva o seu nome.','Escreva um e-mail ou um número de telefone.','A enviar…',
 'Pedido enviado','Obrigado! Entraremos em contacto em breve.','Tente de novo dentro de momentos.',
-'Em que línguas está a app?','Hoje a app está em italiano e em inglês: cada um escolhe a sua língua no próprio perfil.'
+'Em que línguas está a app?','Hoje a app está em italiano e em inglês: cada um escolhe a sua língua no próprio perfil.',
+'Grátis',
+'Para começar com os turnos sem gastar nada.',
+'até 10 colaboradores · com publicidade',
+'Turnos automáticos e app para colaboradores',
+'Publicidade pouco intrusiva',
+'Sem limites',
+'Todo o plano Completo, para estabelecimentos grandes.',
+'por estabelecimento · colaboradores sem limite',
+'Tudo o que inclui o plano Completo',
+'Colaboradores sem limite',
+'50% de desconto em todos os planos pagos, disponível agora.'
 ];
 L.nl = [
 'Probeer','Zo werkt het','Functies','Prijzen','Vragen','Inloggen','Aan de slag',
@@ -464,7 +530,7 @@ L.nl = [
 'Overzicht voor de salarisadministratie','Aan het eind van de maand staat de presentielijst klaar: één regel per persoon, met codes en totalen.',
 'Cursussen en training','Een cursus onder werktijd past de diensten van deelnemers en collega’s aan.',
 'Rapporten voor het management','Overuren, vakantie, eerlijkheid van de roosters en personeelskosten, maand na maand.',
-'Twee abonnementen. Heldere prijs.','Eén maandbedrag per vestiging, tot 15 medewerkers.',
+'Een abonnement voor elk bedrijf.','Eén maandbedrag per vestiging. Je begint gratis.',
 'Rooster','Alles om roosters te maken en te beheren.','/maand','per vestiging · tot 15 medewerkers',
 'Automatische roosters, zoveel versies als je wilt','App voor medewerkers: diensten, vakantie, ruilen','Bezetting uit het hotelsysteem',
 'Tijdregistratie en presentielijst','Teamchat en rapporten',
@@ -499,7 +565,18 @@ L.nl = [
 'Naam','Hotel of restaurant','E-mail of telefoon','Hoeveel mensen werken in diensten (ongeveer)','Bericht (optioneel)',
 'Sluiten','Aanvraag versturen','Vul je naam in.','Vul een e-mailadres of telefoonnummer in.','Versturen…',
 'Aanvraag verstuurd','Bedankt! We nemen snel contact op.','Probeer het zo nog eens.',
-'In welke talen is de app?','De app is nu in het Italiaans en Engels: iedereen kiest zijn taal in het eigen profiel.'
+'In welke talen is de app?','De app is nu in het Italiaans en Engels: iedereen kiest zijn taal in het eigen profiel.',
+'Gratis',
+'Om te beginnen met roosters, zonder kosten.',
+'tot 10 medewerkers · met advertenties',
+'Automatische roosters en app voor medewerkers',
+'Weinig opdringerige advertenties',
+'Onbeperkt',
+'Alles van Compleet, voor grote bedrijven.',
+'per vestiging · onbeperkt medewerkers',
+'Alles uit het abonnement Compleet',
+'Onbeperkt medewerkers',
+'50% korting op alle betaalde abonnementen, nu beschikbaar.'
 ];
 L.pl = [
 'Wypróbuj','Jak to działa','Funkcje','Cennik','Pytania','Zaloguj','Zacznij',
@@ -535,7 +612,7 @@ L.pl = [
 'Zestawienie dla księgowości','Na koniec miesiąca lista obecności jest gotowa: jeden wiersz na osobę, z symbolami i sumami.',
 'Kursy i szkolenia','Kurs w godzinach pracy dopasowuje zmiany uczestników i ich współpracowników.',
 'Raporty dla kierownictwa','Nadgodziny, urlopy, sprawiedliwość grafików i koszt personelu, miesiąc po miesiącu.',
-'Dwa plany. Jasna cena.','Jedna miesięczna opłata za obiekt, do 15 pracowników.',
+'Plan dla każdego obiektu.','Jedna miesięczna opłata za obiekt. Zaczynasz za darmo.',
 'Grafiki','Wszystko, by tworzyć grafiki i nimi zarządzać.','/mies.','za obiekt · do 15 pracowników',
 'Automatyczne grafiki, dowolnie wiele wersji','Aplikacja dla pracowników: zmiany, urlopy, zamiany','Obłożenie z systemu hotelowego',
 'Odbicia i lista obecności','Czat firmowy i raporty',
@@ -570,7 +647,18 @@ L.pl = [
 'Imię','Hotel lub restauracja','E-mail lub telefon','Ile osób pracuje na zmiany (mniej więcej)','Wiadomość (opcjonalnie)',
 'Zamknij','Wyślij zapytanie','Wpisz swoje imię.','Wpisz e-mail lub numer telefonu.','Wysyłanie…',
 'Zapytanie wysłane','Dziękujemy! Wkrótce się odezwiemy.','Spróbuj ponownie za chwilę.',
-'W jakich językach jest aplikacja?','Obecnie aplikacja jest po włosku i po angielsku: każdy wybiera język w swoim profilu.'
+'W jakich językach jest aplikacja?','Obecnie aplikacja jest po włosku i po angielsku: każdy wybiera język w swoim profilu.',
+'Za darmo',
+'Na start z grafikami, bez wydatków.',
+'do 10 pracowników · z reklamami',
+'Automatyczne grafiki i aplikacja dla pracowników',
+'Mało inwazyjne reklamy',
+'Bez limitu',
+'Cały plan Pełny, dla dużych obiektów.',
+'za obiekt · bez limitu pracowników',
+'Wszystko z planu Pełny',
+'Bez limitu pracowników',
+'50% zniżki na wszystkie płatne plany, dostępne teraz.'
 ];
 L.el = [
 'Δοκιμή','Πώς λειτουργεί','Λειτουργίες','Τιμές','Ερωτήσεις','Σύνδεση','Ξεκινήστε',
@@ -606,7 +694,7 @@ L.el = [
 'Φύλλο για τον λογιστή','Στο τέλος του μήνα το φύλλο παρουσιών είναι έτοιμο: μία γραμμή ανά άτομο, με κωδικούς και σύνολα.',
 'Σεμινάρια και εκπαίδευση','Ένα σεμινάριο σε ώρες εργασίας προσαρμόζει τις βάρδιες όσων συμμετέχουν και των συναδέλφων τους.',
 'Αναφορές διεύθυνσης','Υπερωρίες, άδειες, δικαιοσύνη βαρδιών και κόστος προσωπικού, μήνα με μήνα.',
-'Δύο πακέτα. Ξεκάθαρη τιμή.','Μία μηνιαία συνδρομή ανά μονάδα, έως 15 υπαλλήλους.',
+'Ένα πακέτο για κάθε μονάδα.','Μία μηνιαία συνδρομή ανά μονάδα. Ξεκινάτε δωρεάν.',
 'Βάρδιες','Ό,τι χρειάζεται για να φτιάχνετε και να διαχειρίζεστε βάρδιες.','/μήνα','ανά μονάδα · έως 15 υπάλληλοι',
 'Αυτόματες βάρδιες, όσες εκδοχές θέλετε','Εφαρμογή για υπαλλήλους: βάρδιες, άδειες, αλλαγές','Πληρότητα από το PMS',
 'Χτυπήματα κάρτας και φύλλο παρουσιών','Εταιρική συνομιλία και αναφορές',
@@ -641,7 +729,18 @@ L.el = [
 'Όνομα','Ξενοδοχείο ή εστιατόριο','Email ή τηλέφωνο','Πόσα άτομα δουλεύουν σε βάρδιες (περίπου)','Μήνυμα (προαιρετικό)',
 'Κλείσιμο','Αποστολή αιτήματος','Γράψτε το όνομά σας.','Γράψτε ένα email ή έναν αριθμό τηλεφώνου.','Αποστολή…',
 'Το αίτημα στάλθηκε','Ευχαριστούμε! Θα επικοινωνήσουμε σύντομα.','Δοκιμάστε ξανά σε λίγο.',
-'Σε ποιες γλώσσες είναι η εφαρμογή;','Σήμερα η εφαρμογή είναι στα ιταλικά και στα αγγλικά: ο καθένας επιλέγει τη γλώσσα του από το προφίλ του.'
+'Σε ποιες γλώσσες είναι η εφαρμογή;','Σήμερα η εφαρμογή είναι στα ιταλικά και στα αγγλικά: ο καθένας επιλέγει τη γλώσσα του από το προφίλ του.',
+'Δωρεάν',
+'Για να ξεκινήσετε με τις βάρδιες χωρίς κόστος.',
+'έως 10 υπάλληλοι · με διαφημίσεις',
+'Αυτόματες βάρδιες και εφαρμογή για υπαλλήλους',
+'Διακριτικές διαφημίσεις',
+'Χωρίς όρια',
+'Όλο το Πλήρες, για μεγάλες μονάδες.',
+'ανά μονάδα · απεριόριστοι υπάλληλοι',
+'Όλα όσα έχει το πακέτο Πλήρες',
+'Απεριόριστοι υπάλληλοι',
+'Έκπτωση 50% σε όλα τα πακέτα επί πληρωμή, διαθέσιμη τώρα.'
 ];
 L.hr = [
 'Isprobaj','Kako radi','Značajke','Cijene','Pitanja','Prijava','Započni',
@@ -677,7 +776,7 @@ L.hr = [
 'Popis za računovodstvo','Na kraju mjeseca evidencija prisutnosti je gotova: jedan redak po osobi, s oznakama i zbrojevima.',
 'Tečajevi i edukacija','Tečaj u radno vrijeme prilagođava smjene sudionika i njihovih kolega.',
 'Izvješća za upravu','Prekovremeni, godišnji odmori, pravednost smjena i trošak osoblja, mjesec po mjesec.',
-'Dva paketa. Jasna cijena.','Jedna mjesečna naknada po objektu, do 15 zaposlenika.',
+'Paket za svaki objekt.','Jedna mjesečna naknada po objektu. Počinješ besplatno.',
 'Smjene','Sve za izradu i upravljanje smjenama.','/mj.','po objektu · do 15 zaposlenika',
 'Automatske smjene, koliko god verzija želiš','Aplikacija za zaposlenike: smjene, godišnji, zamjene','Popunjenost iz hotelskog sustava',
 'Evidencija dolazaka i prisutnosti','Interni chat i izvješća',
@@ -712,7 +811,18 @@ L.hr = [
 'Ime','Hotel ili restoran','E-mail ili telefon','Koliko ljudi radi u smjenama (otprilike)','Poruka (neobavezno)',
 'Zatvori','Pošalji upit','Upiši svoje ime.','Upiši e-mail ili broj telefona.','Šaljem…',
 'Upit poslan','Hvala! Uskoro ćemo se javiti.','Pokušaj ponovno za trenutak.',
-'Na kojim je jezicima aplikacija?','Aplikacija je danas na talijanskom i engleskom: svatko bira svoj jezik u vlastitom profilu.'
+'Na kojim je jezicima aplikacija?','Aplikacija je danas na talijanskom i engleskom: svatko bira svoj jezik u vlastitom profilu.',
+'Besplatno',
+'Za početak sa smjenama, bez troška.',
+'do 10 zaposlenika · s oglasima',
+'Automatske smjene i aplikacija za zaposlenike',
+'Nenametljivi oglasi',
+'Bez ograničenja',
+'Sve iz paketa Potpuni, za velike objekte.',
+'po objektu · neograničen broj zaposlenika',
+'Sve iz paketa Potpuni',
+'Neograničen broj zaposlenika',
+'50 % popusta na sve plaćene pakete, dostupno sada.'
 ];
 
 /* lingue nel menu: codice, bandiera, nome. Inglese sia con la bandiera britannica sia con quella americana. */
