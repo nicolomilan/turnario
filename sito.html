@@ -246,6 +246,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 @media (hover:hover){.g td.c:hover span{transform:scale(1.25);box-shadow:0 4px 10px -4px rgba(0,0,0,.35)}}
 .g td.c{cursor:default}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.paid{font-size:14px;color:var(--ink3);margin:-4px 0 6px}
 .roll{height:1.5em;overflow:hidden;color:var(--ink3);margin:0}
 .roll span{display:block;height:1.5em}
 .anim .roll span{animation:roll 7.5s var(--ease) infinite}
@@ -437,7 +438,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       </div>
       <div class="trio four">
         <div><h3>Disponibilità</h3><p>Prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.</p></div>
-        <div><h3>Cambi senza telefonate</h3><p>La proposta di cambio arriva solo ai colleghi che possono coprire. Il primo che accetta aggiorna i turni.</p></div>
+        <div><h3>Cambi senza telefonate</h3><p>La proposta arriva ai colleghi che possono coprire, oppure al collega che scegli tu. Chi accetta aggiorna i turni.</p></div>
         <div><h3>Anche con chi è in ferie</h3><p>Puoi chiedere il cambio a un collega preciso. Se è in ferie te lo dico prima di inviare; se accetta, rientra solo per quel giorno.</p></div>
         <div><h3>Anche senza rete</h3><p>Collega una volta il calendario del telefono: i turni restano lì anche offline.</p></div>
       </div>
@@ -464,11 +465,11 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       <h2 class="h2 center">Pensato per chi<br>lavora a turni.</h2>
       <div class="bento">
         <div class="w4 accent"><div class="pms" aria-label="Alcuni gestionali da cui esportare le occupazioni"><div class="track"><span>OPERA</span><span>Protel</span><span>Mews</span><span>Ericsoft</span><span>Scrigno</span><span>Hotel in Cloud</span><span>e altri</span><span aria-hidden="true" class="dup"></span></div></div><h3>Negli hotel, il personale che serve dall'occupazione.</h3><p>Carichi le camere occupate dal gestionale dell'hotel (file CSV o Excel) e segni fiere e congressi: Turnario calcola quante persone servono ogni giorno.</p></div>
-        <div class="w2"><div class="big-num" aria-hidden="true">∞</div><h3>versioni, quante ne vuoi</h3><p class="roll" aria-hidden="true"><span>Equilibrata</span><span>Più comoda</span><span>Più equa</span><span>Equilibrata</span></p><p class="sr">Equilibrata, più comoda, più equa.</p></div>
+        <div class="w2"><div class="big-num" aria-hidden="true">∞</div><h3>versioni, quante ne vuoi</h3><p class="paid">Nei piani a pagamento.</p><p class="roll" aria-hidden="true"><span>Equilibrata</span><span>Più comoda</span><span>Più equa</span><span>Equilibrata</span></p><p class="sr">Equilibrata, più comoda, più equa.</p></div>
         <div class="w3"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina: orari e contratti diversi, full time, part time, a chiamata.</p></div>
         <div class="w3"><h3>Timbrature a confronto</h3><p>Il file del sistema che usi già (Zucchetti, Fluida, Solari…) confrontato con i turni: ritardi e timbrature mancanti.</p></div>
         <div class="w3"><h3>Orari su misura</h3><p>Un orario diverso solo per un giorno, o un turno centrale da decidere il giorno prima: tutto in una casella.</p></div>
-        <div class="w3"><h3>Lingue richieste per turno</h3><p>Per esempio almeno una persona che parla inglese la sera: Turnario la mette sempre in turno.</p></div>
+        <div class="w3"><h3>Lingue richieste per turno</h3><p>Per esempio almeno una persona che parla inglese la sera: Turnario ne tiene conto in ogni turno.</p></div>
         <div class="w2"><h3>Su misura per ogni collega</h3><p>Andrea fa solo mattine, Gianluca solo notti: Turnario rispetta le preferenze di ognuno.</p></div>
         <div class="w2"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
         <div class="w2"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
@@ -537,7 +538,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       <h2 class="h2 center">Domande.</h2>
       <div class="faq">
         <details><summary>Posso provarlo senza registrarmi?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì. In cima a questa pagina generi i turni di un reparto di prova; nella <a href="demo.html">demo</a> puoi scrivere i nomi delle tue persone.</p></details>
-        <details><summary>Ogni dipendente deve avere un'email?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì, ognuno entra con la sua email e la sua password. Se la dimentica, la direzione gliene crea una temporanea.</p></details>
+        <details><summary>Ogni dipendente deve avere un'email?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>No. Chi ha un'email entra con email e password; chi non ce l'ha entra con un codice personale che gli dà il responsabile.</p></details>
         <details><summary>Dove sono i dati del personale?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Su server in Europa, e sono pochi: di ogni persona servono solo il nome, senza cognome, e l'email. Ognuno vede solo quello che gli serve.</p></details>
         <details><summary>In che lingue è l'app?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Oggi l'app è in italiano e in inglese: ognuno sceglie la sua lingua dal proprio profilo.</p></details>
         <details><summary>Va bene anche per il ristorante?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì: scegli "Ristorante" quando crei l'attività e parti già con sala e cucina.</p></details>
@@ -564,7 +565,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=14"></script>
+<script src="sito-i18n.js?v=16"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};

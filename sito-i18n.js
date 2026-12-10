@@ -20,7 +20,7 @@ var K = [
 'Turni di gennaio pubblicati. Domani: Mattina 07:00–15:30','Sara ha accettato il cambio del 9 gennaio.',
 'Il mese in tasca.',"Ognuno vede i suoi turni sul telefono e chiede ferie e permessi dall'app.",
 'Disponibilità','Prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.',
-'Cambi senza telefonate','La proposta di cambio arriva solo ai colleghi che possono coprire. Il primo che accetta aggiorna i turni.',
+'Cambi senza telefonate','La proposta arriva ai colleghi che possono coprire, oppure al collega che scegli tu. Chi accetta aggiorna i turni.',
 'Anche senza rete','Collega una volta il calendario del telefono: i turni restano lì anche offline.',
 'La giornata sotto controllo.',
 'Per la direzione: le richieste da decidere in cima, gli avvisi importanti subito. Di notte, se vuoi, aspettano il mattino.',
@@ -46,7 +46,7 @@ var K = [
 'Domande.','Posso provarlo senza registrarmi?',
 'Sì. In cima a questa pagina generi i turni di un reparto di prova; nella','demo','puoi scrivere i nomi delle tue persone.',
 "Ogni dipendente deve avere un'email?",
-'Sì, ognuno entra con la sua email e la sua password. Se la dimentica, la direzione gliene crea una temporanea.',
+"No. Chi ha un'email entra con email e password; chi non ce l'ha entra con un codice personale che gli dà il responsabile.",
 'Dove sono i dati del personale?',
 "Su server in Europa, e sono pochi: di ogni persona servono solo il nome, senza cognome, e l'email. Ognuno vede solo quello che gli serve.",
 'Va bene anche per il ristorante?','Sì: scegli "Ristorante" quando crei l\'attività e parti già con sala e cucina.',
@@ -93,10 +93,11 @@ var K = [
 'Orari su misura',
 'Un orario diverso solo per un giorno, o un turno centrale da decidere il giorno prima: tutto in una casella.',
 'Lingue richieste per turno',
-'Per esempio almeno una persona che parla inglese la sera: Turnario la mette sempre in turno.',
+'Per esempio almeno una persona che parla inglese la sera: Turnario ne tiene conto in ogni turno.',
 'E Turnario fa molto altro: lo scopri provandolo.',
 'Anche con chi è in ferie',
-'Puoi chiedere il cambio a un collega preciso. Se è in ferie te lo dico prima di inviare; se accetta, rientra solo per quel giorno.'
+'Puoi chiedere il cambio a un collega preciso. Se è in ferie te lo dico prima di inviare; se accetta, rientra solo per quel giorno.',
+'Nei piani a pagamento.'
 ];
 
 var L = {};
@@ -118,7 +119,7 @@ L.en = [
 'January shifts published. Tomorrow: Morning 07:00–15:30','Sara accepted the swap on 9 January.',
 'The month in your pocket.','Everyone sees their shifts on their phone and requests holidays and leave from the app.',
 'Availability','Before the month starts, people mark the days they "can\'t" work or "would rather have off", and Turnario takes it into account.',
-'Swaps without phone calls','A swap request only reaches colleagues who can cover. The first to accept updates the schedule.',
+'Swaps without phone calls','The request goes to colleagues who can cover, or to the colleague you choose. Whoever accepts updates the schedule.',
 'Even offline','Connect your phone calendar once: your shifts stay there, even offline.',
 'The day under control.',
 'For management: requests to decide at the top, important alerts right away. At night, if you like, they wait until morning.',
@@ -144,7 +145,7 @@ L.en = [
 'FAQ.','Can I try it without signing up?',
 'Yes. At the top of this page you generate shifts for a sample department; in the','demo','you can type in the names of your own people.',
 'Does every employee need an email address?',
-'Yes, everyone logs in with their own email and password. If they forget it, management creates a temporary one.',
+'No. People with an email log in with email and password; those without one use a personal code given by their manager.',
 'Where is staff data stored?',
 'On servers in Europe, and there is very little of it: for each person we only need a first name, no surname, and an email. Everyone sees only what they need.',
 'Does it work for restaurants too?','Yes: choose "Restaurant" when you create your business and you start with dining room and kitchen ready.',
@@ -191,10 +192,11 @@ L.en = [
 'Custom hours',
 'Different hours for just one day, or a flexible middle shift decided the day before: all in one cell.',
 'Languages required per shift',
-'For example at least one English speaker in the evening: Turnario always schedules one.',
+'For example at least one English speaker in the evening: Turnario takes it into account in every shift.',
 'And Turnario does much more: you will find out by trying it.',
 'Even with someone on holiday',
-'You can ask a specific colleague for a swap. If they are on holiday you are told before sending; if they accept, they come back for that day only.'
+'You can ask a specific colleague for a swap. If they are on holiday you are told before sending; if they accept, they come back for that day only.',
+'On paid plans.'
 ];
 L.de = [
 'Ausprobieren','So funktioniert es','Funktionen','Preise','Fragen','Anmelden','Loslegen',
@@ -214,7 +216,7 @@ L.de = [
 'Dienstplan für Januar veröffentlicht. Morgen: Früh 07:00–15:30','Sara hat den Tausch am 9. Januar angenommen.',
 'Der Monat in der Tasche.','Jeder sieht seine Schichten auf dem Handy und beantragt Urlaub und Freistellungen in der App.',
 'Verfügbarkeit','Vor Monatsbeginn markiert man die Tage „kann nicht“ oder „lieber frei“, und Turnario berücksichtigt sie.',
-'Tauschen ohne Telefonate','Die Tauschanfrage geht nur an Kollegen, die einspringen können. Wer zuerst annimmt, aktualisiert den Plan.',
+'Tauschen ohne Telefonate','Die Anfrage geht an Kollegen, die einspringen können, oder an den Kollegen deiner Wahl. Wer zusagt, aktualisiert den Plan.',
 'Auch offline','Verbinde einmal den Kalender deines Handys: Die Schichten bleiben dort, auch offline.',
 'Der Tag im Griff.',
 'Für die Leitung: zu entscheidende Anfragen ganz oben, wichtige Meldungen sofort. Nachts warten sie, wenn du willst, bis zum Morgen.',
@@ -240,7 +242,7 @@ L.de = [
 'Fragen.','Kann ich es ohne Registrierung testen?',
 'Ja. Oben auf dieser Seite erstellst du den Plan einer Beispielabteilung; in der','Demo','kannst du die Namen deiner Leute eingeben.',
 'Braucht jeder Mitarbeiter eine E-Mail-Adresse?',
-'Ja, jeder meldet sich mit eigener E-Mail und eigenem Passwort an. Wer es vergisst, bekommt von der Leitung ein vorübergehendes.',
+'Nein. Wer eine E-Mail hat, meldet sich mit E-Mail und Passwort an; wer keine hat, mit einem persönlichen Code vom Vorgesetzten.',
 'Wo liegen die Personaldaten?',
 'Auf Servern in Europa, und es sind wenige: Von jeder Person braucht es nur den Vornamen, ohne Nachnamen, und die E-Mail. Jeder sieht nur, was er braucht.',
 'Passt es auch für Restaurants?','Ja: Wähle beim Anlegen „Restaurant“ und du startest direkt mit Service und Küche.',
@@ -287,10 +289,11 @@ L.de = [
 'Individuelle Zeiten',
 'Andere Zeiten nur für einen Tag oder eine Zwischenschicht, die am Vortag festgelegt wird: alles in einem Feld.',
 'Sprachen pro Schicht',
-'Zum Beispiel abends mindestens eine Person, die Englisch spricht: Turnario plant sie immer ein.',
+'Zum Beispiel abends mindestens eine Person, die Englisch spricht: Turnario berücksichtigt das in jeder Schicht.',
 'Und Turnario kann noch viel mehr: Probier es einfach aus.',
 'Auch mit Kollegen im Urlaub',
-'Du kannst einen bestimmten Kollegen um einen Tausch bitten. Ist er im Urlaub, erfährst du es vor dem Senden; sagt er zu, kommt er nur für diesen Tag zurück.'
+'Du kannst einen bestimmten Kollegen um einen Tausch bitten. Ist er im Urlaub, erfährst du es vor dem Senden; sagt er zu, kommt er nur für diesen Tag zurück.',
+'In den kostenpflichtigen Tarifen.'
 ];
 L.fr = [
 'Essayer','Comment ça marche','Fonctionnalités','Tarifs','Questions','Se connecter','Commencer',
@@ -310,7 +313,7 @@ L.fr = [
 'Planning de janvier publié. Demain : Matin 07:00–15:30','Sara a accepté l’échange du 9 janvier.',
 'Le mois dans la poche.','Chacun voit ses horaires sur son téléphone et demande congés et absences depuis l’application.',
 'Disponibilités','Avant le mois, on indique les jours « impossible » ou « je préfère être libre », et Turnario en tient compte.',
-'Échanges sans coups de fil','La demande d’échange n’arrive qu’aux collègues qui peuvent remplacer. Le premier qui accepte met à jour le planning.',
+'Échanges sans coups de fil','La demande va aux collègues qui peuvent remplacer, ou au collègue que vous choisissez. Celui qui accepte met à jour le planning.',
 'Même hors ligne','Reliez une fois le calendrier du téléphone : les horaires y restent, même hors ligne.',
 'La journée sous contrôle.',
 'Pour la direction : les demandes à traiter en haut, les alertes importantes tout de suite. La nuit, si vous voulez, elles attendent le matin.',
@@ -336,7 +339,7 @@ L.fr = [
 'Questions.','Puis-je essayer sans m’inscrire ?',
 'Oui. En haut de cette page, vous générez le planning d’un service d’essai ; dans la','démo','vous pouvez saisir les noms de vos équipes.',
 'Chaque salarié doit-il avoir une adresse e-mail ?',
-'Oui, chacun se connecte avec son e-mail et son mot de passe. S’il l’oublie, la direction lui en crée un temporaire.',
+'Non. Qui a un e-mail se connecte avec e-mail et mot de passe ; qui n’en a pas utilise un code personnel donné par son responsable.',
 'Où sont les données du personnel ?',
 'Sur des serveurs en Europe, et elles sont peu nombreuses : pour chaque personne, seuls le prénom, sans nom de famille, et l’e-mail sont nécessaires. Chacun ne voit que ce dont il a besoin.',
 'Ça marche aussi pour un restaurant ?','Oui : choisissez « Restaurant » en créant votre établissement et vous démarrez avec salle et cuisine.',
@@ -383,10 +386,11 @@ L.fr = [
 'Horaires sur mesure',
 'Un horaire différent pour un seul jour, ou un poste intermédiaire décidé la veille : tout dans une case.',
 'Langues requises par poste',
-'Par exemple au moins une personne qui parle anglais le soir : Turnario en prévoit toujours une.',
+'Par exemple au moins une personne qui parle anglais le soir : Turnario en tient compte à chaque poste.',
 'Et Turnario fait bien plus encore : vous le découvrirez en l’essayant.',
 'Même avec un collègue en congé',
-'Vous pouvez demander un échange à un collègue précis. S’il est en congé, vous êtes prévenu avant l’envoi ; s’il accepte, il revient pour ce seul jour.'
+'Vous pouvez demander un échange à un collègue précis. S’il est en congé, vous êtes prévenu avant l’envoi ; s’il accepte, il revient pour ce seul jour.',
+'Avec les formules payantes.'
 ];
 L.es = [
 'Pruébalo','Cómo funciona','Funciones','Precios','Preguntas','Entrar','Empezar',
@@ -406,7 +410,7 @@ L.es = [
 'Turnos de enero publicados. Mañana: Mañana 07:00–15:30','Sara ha aceptado el cambio del 9 de enero.',
 'El mes en el bolsillo.','Cada uno ve sus turnos en el móvil y pide vacaciones y permisos desde la app.',
 'Disponibilidad','Antes del mes se marcan los días «no puedo» o «prefiero libre», y Turnario los tiene en cuenta.',
-'Cambios sin llamadas','La propuesta de cambio solo llega a los compañeros que pueden cubrir. El primero que acepta actualiza los turnos.',
+'Cambios sin llamadas','La propuesta llega a los compañeros que pueden cubrir, o al compañero que elijas tú. Quien acepta actualiza los turnos.',
 'Incluso sin conexión','Conecta una vez el calendario del móvil: los turnos se quedan ahí, también sin conexión.',
 'La jornada bajo control.',
 'Para la dirección: las solicitudes por decidir arriba, los avisos importantes al momento. Por la noche, si quieres, esperan a la mañana.',
@@ -432,7 +436,7 @@ L.es = [
 'Preguntas.','¿Puedo probarlo sin registrarme?',
 'Sí. Arriba en esta página generas los turnos de un departamento de prueba; en la','demo','puedes escribir los nombres de tu equipo.',
 '¿Cada empleado necesita un correo electrónico?',
-'Sí, cada uno entra con su correo y su contraseña. Si la olvida, la dirección le crea una temporal.',
+'No. Quien tiene correo entra con correo y contraseña; quien no lo tiene, con un código personal que le da su responsable.',
 '¿Dónde están los datos del personal?',
 'En servidores en Europa, y son pocos: de cada persona solo hacen falta el nombre, sin apellidos, y el correo. Cada uno ve solo lo que necesita.',
 '¿Sirve también para un restaurante?','Sí: elige «Restaurante» al crear tu negocio y empiezas ya con sala y cocina.',
@@ -479,10 +483,11 @@ L.es = [
 'Horarios a medida',
 'Un horario distinto solo para un día, o un turno intermedio que se decide el día antes: todo en una casilla.',
 'Idiomas necesarios por turno',
-'Por ejemplo, al menos una persona que hable inglés por la noche: Turnario siempre la pone de turno.',
+'Por ejemplo, al menos una persona que hable inglés por la noche: Turnario lo tiene en cuenta en cada turno.',
 'Y Turnario hace mucho más: lo descubrirás probándolo.',
 'Incluso con quien está de vacaciones',
-'Puedes pedir el cambio a un compañero concreto. Si está de vacaciones te lo digo antes de enviar; si acepta, vuelve solo ese día.'
+'Puedes pedir el cambio a un compañero concreto. Si está de vacaciones te lo digo antes de enviar; si acepta, vuelve solo ese día.',
+'En los planes de pago.'
 ];
 L.pt = [
 'Experimentar','Como funciona','Funcionalidades','Preços','Perguntas','Entrar','Começar',
@@ -502,7 +507,7 @@ L.pt = [
 'Turnos de janeiro publicados. Amanhã: Manhã 07:00–15:30','A Sara aceitou a troca de 9 de janeiro.',
 'O mês no bolso.','Cada um vê os seus turnos no telemóvel e pede férias e dispensas na app.',
 'Disponibilidade','Antes do mês, marcam-se os dias «não posso» ou «preferia folga», e o Turnario tem-nos em conta.',
-'Trocas sem telefonemas','O pedido de troca só chega aos colegas que podem substituir. O primeiro que aceita atualiza os turnos.',
+'Trocas sem telefonemas','O pedido chega aos colegas que podem substituir, ou ao colega que escolher. Quem aceita atualiza os turnos.',
 'Mesmo sem rede','Ligue uma vez o calendário do telemóvel: os turnos ficam lá, mesmo sem rede.',
 'O dia sob controlo.',
 'Para a direção: os pedidos a decidir no topo, os avisos importantes logo. À noite, se quiser, esperam pela manhã.',
@@ -528,7 +533,7 @@ L.pt = [
 'Perguntas.','Posso experimentar sem me registar?',
 'Sim. No topo desta página gera os turnos de um departamento de exemplo; na','demo','pode escrever os nomes da sua equipa.',
 'Cada colaborador precisa de um e-mail?',
-'Sim, cada um entra com o seu e-mail e a sua palavra-passe. Se a esquecer, a direção cria-lhe uma temporária.',
+'Não. Quem tem e-mail entra com e-mail e palavra-passe; quem não tem usa um código pessoal dado pelo responsável.',
 'Onde ficam os dados do pessoal?',
 'Em servidores na Europa, e são poucos: de cada pessoa só são precisos o nome próprio, sem apelido, e o e-mail. Cada um vê apenas o que precisa.',
 'Serve também para restaurantes?','Sim: escolha «Restaurante» ao criar o seu negócio e começa já com sala e cozinha.',
@@ -575,10 +580,11 @@ L.pt = [
 'Horários à medida',
 'Um horário diferente só para um dia, ou um turno intermédio decidido na véspera: tudo numa célula.',
 'Línguas necessárias por turno',
-'Por exemplo, pelo menos uma pessoa que fale inglês à noite: o Turnario põe-na sempre de turno.',
+'Por exemplo, pelo menos uma pessoa que fale inglês à noite: o Turnario tem isso em conta em cada turno.',
 'E o Turnario faz muito mais: descobre-o ao experimentar.',
 'Mesmo com quem está de férias',
-'Pode pedir a troca a um colega específico. Se estiver de férias, é avisado antes de enviar; se aceitar, volta só nesse dia.'
+'Pode pedir a troca a um colega específico. Se estiver de férias, é avisado antes de enviar; se aceitar, volta só nesse dia.',
+'Nos planos pagos.'
 ];
 L.nl = [
 'Probeer','Zo werkt het','Functies','Prijzen','Vragen','Inloggen','Aan de slag',
@@ -598,7 +604,7 @@ L.nl = [
 'Rooster van januari gepubliceerd. Morgen: Ochtend 07:00–15:30','Sara heeft de ruil van 9 januari geaccepteerd.',
 'De maand op zak.','Iedereen ziet zijn diensten op de telefoon en vraagt vakantie en verlof aan in de app.',
 'Beschikbaarheid','Voor de maand begint markeer je de dagen „kan niet” of „liever vrij”, en Turnario houdt er rekening mee.',
-'Ruilen zonder telefoontjes','Een ruilverzoek gaat alleen naar collega’s die kunnen invallen. Wie het eerst accepteert, werkt het rooster bij.',
+'Ruilen zonder telefoontjes','Het verzoek gaat naar collega’s die kunnen invallen, of naar de collega die jij kiest. Wie accepteert, werkt het rooster bij.',
 'Ook offline','Koppel één keer de agenda van je telefoon: je diensten blijven er staan, ook offline.',
 'De dag onder controle.',
 'Voor het management: te beslissen aanvragen bovenaan, belangrijke meldingen meteen. ’s Nachts wachten ze, als je wilt, tot de ochtend.',
@@ -624,7 +630,7 @@ L.nl = [
 'Vragen.','Kan ik het proberen zonder te registreren?',
 'Ja. Bovenaan deze pagina maak je het rooster van een voorbeeldafdeling; in de','demo','kun je de namen van je eigen mensen invullen.',
 'Heeft elke medewerker een e-mailadres nodig?',
-'Ja, iedereen logt in met eigen e-mail en wachtwoord. Wie het vergeet, krijgt van het management een tijdelijk wachtwoord.',
+'Nee. Wie een e-mailadres heeft, logt in met e-mail en wachtwoord; wie er geen heeft, met een persoonlijke code van de leidinggevende.',
 'Waar staan de personeelsgegevens?',
 'Op servers in Europa, en het zijn er weinig: van elke persoon is alleen de voornaam, zonder achternaam, en het e-mailadres nodig. Iedereen ziet alleen wat hij nodig heeft.',
 'Werkt het ook voor restaurants?','Ja: kies „Restaurant” bij het aanmaken en je begint meteen met bediening en keuken.',
@@ -671,10 +677,11 @@ L.nl = [
 'Tijden op maat',
 'Andere tijden voor één dag, of een tussendienst die de dag ervoor wordt bepaald: alles in één vakje.',
 'Talen per dienst',
-'Bijvoorbeeld ’s avonds minstens iemand die Engels spreekt: Turnario roostert die altijd in.',
+'Bijvoorbeeld ’s avonds minstens iemand die Engels spreekt: Turnario houdt daar bij elke dienst rekening mee.',
 'En Turnario doet nog veel meer: probeer het en ontdek het zelf.',
 'Ook met wie op vakantie is',
-'Je kunt een bepaalde collega om een ruil vragen. Is hij op vakantie, dan hoor je dat vóór het versturen; zegt hij ja, dan komt hij alleen die dag terug.'
+'Je kunt een bepaalde collega om een ruil vragen. Is hij op vakantie, dan hoor je dat vóór het versturen; zegt hij ja, dan komt hij alleen die dag terug.',
+'Bij de betaalde abonnementen.'
 ];
 L.pl = [
 'Wypróbuj','Jak to działa','Funkcje','Cennik','Pytania','Zaloguj','Zacznij',
@@ -694,7 +701,7 @@ L.pl = [
 'Grafik na styczeń opublikowany. Jutro: Rano 07:00–15:30','Sara przyjęła zamianę 9 stycznia.',
 'Miesiąc w kieszeni.','Każdy widzi swoje zmiany w telefonie i prosi o urlop lub wolne w aplikacji.',
 'Dostępność','Przed początkiem miesiąca zaznacza się dni „nie mogę” lub „wolę wolne”, a Turnario bierze je pod uwagę.',
-'Zamiany bez telefonów','Prośba o zamianę trafia tylko do osób, które mogą zastąpić. Pierwsza, która się zgodzi, aktualizuje grafik.',
+'Zamiany bez telefonów','Prośba trafia do osób, które mogą zastąpić, albo do wybranego przez ciebie kolegi. Kto się zgodzi, aktualizuje grafik.',
 'Także offline','Połącz raz kalendarz w telefonie: zmiany zostaną tam, także offline.',
 'Dzień pod kontrolą.',
 'Dla kierownictwa: prośby do decyzji na górze, ważne powiadomienia od razu. W nocy, jeśli chcesz, czekają do rana.',
@@ -720,7 +727,7 @@ L.pl = [
 'Pytania.','Czy mogę wypróbować bez rejestracji?',
 'Tak. Na górze tej strony tworzysz grafik przykładowego działu; w','demo','możesz wpisać imiona swoich pracowników.',
 'Czy każdy pracownik musi mieć e-mail?',
-'Tak, każdy loguje się własnym e-mailem i hasłem. Jeśli je zapomni, kierownictwo ustawi mu tymczasowe.',
+'Nie. Kto ma e-mail, loguje się e-mailem i hasłem; kto nie ma, używa osobistego kodu od kierownika.',
 'Gdzie są dane pracowników?',
 'Na serwerach w Europie, i jest ich niewiele: od każdej osoby potrzebne jest tylko imię, bez nazwiska, oraz e-mail. Każdy widzi tylko to, czego potrzebuje.',
 'Czy nadaje się też dla restauracji?','Tak: wybierz „Restauracja” przy zakładaniu firmy i od razu masz salę i kuchnię.',
@@ -767,10 +774,11 @@ L.pl = [
 'Godziny na miarę',
 'Inne godziny tylko na jeden dzień albo zmiana pośrednia ustalana dzień wcześniej: wszystko w jednym polu.',
 'Wymagane języki na zmianie',
-'Na przykład wieczorem co najmniej jedna osoba mówiąca po angielsku: Turnario zawsze ją przydziela.',
+'Na przykład wieczorem co najmniej jedna osoba mówiąca po angielsku: Turnario uwzględnia to na każdej zmianie.',
 'A Turnario potrafi dużo więcej: przekonasz się, gdy go wypróbujesz.',
 'Nawet z kimś na urlopie',
-'Możesz poprosić o zamianę konkretnego kolegę. Jeśli jest na urlopie, dowiesz się przed wysłaniem; jeśli się zgodzi, wraca tylko na ten dzień.'
+'Możesz poprosić o zamianę konkretnego kolegę. Jeśli jest na urlopie, dowiesz się przed wysłaniem; jeśli się zgodzi, wraca tylko na ten dzień.',
+'W planach płatnych.'
 ];
 L.el = [
 'Δοκιμή','Πώς λειτουργεί','Λειτουργίες','Τιμές','Ερωτήσεις','Σύνδεση','Ξεκινήστε',
@@ -790,7 +798,7 @@ L.el = [
 'Οι βάρδιες Ιανουαρίου δημοσιεύτηκαν. Αύριο: Πρωί 07:00–15:30','Η Σάρα δέχτηκε την αλλαγή της 9ης Ιανουαρίου.',
 'Ο μήνας στην τσέπη.','Ο καθένας βλέπει τις βάρδιές του στο κινητό και ζητά άδειες από την εφαρμογή.',
 'Διαθεσιμότητα','Πριν από τον μήνα σημειώνονται οι μέρες «δεν μπορώ» ή «θα ήθελα ρεπό», και το Turnario τις λαμβάνει υπόψη.',
-'Αλλαγές χωρίς τηλέφωνα','Το αίτημα αλλαγής φτάνει μόνο στους συναδέλφους που μπορούν να καλύψουν. Ο πρώτος που δέχεται ενημερώνει το πρόγραμμα.',
+'Αλλαγές χωρίς τηλέφωνα','Το αίτημα πηγαίνει στους συναδέλφους που μπορούν να καλύψουν, ή στον συνάδελφο που διαλέγετε. Όποιος δεχτεί ενημερώνει το πρόγραμμα.',
 'Ακόμη και χωρίς σύνδεση','Συνδέστε μία φορά το ημερολόγιο του κινητού: οι βάρδιες μένουν εκεί, ακόμη και χωρίς σύνδεση.',
 'Η μέρα υπό έλεγχο.',
 'Για τη διεύθυνση: τα αιτήματα προς απόφαση στην κορυφή, οι σημαντικές ειδοποιήσεις αμέσως. Τη νύχτα, αν θέλετε, περιμένουν ως το πρωί.',
@@ -816,7 +824,7 @@ L.el = [
 'Ερωτήσεις.','Μπορώ να το δοκιμάσω χωρίς εγγραφή;',
 'Ναι. Στην κορυφή αυτής της σελίδας φτιάχνετε τις βάρδιες ενός δοκιμαστικού τμήματος· στο','demo','μπορείτε να γράψετε τα ονόματα των ανθρώπων σας.',
 'Χρειάζεται κάθε υπάλληλος email;',
-'Ναι, ο καθένας μπαίνει με το δικό του email και κωδικό. Αν τον ξεχάσει, η διεύθυνση του δημιουργεί έναν προσωρινό.',
+'Όχι. Όποιος έχει email μπαίνει με email και κωδικό· όποιος δεν έχει, με προσωπικό κωδικό από τον υπεύθυνο.',
 'Πού βρίσκονται τα δεδομένα του προσωπικού;',
 'Σε διακομιστές στην Ευρώπη, και είναι λίγα: για κάθε άτομο χρειάζεται μόνο το μικρό όνομα, χωρίς επώνυμο, και το email. Ο καθένας βλέπει μόνο ό,τι χρειάζεται.',
 'Είναι κατάλληλο και για εστιατόρια;','Ναι: επιλέξτε «Εστιατόριο» όταν δημιουργείτε την επιχείρηση και ξεκινάτε ήδη με σάλα και κουζίνα.',
@@ -863,10 +871,11 @@ L.el = [
 'Ωράρια στα μέτρα σας',
 'Διαφορετικό ωράριο μόνο για μία μέρα, ή μια ενδιάμεση βάρδια που ορίζεται την προηγούμενη: όλα σε ένα κελί.',
 'Γλώσσες ανά βάρδια',
-'Για παράδειγμα, τουλάχιστον ένα άτομο που μιλά αγγλικά το βράδυ: το Turnario το βάζει πάντα σε βάρδια.',
+'Για παράδειγμα, τουλάχιστον ένα άτομο που μιλά αγγλικά το βράδυ: το Turnario το λαμβάνει υπόψη σε κάθε βάρδια.',
 'Και το Turnario κάνει πολλά ακόμη: θα το δείτε δοκιμάζοντάς το.',
 'Ακόμη και με όποιον έχει άδεια',
-'Μπορείτε να ζητήσετε αλλαγή από συγκεκριμένο συνάδελφο. Αν έχει άδεια, το μαθαίνετε πριν την αποστολή· αν δεχτεί, επιστρέφει μόνο για εκείνη τη μέρα.'
+'Μπορείτε να ζητήσετε αλλαγή από συγκεκριμένο συνάδελφο. Αν έχει άδεια, το μαθαίνετε πριν την αποστολή· αν δεχτεί, επιστρέφει μόνο για εκείνη τη μέρα.',
+'Στα πακέτα επί πληρωμή.'
 ];
 L.hr = [
 'Isprobaj','Kako radi','Značajke','Cijene','Pitanja','Prijava','Započni',
@@ -886,7 +895,7 @@ L.hr = [
 'Smjene za siječanj objavljene. Sutra: Jutro 07:00–15:30','Sara je prihvatila zamjenu 9. siječnja.',
 'Mjesec u džepu.','Svatko vidi svoje smjene na mobitelu i traži godišnji i slobodne dane u aplikaciji.',
 'Dostupnost','Prije početka mjeseca označe se dani „ne mogu” ili „radije slobodno”, a Turnario ih uzima u obzir.',
-'Zamjene bez poziva','Zahtjev za zamjenu stiže samo kolegama koji mogu uskočiti. Tko prvi prihvati, ažurira raspored.',
+'Zamjene bez poziva','Zahtjev ide kolegama koji mogu uskočiti ili kolegi kojeg ti odabereš. Tko prihvati, ažurira raspored.',
 'I bez interneta','Jednom poveži kalendar na mobitelu: smjene ostaju tamo, i bez interneta.',
 'Dan pod kontrolom.',
 'Za upravu: zahtjevi za odluku na vrhu, važne obavijesti odmah. Noću, ako želiš, čekaju jutro.',
@@ -912,7 +921,7 @@ L.hr = [
 'Pitanja.','Mogu li isprobati bez registracije?',
 'Da. Na vrhu ove stranice izrađuješ smjene probnog odjela; u','demo','možeš upisati imena svojih ljudi.',
 'Treba li svaki zaposlenik imati e-mail?',
-'Da, svatko se prijavljuje svojim e-mailom i lozinkom. Ako je zaboravi, uprava mu izradi privremenu.',
+'Ne. Tko ima e-mail, prijavljuje se e-mailom i lozinkom; tko nema, osobnim kodom koji mu da voditelj.',
 'Gdje su podaci o osoblju?',
 'Na poslužiteljima u Europi, i ima ih malo: za svaku osobu potrebno je samo ime, bez prezimena, i e-mail. Svatko vidi samo ono što mu treba.',
 'Odgovara li i restoranima?','Da: odaberi „Restoran” pri izradi poslovanja i odmah kreneš sa salom i kuhinjom.',
@@ -959,10 +968,11 @@ L.hr = [
 'Radno vrijeme po mjeri',
 'Drugačije radno vrijeme samo za jedan dan ili središnja smjena dogovorena dan ranije: sve u jednom polju.',
 'Jezici potrebni po smjeni',
-'Na primjer barem jedna osoba koja navečer govori engleski: Turnario je uvijek stavi u smjenu.',
+'Na primjer barem jedna osoba koja navečer govori engleski: Turnario to uzima u obzir u svakoj smjeni.',
 'A Turnario radi još puno toga: otkrij to isprobavanjem.',
 'Čak i s kolegom na godišnjem',
-'Možeš zamjenu tražiti od određenog kolege. Ako je na godišnjem, saznat ćeš prije slanja; ako pristane, vraća se samo za taj dan.'
+'Možeš zamjenu tražiti od određenog kolege. Ako je na godišnjem, saznat ćeš prije slanja; ako pristane, vraća se samo za taj dan.',
+'U plaćenim paketima.'
 ];
 
 /* lingue nel menu: codice, bandiera, nome. Inglese sia con la bandiera britannica sia con quella americana. */

@@ -278,6 +278,7 @@ async function directOffer(c: any, A: any, toId: string, day: string) {
   const lv = (await leaveDays(c.biz.id, day, day)).get(`${B.id}|${day}`);
   const LKN: Record<string, string> = { ferie: 'in ferie', permesso: 'in permesso', malattia: 'in malattia' };
   if (lv === 'malattia') fail(409, `${first(B)} è in malattia quel giorno: non si può chiedere.`);
+  if (lv && c.rules?.leaveSwap === false) fail(409, `${first(B)} è ${lv === 'permesso' ? 'in permesso' : 'in ferie'} quel giorno e in questa struttura chi è in ferie non riceve richieste di cambio.`);
   const warns: string[] = [];
   if (lv) warns.push(`${first(B)} è ${LKN[lv] || 'assente'} quel giorno`);
   const dc = deptCtx(c, A.department_id);
@@ -992,6 +993,7 @@ H.save_settings = async (me, p) => {
   if (r.dirNoLimit != null) (rules as any).dirNoLimit = !!r.dirNoLimit;
   if (['approve', 'notify'].includes(r.swapMode)) (rules as any).swapMode = r.swapMode;
   if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
+  if (r.leaveSwap != null) (rules as any).leaveSwap = r.leaveSwap !== false && r.leaveSwap !== 'no';
   if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
   if (r.tbd && typeof r.tbd === 'object') (rules as any).tbd = Object.fromEntries(Object.entries(r.tbd).slice(0, 50).map(([k, v]: any) => [String(k).slice(0, 40), (Array.isArray(v) ? v : []).slice(0, 10).map((x: any) => String(x).slice(0, 2))]));
   if (['often', 'rare'].includes(r.customTimes)) (rules as any).customTimes = r.customTimes;
@@ -3749,7 +3751,7 @@ D.dev_setup_apply = async (u, p) => {
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
-    dirEditsAll: r.dirEditsAll === true,
+    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false,
     customTimes: ['often', 'rare'].includes(r.customTimes) ? r.customTimes : undefined, wantCentrale: r.wantCentrale === true || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };
