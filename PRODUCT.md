@@ -29,6 +29,7 @@ Browser su computer e telefono, niente da installare (PWA). Import del planning 
 - Dati su server in Europa; di ogni persona servono solo nome (senza cognome) ed email.
 
 ## Brand Commitments
+- Posizionamento: per hotel, ristoranti e ogni attività a turni (non solo hotel); le funzioni da hotel (occupazione dal PMS) si presentano come "negli hotel…".
 - Nome: Turnario. Lingua: italiano semplice, frasi corte, nessun gergo tecnico.
 - Logo: cronometro con foglio di calendario su fondo blu LinkedIn #0A66C2 (`icons/logo.svg`). Il logo non si cambia.
 

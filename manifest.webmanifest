@@ -1,7 +1,7 @@
 {
   "name": "Turnario",
   "short_name": "Turnario",
-  "description": "Turni mensili per hotel e ristoranti",
+  "description": "Turni mensili per hotel, ristoranti e ogni attività a turni",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

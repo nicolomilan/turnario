@@ -2,7 +2,7 @@
   "id": "./sito.html",
   "name": "Turnario Info · presentazione",
   "short_name": "Turnario Info",
-  "description": "Scopri Turnario: i turni di hotel e ristoranti, fatti da soli",
+  "description": "Scopri Turnario: i turni di ogni attività, fatti da soli",
   "lang": "it",
   "start_url": "./sito.html",
   "scope": "./",

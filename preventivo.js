@@ -15,7 +15,7 @@
   function open(){if(document.querySelector('.pv-back'))return;var d=document.createElement('div');d.className='pv-back';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','pv-t');
     d.innerHTML='<form class="pv-box" novalidate><h3 id="pv-t">'+t('Chiedi un preventivo')+'</h3><p>'+t('Dicci qualcosa della struttura: ti rispondiamo entro un giorno lavorativo con un prezzo su misura. Nessun impegno.')+'</p>'+
       '<label for="pv-n">'+t('Nome')+'</label><input id="pv-n" name="name" autocomplete="name" required>'+
-      '<label for="pv-b">'+t('Hotel o ristorante')+'</label><input id="pv-b" name="business" autocomplete="organization">'+
+      '<label for="pv-b">'+t('Nome dell\'attività')+'</label><input id="pv-b" name="business" autocomplete="organization">'+
       '<label for="pv-c">'+t('Email o telefono')+'</label><input id="pv-c" name="contact" autocomplete="email" required>'+
       '<label for="pv-s">'+t('Quante persone fanno i turni (circa)')+'</label><input id="pv-s" name="staff" type="number" inputmode="numeric" min="1" max="5000">'+
       '<label for="pv-m">'+t('Messaggio (facoltativo)')+'</label><textarea id="pv-m" name="message" rows="3"></textarea><input class="pv-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">'+

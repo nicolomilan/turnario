@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=93">
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg?v=93">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=93">
-<title>Turnario — Turni per hotel e ristoranti</title>
+<title>Turnario — Turni per hotel, ristoranti e ogni attività a turni</title>
 <script>
 /* Chi arriva per la prima volta (senza accesso salvato) vede prima la pagina di presentazione. L'app installata, i link con codice o parametri e i test automatici restano qui. */
 (function(){try{var L=localStorage,k='turnario:sito',has=false;for(var i=0;i<L.length;i++)if(/^sb-.*-auth-token$/.test(L.key(i)))has=true;
@@ -654,7 +654,7 @@ function _render(){
 
 /* ===== accesso ===== */
 function vLogin(){
-  return`<div class="auth"><div class="hero">${LOGO.replace('width="28" height="28"','width="72" height="72"')}<h1>Turnario</h1><p>Turni mensili automatici per hotel e ristoranti. Chiedi un giorno libero: i colleghi compatibili ricevono la proposta e il primo che accetta aggiorna i turni.</p></div>
+  return`<div class="auth"><div class="hero">${LOGO.replace('width="28" height="28"','width="72" height="72"')}<h1>Turnario</h1><p>Turni mensili automatici per hotel, ristoranti e ogni attività a turni. Chiedi un giorno libero: i colleghi compatibili ricevono la proposta e il primo che accetta aggiorna i turni.</p></div>
   <form class="card" id="f-login">${ui.err?`<div class="err">${h(ui.err)}</div>`:''}
   <label class="f">Email<input type="email" name="email" autocomplete="username" required></label>
   <label class="f">Password<input type="password" name="password" autocomplete="current-password" required></label>
@@ -3134,7 +3134,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v107';
+const APP_V='v108';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
