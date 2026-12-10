@@ -312,7 +312,6 @@ H.lead = async (_me, p) => {
   try { await devAlarm('💼 Nuova richiesta di preventivo', `${business || 'Struttura'}${staff ? ' · ' + staff + ' persone' : ''} · da ${source}. Contatto nel pannello sviluppatore.`, true, 'report'); } catch (_) { /* no */ }
   return { ok: true, message: 'Grazie! Ti ricontattiamo entro un giorno lavorativo con un preventivo su misura.' };
 };
-D.dev_leads = async (user) => { await needDev(user); return { items: await q(db.from('leads').select('*').order('created_at', { ascending: false }).limit(100)) }; };
 H.signup_business = async (_me, p) => {
   const email = cleanEmail(p.email), name = String(p.name || '').trim(), bname = String(p.business_name || '').trim();
   const kind = TEMPLATES[p.kind] ? p.kind : 'hotel';
@@ -3464,6 +3463,8 @@ async function needDev(user: any) {
 }
 const D: Record<string, (user: any, p: any) => Promise<any>> = {};
 D.dev_set_status = async (user, p) => { await needDev(user); return setStatus(p); };
+// richieste di preventivo dal sito e dalla demo (dichiarata qui: D esiste solo da questo punto)
+D.dev_leads = async (user) => { await needDev(user); return { items: await q(db.from('leads').select('*').order('created_at', { ascending: false }).limit(100)) }; };
 // segnalazioni: anche dallo sviluppatore o da chi non ha ancora un'attività
 D.bug_report = async (user, p) => {
   if (!user) fail(401, 'Accedi per segnalare un problema.');
