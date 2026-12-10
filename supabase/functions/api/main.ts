@@ -262,20 +262,20 @@ const toLogicOffer = (o: any) => ({ from: o.from_member, to: o.to_member, d: idx
 const TEMPLATES: Record<string, any[]> = {
   hotel: [
     { name: 'Ricevimento', shifts: [
-      { code: 'M', name: 'Mattina', start_time: '07:00', end_time: '15:00', need: 2, color: '#D97706' },
-      { code: 'P', name: 'Pomeriggio', start_time: '15:00', end_time: '23:00', need: 1, color: '#2563EB' },
-      { code: 'N', name: 'Notte', start_time: '23:00', end_time: '07:00', need: 1, color: '#4C1D95' }] },
+      { code: 'M', name: 'Mattina', start_time: '07:00', end_time: '15:30', break_min: 30, need: 2, color: '#D97706' },
+      { code: 'P', name: 'Pomeriggio', start_time: '15:00', end_time: '23:30', break_min: 30, need: 1, color: '#2563EB' },
+      { code: 'N', name: 'Notte', start_time: '23:00', end_time: '07:30', break_min: 30, need: 1, color: '#4C1D95' }] },
     { name: 'Ristorante', shifts: [
-      { code: 'C', name: 'Colazione e pranzo', start_time: '06:30', end_time: '14:30', need: 2, color: '#0F9F6E' },
-      { code: 'S', name: 'Cena', start_time: '15:00', end_time: '23:00', need: 3, color: '#BE123C' }] },
+      { code: 'C', name: 'Colazione e pranzo', start_time: '06:00', end_time: '14:30', break_min: 30, need: 2, color: '#0F9F6E' },
+      { code: 'S', name: 'Cena', start_time: '15:00', end_time: '23:30', break_min: 30, need: 3, color: '#BE123C' }] },
   ],
   ristorante: [
     { name: 'Sala', shifts: [
-      { code: 'P', name: 'Pranzo', start_time: '10:30', end_time: '15:30', need: 3, color: '#D97706' },
-      { code: 'S', name: 'Cena', start_time: '18:00', end_time: '23:30', need: 4, color: '#BE123C' }] },
+      { code: 'P', name: 'Pranzo', start_time: '10:00', end_time: '15:30', break_min: 30, need: 3, color: '#D97706' },
+      { code: 'S', name: 'Cena', start_time: '18:00', end_time: '23:30', break_min: 30, need: 4, color: '#BE123C' }] },
     { name: 'Cucina', shifts: [
-      { code: 'P', name: 'Pranzo', start_time: '09:00', end_time: '15:00', need: 3, color: '#0F9F6E' },
-      { code: 'S', name: 'Cena', start_time: '17:00', end_time: '23:30', need: 3, color: '#2563EB' }] },
+      { code: 'P', name: 'Pranzo', start_time: '09:00', end_time: '15:30', break_min: 30, need: 3, color: '#0F9F6E' },
+      { code: 'S', name: 'Cena', start_time: '17:00', end_time: '23:30', break_min: 30, need: 3, color: '#2563EB' }] },
   ],
 };
 function tempPassword() {
@@ -3429,19 +3429,19 @@ H.delete_preference = async (me, p) => {
 /* ---------- sviluppatore ---------- */
 const TEMPLATE_FULL = [
   { key: 'dir', name: 'Direzione', shifts: [
-    { code: 'G', name: 'Giornata', start_time: '09:00', end_time: '17:00', need: 0, color: '#0E7490', needs: [
+    { code: 'G', name: 'Giornata', start_time: '09:00', end_time: '17:30', break_min: 30, need: 0, color: '#0E7490', needs: [
       { skill: null, weekday: null, need: 1 }, ...[1, 2, 3, 4, 5].map((w) => ({ skill: null, weekday: w, need: 2 }))] },
-    { code: 'S', name: 'Sera', start_time: '14:00', end_time: '22:00', need: 0, color: '#6D28D9', needs: [
+    { code: 'S', name: 'Sera', start_time: '14:00', end_time: '22:30', break_min: 30, need: 0, color: '#6D28D9', needs: [
       { skill: null, weekday: null, need: 0 }, ...[1, 2, 3, 4, 5].map((w) => ({ skill: null, weekday: w, need: 1 }))] }] },
   { key: 'fo', name: 'Front Office', shifts: [
-    { code: 'M', name: 'Mattina', start_time: '07:00', end_time: '15:00', need: 2, color: '#D97706' },
-    { code: 'P', name: 'Pomeriggio', start_time: '15:00', end_time: '23:00', need: 1, color: '#2563EB' },
-    { code: 'N', name: 'Notte', start_time: '23:00', end_time: '07:00', need: 1, color: '#4C1D95' }] },
+    { code: 'M', name: 'Mattina', start_time: '07:00', end_time: '15:30', break_min: 30, need: 2, color: '#D97706' },
+    { code: 'P', name: 'Pomeriggio', start_time: '15:00', end_time: '23:30', break_min: 30, need: 1, color: '#2563EB' },
+    { code: 'N', name: 'Notte', start_time: '23:00', end_time: '07:30', break_min: 30, need: 1, color: '#4C1D95' }] },
   { key: 'fb', name: 'Ristorante', shifts: [
-    { code: 'C', name: 'Mattina', start_time: '06:30', end_time: '14:30', need: 0, color: '#0F9F6E', needs: [
+    { code: 'C', name: 'Mattina', start_time: '06:00', end_time: '14:30', break_min: 30, need: 0, color: '#0F9F6E', needs: [
       { skill: 'cameriere', weekday: null, need: 2 }, { skill: 'cameriere', weekday: 6, need: 3 }, { skill: 'cameriere', weekday: 0, need: 3 },
       ...[1, 2, 3, 4, 5].map((w) => ({ skill: 'manager', weekday: w, need: 1 }))] },
-    { code: 'S', name: 'Sera', start_time: '15:00', end_time: '23:00', need: 0, color: '#BE123C', needs: [
+    { code: 'S', name: 'Sera', start_time: '15:00', end_time: '23:30', break_min: 30, need: 0, color: '#BE123C', needs: [
       { skill: 'chef', weekday: null, need: 1 }, { skill: 'cameriere', weekday: null, need: 1 }] }] },
 ];
 const DEMO_STAFF: [string, string, string, string[], string?][] = [

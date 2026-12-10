@@ -390,7 +390,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         </div>
         <div class="sc s2"><div class="fan"><div class="mini" style="--k:-1"><b>Più comodo</b><div class="mg"></div></div><div class="mini" style="--k:1"><b>Più equo</b><div class="mg"></div></div><div class="mini sel" style="--k:0"><b>Equilibrato</b><div class="mg"></div></div></div></div>
         <div class="sc s3"><div class="lock"><div class="clock">9:41</div><div class="date">lunedì 29 dicembre</div>
-          <div class="noti n1"><img src="icons/icon-192.png?v=94" alt=""><div><b>Turnario</b><span>Turni di gennaio pubblicati. Domani: Mattina 07:00–15:00</span></div></div>
+          <div class="noti n1"><img src="icons/icon-192.png?v=94" alt=""><div><b>Turnario</b><span>Turni di gennaio pubblicati. Domani: Mattina 07:00–15:30</span></div></div>
           <div class="noti n2"><img src="icons/icon-192.png?v=94" alt=""><div><b>Turnario</b><span>Sara ha accettato il cambio del 9 gennaio.</span></div></div>
         </div></div>
       </div>
@@ -511,7 +511,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=3"></script>
+<script src="sito-i18n.js?v=4"></script>
 <script>
 translatePage();
 (function(){var b=document.getElementById('langbtn'),m=document.getElementById('langmenu'),M=window.LANG_MENU,cur=window.LANG_CODE;
@@ -623,10 +623,10 @@ if(document.fonts)document.fonts.ready.then(measure);measure();
 <script type="module">
 import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
 const PRESETS = {
-  fo: { tab: 'Ricevimento', name: 'Ricevimento 24 ore', shifts: [['M', 'Mattina', '07:00', '15:00', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:00', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:00', 1, '#5B3FD1']] },
-  hk: { tab: 'Piani', name: 'Piani', shifts: [['M', 'Mattina', '08:00', '14:00', 2, '#0F9F6E'], ['P', 'Pomeriggio', '14:00', '20:00', 0, '#0E7490']] },
-  rist: { tab: 'Sala', name: 'Sala ristorante', shifts: [['L', 'Pranzo', '10:30', '15:30', 1, '#D1365A'], ['D', 'Cena', '18:00', '23:30', 1, '#A21CAF']] },
-  bar: { tab: 'Bar', name: 'Bar e colazioni', shifts: [['C', 'Colazioni', '06:30', '11:30', 1, '#D97706'], ['B', 'Bar sera', '17:00', '24:00', 1, '#2563EB']] },
+  fo: { tab: 'Ricevimento', name: 'Ricevimento 24 ore', shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:30', 1, '#5B3FD1']] },
+  hk: { tab: 'Piani', name: 'Piani', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['P', 'Pomeriggio', '14:00', '20:30', 0, '#0E7490']] },
+  rist: { tab: 'Sala', name: 'Sala ristorante', shifts: [['L', 'Pranzo', '10:00', '15:30', 1, '#D1365A'], ['D', 'Cena', '18:00', '23:30', 1, '#A21CAF']] },
+  bar: { tab: 'Bar', name: 'Bar e colazioni', shifts: [['C', 'Colazioni', '06:00', '11:30', 1, '#D97706'], ['B', 'Bar sera', '17:00', '00:30', 1, '#2563EB']] },
 };
 const NAMES = ['Anna', 'Luca', 'Sara', 'Marco'], T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
 const WD = (() => { const f = new Intl.DateTimeFormat(LOC, { weekday: 'short' }); return [...Array(7).keys()].map((k) => f.format(new Date(2024, 0, 7 + k)).replace('.', '')); })();

@@ -916,7 +916,7 @@ const A={
     const r={...rules(),minRest:+document.getElementById('r-rest').value,maxConsec:+document.getElementById('r-consec').value,maxConsecEx:+document.getElementById('r-consecx').value,restPerWeek:+document.getElementById('r-rpw').value,restAfterNight:+document.getElementById('r-night').value,restBlock:+((document.getElementById('r-block')||{}).value??3),freeWeekends:+((document.getElementById('r-wkfree')||{}).value??1),noSingleDays:(document.getElementById('r-single')||{checked:true}).checked,sendTo:+document.getElementById('r-send').value,offerExpiryMode:(document.getElementById('r-exp')||{}).value==='auto'?'auto':'fixed',offerExpiryH:(document.getElementById('r-exp')||{}).value==='auto'?12:+((document.getElementById('r-exp')||{}).value??12),availabilityDeadline:+((document.getElementById('r-avdl')||{}).value??20),availabilityMaxNo:+((document.getElementById('r-avmax')||{}).value??4),availabilityOverflow:(document.getElementById('r-avov')||{}).value||'block',availabilityLate:(document.getElementById('r-avlate')||{}).value||'pref',publishBy:+((document.getElementById('r-pub')||{}).value||25),draftShare:(document.getElementById('r-draft')||{}).value||'manual',availabilityWeekly:{full:+((document.getElementById('r-wkf')||{}).value??3),partV:+((document.getElementById('r-wkv')||{}).value??4),partO:+((document.getElementById('r-wko')||{}).value??3)}};
     run(()=>api('save_settings',{rules:r,shifts}),'Regole salvate')},
   addshift(v){modal(`<h3>Nuovo turno · ${h(dept(v).name)}</h3><div class="two"><label class="f">Sigla (1-2 lettere)<input id="s-code" maxlength="2" placeholder="Es. S"></label><label class="f">Nome<input id="s-name" placeholder="Es. Spezzato"></label>
-    <label class="f">Inizio<input type="time" id="s-start" value="09:00"></label><label class="f">Fine<input type="time" id="s-end" value="17:00"></label><label class="f">Persone necessarie<input type="number" id="s-need" value="1" min="0"></label><label class="f">Pausa (minuti)<input type="number" id="s-break" value="30" min="0" max="180" step="5"></label></div>
+    <label class="f">Inizio<input type="time" id="s-start" value="09:00"></label><label class="f">Fine<input type="time" id="s-end" value="17:30"></label><label class="f">Persone necessarie<input type="number" id="s-need" value="1" min="0"></label><label class="f">Pausa (minuti)<input type="number" id="s-break" value="30" min="0" max="180" step="5"></label></div>
     <p class="muted" style="font-size:13px;margin:6px 0 2px">Turno spezzato? Aggiungi la seconda parte (es. 10–14 e 18–22):</p><div class="two"><label class="f">Poi dalle<input type="time" id="s-start2"></label><label class="f">alle<input type="time" id="s-end2"></label></div>`,
     `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="addshiftok" data-v="${v}">Aggiungi</button>`)},
   addshiftok(v){const g=id=>document.getElementById(id).value;const p={department_id:v,code:g('s-code'),name:g('s-name'),start_time:g('s-start'),end_time:g('s-end'),start2:g('s-start2')||null,end2:g('s-end2')||null,break_min:+g('s-break')||0,need:+g('s-need')};closeModal();run(()=>api('add_shift',p),'Turno aggiunto')},
@@ -2313,8 +2313,8 @@ const WZPRESET={
  man:[['Giornata 8–17',[['Giornata','08:00','17:00',1,0]],1]],
  x:[['Mattina 7–15 e pomeriggio 15–23',[['Mattina','07:00','15:00',1,1],['Pomeriggio','15:00','23:00',1,1]],1]]};
 const WZSEC={dir:[['Giornata',['08:00','08:30','09:00','09:30','10:00'],'09:00',2,1],['Pomeriggio',['12:00','13:00','14:00'],null,1,1]],
- fo:[['Mattina',['06:00','06:30','06:45','07:00','07:30'],'06:45',2,2],['Pomeriggio',['13:45','14:00','14:30','14:45','15:00'],'14:45',1,1],['Notte',['22:00','22:30','22:45','23:00'],'22:45',1,1]],
- sala:[['Mattina',['06:00','06:30','06:45','07:00'],'06:30',2,2],['Cena',['14:30','15:00','15:30','16:00'],'15:00',2,3]],
+ fo:[['Mattina',['06:00','06:30','06:45','07:00','07:30'],'07:00',2,2],['Pomeriggio',['13:45','14:00','14:30','14:45','15:00'],'15:00',1,1],['Notte',['22:00','22:30','22:45','23:00'],'23:00',1,1]],
+ sala:[['Mattina',['06:00','06:30','06:45','07:00'],'07:00',2,2],['Cena',['14:30','15:00','15:30','16:00'],'15:00',2,3]],
  cuc:[['Mattina',['06:00','07:00','08:00','09:00'],'07:00',2,2],['Sera',['14:00','15:00','15:30','16:00'],'15:00',2,3]],
  bar:[['Mattina',['07:00','08:00','09:00','10:00'],'09:00',1,1],['Sera',['15:00','16:00','17:00','18:00'],'16:00',1,2]],
  piani:[['Mattina',['07:00','07:30','08:00'],'08:00',3,4],['Pomeriggio',['13:00','14:00','15:00'],null,1,1]],
@@ -3134,7 +3134,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v102';
+const APP_V='v103';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4862,7 +4862,7 @@ function tbdCard(){if(!isMgr()&&!editableTeams().length)return'';const T=rules()
    ${teams.map(dp=>{const sh=shiftsOf(dp.id).filter(s=>s.code!=='R');const has=sh.some(s=>/central/i.test(s.name||''));return`<div style="margin:6px 0"><b style="font-size:14px">${h(dp.name)}</b><div class="aschips">${sh.map(s=>`<button class="chip ${((T[dp.id]||[]).includes(s.code))?'on':''}" data-act="tbdtog" data-v="${dp.id}|${s.code}">${h(s.code)} · ${h(s.name||'')}${((T[dp.id]||[]).includes(s.code))?' ✓':''}</button>`).join('')}${has?'':`<button class="chip" data-act="tbdnew" data-v="${dp.id}">+ Crea il turno Centrale</button>`}</div></div>`}).join('')}</div>`}
 A.tbdtog=function(v){const[dep,code]=v.split('|'),T={...(rules().tbd||{})},L=new Set(T[dep]||[]);L.has(code)?L.delete(code):L.add(code);T[dep]=[...L];run(()=>api('save_settings',{rules:{...rules(),tbd:T},shifts:[]}),L.has(code)?'Orario deciso il giorno prima':'Orario fisso')};
 A.tbdnew=async function(dep){const used=new Set(shiftsOf(dep).map(s=>s.code));const code=['CE','CN','CT','Z'].find(c=>!used.has(c));
-  try{await api('add_shift',{department_id:dep,code,name:'Centrale',start_time:'10:00',end_time:'18:00',need:0,break_min:30});const T={...(rules().tbd||{})};T[dep]=[...new Set([...(T[dep]||[]),code])];
+  try{await api('add_shift',{department_id:dep,code,name:'Centrale',start_time:'10:00',end_time:'18:30',need:0,break_min:30});const T={...(rules().tbd||{})};T[dep]=[...new Set([...(T[dep]||[]),code])];
     await run(()=>api('save_settings',{rules:{...rules(),tbd:T},shifts:[]}),`Turno Centrale (${code}) creato: orario indicativo 10–18, si decide il giorno prima`)}catch(e){toast(e.message)}};
 (function(){const _vr87=V.regole;if(_vr87)V.regole=function(){const x=_vr87.apply(this,arguments);const c=tbdCard();return c?x.replace(/(<\/h2>)/,'$1'+c):x}})();
 </script>
