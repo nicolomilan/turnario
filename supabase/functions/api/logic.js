@@ -111,7 +111,7 @@ export function ruleViolations(seq, mrules = [], dow = () => -1) {
 export function softCost(code, d, mrules = [], dow = () => -1) {
   let s = 0;
   for (const r of mrules) {
-    const k = r.source === 'note' ? 1 : 0.45; // le note del responsabile pesano più delle preferenze
+    const k = r.source === 'note' ? 1 : 0.9 * (r.pw ?? 0.5); // le note del responsabile pesano più delle preferenze (quanto, lo decide lui)
     if (r.kind === 'avoid_shift' && r.shift_code === code) s += 5 * r.weight * k;
     if (r.kind === 'prefer_shift' && r.shift_code === code) s -= 4 * r.weight * k;
     if (r.kind === 'avoid_weekday' && r.weekday === dow(d)) s += 4 * r.weight * k;
@@ -120,6 +120,65 @@ export function softCost(code, d, mrules = [], dow = () => -1) {
     if (r.kind === 'only_if_short' && r.shift_code === code) s += 40; // solo se manca personale: ultima scelta
   }
   return s;
+}
+// ---------- Preferenze a sezioni ----------
+// pf = { mgr: { mix: {codice: peso}, block, single, s }, emp: { mix, block, single, w } }
+// mix: quanto fare di ogni turno (pesi relativi, es. {M:60, P:40}); block: giorni liberi di fila preferiti (1-4);
+// single: un giorno libero da solo tra due di lavoro ('ok' | 'avoid' | 'no'); s / w: quanto contano (0-1).
+// Le indicazioni del responsabile vincono sempre: pesano di più e, se ci sono, dimezzano quelle del dipendente.
+export function mixShares(mix = {}) {
+  const tot = Object.values(mix).reduce((a, x) => a + Math.max(0, +x || 0), 0);
+  return tot ? Object.fromEntries(Object.entries(mix).map(([k, x]) => [k, Math.max(0, +x || 0) / tot])) : null;
+}
+// quanto il turno allontana la persona dalla miscela voluta (0 = il turno migliore per lei, fino a 2)
+export function mixDelta(mix, code, cntE = {}, W = 0) {
+  const t = mixShares(mix); if (!t) return 0;
+  const all = new Set([...Object.keys(t), code]);
+  const dist = (add) => { let a = 0; for (const k of all) a += Math.abs((cntE[k] || 0) + (k === add ? 1 : 0) - (t[k] || 0) * (W + 1)); return a; };
+  let best = Infinity; for (const k of Object.keys(t)) if (t[k] > 0) best = Math.min(best, dist(k));
+  return best === Infinity ? 0 : Math.max(0, dist(code) - best);
+}
+export function prefCost(pf, code, cntE, W, seqE, d) {
+  if (!pf) return 0;
+  let s = 0; const M = pf.mgr && mixShares(pf.mgr.mix) ? pf.mgr : null, E = pf.emp && pf.emp.w > 0 && mixShares(pf.emp.mix) ? pf.emp : null;
+  if (M) s += 12 * M.s * mixDelta(M.mix, code, cntE, W);
+  if (E) s += 8 * E.w * (M ? 0.5 : 1) * mixDelta(E.mix, code, cntE, W);
+  // giorni liberi: chi è a riposo da r giorni e oggi tornerebbe a lavorare
+  let r = 0; for (let j = d - 1; j >= 0 && seqE[j] === 'R' && r < 9; j--) r++;
+  if (r > 0 && r < 9) {
+    const pick = (k) => (pf.mgr && pf.mgr[k] ? [pf.mgr[k], pf.mgr.s] : pf.emp && pf.emp[k] && pf.emp.w > 0 ? [pf.emp[k], pf.emp.w] : null);
+    const sg = pick('single'); if (sg && r === 1) s += (sg[0] === 'no' ? 30 : sg[0] === 'avoid' ? 8 : 0) * sg[1];
+    const bl = pick('block'); if (bl && r < bl[0]) s += (bl[0] - r) * 9 * bl[1];
+  }
+  return s;
+}
+// costo di un mese intero rispetto alle preferenze (per scegliere tra più tentativi)
+export function prefSeqCost(pf, seq) {
+  let s = 0; const M = pf.mgr && mixShares(pf.mgr.mix) ? pf.mgr : null, E = pf.emp && pf.emp.w > 0 && mixShares(pf.emp.mix) ? pf.emp : null;
+  if (M) s += (100 - (mixMet(M.mix, seq) ?? 100)) * 0.8 * M.s;
+  if (E) s += (100 - (mixMet(E.mix, seq) ?? 100)) * 0.5 * E.w * (M ? 0.5 : 1);
+  const pick = (k) => (pf.mgr && pf.mgr[k] ? [pf.mgr[k], pf.mgr.s] : pf.emp && pf.emp[k] && pf.emp.w > 0 ? [pf.emp[k], pf.emp.w] : null);
+  const sg = pick('single'), bl = pick('block');
+  if (sg || bl) for (const len of restRuns(seq)) {
+    if (sg && len === 1) s += (sg[0] === 'no' ? 30 : sg[0] === 'avoid' ? 8 : 0) * sg[1];
+    if (bl && len < bl[0]) s += (bl[0] - len) * 14 * bl[1];
+  }
+  return s;
+}
+// riposi interni al mese (tra due giorni di lavoro): lunghezze
+export function restRuns(seq) {
+  const out = []; let r = 0, started = false;
+  for (const c of seq) { if (c === 'R') { if (started) r++; } else { if (r) out.push(r); r = 0; started = true; } }
+  return out;
+}
+// quanto una sequenza rispetta la miscela (100 = perfetta)
+export function mixMet(mix, seq) {
+  const t = mixShares(mix); if (!t) return null;
+  const c = {}; let W = 0; seq.forEach((x) => { if (x !== 'R') { c[x] = (c[x] || 0) + 1; W++; } });
+  if (!W) return null;
+  const all = new Set([...Object.keys(t), ...Object.keys(c)]); let d = 0;
+  for (const k of all) d += Math.abs((c[k] || 0) / W - (t[k] || 0));
+  return Math.round(100 - d * 50);
 }
 const seqSoft = (seq, mrules, dow) => seq.reduce((a, c, d) => a + (c === 'R' ? 0 : softCost(c, d, mrules, dow)), 0);
 
@@ -207,7 +266,7 @@ export function comfortSplit(seq, rules, dow, pre = []) {
 // fixed: { id: { giorno: {code, skill} } } celle che non si toccano (bloccate, già passate, altre persone)
 // history: { id: {nights, weekends, holidays} } lavorati negli ultimi 12 mesi → equità nel tempo
 // holidays: giorni festivi del mese; current: turni attuali (per "meno cambi"); weights: {fair, comfort, stable}
-export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {} }) {
+export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {} }) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const hol = new Set(holidays);
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
@@ -315,6 +374,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (rules.noSingleDays !== false && prev === 'R' && prot[e].has(md + 1)) s += 8;
             if (sl.skill !== 'manager' && has(e, 'manager')) s += 3; // il manager resta libero per i posti da manager
             s += softCost(sl.code, md, memberRules[e], dow);
+            if (prefs[e]) s += prefCost(prefs[e], sl.code, cnt[e], w[e], seq[e], d);
             // equità nel tempo: chi ha fatto più notti/weekend/festivi negli ultimi mesi ne riceve meno
             if (nights.has(sl.code)) s += (hv(e, 'nights') - HA.nights) * 0.5 * wf;
             if (isWE(md)) s += (hv(e, 'weekends') - HA.weekends) * 0.6 * wf;
@@ -363,12 +423,38 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       }
     }
   }
+  // --- riparazione: chi non vuole un giorno libero da solo (tra due di lavoro) cede il turno del giorno dopo
+  // (o di quello prima) a un collega libero, che così allunga una sua serie
+  const singleOf = (e) => { const pf = prefs[e]; if (!pf) return null; const v = pf.mgr && pf.mgr.single ? pf.mgr.single : pf.emp && pf.emp.w > 0 ? pf.emp.single : null; return v === 'no' || v === 'avoid' ? v : null; };
+  const isoR = (f, d) => seq[f][d] === 'R' && d - 1 >= 0 && seq[f][d - 1] !== 'R' && d + 1 < P + n && seq[f][d + 1] !== 'R';
+  for (const e of emps) {
+    if (!singleOf(e)) continue;
+    for (let d = P; d < P + n - 1; d++) {
+      if (!isoR(e, d)) continue;
+      let done = false;
+      for (const x of [d + 1, d - 1]) {
+        if (x < P || x >= P + n) continue;
+        const c = seq[e][x], mx = x - P; if (c === 'R' || fx(e, mx) || eventDay(mx)) continue;
+        for (const f of emps) {
+          if (f === e || seq[f][x] !== 'R' || !has(f, sk[e][mx]) || prot[f].has(mx) || fx(f, mx) || w[f] >= TT[f] + 1) continue;
+          if (!(seq[f][x - 1] !== 'R' || (x + 1 < P + n && seq[f][x + 1] !== 'R'))) continue;
+          const save = [...seq[f]]; seq[f][x] = c;
+          const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && hardOk(f, c, mx) && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0
+            && !(singleOf(f) && [x - 1, x + 1].some((y) => y >= P && y < P + n && isoR(f, y)));
+          if (!ok) { seq[f] = save; continue; }
+          seq[e][x] = 'R'; sk[f][mx] = sk[e][mx]; sk[e][mx] = null; w[e]--; w[f]++; cnt[e][c]--; cnt[f][c]++; done = true; break;
+        }
+        if (done) break;
+      }
+    }
+  }
   let exc = 0, soft = 0, iso = 0, comfort = 0, cWe = 0, cBl = 0;
   emps.forEach((e) => {
     exc += softFlags(seq[e], rules).slice(P).filter(Boolean).length;
     const tail = seq[e].slice(0, P);
     seq[e] = seq[e].slice(P);
     soft += seqSoft(seq[e], memberRules[e] || [], dow);
+    if (prefs[e]) soft += prefSeqCost(prefs[e], seq[e]);
     if (known) { iso += comfortStats(seq[e], dow, tail).isolated; const cs = comfortSplit(seq[e], rules, dow, tail); cWe += cs.weekend; cBl += cs.block; comfort += cs.weekend + cs.block; }
   });
   let changes = 0;

@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -459,6 +459,36 @@ async function accessLog(me: Me, action: string, target: string | null) {
   await db.from('access_log').insert({ business_id: me.business_id, actor_member: me.id, actor_user: me.user_id, action: (me._dev ? 'dev:' : '') + action, target });
 }
 
+// ---------- Preferenze a sezioni ----------
+// per tutti: rules.empPrefs { on, weight }; per persona: pref_control (null = come per tutti)
+const empPrefDef = (r: any) => ({ on: r?.empPrefs?.on !== false, weight: Math.min(100, Math.max(0, Math.round(Number(r?.empPrefs?.weight ?? 50)))) });
+function prefEff(def: { on: boolean; weight: number }, c: any) {
+  const on = c?.enabled ?? def.on; return { on, weight: c?.weight ?? def.weight, custom: c?.enabled != null || c?.weight != null };
+}
+async function prefSetup(b: string, biz: any, memberRules: Record<string, any[]>) {
+  const [pp, pc] = await Promise.all([q(db.from('pref_profiles').select('*').eq('business_id', b)), q(db.from('pref_control').select('*').eq('business_id', b))]) as any[];
+  const def = empPrefDef(biz.rules), ctrl = new Map((pc as any[]).map((x: any) => [x.member_id, x]));
+  const eff = (id: string) => { const e = prefEff(def, ctrl.get(id)); return { on: e.on, w: e.on ? e.weight / 100 : 0 }; };
+  // le vecchie preferenze scritte a parole seguono le stesse scelte del responsabile
+  for (const [id, list] of Object.entries(memberRules)) { const e = eff(id); memberRules[id] = (list as any[]).filter((r: any) => r.source !== 'pref' || r.kind === 'avoid_day' || (e.on && e.w > 0)).map((r: any) => r.source === 'pref' && r.kind !== 'avoid_day' ? { ...r, pw: e.w } : r); }
+  const prefs: Record<string, any> = {};
+  for (const x of pp as any[]) {
+    const e = eff(x.member_id), o = (prefs[x.member_id] ||= {}), v = { mix: x.mix || {}, block: x.off_block || 0, single: x.single_off || null };
+    if (x.side === 'mgr') o.mgr = { ...v, s: (x.strength ?? 60) / 100 }; else if (e.on && e.w > 0) o.emp = { ...v, w: e.w };
+  }
+  return prefs;
+}
+function cleanMix(mix: any, codes: string[]) {
+  const out: Record<string, number> = {};
+  if (mix && typeof mix === 'object') for (const c of codes) if (c in mix) { const v = Math.round(Number(mix[c])); if (Number.isFinite(v)) out[c] = Math.min(100, Math.max(0, v)); }
+  return Object.values(out).some((v) => v > 0) ? out : {};
+}
+async function cleanProfile(m: any, p: any) {
+  const codes = ((await q(db.from('shift_types').select('code').eq('department_id', m.department_id)) as any[]) || []).map((x) => x.code).filter((c: string) => c !== 'R');
+  const ob = Math.round(Number(p.off_block));
+  return { mix: cleanMix(p.mix, codes), off_block: ob >= 1 && ob <= 4 ? ob : null, single_off: ['ok', 'avoid', 'no'].includes(p.single_off) ? p.single_off : null };
+}
+
 const FREE_MAX = 10;
 // piano Gratis: al massimo 10 persone attive (responsabile compreso)
 async function planRoom(b: string, adding = 1) {
@@ -632,6 +662,7 @@ H.generate = async (me, p) => {
   const onlyDays: Set<number> | null = Array.isArray(p.only_days) && p.only_days.length ? new Set(p.only_days.filter(isDate).filter((x: string) => x.startsWith(month)).map(idxOf)) : null;
   const avail = (await q(db.from('availability').select('member_id,day,kind,status,busy_from,busy_to,rest,late').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.kind === 'part' ? { ...x, soft: x.status !== 'ok' || (x.late && biz.rules?.availabilityLate !== 'approve') } : x.status === 'ok' ? x : { ...x, kind: 'pref' }).filter((x: any) => !(x.kind === 'part' && x.status === 'rejected'));
   for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
+  const prefs = await prefSetup(b, biz, memberRules);
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
   const T0 = targetDays(n, biz.rules), targetAdj: Record<string, number> = Object.fromEntries(Object.entries(leaveBy).map(([id, k]) => [id, Math.round((k * T0) / n)]));
   // contratto: giorni a settimana (part time compreso) cambiano il monte giorni; i part time con giorni fissi lavorano solo quelli
@@ -712,13 +743,18 @@ H.generate = async (me, p) => {
     }
     const team = { pairs, conds, condsRev, trainees: members.filter((m: any) => ids.includes(m.id) && m.trainee_until && m.trainee_until >= first0).map((m: any) => m.id),
       langs: Object.fromEntries(members.filter((m: any) => ids.includes(m.id)).map((m: any) => [m.id, m.languages || []])), langRules: dp.lang_rules || [] };
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team }, p.simulate ? 12 : 30);
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
       const m = planMetrics(v.result, ids, sh, dow, holidays, history);
       if (!t.metrics) t.metrics = m;
       else for (const key of Object.keys(m)) t.metrics[key] = /Spread$/.test(key) ? Math.max(t.metrics[key], (m as any)[key]) : t.metrics[key] + (m as any)[key];
       for (const id of ids) v.result.seq[id].forEach((c: string, d: number) => { if (c !== 'R') t.rows.push([id, d, c, v.result.skillSeq[id][d]]); });
+      // quanto la versione rispetta le preferenze di ognuno (dipendente) e le indicazioni del responsabile
+      t.prefs ||= [];
+      for (const id of ids) { const pf = prefs[id]; if (!pf) continue; const sq = v.result.seq[id];
+        const emp = pf.emp ? mixMet(pf.emp.mix, sq) : null, mgr = pf.mgr ? mixMet(pf.mgr.mix, sq) : null;
+        if (emp != null || mgr != null) t.prefs.push({ id, emp, mgr, clash: !!(pf.emp && pf.mgr && (mixMet(pf.emp.mix, Object.entries(pf.mgr.mix).flatMap(([k, x]: any) => Array(Math.round(x)).fill(k))) ?? 100) < 70) }); }
     });
   }
   if (!variants.length) fail(400, 'Mancano persone o turni nei team.');
@@ -729,7 +765,7 @@ H.generate = async (me, p) => {
   if (freeRuns) await q(db.from('plan_runs').insert(depts.map((d: any) => ({ business_id: b, department_id: d.id, month: first0, created_by: me.id }))));
   const pubs = await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', scope.depts)) as any[];
   return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), courseWarnings: courseWarnAll, locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
-    variants: variants.map((v) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows })) };
+    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [] })) };
 };
 
 // Applica la versione scelta: cambia solo le celle diverse, le registra nello storico, avvisa chi è toccato se il mese è pubblicato
@@ -994,6 +1030,7 @@ H.save_settings = async (me, p) => {
   if (['approve', 'notify'].includes(r.swapMode)) (rules as any).swapMode = r.swapMode;
   if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
   if (r.leaveSwap != null) (rules as any).leaveSwap = r.leaveSwap !== false && r.leaveSwap !== 'no';
+  if (r.empPrefs != null) (rules as any).empPrefs = empPrefDef({ empPrefs: r.empPrefs });
   if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
   if (r.tbd && typeof r.tbd === 'object') (rules as any).tbd = Object.fromEntries(Object.entries(r.tbd).slice(0, 50).map(([k, v]: any) => [String(k).slice(0, 40), (Array.isArray(v) ? v : []).slice(0, 10).map((x: any) => String(x).slice(0, 2))]));
   if (['often', 'rare'].includes(r.customTimes)) (rules as any).customTimes = r.customTimes;
@@ -3067,7 +3104,7 @@ H.export_data = async (me) => {
   };
   const [business] = await q(db.from('businesses').select('*').eq('id', b)) as any[];
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-backup-1', business };
-  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'shift_notes', 'change_log', 'audit_log'])
+  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'shift_notes', 'change_log', 'audit_log'])
     data[t] = await all(t);
   data.members = (await all('members')).map((m: any) => ({ ...m, user_id: m.user_id ? 'collegato' : null }));
   await accessLog(me, 'export_data', null);
@@ -3086,6 +3123,7 @@ H.my_data = async (me) => {
     for (let i = 0; i < 20000; i += 1000) { const { data: part, error } = await db.from(t).select('*').eq('member_id', me.id).eq('business_id', me.business_id).range(i, i + 999); if (error || !part) break; out.push(...part); if (part.length < 1000) break; }
     data[t] = out;
   }
+  data.pref_profiles = await q(db.from('pref_profiles').select('mix,off_block,single_off,updated_at').eq('member_id', me.id).eq('side', 'emp'));
   await accessLog(me, 'my_data', me.id);
   return data;
 };
@@ -3448,13 +3486,16 @@ H.team_personal = async (me, p) => {
     ms = (await q(db.from('members').select('id').eq('department_id', dp.id).eq('active', true)) as any[]).map((x) => x.id);
   }
   ms = ms.concat(['00000000-0000-0000-0000-000000000000']);
-  const [notes, rules, prefs] = await Promise.all([
+  const [notes, rules, prefs, profiles, controls, bz] = await Promise.all([
     q(db.from('manager_notes').select('*').in('member_id', ms).order('created_at', { ascending: false })),
     q(db.from('member_rules').select('*').in('member_id', ms).order('created_at')),
     q(db.from('preferences').select('*').in('member_id', ms).order('created_at', { ascending: false })),
-  ]);
+    q(db.from('pref_profiles').select('*').in('member_id', ms)),
+    q(db.from('pref_control').select('*').in('member_id', ms)),
+    q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
+  ]) as any[];
   await accessLog(me, p.leaders ? 'read_leader_notes' : 'read_team_notes', p.leaders ? null : p.department_id);
-  return { notes, rules, prefs };
+  return { notes, rules, prefs, profiles, controls, prefDef: empPrefDef(bz?.rules) };
 };
 H.add_note = async (me, p) => {
   const { m } = await needNotesAccess(me, p.member_id);
@@ -3484,11 +3525,43 @@ H.delete_rule = async (me, p) => {
 };
 H.my_prefs = async (me) => {
   needMember(me);
-  const [prefs, rules] = await Promise.all([
+  const [prefs, rules, prof, ctl, bz] = await Promise.all([
     q(db.from('preferences').select('*').eq('member_id', me.id).order('created_at', { ascending: false })),
     q(db.from('member_rules').select('*').eq('member_id', me.id).eq('source', 'pref').order('created_at')),
-  ]);
-  return { prefs, rules };
+    q(db.from('pref_profiles').select('mix,off_block,single_off,updated_at').eq('member_id', me.id).eq('side', 'emp')),
+    q(db.from('pref_control').select('enabled,weight').eq('member_id', me.id)),
+    q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
+  ]) as any[];
+  // al dipendente si dice solo se le preferenze sono attive, non quanto pesano né le indicazioni del responsabile
+  const e = prefEff(empPrefDef(bz?.rules), ctl[0]);
+  return { prefs, rules, profile: prof[0] || null, active: e.on && e.weight > 0 };
+};
+H.save_my_profile = async (me, p) => {
+  needMember(me);
+  if (!me.department_id) fail(400, 'Non sei in un team.');
+  const row = await cleanProfile(me, p);
+  await q(db.from('pref_profiles').upsert({ member_id: me.id, side: 'emp', business_id: me.business_id, ...row, updated_by: me.id, updated_at: new Date().toISOString() }));
+  return { ok: true, profile: row };
+};
+// il responsabile: le sue indicazioni su una persona (vincono sempre) e quanto conta la persona
+H.save_mgr_profile = async (me, p) => {
+  const { m } = await needNotesAccess(me, p.member_id);
+  const row = await cleanProfile(m, p), st = Math.round(Number(p.strength));
+  const empty = !Object.keys(row.mix).length && !row.off_block && !row.single_off;
+  if (empty) await q(db.from('pref_profiles').delete().eq('member_id', m.id).eq('side', 'mgr'));
+  else await q(db.from('pref_profiles').upsert({ member_id: m.id, side: 'mgr', business_id: m.business_id, ...row, strength: Number.isFinite(st) ? Math.min(100, Math.max(0, st)) : 60, updated_by: me!.id, updated_at: new Date().toISOString() }));
+  await accessLog(me!, 'mgr_profile', m.id);
+  return { ok: true };
+};
+H.save_pref_control = async (me, p) => {
+  const ids: string[] = Array.isArray(p.member_ids) ? p.member_ids.slice(0, 200) : [p.member_id];
+  const en = p.enabled === true || p.enabled === false ? p.enabled : null, w = p.weight == null || p.weight === '' ? null : Math.min(100, Math.max(0, Math.round(Number(p.weight)) || 0));
+  for (const id of ids) {
+    const { m } = await needNotesAccess(me, id);
+    if (en == null && w == null) await q(db.from('pref_control').delete().eq('member_id', m.id));
+    else await q(db.from('pref_control').upsert({ member_id: m.id, business_id: m.business_id, enabled: en, weight: w, updated_by: me!.id, updated_at: new Date().toISOString() }));
+  }
+  return { ok: true };
 };
 H.add_preference = async (me, p) => {
   needMember(me);
@@ -3751,7 +3824,7 @@ D.dev_setup_apply = async (u, p) => {
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
-    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false,
+    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r),
     customTimes: ['often', 'rare'].includes(r.customTimes) ? r.customTimes : undefined, wantCentrale: r.wantCentrale === true || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };

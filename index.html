@@ -2392,6 +2392,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
   if(wzPeopleList().length)S.push({id:'dirwe',q:'E la direzione nel weekend?',hint:'Diventano regole del generatore.',type:'single',options:[['a','Direttore mai nel weekend, vice al massimo 1 al mese','',1],['b','Direttore mai nel weekend',''],['c','Nessuna regola particolare','']],extra:'dirwe'});
   S.push({id:'swap',q:'Come funzionano i cambi turno tra colleghi?',hint:'Turnario propone i cambi ai colleghi compatibili.',type:'single',options:[['auto','Vince il primo collega che accetta','Il cambio si applica subito',1],['ok','Serve sempre l\'ok del responsabile','Più controllo, un passaggio in più']]});
   S.push({id:'leaveswap',q:'Si può chiedere un cambio anche a un collega in ferie?',hint:'Esempio: Luigi chiede a Mario, che è in ferie ma è a casa. Prima di inviare compare "Guarda che Mario è in ferie: vuoi continuare?". Se Mario accetta, rientra solo per quel giorno e il responsabile è avvisato.',type:'single',options:[['yes','Sì, con un avviso prima di inviare','Decide sempre il collega',1],['no','No, chi è in ferie non si disturba','La richiesta non si può mandare']]});
+  S.push({id:'prefs',q:'Le preferenze dei dipendenti contano nei turni?',hint:'Ognuno può indicare quanto vorrebbe fare di ogni turno (es. 60% mattine) e come preferisce i giorni liberi. Le tue indicazioni vincono sempre; potrai cambiare tutto persona per persona.',type:'single',options:[['50','Sì, abbastanza','Ne tengo conto al 50%',1],['20','Sì, ma giusto un po\'','Al 20%: prima l\'equità'],['80','Sì, molto','All\'80%'],['off','No','I turni si fanno senza preferenze']]});
   S.push({id:'expiry',q:'Quanto tempo hanno i colleghi per rispondere?',hint:'Poi la richiesta passa al responsabile con le opzioni migliori.',type:'single',options:[['auto','In base a quanto manca al turno','Entro 2 giorni: 4 ore · entro una settimana: 12 ore · entro due settimane: 48 ore · entro un mese: 3 giorni · oltre: 5 giorni',1],['6','6 ore',''],['12','12 ore',''],['24','24 ore',''],['48','48 ore',''],['72','3 giorni','']]});
   S.push({id:'avail',q:'Giorni "non posso" prima dei turni',hint:'Prima di ogni mese i dipendenti segnano i giorni in cui non possono lavorare (riposo fisso) o preferirebbero essere liberi.',type:'single',options:[['2','Massimo 2 al mese',''],['4','Massimo 4 al mese','',1],['6','Massimo 6 al mese',''],['0','Solo preferenze, nessun "non posso"','']],extra:'avail'});
   S.push({id:'contract',q:'Che contratto applicate?',hint:'Serve per ferie, permessi e monte giorni.',type:'single',options:[['t5','CCNL Turismo, 40 ore su 5 giorni','26 giorni di ferie, 104 ore di permessi',1],['t6','CCNL Turismo, 40 ore su 6 giorni','26 giorni di ferie, 104 ore di permessi'],['pe','CCNL Pubblici esercizi, 40 ore su 6 giorni','']],otherPh:'Es. 38 ore su 5 giorni, 28 giorni di ferie'});
@@ -2465,7 +2466,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   const notes=Object.entries(wzState().ans).filter(([k,a])=>a.other&&!/^sh_|people/.test(k)).map(([k,a])=>`${k}: ${a.other}`);
   return{name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzA('kind').choice||'city',pms:(p=>p.other||(p.choice&&p.choice!=='none'?p.choice:''))(wzA('pms')),notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
-    rules:{dirEditsAll:wzA('who').choice==='dir',customTimes:wzA('times').choice==='rare'||!wzA('times').choice?'rare':'often',wantCentrale:wzA('times').choice==='central',flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',leaveSwap:wzA('leaveswap').choice!=='no',
+    rules:{dirEditsAll:wzA('who').choice==='dir',customTimes:wzA('times').choice==='rare'||!wzA('times').choice?'rare':'often',wantCentrale:wzA('times').choice==='central',flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',leaveSwap:wzA('leaveswap').choice!=='no',empPrefs:(c=>({on:c!=='off',weight:c&&c!=='off'?+c:50}))(wzA('prefs').choice),
       availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',availabilityLate:wzA('avail').late||'pref',publishBy:+(wzA('avail').pub||25),draftShare:wzA('avail').draft==='auto'?'auto':'manual',
       offerExpiryMode:(wzA('expiry').choice??'auto')==='auto'?'auto':'fixed',offerExpiryH:(wzA('expiry').choice??'auto')==='auto'?12:+wzA('expiry').choice},
     direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null,events:wzA('dirwe').ev!==false},
@@ -3152,7 +3153,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v116';
+const APP_V='v117';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5033,6 +5034,111 @@ const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);try{
     sel.innerHTML=PL.map(([k,l])=>`<option value="${k}" ${(b.plan||'')===k?'selected':''}>${l}</option>`).join('');
     sel.onchange=async()=>{try{await api('dev_set_plan',{business_id:b.id,plan:sel.value||null});b.plan=sel.value||null;toast('Piano aggiornato: '+PL.find(x=>x[0]===sel.value)[1])}catch(e){toast(e.message)}};
     btn.parentNode.insertBefore(sel,btn)})}catch(e){console.warn(e)}};
+})();
+</script>
+<script>
+/* --- v117 preferenze a sezioni: dipendente e responsabile, con percentuali --- */
+(function(){
+const st=document.createElement('style');st.textContent=`.pfrow{display:grid;grid-template-columns:auto minmax(70px,1fr) minmax(90px,2fr) 44px;gap:8px;align-items:center;padding:6px 0}
+.pfrow input[type=range]{width:100%;min-height:0;padding:0;border:0;background:none;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}
+.pfp{text-align:right;font-variant-numeric:tabular-nums}.pfn{font-size:14px}.pfsec{padding:12px 0;border-top:1px solid var(--hair)}.pfsec:first-of-type{border-top:0}
+.pfsum{font-size:13px;margin:2px 0 6px;color:var(--muted)}.pfsum b{color:inherit}.pfwarn{border-left:3px solid var(--warn);padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--warn) 10%,transparent);font-size:13px;margin:8px 0}
+.pfseg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pfseg button{min-height:40px}.pfseg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}`;document.head.appendChild(st);
+const PF=window.PF={};
+const shOf=dep=>shiftsOf(dep).filter(s=>s.code!=='R');
+const shares=mix=>{const t=Object.values(mix||{}).reduce((a,x)=>a+Math.max(0,+x||0),0);return t?Object.fromEntries(Object.entries(mix).map(([k,x])=>[k,Math.round(Math.max(0,+x||0)*100/t)])):null};
+const nm=(dep,c)=>(sdef(dep,c)||{}).name||c;
+const mixTxt=(dep,mix)=>{const S=shares(mix);return S?Object.entries(S).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${h(nm(dep,k))} ${v}%`).join(' · '):''};
+const SINGLE={ok:'un giorno libero da solo va bene',avoid:'meglio non avere un giorno libero da solo',no:'mai un giorno libero da solo'};
+const profTxt=(dep,p)=>{if(!p)return'';const a=[];const m=mixTxt(dep,p.mix);if(m)a.push(m);if(p.off_block)a.push(p.off_block===1?'giorni liberi anche sparsi':`${p.off_block} giorni liberi di fila`);if(p.single_off)a.push(SINGLE[p.single_off]);return a.join(' · ')};
+const lvl=w=>w<=0?'Per niente':w<=20?'Giusto un po\'':w<=60?'Abbastanza':w<100?'Molto':'Il più possibile';
+// quanto due miscele sono diverse (0 = uguali, 100 = opposte)
+const gap=(a,b)=>{const A=shares(a),B=shares(b);if(!A||!B)return 0;const ks=new Set([...Object.keys(A),...Object.keys(B)]);let d=0;ks.forEach(k=>d+=Math.abs((A[k]||0)-(B[k]||0)));return Math.round(d/2)};
+function mixEd(key,dep){const P=PF[key],S=shares(P.mix)||{};
+  return`<div>${shOf(dep).map(s=>`<div class="pfrow"><span class="code" style="background:${s.color}">${h(s.code)}</span><span class="pfn">${h(s.name)}</span><input type="range" min="0" max="10" step="1" value="${Math.round((+(P.mix||{})[s.code]||0)/10)}" data-pfmix="${key}|${s.code}" aria-label="Quanto ${h(s.name)}"><b class="pfp" data-pfp="${key}|${s.code}">${shares(P.mix)?(S[s.code]||0)+'%':'—'}</b></div>`).join('')}
+  <div class="row" style="gap:6px;margin-top:4px"><button class="chip" data-act="pfclear" data-v="${key}">Indifferente</button>${shOf(dep).length>1?shOf(dep).map(s=>`<button class="chip" data-act="pfonly" data-v="${key}|${s.code}">Solo ${h(s.name)}</button>`).join(''):''}</div></div>`}
+function restEd(key,who){const P=PF[key];const seg=(f,opts)=>`<div class="pfseg">${opts.map(([v,l])=>`<button class="ghost sm ${String(P[f]??'')===String(v)?'on':''}" data-act="pfset" data-v="${key}|${f}|${v}">${l}</button>`).join('')}</div>`;
+  return`<b style="font-size:14px">${who==='me'?'Quanti giorni liberi di fila preferisci?':'Giorni liberi di fila'}</b>${seg('off_block',[['','Indifferente'],[1,'Anche sparsi'],[2,'2 di fila'],[3,'3 di fila'],[4,'4 di fila']])}
+  <b style="font-size:14px;display:block;margin-top:8px">Un giorno libero da solo, tra due giorni di lavoro</b>${seg('single_off',[['','Indifferente'],['ok','Va bene'],['avoid','Meglio di no'],['no','No, mai']])}`}
+function refresh(key){if(key==='me')render();else pfModal(key.slice(4),true)}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.pfmix){const[key,c]=t.dataset.pfmix.split('|');const P=PF[key];if(!P)return;P.mix={...(P.mix||{}),[c]:+t.value*10};const S=shares(P.mix)||{};document.querySelectorAll(`[data-pfp^="${key}|"]`).forEach(b=>{const k=b.dataset.pfp.split('|')[1];b.textContent=shares(P.mix)?(S[k]||0)+'%':'—'});clashBox(key)}
+  if(t.dataset&&t.dataset.pfw){const[key,f]=t.dataset.pfw.split('|');const P=PF[key];if(!P)return;P[f]=+t.value;const l=document.getElementById('pfl-'+f);if(l)l.textContent=`${t.value}% · ${lvl(+t.value)}`}});
+function clashBox(key){if(!key.startsWith('mgr:'))return;const el=document.getElementById('pf-clash');if(!el)return;el.innerHTML=clashHtml(key.slice(4))}
+function clashHtml(id){const P=PF['mgr:'+id],emp=empOf(id),m=mem(id);if(!P||!emp||!shares(emp.mix)||!shares(P.mix)||P.ctl.mode==='off')return'';const g=gap(emp.mix,P.mix);if(g<30)return'';
+  return`<div class="pfwarn">⚠️ Le tue indicazioni sono diverse da quello che chiede ${h(first(id))} (${g}% di differenza). <b>Vincono le tue</b>: ${h(first(id))} riceverà turni diversi da quelli che vorrebbe. Se puoi, parlagliene.</div>`}
+const empOf=id=>((ui.perso.data||{}).profiles||[]).find(x=>x.member_id===id&&x.side==='emp');
+const mgrOf=id=>((ui.perso.data||{}).profiles||[]).find(x=>x.member_id===id&&x.side==='mgr');
+const ctlOf=id=>((ui.perso.data||{}).controls||[]).find(x=>x.member_id===id);
+const defOf=()=>(ui.perso.data||{}).prefDef||{on:true,weight:50};
+const effOf=id=>{const c=ctlOf(id)||{},d=defOf();const on=c.enabled??d.on;return{on,weight:c.weight??d.weight,custom:c.enabled!=null||c.weight!=null}};
+Object.assign(A,{
+  pfclear(key){PF[key].mix={};refresh(key)},
+  pfonly(v){const[key,c]=v.split('|');PF[key].mix={[c]:100};refresh(key)},
+  pfset(v){const[key,f,val]=v.split('|');const P=PF[key];if(f==='mode'){P.ctl.mode=val;return refresh(key)}P[f]=val===''?null:(/^\d+$/.test(val)?+val:val);refresh(key)},
+  async pfsaveme(){const P=PF.me;try{await api('save_my_profile',{mix:P.mix,off_block:P.off_block,single_off:P.single_off});toast('Preferenze salvate');ui.prefs.data=null;delete PF.me;await loadPrefs()}catch(e){toast(e.message)}},
+  pfopen(id){delete PF['mgr:'+id];pfModal(id)},
+  async pfsave(id){const P=PF['mgr:'+id];try{
+    await api('save_pref_control',{member_id:id,enabled:P.ctl.mode==='def'?null:P.ctl.mode==='on',weight:P.ctl.mode==='on'?P.weight:null});
+    await api('save_mgr_profile',{member_id:id,mix:P.mix,off_block:P.off_block,single_off:P.single_off,strength:P.strength});
+    closeModal();toast('Salvato');delete PF['mgr:'+id];await loadPerso()}catch(e){toast(e.message)}},
+  async pfteam(v){const P=ui.perso,team=P.dept===LEAD.id?leaders():employees(P.dept).filter(m=>m.id!==D.me.id);const on=v!=='off',w=+((document.getElementById('pf-tw')||{}).value||50);
+    const msg=on?`Preferenze attive per tutto il team, al ${w}%. Puoi cambiarle persona per persona.`:'Preferenze spente per tutto il team. Puoi riattivarle persona per persona.';
+    try{await api('save_pref_control',{member_ids:team.map(m=>m.id),enabled:on,weight:on?w:null});toast(msg);await loadPerso()}catch(e){toast(e.message)}},
+  async pfdef(v){const[k,val]=v.split('|');const cur=rules().empPrefs||{on:true,weight:50};const ep={...cur,[k]:k==='on'?val==='1':+val};
+    await run(()=>api('save_settings',{rules:{...rules(),empPrefs:ep},shifts:[]}),ep.on?`Preferenze dei dipendenti attive per tutti, al ${ep.weight??50}%`:'Preferenze dei dipendenti spente per tutti')}
+});
+function pfModal(id,keep){const m=mem(id),dep=m.department_id,key='mgr:'+id,emp=empOf(id),mg=mgrOf(id),c=ctlOf(id)||{},d=defOf();
+  if(!PF[key])PF[key]={mix:{...(mg&&mg.mix||{})},off_block:mg?mg.off_block:null,single_off:mg?mg.single_off:null,strength:mg?mg.strength:60,weight:c.weight??d.weight,ctl:{mode:c.enabled==null&&c.weight==null?'def':c.enabled===false?'off':'on'}};
+  const P=PF[key],mode=P.ctl.mode;
+  modal(`<h3>Preferenze di ${h(m.name)}</h3>
+  <div class="pfsec"><b>Cosa chiede ${h(first(id))}</b><p class="muted" style="margin:4px 0 0">${emp&&profTxt(dep,emp)?h(profTxt(dep,emp).replace(/<[^>]+>/g,'')):'Non ha ancora indicato preferenze.'}</p></div>
+  <div class="pfsec"><b>Quanto tenerne conto</b><div class="pfseg">${[['def',`Come per tutti (${d.on?d.weight+'%':'spente'})`],['on','Su misura'],['off','Per niente']].map(([k,l])=>`<button class="ghost sm ${mode===k?'on':''}" data-act="pfset" data-v="${key}|mode|${k}">${l}</button>`).join('')}</div>
+   ${mode==='on'?`<input type="range" min="0" max="100" step="10" value="${P.weight}" data-pfw="${key}|weight" aria-label="Quanto contano le sue preferenze" style="width:100%;accent-color:var(--accent)"><small id="pfl-weight">${P.weight}% · ${lvl(P.weight)}</small>`:''}
+   <small class="muted" style="display:block;margin-top:4px">Es. «Marco vuole solo mattine: ne tengo conto al 60%, perché serve anche equità».</small></div>
+  <div class="pfsec"><b>Le tue indicazioni</b> <small class="muted">· vincono sempre sulle sue</small>
+   <p class="muted" style="margin:4px 0 6px;font-size:13px">Quanto vuoi che faccia di ogni turno. Es. «Francesco vorrebbe solo notti: gliene do giusto un 20%». Tutto a zero = nessuna indicazione.</p>
+   ${mixEd(key,dep)}<div style="margin-top:10px">${restEd(key,'mgr')}</div>
+   <b style="font-size:14px;display:block;margin-top:10px">Quanto rispettarle</b><input type="range" min="10" max="100" step="10" value="${P.strength}" data-pfw="${key}|strength" aria-label="Quanto rispettare le tue indicazioni" style="width:100%;accent-color:var(--accent)"><small id="pfl-strength">${P.strength}% · ${lvl(P.strength)}</small>
+   <small class="muted" style="display:block">Le regole di riposo, le ferie e la copertura dei turni vengono sempre prima.</small></div>
+  <div id="pf-clash">${clashHtml(id)}</div>
+  <p class="muted" style="font-size:12px">Riservato: ${h(first(id))} non vede le tue indicazioni né la percentuale.</p>`,
+  `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="pfsave" data-v="${id}">Salva</button>`,keep)}
+// ---- pagina del dipendente
+const _vp=V.prefs;
+V.prefs=()=>{const me=D.me,P=ui.prefs;if(!me.department_id||!P.data)return _vp();
+  if(!PF.me){const p=P.data.profile||{};PF.me={mix:{...(p.mix||{})},off_block:p.off_block||null,single_off:p.single_off||null}}
+  const old=_vp(),m=/^<h2>Preferenze<\/h2>(<span class="lock">[\s\S]*?<\/span>)([\s\S]*)$/.exec(old);if(!m)return old;
+  const rest=m[2].replace('<h3>Dimmi come preferisci lavorare</h3>','<h3>Altro, con parole tue</h3>').replace('Ne terremo conto quando si fanno i turni del mese, insieme alle esigenze del reparto.','Per tutto il resto: un giorno che preferisci evitare, un turno che non ti va bene, ecc.');
+  return`<h2>Preferenze</h2>${m[1]}
+  ${P.data.active?'':`<div class="pfwarn">Il tuo responsabile al momento fa i tuoi turni senza tenere conto delle preferenze. Puoi comunque indicarle: le vedrà.</div>`}
+  <div class="card"><h3>Come funziona</h3><p class="muted" style="margin:0">Dimmi come preferisci lavorare. Il responsabile decide quanto tenerne conto: prima vengono la copertura dei turni, le regole di riposo e le sue scelte. Per questo i turni potrebbero non rispettare del tutto quello che chiedi.</p></div>
+  <div class="card"><h3>Quali turni preferisci</h3><p class="muted" style="margin-top:0;font-size:13px">Muovi le barre: la percentuale è la parte dei tuoi turni che vorresti di quel tipo. Tutto a zero = indifferente.</p>${mixEd('me',me.department_id)}</div>
+  <div class="card"><h3>Giorni liberi</h3>${restEd('me','me')}</div>
+  <div class="row" style="justify-content:flex-end;margin:-4px 0 12px"><button class="primary" data-act="pfsaveme">Salva le preferenze</button></div>
+  ${rest}`};
+// ---- pagina del responsabile (Personalizza)
+const _vperso=V.perso;
+V.perso=()=>{let x=_vperso();const P=ui.perso;if(!P.data||!P.data.profiles)return x;const d=defOf();
+  x=x.replace(/<button class="ghost sm" data-act="ruleadd" data-v="([\w-]+)">\+ Regola<\/button><\/div>/g,(all,id)=>{const m=mem(id);if(!m)return all;const dep=m.department_id,emp=empOf(id),mg=mgrOf(id),e=effOf(id);
+    const et=emp?profTxt(dep,emp):'',mt=mg?profTxt(dep,mg):'',clash=emp&&mg&&e.on&&gap(emp.mix,mg.mix)>=30;
+    return`<button class="ghost sm" data-act="pfopen" data-v="${id}">Preferenze</button>${all.replace(/<\/div>$/,'')}</div>
+    <div class="pfsum">${et?`Chiede: <b>${et}</b>`:'Non ha indicato preferenze'} · ${e.on&&e.weight>0?`contano ${e.weight}%${e.custom?'':' (come per tutti)'}`:'preferenze spente'}${mt?`<br>Tue indicazioni: <b>${mt}</b> · rispettate ${mg.strength}%`:''}${clash?`<br>⚠️ Le tue indicazioni vanno contro le sue: vincono le tue`:''}</div>`});
+  PF.team=PF.team||{};const card=`<div class="card"><h3>Preferenze dei dipendenti</h3><p class="muted" style="margin-top:0;font-size:13px">Ognuno indica quanto vorrebbe fare di ogni turno e come preferisce i giorni liberi. Tu decidi se e quanto tenerne conto, per tutti o persona per persona (pulsante «Preferenze»). <b>Vince sempre la direzione</b>: le tue indicazioni pesano più delle loro e, quando si scontrano, te lo segnalo qui e quando calcoli i turni.</p>
+   <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><label class="f" style="flex:1 1 180px;margin:0">Quanto contano per tutto il team<input type="range" id="pf-tw" min="0" max="100" step="10" value="${d.weight}" style="accent-color:var(--accent)" data-pfw="team|tw"><small id="pfl-tw">${d.weight}% · ${lvl(d.weight)}</small></label>
+   <button class="ghost sm" data-act="pfteam" data-v="on">Attiva per tutti</button><button class="ghost sm" data-act="pfteam" data-v="off">Spegni per tutti</button></div></div>`;
+  return x.replace('<div class="card"><h3>Il team</h3>',card+'<div class="card"><h3>Il team</h3>')};
+// ---- scelta della versione: quanto si rispettano le preferenze
+const _vs=versionsSheet;
+versionsSheet=function(){_vs.apply(this,arguments);const P=ui.preview;if(!P)return;
+  document.querySelectorAll('#modal .vcard').forEach(card=>{const b=card.querySelector('[data-act=vprev]');if(!b)return;const v=P.variants.find(x=>x.key===b.dataset.v);const L=(v&&v.prefs)||[];if(!L.length)return;
+    const E=L.filter(x=>x.emp!=null),avg=E.length?Math.round(E.reduce((a,x)=>a+x.emp,0)/E.length):null,low=E.filter(x=>x.emp<60).sort((a,b)=>a.emp-b.emp),cl=L.filter(x=>x.clash);
+    const html=`<p class="pfsum" style="margin:6px 0">${avg!=null?`Preferenze dei dipendenti rispettate in media al <b>${avg}%</b>`:''}${low.length?` · poco per ${low.slice(0,3).map(x=>`${h(first(x.id))} (${x.emp}%)`).join(', ')}${low.length>3?' e altri':''}`:''}${cl.length?`<br>⚠️ Per ${cl.map(x=>h(first(x.id))).join(', ')} vincono le tue indicazioni: riceve turni diversi da quelli che chiede.`:''}</p>`;
+    const row=card.querySelector('.row');if(row)row.insertAdjacentHTML('beforebegin',html)})};
+// ---- Regole: impostazione per tutti
+const _rgp=V.regole;V.regole=()=>{const html=_rgp();if(!isMgr())return html;const ep=rules().empPrefs||{on:true,weight:50};
+  return html+`<div class="card"><h3>Preferenze dei dipendenti</h3><p class="muted" style="margin-top:0;font-size:13px">Ognuno può indicare quanto vorrebbe fare di ogni turno e come preferisce i giorni liberi. Qui scegli l'impostazione per tutti; ogni responsabile può cambiarla persona per persona in Personalizza. Le indicazioni della direzione vincono sempre.</p>
+  <div class="seg"><button class="${ep.on!==false?'on':''}" data-act="pfdef" data-v="on|1">Attive</button><button class="${ep.on===false?'on':''}" data-act="pfdef" data-v="on|0">Spente</button></div>
+  ${ep.on!==false?`<div class="pfseg" style="margin-top:8px">${[[20,'Giusto un po\' (20%)'],[50,'Abbastanza (50%)'],[80,'Molto (80%)']].map(([w,l])=>`<button class="ghost sm ${(ep.weight??50)===w?'on':''}" data-act="pfdef" data-v="weight|${w}">${l}</button>`).join('')}</div>`:''}</div>`};
 })();
 </script>
 </body>
