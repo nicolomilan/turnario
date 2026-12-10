@@ -1,4 +1,4 @@
-<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4; per ora solo italiano, il testo inglese è già pronto con ?lang=en). Per rifarlo: copia accanto logo.svg e icon-192.png, apri ?lang=it e registra DUR secondi a 30 fps chiamando seek(t) per ogni fotogramma (Playwright + ffmpeg). -->
+<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4; per ora solo italiano). Per rifarlo: copia accanto logo.svg e icon-192.png, apri ?lang=it e registra DUR secondi a 30 fps chiamando seek(t) per ogni fotogramma (Playwright + ffmpeg). Questa versione non ha più il riquadro delle buste paga: il video online lo avrà finché non viene registrato di nuovo. -->
 <!doctype html>
 <html><head><meta charset="utf-8">
 <style>
@@ -244,9 +244,9 @@ H+=`<div class="scene" style="--s:${S7}s;--e:${S7+4.9}s"><div class="c h2 fx" st
  <div class="chips">${['OPERA','Protel','Mews','Ericsoft','Scrigno',T.others].map((c,i)=>`<span class="fx" style="${st(S7+2.4+i*.12,'upS',.6)}">${c}</span>`).join('')}</div>
  <div class="c fx" style="top:960px;font-size:28px;color:#86868b;${st(S7+2.2,'fade',.8)}">${T.occs}</div></div>`;
 H+=`<div class="scene" style="--s:${S7+5}s;--e:${S7+9.4}s">
- <div class="ft fx" style="left:150px;${st(S7+5.3,'up',1)}"><div class="ic"><svg viewBox="0 0 24 24" width="76" height="76" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg></div><b>${T.f1}</b><span>${T.f1s}</span></div>
- <div class="ft fx" style="left:710px;${st(S7+5.6,'up',1)}"><div class="ic"><svg viewBox="0 0 24 24" width="76" height="76" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14.5h7M9 18h4"/></svg></div><b>${T.f2}</b><span>${T.f2s}</span></div>
- <div class="ft fx" style="left:1270px;${st(S7+5.9,'up',1)}"><div class="ic"><svg viewBox="0 0 24 24" width="76" height="76" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg></div><b>${T.f3}</b><span>${T.f3s}</span></div></div>`;
+ <div class="ft fx" style="left:390px;${st(S7+5.3,'up',1)}"><div class="ic"><svg viewBox="0 0 24 24" width="76" height="76" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg></div><b>${T.f1}</b><span>${T.f1s}</span></div>
+ 
+ <div class="ft fx" style="left:1030px;${st(S7+5.9,'up',1)}"><div class="ic"><svg viewBox="0 0 24 24" width="76" height="76" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg></div><b>${T.f3}</b><span>${T.f3s}</span></div></div>`;
 /* S8 63–69 */
 const S8=69;
 H+=`<div class="scene tile" style="--s:${S8}s;--e:${S8+5.6}s"><div class="c h2 fx" style="top:110px;${st(S8+.3)}">${T.price}</div>
