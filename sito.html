@@ -351,6 +351,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .vplay svg{width:40px;height:40px;margin-left:5px}
 @media (hover:hover){.vplay:hover{transform:scale(1.08)}}
 .vbox.playing .vplay{opacity:0;pointer-events:none;transform:scale(.8)}
+.seg[hidden]{display:none!important}.seg.sub{margin-top:10px}.seg.sub button{min-height:34px;font-size:14px;padding:0 14px}
 </style>
 <script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 </head>
@@ -375,7 +376,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       <h1 class="big">I turni del mese.<br>Fatti da soli.</h1>
       <p class="sub">Per hotel, ristoranti e ogni attività a turni. Riposi e contratti rispettati, e ognuno li trova sul telefono.</p>
       <div class="try">
-        <div class="seg" role="group" aria-label="Reparto di prova" id="dep"></div>
+        <div class="seg" role="group" aria-label="Reparto di prova" id="dep"></div><div class="seg sub" role="group" aria-label="Ristorante" id="sub" hidden></div>
         <div class="row">
           <button class="btn btn-blue" type="button" id="go"><svg class="spin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/><path d="M16.5 3.5v3.2h-3.2"/></svg><span>Genera di nuovo</span></button>
           <a class="more" href="demo.html">Prova con i tuoi nomi <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2l4 4-4 4"/></svg></a>
@@ -688,11 +689,14 @@ const PRESETS = {
   fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:30', 1, '#5B3FD1']] },
   hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', people: 5, note: 'Nel weekend una persona in più per le camere delle partenze.', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['PA', 'Partenze', '10:00', '15:00', 0, '#0E7490'], ['C', 'Couverture (pomeriggio)', '17:00', '21:00', 1, '#B45309']],
     needs: [['PA', 6, 1], ['PA', 0, 1]] },
-  rist: { tab: 'Ristorante', name: 'Ristorante', shifts: [['L', 'Pranzo', '10:00', '15:30', 1, '#D1365A'], ['D', 'Cena', '18:00', '23:30', 1, '#A21CAF']] },
+  rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala', people: 12, note: 'Camerieri: più persone a cena il venerdì e il sabato, e a pranzo la domenica.', shifts: [['PR', 'Pranzo', '11:00', '15:30', 3, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 4, '#A21CAF']],
+    needs: [['PR', 6, 4], ['PR', 0, 6], ['CE', 5, 6], ['CE', 6, 7], ['CE', 0, 5]] },
+  cuc: { group: 'rist', sub: 'Cucina', name: 'Ristorante · cucina', people: 11, note: 'Cuochi: preparazione al mattino, più persone a cena il venerdì e il sabato, e a pranzo nel weekend.', shifts: [['PP', 'Preparazione', '07:30', '13:30', 1, '#0F9F6E'], ['PR', 'Pranzo', '10:00', '15:00', 2, '#D1365A'], ['CE', 'Cena', '17:00', '23:30', 4, '#A21CAF']],
+    needs: [['PR', 6, 3], ['PR', 0, 3], ['CE', 5, 5], ['CE', 6, 5]] },
   bar: { tab: 'Caffetteria', name: 'Caffetteria e aperitivi', people: 11, note: 'Più persone alle colazioni (8–10) e all’aperitivo; la domenica il picco più alto, il sabato un po’ meno.', shifts: [['A', 'Apertura', '06:30', '14:30', 2, '#D97706'], ['CO', 'Colazioni', '07:30', '11:30', 1, '#C2410C'], ['P', 'Pomeriggio', '14:00', '21:30', 2, '#2563EB'], ['AP', 'Aperitivo', '17:30', '21:30', 1, '#A21CAF']],
     needs: [['CO', 0, 3], ['AP', 0, 2], ['CO', 6, 2], ['AP', 6, 2], ['AP', 5, 2]] },
 };
-const ALLN = ['Anna', 'Luca', 'Sara', 'Youssef', 'Giulia', 'Marco', 'Elena', 'Carmen', 'Davide', 'Chiara', 'Amira'], namesOf = (p) => ALLN.slice(0, p.people || 4);
+const ALLN = ['Anna', 'Luca', 'Sara', 'Youssef', 'Giulia', 'Marco', 'Elena', 'Carmen', 'Davide', 'Chiara', 'Paolo', 'Omar'], namesOf = (p) => ALLN.slice(0, p.people || 4);
 let NAMES = ALLN.slice(0, 4);
 const T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
 const WD = (() => { const f = new Intl.DateTimeFormat(LOC, { weekday: 'short' }); return [...Array(7).keys()].map((k) => f.format(new Date(2024, 0, 7 + k)).replace('.', '')); })();
@@ -702,12 +706,16 @@ let dep = 'fo', last = null, tab = 0;
 const now = new Date(), M0 = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 const monthLabel = M0.toLocaleDateString(LOC, { month: 'long' });
 
-$('#dep').innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${k === dep}">${esc(T(p.tab))}</button>`).join('');
+$('#dep').innerHTML = Object.entries(PRESETS).filter(([, p]) => p.tab).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${k === dep}">${esc(T(p.tab))}</button>`).join('');
 const seg = $('#dep'), thumb = document.createElement('span'); thumb.className = 'thumb'; thumb.setAttribute('aria-hidden', 'true'); seg.prepend(thumb);
 const moveThumb = () => { const b = seg.querySelector('[aria-pressed=true]'); thumb.style.width = b.offsetWidth + 'px'; thumb.style.transform = `translateX(${b.offsetLeft}px)`; };
 requestAnimationFrame(() => { thumb.style.transition = 'none'; moveThumb(); seg.classList.add('ready'); requestAnimationFrame(() => { thumb.style.transition = ''; }); });
 addEventListener('resize', moveThumb); document.fonts && document.fonts.ready.then(moveThumb);
-seg.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === dep) return; dep = b.dataset.k; seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); moveThumb(); gen(true); });
+// Ristorante: un menù per passare da sala a cucina
+let rsub = 'rist';
+const sub = $('#sub'), paintSub = () => { const g = PRESETS[dep].group; sub.hidden = !g; if (!g) return; sub.innerHTML = Object.entries(PRESETS).filter(([, p]) => p.group === g).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${k === dep}">${esc(T(p.sub))}</button>`).join(''); };
+seg.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k === 'rist' ? rsub : b.dataset.k; if (k === dep) return; dep = k; seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); moveThumb(); paintSub(); gen(true); });
+sub.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === dep) return; dep = rsub = b.dataset.k; paintSub(); gen(true); });
 $('#go').addEventListener('click', () => gen(true));
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = +t.dataset.tab; paint(true); } });
 

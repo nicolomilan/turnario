@@ -144,7 +144,14 @@ var K = [
 "Ristorante",
 "Partenze",
 "Couverture (pomeriggio)",
-"Nel weekend una persona in più per le camere delle partenze."
+"Nel weekend una persona in più per le camere delle partenze.",
+"Sala",
+"Cucina",
+"Ristorante · sala",
+"Ristorante · cucina",
+"Camerieri: più persone a cena il venerdì e il sabato, e a pranzo la domenica.",
+"Cuochi: preparazione al mattino, più persone a cena il venerdì e il sabato, e a pranzo nel weekend.",
+"Preparazione"
 ];
 
 var L = {};
