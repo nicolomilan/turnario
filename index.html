@@ -738,7 +738,12 @@ V.richiedi=()=>{
   <div class="card"><div class="two"><label class="f">Dal<select id="f-from">${opts(Dr.from)}</select></label><label class="f">Al<select id="f-to">${opts(Dr.to)}</select></label></div>
   <label class="f">Motivo (facoltativo)<input id="f-note" value="${h(Dr.note)}" maxlength="200" placeholder="Es. visita medica, evento di famiglia"></label>
   <label class="f">Quanti colleghi contattare per ogni giorno<select id="f-k">${[1,2,3,4,5].map(k=>`<option ${k===Dr.k?'selected':''}>${k}</option>`).join('')}</select></label>
-  <button class="primary" data-act="calc">Calcola proposte</button></div>${pv}`;
+  <button class="primary" data-act="calc">Calcola proposte</button></div>${pv}
+  ${(()=>{const d0=Dr.from,col=employees(me.department_id).filter(e=>e.id!==me.id&&e.active!==false);if(!col.length||seq[d0]==='R')return'';
+    const st=e=>{const l=typeof leaveOn==='function'&&leaveOn(e.id,d0);if(l)return l.kind==='malattia'?'in malattia':l.kind==='permesso'?'in permesso':'in ferie';return seqOf(e.id)[d0]!=='R'?'lavora quel giorno':'libero quel giorno'};
+    return`<div class="card"><h3>Oppure chiedi a un collega preciso</h3><p class="muted" style="margin-top:0">Per un giorno alla volta: ${fmt(d0)}. Se il collega è in ferie o il cambio supera qualche limite, te lo dico prima di inviare.</p>
+    <label class="f">Collega<select id="f-dir">${col.map(e=>`<option value="${e.id}">${h(e.name)} · ${st(e)}</option>`).join('')}</select></label>
+    <button class="ghost" data-act="direct">Chiedi a questo collega</button></div>`})()}`;
 };
 function offerCard(o){
   const A=mem(o.from_member),s=sdef(A.department_id,o.shift_code)||{name:o.shift_code,start_time:'',end_time:''},req=D.requests.find(r=>r.id===o.request_id);
@@ -746,7 +751,7 @@ function offerCard(o){
   return`<div class="card"><div class="ohead">${av(o.from_member)}<div><b>${h(A.name)} ti chiede un cambio</b><small>${ago(o.created_at)}${req&&req.note?' · '+h(req.note):''}</small></div></div>
   <div class="impact"><div class="imp plus"><small>Lavori tu</small><b>${fmtS(o.day)}</b><span>${h(s.name)} ${shTimes(s)}</span></div>
   ${o.type==='swap'?`<div class="imp minus"><small>In cambio sei libero/a</small><b>${fmtS(o.day2)}</b><span>${h(first(o.from_member))} fa il tuo ${h((sdef(A.department_id,o.shift2_code)||{}).name||o.shift2_code)}</span></div>`:`<div class="imp minus"><small>Copertura</small><b>Nessuno scambio</b><span>Recuperi un giorno sul tuo monte</span></div>`}</div>
-  <div class="check">✓ Rispetta le regole: ${rules().minRest}h di riposo, max ${exCap()} giorni di fila, ${restN()} liberi dopo le notti</div>
+  ${o.forced?`<div class="check" style="color:#B45309">⚠️ ${h(o.warn||'Cambio fuori dalle regole')}. ${/ferie|permesso/.test(o.warn||'')?'Se accetti, rientri solo per questo giorno: le ferie di quel giorno vengono tolte.':'Il responsabile ne è informato.'}</div>`:`<div class="check">✓ Rispetta le regole: ${rules().minRest}h di riposo, max ${exCap()} giorni di fila, ${restN()} liberi dopo le notti</div>`}
   ${others.length?`<p class="muted">Chiesto anche a ${h(others.join(', '))}: il primo che accetta ottiene il cambio.</p>`:''}
   <div class="row"><button class="primary grow" data-act="accept" data-v="${o.id}">Accetta</button><button class="ghost grow" data-act="decline" data-v="${o.id}">Rifiuta</button></div></div>`;
 }
@@ -891,6 +896,14 @@ const A={
     try{const r=await api('preview_request',{from:dateOf(Dr.from),to:dateOf(Dr.to),k:Dr.k});Dr.preview=r.days;render();scrollTo(0,0)}catch(e){toast(e.message);render()}},
   async send(){const Dr=ui.draft;const r=await run(()=>api('create_request',{from:dateOf(Dr.from),to:dateOf(Dr.to),note:Dr.note,k:Dr.k}));
     if(r){ui.draft=null;ui.tab='richieste';render();scrollTo(0,0);toast(r.sent?'Richiesta inviata ai colleghi':'Nessun collega compatibile: inviata al responsabile')}},
+  async direct(){const Dr=ui.draft,f=+document.getElementById('f-from').value,t=+document.getElementById('f-to').value,to=document.getElementById('f-dir').value,note=(document.getElementById('f-note')||{}).value||'';
+    if(f!==t)return toast('A un collega preciso si chiede un giorno alla volta: scegli lo stesso giorno in "Dal" e "Al"');
+    Dr.from=f;Dr.to=t;Dr.note=note.trim();
+    let pv;try{pv=await api('preview_direct',{day:dateOf(f),to_member:to})}catch(e){return toast(e.message)}
+    const go=async force=>{const r=await run(()=>api('create_request',{from:dateOf(f),to:dateOf(f),note:Dr.note,to_member:to,force}));
+      if(r){ui.draft=null;ui.tab='richieste';render();scrollTo(0,0);toast(`Richiesta inviata a ${first(to)}`)}};
+    if(pv.warns&&pv.warns.length)confirmBox(`Guarda che ${h(pv.warns.join(' e '))}. Vuoi continuare?`,'Chiedi lo stesso',()=>go(true));
+    else go(false)},
   accept(v){run(()=>api('accept_offer',{offer_id:v}))},
   decline(v){run(()=>api('decline_offer',{offer_id:v}),'Hai rifiutato la proposta')},
   cancelreq(v){confirmBox('Annullare la richiesta? Le proposte in attesa verranno ritirate.','Annulla richiesta',()=>run(()=>api('cancel_request',{request_id:v}),'Richiesta annullata'),true)},
@@ -3135,7 +3148,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v113';
+const APP_V='v114';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],

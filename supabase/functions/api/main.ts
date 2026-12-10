@@ -207,7 +207,7 @@ async function sendOffers(c: Ctx, req: any, day: any, offs: any[]) {
   const rows = offs.map((o, i) => ({
     business_id: req.business_id, request_id: req.id, request_day_id: day.id, from_member: req.member_id, to_member: o.to,
     day: day.day, shift_code: day.shift_code, type: o.type, day2: o.type === 'swap' ? dateOf(c.month, o.d2) : null, shift2_code: o.s2 || null,
-    rank: (day.asked || []).length + i + 1, score: o.score ?? null,
+    rank: (day.asked || []).length + i + 1, score: o.score ?? null, forced: !!o.forced, warn: o.warn || null, direct: !!o.direct,
   }));
   await q(db.from('offers').insert(rows));
   day.asked = [...(day.asked || []), ...offs.map((o) => o.to)];
@@ -218,6 +218,7 @@ async function sendOffers(c: Ctx, req: any, day: any, offs: any[]) {
     const sn = shiftName(c, A.department_id, day.shift_code);
     if (req.kind === 'malattia') await notify(B, `Urgente: ${A.name} è assente. Puoi coprire ${fmt(day.day)} (${sn})?${extra} Il primo che accetta prende il turno.`, `Turnario: urgente, serve una copertura ${fmt(day.day)}`);
     else if (req.kind === 'scambio') await notify(B, `${A.name} ti propone uno scambio: tu lavori ${fmt(day.day)} (${sn}), lui/lei lavora il tuo ${fmt(dateOf(c.month, o.d2))}. Serve poi l'ok del responsabile.`, `Turnario: ${first(A)} ti propone uno scambio`);
+    else if (o.forced) await notify(B, `${A.name} chiede proprio a te un cambio: lavoreresti ${fmt(day.day)} (${sn}).${extra}${o.warn ? ' Attenzione: ' + o.warn + '.' : ''}`, `Turnario: ${first(A)} ti chiede un cambio per ${fmt(day.day)}`);
     else await notify(B, `${A.name} ti chiede un cambio: lavoreresti ${fmt(day.day)} (${sn}).${extra} Il primo collega che accetta ottiene il cambio.`, `Turnario: ${first(A)} ti chiede un cambio per ${fmt(day.day)}`);
   }
 }
@@ -229,6 +230,13 @@ async function afterOfferClosed(c: Ctx, dayId: string) {
   if (pend.length) return;
   const req = await q(db.from('requests').select('*').eq('id', day.request_id).single()) as any;
   const A = c.byId.get(req.member_id)!;
+  // richiesta a un collega preciso: se dice di no non si chiede ad altri da soli
+  const dir = await q(db.from('offers').select('to_member').eq('request_day_id', dayId).eq('direct', true)) as any[];
+  if (dir.length) {
+    await q(db.from('request_days').update({ status: 'cancelled' }).eq('id', dayId));
+    await notify(A, `${first(c.byId.get(dir[0].to_member))} non può fare il cambio per ${fmt(day.day)}. Puoi chiedere a un altro collega o fare una richiesta a tutti.`);
+    return;
+  }
   if (req.kind === 'scambio') {
     await q(db.from('request_days').update({ status: 'cancelled' }).eq('id', dayId));
     await notify(A, `Lo scambio proposto per ${fmt(day.day)} non è andato in porto.`);
@@ -247,10 +255,42 @@ async function afterOfferClosed(c: Ctx, dayId: string) {
 }
 const rangeIdx = (from: string, to: string) => { const a: number[] = []; for (let d = idxOf(from); d <= idxOf(to); d++) a.push(d); return a; };
 
+// chi accetta una richiesta mentre è in ferie rientra solo per quel giorno: le ferie di quel giorno si tolgono (il resto resta)
+async function leaveOffDay(b: string, memberId: string, day: string) {
+  const ls = await q(db.from('leaves').select('*').eq('member_id', memberId).eq('status', 'approved').lte('date_from', day).gte('date_to', day)) as any[];
+  for (const l of ls) {
+    const note = `${l.note ? l.note + ' · ' : ''}rientrato il ${fmt(day)} per un cambio turno`.slice(0, 300);
+    if (l.date_from === day && l.date_to === day) { await q(db.from('leaves').update({ status: 'cancelled', note }).eq('id', l.id)); continue; }
+    if (l.date_from === day) { await q(db.from('leaves').update({ date_from: addDays(day, 1), days: leaveCount(addDays(day, 1), l.date_to), note }).eq('id', l.id)); continue; }
+    if (l.date_to === day) { await q(db.from('leaves').update({ date_to: addDays(day, -1), days: leaveCount(l.date_from, addDays(day, -1)), note }).eq('id', l.id)); continue; }
+    await q(db.from('leaves').update({ date_to: addDays(day, -1), days: leaveCount(l.date_from, addDays(day, -1)), note }).eq('id', l.id));
+    const { id: _id, created_at: _c, ...rest } = l;
+    await q(db.from('leaves').insert({ ...rest, date_from: addDays(day, 1), days: leaveCount(addDays(day, 1), l.date_to), note }));
+  }
+}
+// richiesta a un collega preciso: cerca lo scambio migliore con lui; se è in ferie o se si supera qualche limite, lo dice
+async function directOffer(c: any, A: any, toId: string, day: string) {
+  const B = c.byId.get(toId);
+  if (!B || !B.active || B.id === A.id || B.department_id !== A.department_id) fail(400, 'Scegli un collega del tuo reparto.');
+  const d = idxOf(day), code = c.seqs[A.id][d];
+  if (!code || code === 'R') fail(400, 'Quel giorno sei già a riposo.');
+  if (c.seqs[B.id][d] !== 'R') fail(409, `${first(B)} lavora già quel giorno: non può prendere anche il tuo turno.`);
+  const lv = (await leaveDays(c.biz.id, day, day)).get(`${B.id}|${day}`);
+  const LKN: Record<string, string> = { ferie: 'in ferie', permesso: 'in permesso', malattia: 'in malattia' };
+  if (lv === 'malattia') fail(409, `${first(B)} è in malattia quel giorno: non si può chiedere.`);
+  const warns: string[] = [];
+  if (lv) warns.push(`${first(B)} è ${LKN[lv] || 'assente'} quel giorno`);
+  const dc = deptCtx(c, A.department_id);
+  const nice = lv ? null : findOffers(dc, A.id, d, [d]).find((o: any) => o.to === B.id);
+  if (nice) return { to: B.id, type: nice.type, d2: nice.d2, s2: nice.s2, score: nice.score, forced: false, warn: null, warns };
+  if (!lv) warns.push(`con questo cambio ${first(B)} supera qualche limite (riposi o giorni di fila)`);
+  return { to: B.id, type: 'cover', forced: true, warn: warns.join('; '), warns };
+}
 async function applyOffer(c: Ctx, o: any) {
   const b = o.business_id, mt: Meta = { actor: o.to_member, source: o.type === 'swap' ? 'scambio' : 'copertura', batch: crypto.randomUUID() };
   const skA = c.skillSeqs[o.from_member]?.[idxOf(o.day)] ?? null, skB = o.day2 ? (c.skillSeqs[o.to_member]?.[idxOf(o.day2)] ?? null) : null;
   await setCode(b, o.from_member, o.day, 'R', null, mt);
+  if (o.forced) await leaveOffDay(b, o.to_member, o.day);
   await setCode(b, o.to_member, o.day, o.shift_code, skA, mt);
   if (o.type === 'swap') { await setCode(b, o.from_member, o.day2, o.shift2_code, skB, mt); await setCode(b, o.to_member, o.day2, 'R', null, mt); }
   const A = c.byId.get(o.from_member), B = c.byId.get(o.to_member);
@@ -1383,9 +1423,28 @@ H.preview_request = async (me, p) => {
   };
 };
 
+H.preview_direct = async (me, p) => {
+  needMember(me); if (!isDate(p.day)) fail(400, 'Data non valida.');
+  const c = await loadMonth(me.business_id, monthOf(p.day));
+  const o = await directOffer(c, c.byId.get(me.id), p.to_member, p.day);
+  return { ok: true, type: o.type, day2: o.type === 'swap' ? dateOf(c.month, o.d2) : null, s2: o.s2 || null, warns: o.warns };
+};
 H.create_request = async (me, p) => {
   needMember(me); checkRange(p);
   const c = await loadMonth(me.business_id, monthOf(p.from));
+  if (p.to_member) {
+    if (p.from !== p.to) fail(400, 'A un collega preciso si chiede un giorno alla volta.');
+    const open0 = await q(db.from('request_days').select('day').eq('member_id', me.id).in('status', ['pending', 'claiming', 'awaiting_manager']).eq('day', p.from)) as any[];
+    if (open0.length) fail(409, `Hai già una richiesta in corso per ${fmt(p.from)}.`);
+    const off = await directOffer(c, c.byId.get(me.id), p.to_member, p.from);
+    if (off.warns.length && !p.force) fail(409, 'Conferma prima l\'avviso: ' + off.warns.join('; ') + '.');
+    const req1 = await q(db.from('requests').insert({ business_id: me.business_id, member_id: me.id, date_from: p.from, date_to: p.to, note: String(p.note || '').slice(0, 200) || null }).select().single()) as any;
+    const day1 = await q(db.from('request_days').insert({ business_id: me.business_id, request_id: req1.id, member_id: me.id, day: p.from, shift_code: c.seqs[me.id][idxOf(p.from)], status: 'pending' }).select().single()) as any;
+    await sendOffers(c, req1, day1, [{ ...off, direct: true }]);
+    if (off.forced) for (const m of managersFor(c, me.id)) await notify(m, `${me.name} ha chiesto un cambio a ${c.byId.get(off.to)?.name} per ${fmt(p.from)}, anche se ${off.warn}.`, 'Turnario: richiesta di cambio da tenere d\'occhio');
+    await log(me.business_id, `${me.name} ha chiesto un cambio a ${c.byId.get(off.to)?.name} per ${fmt(p.from)}${off.forced ? ' (forzato: ' + off.warn + ')' : ''}.`);
+    return { ok: true, sent: 1, forced: off.forced };
+  }
   const k = Math.min(10, Math.max(1, Number(p.k) || c.rules.sendTo));
   const open = await q(db.from('request_days').select('day').eq('member_id', me.id).in('status', ['pending', 'claiming', 'awaiting_manager']).gte('day', p.from).lte('day', p.to)) as any[];
   if (open.length) fail(409, `Hai già una richiesta in corso per ${fmt(open[0].day)}.`);
@@ -1416,7 +1475,8 @@ H.accept_offer = async (me, p) => {
   if (!claimed.length) fail(409, 'Un collega ha già accettato prima di te.');
   const c = await loadMonth(me.business_id, monthOf(o.day));
   try {
-    if (!offerValid({ ...deptCtx(c, c.byId.get(o.from_member)!.department_id) }, toLogicOffer(o))) {
+    const okNow = o.forced ? (c.seqs[o.from_member][idxOf(o.day)] === o.shift_code && c.seqs[o.to_member][idxOf(o.day)] === 'R') : offerValid({ ...deptCtx(c, c.byId.get(o.from_member)!.department_id) }, toLogicOffer(o));
+    if (!okNow) {
       await q(db.from('offers').update({ status: 'invalid' }).eq('id', o.id));
       await q(db.from('request_days').update({ status: 'pending', covered_by: null }).eq('id', o.request_day_id));
       await afterOfferClosed(c, o.request_day_id);
@@ -1441,6 +1501,7 @@ H.accept_offer = async (me, p) => {
     await notify(A, `${first(me)} ha accettato: ${fmt(o.day)} sei libero/a. I turni sono aggiornati.`, `Turnario: ${fmt(o.day)} sei libero/a`);
     // copertura senza scambio: chi copre fa un giorno in più → straordinario o recupero il mese dopo (scelta dell'hotel)
     const extra = o.type !== 'swap' ? (c.rules.swapExtra === 'recupero' ? ` Per ${first(me)} è un giorno in più: il mese prossimo avrà un giorno libero in più (e ${first(A)} uno in meno).` : ' Per chi copre conta come straordinario.') : '';
+    if (o.forced && mode !== 'notify') for (const m of managersFor(c, o.from_member)) await notify(m, `ℹ️ Cambio forzato fatto: ${me.name} lavora al posto di ${A?.name} ${fmt(o.day)}${o.warn ? ' (' + o.warn + ')' : ''}.`, 'Turnario: cambio turno forzato');
     if (mode === 'notify') for (const m of managersFor(c, o.from_member)) await notify(m, `ℹ️ Cambio fatto (solo avviso): ${me.name} lavora al posto di ${A?.name} ${fmt(o.day)}.${extra}`, 'Turnario: cambio turno fatto');
     if (extra) await notify(me, `Hai preso il turno di ${first(A)} ${fmt(o.day)}.${extra}`);
     return { ok: true, message: 'Fatto! Il tuo turno è stato aggiornato.' };
@@ -1486,7 +1547,7 @@ H.approve_day = async (me, p) => {
   // sblocca il giorno prima di validare (altrimenti il lock blocca lo scambio stesso)
   await q(db.from('request_days').update({ status: 'claiming' }).eq('id', day.id));
   const c = await loadMonth(me.business_id, monthOf(day.day));
-  if (o && offerValid(deptCtx(c, c.byId.get(o.from_member)!.department_id), toLogicOffer(o))) {
+  if (o && (o.forced ? (c.seqs[o.from_member][idxOf(o.day)] === o.shift_code && c.seqs[o.to_member][idxOf(o.day)] === 'R') : offerValid(deptCtx(c, c.byId.get(o.from_member)!.department_id), toLogicOffer(o)))) {
     await applyOffer(c, o);
     await q(db.from('request_days').update({ status: 'approved' }).eq('id', day.id));
     await notify(c.byId.get(o.from_member), `Il responsabile ha approvato: ${fmt(o.day)} sei libero/a.`, `Turnario: ${fmt(o.day)} approvato`);
