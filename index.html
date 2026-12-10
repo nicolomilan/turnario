@@ -3134,7 +3134,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v104';
+const APP_V='v105';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4982,6 +4982,39 @@ function finish(){const E=er;er=null;document.body.classList.remove('erase-on');
 /* tastiera: Ctrl+Z indietro, Ctrl+Y o Ctrl+Maiusc+Z avanti (non mentre si scrive) */
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!document.querySelector('.gtools'))return;
   const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();A.gundo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();A.gredo()}});
+})();
+</script>
+<script>
+/* ===== piani: Gratis (fino a 10 persone, pubblicità della casa poco invasive) ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`.adcard{display:flex;gap:12px;align-items:center;margin:22px 0 8px;padding:12px 14px;border-radius:16px;border:1px dashed var(--line,rgba(127,127,127,.3));background:transparent;font-size:14px}
+.adcard .adl{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#8e8e93);display:block;margin-bottom:2px}.adcard .adt{flex:1;min-width:0}.adcard .adx{border:0;background:none;color:var(--muted,#8e8e93);font-size:18px;min-width:36px;min-height:36px;cursor:pointer;border-radius:50%}
+.planbar{font-size:13px;color:var(--muted,#8e8e93);margin:4px 0 10px}.planbar b{color:inherit}`;document.head.appendChild(st);
+/* annunci della casa: nessun circuito pubblicitario esterno, niente tracciamento né cookie di terzi */
+const ADS=[
+ ['Niente pubblicità con il piano Turni','Fino a 15 persone e tutte le funzioni. Ora con lo sconto del 50%.','https://nicolomilan.github.io/turnario/sito.html#prezzi','Vedi i piani'],
+ ['Cerchi stagionali?','Con il piano Completo pubblichi le posizioni sul portale lavoro: l\'hotel resta anonimo finché non sceglie.','https://nicolomilan.github.io/turnario/sito.html#prezzi','Scopri di più'],
+ ['Più di 10 persone?','Il piano Gratis arriva a 10. Con Turni arrivi a 15, con Senza limiti non hai tetto.','https://nicolomilan.github.io/turnario/sito.html#prezzi','Confronta']];
+const KEY='turnario:ad-hide';
+const isFree=()=>typeof D!=='undefined'&&D&&D.business&&D.business.plan==='free';
+const _r=render;render=function(){_r.apply(this,arguments);try{
+  if(!isFree())return;const main=document.querySelector('#app main');if(!main||main.querySelector('.adcard'))return;
+  let hide=0;try{hide=+localStorage.getItem(KEY)||0}catch(_){}if(Date.now()<hide)return;
+  const a=ADS[Math.floor(Date.now()/36e5)%ADS.length];
+  const el=document.createElement('aside');el.className='adcard';el.setAttribute('aria-label','Pubblicità');
+  el.innerHTML=`<div class="adt"><span class="adl">Pubblicità</span><b>${h(a[0])}</b><br><span class="muted">${h(a[1])}</span></div><a class="ghost sm" href="${a[2]}" target="_blank" rel="noopener">${h(a[3])}</a><button class="adx" type="button" aria-label="Nascondi la pubblicità per oggi" title="Nascondi per oggi">×</button>`;
+  el.querySelector('.adx').onclick=()=>{try{localStorage.setItem(KEY,String(Date.now()+864e5))}catch(_){}el.remove()};
+  main.appendChild(el);
+  /* conteggio persone del piano Gratis nella pagina del personale */
+  }catch(e){console.warn(e)}};
+/* sviluppatore: scelta del piano per ogni struttura */
+const PL=[['','Non impostato'],['free','Gratis'],['turni','Turni'],['completo','Completo'],['illimitato','Senza limiti']];
+const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);try{
+  document.querySelectorAll('#app .hotel').forEach(row=>{const btn=row.querySelector('[data-act=enterhotel]');if(!btn||row.querySelector('.plansel'))return;const b=(ui.hotels||[]).find(x=>x.id===btn.dataset.v);if(!b)return;
+    const sel=document.createElement('select');sel.className='plansel';sel.setAttribute('aria-label','Piano di '+b.name);sel.style.cssText='width:auto;min-height:36px;font-size:13px';
+    sel.innerHTML=PL.map(([k,l])=>`<option value="${k}" ${(b.plan||'')===k?'selected':''}>${l}</option>`).join('');
+    sel.onchange=async()=>{try{await api('dev_set_plan',{business_id:b.id,plan:sel.value||null});b.plan=sel.value||null;toast('Piano aggiornato: '+PL.find(x=>x[0]===sel.value)[1])}catch(e){toast(e.message)}};
+    btn.parentNode.insertBefore(sel,btn)})}catch(e){console.warn(e)}};
 })();
 </script>
 </body>

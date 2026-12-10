@@ -319,7 +319,8 @@ H.signup_business = async (_me, p) => {
   if (!validEmail(email)) fail(400, 'Email non valida.');
   if (String(p.password || '').length < 8) fail(400, 'La password deve avere almeno 8 caratteri.');
   const user = await createAuthUser(email, p.password, name);
-  const biz = await q(db.from('businesses').insert({ name: bname, kind }).select().single()) as any;
+  // chi si iscrive da solo parte dal piano Gratis (fino a 10 persone, con pubblicità della casa)
+  const biz = await q(db.from('businesses').insert({ name: bname, kind, plan: 'free' }).select().single()) as any;
   let i = 0;
   for (const t of TEMPLATES[kind]) {
     const dep = await q(db.from('departments').insert({ business_id: biz.id, name: t.name, position: i++ }).select().single()) as any;
@@ -417,8 +418,17 @@ async function accessLog(me: Me, action: string, target: string | null) {
   await db.from('access_log').insert({ business_id: me.business_id, actor_member: me.id, actor_user: me.user_id, action: (me._dev ? 'dev:' : '') + action, target });
 }
 
+const FREE_MAX = 10;
+// piano Gratis: al massimo 10 persone attive (responsabile compreso)
+async function planRoom(b: string, adding = 1) {
+  const biz = (await q(db.from('businesses').select('plan').eq('id', b)) as any[])[0];
+  if (biz?.plan !== 'free') return;
+  const n = ((await q(db.from('members').select('id').eq('business_id', b).eq('active', true)) as any[]) || []).length;
+  if (n + adding > FREE_MAX) fail(402, `Il piano Gratis arriva a ${FREE_MAX} persone: per aggiungerne altre passa al piano Turni (ora con lo sconto del 50%).`);
+}
 H.add_member = async (me, p) => {
   needManager(me);
+  if (!me._dev) await planRoom(me.business_id);
   const name = String(p.name || '').trim();
   if (!name) fail(400, 'Inserisci il nome.');
   if (p.department_id && !(await q(db.from('departments').select('id').eq('id', p.department_id).eq('business_id', me.business_id)) as any[]).length) fail(400, 'Team non valido.');
@@ -3463,6 +3473,7 @@ async function needDev(user: any) {
 }
 const D: Record<string, (user: any, p: any) => Promise<any>> = {};
 D.dev_set_status = async (user, p) => { await needDev(user); return setStatus(p); };
+D.dev_set_plan = async (user, p) => { await needDev(user); const plan = ['free', 'turni', 'completo', 'illimitato'].includes(p.plan) ? p.plan : null; await q(db.from('businesses').update({ plan }).eq('id', p.business_id)); return { ok: true, plan }; };
 // richieste di preventivo dal sito e dalla demo (dichiarata qui: D esiste solo da questo punto)
 D.dev_leads = async (user) => { await needDev(user); return { items: await q(db.from('leads').select('*').order('created_at', { ascending: false }).limit(100)) }; };
 // segnalazioni: anche dallo sviluppatore o da chi non ha ancora un'attività
