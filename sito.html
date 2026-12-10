@@ -340,6 +340,14 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .langmenu li:hover,.langmenu li:focus-visible{background:color-mix(in srgb,var(--blue) 10%,transparent)}
 @media (max-width:480px){.nav .theme{display:none}.langbtn #langcode{display:none}.langbtn{padding:0 8px}}
 @media (prefers-reduced-motion:reduce){.langmenu{transition:none}}
+/* ===== video di presentazione ===== */
+.film{padding-top:clamp(40px,6vw,80px)}
+.vbox{position:relative;margin-top:clamp(36px,5vw,56px);border-radius:28px;overflow:hidden;background:#000;outline:1px solid var(--line2);outline-offset:-1px;box-shadow:0 50px 100px -50px rgba(0,30,80,.45);aspect-ratio:16/9}
+.vbox video{display:block;width:100%;height:100%;object-fit:cover}
+.vplay{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:0;background:rgba(255,255,255,.86);color:#1d1d1f;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 20px 50px -10px rgba(0,0,0,.45);transition:transform .35s var(--ease),opacity .3s}
+.vplay svg{width:40px;height:40px;margin-left:5px}
+@media (hover:hover){.vplay:hover{transform:scale(1.08)}}
+.vbox.playing .vplay{opacity:0;pointer-events:none;transform:scale(.8)}
 </style>
 <script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 </head>
@@ -380,6 +388,16 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       </div>
     </div>
   </div>
+
+  <section class="film" id="video">
+    <div class="wrap">
+      <h2 class="h2 center">Turnario, in poco più di un minuto.</h2>
+      <div class="vbox">
+        <video id="film" playsinline preload="none" poster="sito/video/poster-it.jpg" width="1920" height="1080"><source src="sito/video/turnario-it.mp4" type="video/mp4"></video>
+        <button class="vplay" type="button" aria-label="Guarda il video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
+      </div>
+    </div>
+  </section>
 
   <section class="tile-bg" id="come">
     <div class="wrap"><h2 class="h2 center">Tre passi.<br>Poi ci pensa lui.</h2></div>
@@ -538,7 +556,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=6"></script>
+<script src="sito-i18n.js?v=7"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
@@ -648,6 +666,12 @@ if('IntersectionObserver' in window)new IntersectionObserver(function(es){vis=es
 addEventListener('resize',function(){var r=W?box.scrollLeft/W:1;measure();pos=W*r;box.scrollLeft=pos;set=box.scrollLeft});
 if(document.fonts)document.fonts.ready.then(measure);measure();
 })();
+</script>
+<script>
+(function(){var v=document.getElementById('film');if(!v)return;var box=v.parentNode,b=box.querySelector('.vplay');
+/* per ora il video è solo in italiano: le altre lingue arriveranno dopo l'approvazione */
+b.addEventListener('click',function(){box.classList.add('playing');v.controls=true;v.play()});
+v.addEventListener('play',function(){box.classList.add('playing')});v.addEventListener('ended',function(){box.classList.remove('playing')});})();
 </script>
 <script type="module">
 import { planVariants, planMetrics } from './supabase/functions/api/logic.js';

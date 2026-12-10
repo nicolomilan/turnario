@@ -82,7 +82,9 @@ var K = [
 'per struttura · dipendenti senza limiti',
 'Tutto quello del piano Completo',
 'Dipendenti senza limiti',
-'Sconto del 50% su tutti i piani a pagamento, disponibile ora.'
+'Sconto del 50% su tutti i piani a pagamento, disponibile ora.',
+'Turnario, in poco più di un minuto.',
+'Guarda il video'
 ];
 
 var L = {};
@@ -166,7 +168,9 @@ L.en = [
 'per property · unlimited employees',
 'Everything in the Complete plan',
 'Unlimited employees',
-'50% off all paid plans, available now.'
+'50% off all paid plans, available now.',
+'Turnario, in just over a minute.',
+'Watch the video'
 ];
 L.de = [
 'Ausprobieren','So funktioniert es','Funktionen','Preise','Fragen','Anmelden','Loslegen',
@@ -248,7 +252,9 @@ L.de = [
 'pro Betrieb · unbegrenzt viele Mitarbeitende',
 'Alles aus dem Tarif Komplett',
 'Unbegrenzt viele Mitarbeitende',
-'50 % Rabatt auf alle kostenpflichtigen Tarife, jetzt verfügbar.'
+'50 % Rabatt auf alle kostenpflichtigen Tarife, jetzt verfügbar.',
+'Turnario in gut einer Minute.',
+'Video ansehen'
 ];
 L.fr = [
 'Essayer','Comment ça marche','Fonctionnalités','Tarifs','Questions','Se connecter','Commencer',
@@ -330,7 +336,9 @@ L.fr = [
 'par établissement · salariés illimités',
 'Tout ce qu’inclut la formule Complète',
 'Salariés illimités',
-'50 % de réduction sur toutes les formules payantes, disponible maintenant.'
+'50 % de réduction sur toutes les formules payantes, disponible maintenant.',
+'Turnario, en un peu plus d’une minute.',
+'Regarder la vidéo'
 ];
 L.es = [
 'Pruébalo','Cómo funciona','Funciones','Precios','Preguntas','Entrar','Empezar',
@@ -412,7 +420,9 @@ L.es = [
 'por establecimiento · empleados sin límite',
 'Todo lo del plan Completo',
 'Empleados sin límite',
-'50 % de descuento en todos los planes de pago, disponible ahora.'
+'50 % de descuento en todos los planes de pago, disponible ahora.',
+'Turnario, en poco más de un minuto.',
+'Ver el vídeo'
 ];
 L.pt = [
 'Experimentar','Como funciona','Funcionalidades','Preços','Perguntas','Entrar','Começar',
@@ -494,7 +504,9 @@ L.pt = [
 'por estabelecimento · colaboradores sem limite',
 'Tudo o que inclui o plano Completo',
 'Colaboradores sem limite',
-'50% de desconto em todos os planos pagos, disponível agora.'
+'50% de desconto em todos os planos pagos, disponível agora.',
+'O Turnario, em pouco mais de um minuto.',
+'Ver o vídeo'
 ];
 L.nl = [
 'Probeer','Zo werkt het','Functies','Prijzen','Vragen','Inloggen','Aan de slag',
@@ -576,7 +588,9 @@ L.nl = [
 'per vestiging · onbeperkt medewerkers',
 'Alles uit het abonnement Compleet',
 'Onbeperkt medewerkers',
-'50% korting op alle betaalde abonnementen, nu beschikbaar.'
+'50% korting op alle betaalde abonnementen, nu beschikbaar.',
+'Turnario, in iets meer dan een minuut.',
+'Bekijk de video'
 ];
 L.pl = [
 'Wypróbuj','Jak to działa','Funkcje','Cennik','Pytania','Zaloguj','Zacznij',
@@ -658,7 +672,9 @@ L.pl = [
 'za obiekt · bez limitu pracowników',
 'Wszystko z planu Pełny',
 'Bez limitu pracowników',
-'50% zniżki na wszystkie płatne plany, dostępne teraz.'
+'50% zniżki na wszystkie płatne plany, dostępne teraz.',
+'Turnario w nieco ponad minutę.',
+'Obejrzyj film'
 ];
 L.el = [
 'Δοκιμή','Πώς λειτουργεί','Λειτουργίες','Τιμές','Ερωτήσεις','Σύνδεση','Ξεκινήστε',
@@ -740,7 +756,9 @@ L.el = [
 'ανά μονάδα · απεριόριστοι υπάλληλοι',
 'Όλα όσα έχει το πακέτο Πλήρες',
 'Απεριόριστοι υπάλληλοι',
-'Έκπτωση 50% σε όλα τα πακέτα επί πληρωμή, διαθέσιμη τώρα.'
+'Έκπτωση 50% σε όλα τα πακέτα επί πληρωμή, διαθέσιμη τώρα.',
+'Το Turnario, σε λίγο περισσότερο από ένα λεπτό.',
+'Δείτε το βίντεο'
 ];
 L.hr = [
 'Isprobaj','Kako radi','Značajke','Cijene','Pitanja','Prijava','Započni',
@@ -822,7 +840,9 @@ L.hr = [
 'po objektu · neograničen broj zaposlenika',
 'Sve iz paketa Potpuni',
 'Neograničen broj zaposlenika',
-'50 % popusta na sve plaćene pakete, dostupno sada.'
+'50 % popusta na sve plaćene pakete, dostupno sada.',
+'Turnario, u nešto više od minute.',
+'Pogledaj video'
 ];
 
 /* lingue nel menu: codice, bandiera, nome. Inglese sia con la bandiera britannica sia con quella americana. */

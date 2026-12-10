@@ -1,0 +1,217 @@
+<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4; per ora solo italiano, il testo inglese è già pronto con ?lang=en). Per rifarlo: copia accanto logo.svg, icon-192.png e le immagini di sito/img, apri ?lang=it e registra 75 s a 30 fps chiamando seek(t) per ogni fotogramma (Playwright + ffmpeg). -->
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#fff}
+body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-webkit-font-smoothing:antialiased;letter-spacing:-.02em}
+:root{--E:cubic-bezier(.16,1,.3,1);--O:cubic-bezier(.7,0,.84,0);--blue:#0A66C2;--M:#D97706;--P:#2563EB;--N:#5B3FD1}
+.scene{position:absolute;inset:0;opacity:0;animation:sin .8s var(--E) var(--s) both,sout .6s var(--O) var(--e) forwards}
+@keyframes sin{from{opacity:0}to{opacity:1}}
+@keyframes sout{from{opacity:1}to{opacity:0}}
+.fx{animation:var(--k,up) var(--t,1s) var(--E) var(--d) both}
+.fxo{animation:var(--k,up) var(--t,1s) var(--E) var(--d) both,fadeo .5s var(--O) var(--o) forwards}
+@keyframes up{from{opacity:0;transform:translateY(60px);filter:blur(12px)}}
+@keyframes upS{from{opacity:0;transform:translateY(24px)}}
+@keyframes pop{from{opacity:0;transform:scale(.6);filter:blur(10px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes fadeo{to{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(420px) rotate(4deg)}}
+@keyframes drop{from{opacity:0;transform:translateY(-30px) scale(.7)}}
+@keyframes left{from{opacity:0;transform:translateX(-80px)}}
+@keyframes right{from{opacity:0;transform:translateX(80px)}}
+.c{position:absolute;left:0;right:0;text-align:center}
+.h1{font-size:150px;font-weight:700;letter-spacing:-.045em;line-height:1}
+.h2{font-size:104px;font-weight:700;letter-spacing:-.04em;line-height:1.02}
+.sub{font-size:44px;font-weight:500;color:#6e6e73;letter-spacing:-.02em}
+.blue{color:var(--blue)}
+.dark{background:#000;color:#f5f5f7}
+.tile{background:#f5f5f7}
+/* S1 */
+#logo{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-170px 0 0 -110px;border-radius:50px;box-shadow:0 40px 80px -30px rgba(10,102,194,.55);animation:pop 1.2s var(--E) .2s both,lmove 1s var(--E) 2.6s forwards}
+@keyframes lmove{to{transform:translateY(-260px) scale(.55)}}
+#brand{top:610px;font-size:96px;font-weight:700;letter-spacing:-.04em;animation:up 1s var(--E) .9s both,lbr 1s var(--E) 2.6s forwards}
+@keyframes lbr{to{transform:translateY(-560px) scale(.5);opacity:0}}
+/* griglia */
+.card{position:absolute;background:#fff;border-radius:36px;box-shadow:0 50px 100px -50px rgba(0,30,80,.35),0 0 0 1px #e8e8ed}
+.gr{display:grid;grid-template-columns:150px repeat(14,1fr);gap:8px;align-items:center}
+.gr .n{font-size:26px;font-weight:600}
+.gr .hd{font-size:18px;color:#86868b;text-align:center;font-weight:500}
+.cell{height:58px;border-radius:14px;display:grid;place-items:center;font-size:24px;font-weight:700}
+.cell.e{background:#f5f5f7}
+.pill{display:inline-flex;align-items:center;gap:14px;padding:18px 30px;border-radius:999px;background:#f5f5f7;font-size:32px;font-weight:600}
+.pill i{width:34px;height:34px;border-radius:50%;background:#34C759;display:grid;place-items:center;color:#fff;font-style:normal;font-size:22px}
+.scan{position:absolute;top:0;bottom:0;width:180px;background:linear-gradient(90deg,transparent,rgba(10,102,194,.18) 70%,rgba(10,102,194,.55) 96%,transparent);animation:scan 1.3s cubic-bezier(.5,0,.3,1) var(--d) both}
+@keyframes scan{0%{opacity:0;transform:translateX(0)}15%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translateX(1500px)}}
+/* passi */
+.steps{position:absolute;left:150px;top:300px;width:620px}
+.st{padding:34px 0;border-top:2px solid #e8e8ed;position:relative}
+.st b{display:block;font-size:46px;font-weight:700;letter-spacing:-.03em;color:#c7c7cc}
+.st span{font-size:28px;color:#c7c7cc}
+.st em{font-style:normal;font-size:24px;font-weight:600;color:#c7c7cc;display:block;margin-bottom:6px}
+.st::before{content:"";position:absolute;left:0;top:-2px;height:2px;width:100%;background:var(--blue);transform-origin:0 50%;transform:scaleX(0);animation:bar var(--t) linear var(--d) forwards}
+@keyframes bar{to{transform:scaleX(1)}}
+.st.on b,.st.on span,.st.on em{animation:lit .5s var(--E) var(--d) both,unlit .5s var(--E) var(--o) forwards}
+.st.on em{animation-name:litb,unlit}
+@keyframes lit{to{color:#1d1d1f}}
+@keyframes litb{to{color:var(--blue)}}
+@keyframes unlit{to{color:#c7c7cc}}
+.stage{position:absolute;left:860px;top:200px;width:900px;height:680px;border-radius:44px;background:#fff;box-shadow:0 60px 120px -60px rgba(0,30,80,.4),0 0 0 1px #e8e8ed;overflow:hidden}
+.vis{position:absolute;inset:0;opacity:0;animation:sin .6s var(--E) var(--d) both,sout .4s var(--O) var(--o) forwards}
+.file{position:absolute;display:flex;align-items:center;gap:14px;padding:20px 26px;border-radius:20px;background:#f5f5f7;font-size:28px;font-weight:600;box-shadow:0 20px 40px -20px rgba(0,0,0,.3)}
+.file s{width:34px;height:42px;border-radius:6px;display:block;text-decoration:none}
+@keyframes fly{0%{opacity:0;transform:translate(0,30px)}20%{opacity:1;transform:none}70%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.3)}}
+.mini{position:absolute;left:50%;top:50%;width:420px;margin:-170px 0 0 -210px;padding:28px;border-radius:28px;background:#f5f5f7;box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
+.mini b{display:block;font-size:28px;margin-bottom:16px}
+.mg{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.mg i{height:30px;border-radius:7px}
+@keyframes fanL{to{transform:translateX(-300px) rotate(-8deg) translateY(30px) scale(.9)}}
+@keyframes fanR{to{transform:translateX(300px) rotate(8deg) translateY(30px) scale(.9)}}
+@keyframes sel{to{box-shadow:0 30px 60px -30px rgba(0,40,100,.5),0 0 0 6px var(--blue);transform:scale(1.04)}}
+.btnp{position:absolute;left:50%;top:300px;transform:translateX(-50%);padding:30px 70px;border-radius:999px;background:var(--blue);color:#fff;font-size:40px;font-weight:700}
+@keyframes press{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(.9)}}
+.ok{position:absolute;left:50%;top:250px;width:200px;height:200px;margin-left:-100px;border-radius:50%;background:#34C759;display:grid;place-items:center}
+.ok svg{width:110px;height:110px}
+.ok path{stroke-dasharray:120;stroke-dashoffset:120;animation:draw .6s var(--E) var(--d2) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* telefoni */
+.phone{position:absolute;width:420px;border-radius:62px;padding:12px;background:#0b0b0c;box-shadow:0 70px 120px -50px rgba(0,0,0,.55)}
+.phone img{width:100%;border-radius:52px;display:block;aspect-ratio:540/919;object-fit:cover;object-position:top}
+.noti{position:absolute;display:flex;gap:18px;align-items:center;padding:22px 26px;border-radius:30px;background:rgba(255,255,255,.92);backdrop-filter:blur(30px);box-shadow:0 30px 60px -20px rgba(0,0,0,.35),0 0 0 1px #e8e8ed;color:#1d1d1f;width:700px}
+.noti img{width:62px;height:62px;border-radius:15px}
+.noti b{display:block;font-size:24px}.noti span{font-size:26px;color:#3a3a3c}
+@keyframes notiIn{from{opacity:0;transform:translateY(-80px) scale(.92)}}
+.bul{position:absolute;font-size:44px;font-weight:600;letter-spacing:-.03em;display:flex;align-items:center;gap:20px}
+.bul i{width:16px;height:16px;border-radius:50%;background:var(--blue)}
+.av{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;font-size:44px;font-weight:700;color:#fff}
+.req{position:absolute;padding:30px 36px;border-radius:30px;background:#fff;box-shadow:0 30px 60px -30px rgba(0,0,0,.3),0 0 0 1px #e8e8ed;font-size:32px;font-weight:600}
+.req small{display:block;font-size:24px;color:#86868b;font-weight:500;margin-top:6px}
+.dash{position:absolute;height:4px;background:repeating-linear-gradient(90deg,#0A66C2 0 14px,transparent 14px 26px);transform-origin:0 50%;animation:grow .8s var(--E) var(--d) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.list{position:absolute;left:1090px;top:330px;width:660px;padding:16px;border-radius:34px;background:#fff;box-shadow:0 40px 80px -40px rgba(0,30,80,.35),0 0 0 1px #e8e8ed}
+.who{display:flex;align-items:center;gap:22px;padding:20px 18px;border-radius:24px;position:relative}
+.who+.who{border-top:1px solid #f0f0f3}
+.who b{font-size:32px;display:block}.who small{font-size:24px;color:#86868b}
+.av.sm{width:76px;height:76px;font-size:32px;flex:none}
+.acc{position:absolute;right:20px;padding:12px 22px;border-radius:999px;background:#34C759;color:#fff;font-size:26px;font-weight:700;animation:pop .7s var(--E) var(--d) both}
+.dcard{position:absolute;padding:28px 34px;border-radius:28px;background:#1d1d1f;color:#f5f5f7;font-size:32px;font-weight:600;box-shadow:0 30px 60px -30px #000}
+.dcard small{display:block;font-size:24px;color:#a1a1a6;font-weight:500;margin-top:6px}
+.glow{position:absolute;width:1000px;height:1000px;border-radius:50%;background:radial-gradient(circle,rgba(45,140,235,.5),rgba(10,102,194,.12) 40%,transparent 68%);animation:fade 2s var(--E) var(--d) both}
+/* occupazione */
+.bars{position:absolute;left:160px;right:160px;bottom:300px;height:380px;display:flex;align-items:flex-end;gap:10px}
+.bars i{flex:1;border-radius:10px 10px 4px 4px;background:linear-gradient(#4DA3FF,#0A66C2);transform-origin:50% 100%;animation:barup .9s var(--E) var(--d) both}
+@keyframes barup{from{transform:scaleY(0)}}
+.ppl{position:absolute;left:160px;right:160px;bottom:300px;height:380px}
+.chips{position:absolute;left:0;right:0;bottom:170px;display:flex;justify-content:center;gap:16px}
+.chips span{padding:16px 28px;border-radius:999px;background:#f5f5f7;font-size:28px;font-weight:600}
+.ft{position:absolute;top:330px;width:500px;padding:44px;border-radius:40px;background:#f5f5f7;height:420px;display:flex;flex-direction:column;justify-content:flex-end}
+.ft b{font-size:48px;letter-spacing:-.035em;line-height:1.08;display:block;margin-bottom:14px}
+.ft span{font-size:28px;color:#6e6e73}
+.ft .ic{font-size:70px;font-weight:700;color:var(--blue);margin-bottom:auto;letter-spacing:-.05em}
+.prom{display:inline-flex;align-items:center;gap:20px;padding:24px 44px;border-radius:999px;background:#fdecea;font-size:44px;font-weight:700}
+.prom i{width:18px;height:18px;border-radius:50%;background:#D62D20;animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(214,45,32,.6)}70%{box-shadow:0 0 0 22px rgba(214,45,32,0)}100%{box-shadow:0 0 0 0 rgba(214,45,32,0)}}
+.plan{display:inline-block;width:330px;margin:0 12px;padding:40px 36px;border-radius:36px;background:#fff;box-shadow:0 0 0 1px #e8e8ed;text-align:left;vertical-align:top}
+.plan b{font-size:36px;display:block}.plan .pr{font-size:72px;font-weight:700;letter-spacing:-.05em;margin-top:18px}.plan s{font-size:30px;color:#86868b}.plan small{font-size:24px;color:#86868b;display:block;margin-top:6px}
+.plan.pro{box-shadow:0 0 0 4px var(--blue)}
+.url{display:inline-block;padding:22px 44px;border-radius:999px;background:var(--blue);color:#fff;font-size:42px;font-weight:700}
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const LANG=new URLSearchParams(location.search).get('lang')||'it';
+const T={
+it:{acc:'Accetta',c1:'Libero quel giorno: può coprire',c2:'In ferie',c3:'Già di turno',wd:['L','M','M','G','V','S','D'],tag1:'I turni del mese.',tag2:'Fatti da soli.',p1:'Ogni mese, ore sul foglio dei turni.',p2:'Turnario lo prepara in pochi secondi.',b1:'Riposi rispettati',b2:'Contratti rispettati',b3:'Ferie e richieste',steps:'Tre passi.',s1e:'Una volta',s1:'Carichi il planning',s1s:'Excel, PDF o una foto.',s2e:'Ogni mese',s2:'Scegli la versione',s2s:'Quante ne vuoi.',s3e:'Prima di pubblicare',s3:'Controlli e pubblichi',s3s:'Arriva a tutti.',imp:'Planning importato',v1:'Equilibrata',v2:'Più comoda',v3:'Più equa',pub:'Pubblica',done:'Pubblicato',pocket:'Il mese in tasca.',k1:'I turni sempre sul telefono',k2:'Ferie e permessi dall\'app',k3:'Anche senza rete',n1:'Turni di gennaio pubblicati. Domani: Mattina 07:00–15:30',swap:'Cambi senza telefonate.',r1:'Anna chiede il 9 libero',r1s:'La richiesta va solo a chi può coprire',r2:'Luca accetta',r2s:'I turni si aggiornano da soli',dir:'La giornata sotto controllo.',d1:'2 richieste da decidere',d1s:'In cima, subito',d2:'Ogni modifica registrata',d2s:'E si può annullare',d3:'Chat di reparto',d3s:'Senza numeri personali',hotel:'Pensato per gli hotel.',occ:'Il personale che serve, dall\'occupazione.',occs:'Camere occupate dal gestionale',others:'e altri',f1:'Timbrature a confronto',f1s:'Ritardi e mancanze, subito.',f2:'Foglio per il consulente',f2s:'Pronto a fine mese.',f3:'Report della direzione',f3s:'Ore, ferie, costi, equità.',price:'Si parte gratis.',pf:'Gratis',pt:'Turni',pc:'Completo',pu:'Senza limiti',mo:'/mese',fpp:'fino a 10 persone',f15:'fino a 15 persone',fun:'senza limiti',off:'−50% su tutti i piani, ora.',end:'Provalo ora.',endu:'nicolomilan.github.io/turnario'},
+en:{acc:'Accepts',c1:'Off that day: can cover',c2:'On holiday',c3:'Already on shift',wd:['M','T','W','T','F','S','S'],tag1:"This month's shifts.",tag2:'Done for you.',p1:'Every month, hours spent on the schedule.',p2:'Turnario builds it in seconds.',b1:'Rest days respected',b2:'Contracts respected',b3:'Holidays and requests',steps:'Three steps.',s1e:'Once',s1:'Upload your schedule',s1s:'Excel, PDF or a photo.',s2e:'Every month',s2:'Pick a version',s2s:'As many as you like.',s3e:'Before publishing',s3:'Check and publish',s3s:'It reaches everyone.',imp:'Schedule imported',v1:'Balanced',v2:'More comfortable',v3:'Fairer',pub:'Publish',done:'Published',pocket:'The month in your pocket.',k1:'Shifts always on your phone',k2:'Holidays and leave in the app',k3:'Even offline',n1:'January shifts published. Tomorrow: Morning 07:00–15:30',swap:'Swaps without phone calls.',r1:'Anna asks for the 9th off',r1s:'Only colleagues who can cover are asked',r2:'Luca accepts',r2s:'The schedule updates itself',dir:'The day under control.',d1:'2 requests to decide',d1s:'At the top, right away',d2:'Every change logged',d2s:'And it can be undone',d3:'Team chat',d3s:'No personal numbers',hotel:'Built for hotels.',occ:'The staff you need, from occupancy.',occs:'Occupied rooms from your PMS',others:'and more',f1:'Clock-ins compared',f1s:'Late arrivals, spotted at once.',f2:'Payroll sheet',f2s:'Ready at month end.',f3:'Management reports',f3s:'Hours, holidays, costs, fairness.',price:'Start for free.',pf:'Free',pt:'Shifts',pc:'Complete',pu:'Unlimited',mo:'/month',fpp:'up to 10 people',f15:'up to 15 people',fun:'unlimited people',off:'50% off all plans, now.',end:'Try it now.',endu:'nicolomilan.github.io/turnario'}}[LANG];
+const COL={M:'#D97706',P:'#2563EB',N:'#5B3FD1'};
+const PL=['MMPPRNNRMMPPRR','PPRMMMRNNRRMMP','NNRRPPMMRPPNNR','RMMNNRRPPMMRPP','MPPRRMMNNRRPMM','PRRMMPPRRNNMMR','RNNPPRMMPPRRNN'];
+const NM=['Anna','Luca','Sara','Marco','Giulia','Paolo','Elena'];
+const E=(s,c,st,h)=>`<${s} class="${c||''}" style="${st||''}">${h||''}</${s}>`;
+const st=(d,k,t,o)=>`--d:${d}s;${k?`--k:${k};`:''}${t?`--t:${t}s;`:''}${o!=null?`--o:${o}s;`:''}`;
+function grid(t0){let h=`<div class="gr" style="margin-bottom:10px"><div></div>${[...Array(14).keys()].map(i=>`<div class="hd">${T.wd[i%7]}<br><b style="color:#1d1d1f;font-size:22px">${i+1}</b></div>`).join('')}</div>`;
+ PL.forEach((r,y)=>{h+=`<div class="gr" style="margin-bottom:8px"><div class="n">${NM[y]}</div>${r.split('').map((c,x)=>c==='R'?`<div class="cell e"></div>`:`<div class="cell fx" style="${st((t0+(x*7+y)*0.022).toFixed(3),'drop',.5)}background:${COL[c]}1f;color:${COL[c]}">${c}</div>`).join('')}</div>`});return h}
+function mg(seed){let h='';for(let i=0;i<32;i++){const c=['M','P','N',null][(i*5+seed*3+(i>>3))%4];h+=`<i style="background:${c?COL[c]+'33':'#e5e5ea'}"></i>`}return h}
+const bars=[...Array(30).keys()].map(i=>{const v=.35+.5*Math.abs(Math.sin(i*.45))+(i%7>4?.12:0);return Math.min(.97,v)});
+let H='';
+/* S1 0–6.2 */
+H+=`<div class="scene" style="--s:0s;--e:5.6s"><img id="logo" src="logo.svg"><div class="c" id="brand">Turnario</div>
+ <div class="c h1 fx" style="top:380px;${st(3.1)}">${T.tag1}</div><div class="c h1 fx blue" style="top:540px;${st(3.5)}">${T.tag2}</div></div>`;
+/* S2 6–15 */
+H+=`<div class="scene" style="--s:6s;--e:14.4s"><div class="c sub fxo" style="top:110px;${st(6.3,null,null,10.0)}">${T.p1}</div>
+ <div class="card fx" style="left:170px;top:220px;width:1580px;padding:40px 50px;${st(6.8,'up',1.2)}">${grid(8.2)}<div class="scan" style="--d:7.9s;left:200px"></div></div>
+ <div class="c" style="top:880px;display:flex;justify-content:center;gap:24px"><span class="pill fx" style="${st(10.9,'upS',.8)}"><i>✓</i>${T.b1}</span><span class="pill fx" style="${st(11.2,'upS',.8)}"><i>✓</i>${T.b2}</span><span class="pill fx" style="${st(11.5,'upS',.8)}"><i>✓</i>${T.b3}</span></div>
+ <div class="c fx" style="top:100px;${st(10.4)}"><div style="font-size:64px;font-weight:700;letter-spacing:-.035em">${T.p2}</div></div></div>`;
+/* S3 15–28 */
+const S3=15;
+H+=`<div class="scene tile" style="--s:${S3}s;--e:${S3+12.4}s"><div class="h2 fx" style="position:absolute;left:150px;top:120px;${st(S3+.3)}">${T.steps}</div>
+ <div class="steps fx" style="${st(S3+.6)}">
+  <div class="st on" style="--d:${S3+1}s;--t:3.6s;--o:${S3+4.6}s"><em>${T.s1e}</em><b>${T.s1}</b><span>${T.s1s}</span></div>
+  <div class="st on" style="--d:${S3+4.6}s;--t:3.8s;--o:${S3+8.4}s"><em>${T.s2e}</em><b>${T.s2}</b><span>${T.s2s}</span></div>
+  <div class="st on" style="--d:${S3+8.4}s;--t:3.6s;--o:${S3+30}s"><em>${T.s3e}</em><b>${T.s3}</b><span>${T.s3s}</span></div></div>
+ <div class="stage fx" style="${st(S3+.8,'right',1.1)}">
+  <div class="vis" style="--d:${S3+.9}s;--o:${S3+4.5}s">
+   <div class="file" style="left:70px;top:70px;animation:fly 2.2s var(--E) ${S3+1.1}s both;--x:240px;--y:260px"><s style="background:#1D6F42"></s>planning-dicembre.xlsx</div>
+   <div class="file" style="left:420px;top:150px;animation:fly 2.2s var(--E) ${S3+1.4}s both;--x:-40px;--y:200px"><s style="background:#D62D20"></s>turni.pdf</div>
+   <div class="file" style="left:150px;top:230px;animation:fly 2.2s var(--E) ${S3+1.7}s both;--x:160px;--y:120px"><s style="background:#8E8E93"></s>foto.jpg</div>
+   <div class="mini fx" style="top:62%;${st(S3+2.9,'pop',.9)}"><b>✓ ${T.imp}</b><div class="mg">${mg(1)}</div></div></div>
+  <div class="vis" style="--d:${S3+4.6}s;--o:${S3+8.3}s">
+   <div class="mini" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanL 1s var(--E) ${S3+5.6}s forwards"><b>${T.v2}</b><div class="mg">${mg(2)}</div></div>
+   <div class="mini" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanR 1s var(--E) ${S3+5.6}s forwards"><b>${T.v3}</b><div class="mg">${mg(3)}</div></div>
+   <div class="mini" style="z-index:2;background:#fff;animation:pop .8s var(--E) ${S3+4.7}s both,sel .6s var(--E) ${S3+6.8}s forwards"><b>${T.v1}</b><div class="mg">${mg(1)}</div></div>
+   <div class="c fx" style="top:560px;font-size:34px;font-weight:600;color:#0A66C2;${st(S3+6.4,'upS',.8)}">+ ${T.s2s}</div></div>
+  <div class="vis" style="--d:${S3+8.4}s;--o:${S3+30}s">
+   <div class="btnp" style="animation:pop .7s var(--E) ${S3+8.6}s both,press .35s ease ${S3+9.6}s,fadeo .3s var(--O) ${S3+9.9}s forwards">${T.pub}</div>
+   <div class="ok" style="--d2:${S3+10.4}s;animation:pop .7s var(--E) ${S3+10}s both"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+   <div class="c fx" style="top:490px;font-size:52px;font-weight:700;${st(S3+10.5)}">${T.done}</div></div>
+ </div></div>`;
+/* S4 28–37 */
+const S4=28;
+H+=`<div class="scene" style="--s:${S4}s;--e:${S4+8.4}s"><div class="h2 fx" style="position:absolute;left:150px;top:200px;width:800px;${st(S4+.3)}">${T.pocket}</div>
+ <div class="bul fx" style="left:150px;top:520px;${st(S4+2.6,'left',.9)}"><i></i>${T.k1}</div>
+ <div class="bul fx" style="left:150px;top:610px;${st(S4+3.2,'left',.9)}"><i></i>${T.k2}</div>
+ <div class="bul fx" style="left:150px;top:700px;${st(S4+3.8,'left',.9)}"><i></i>${T.k3}</div>
+ <div class="phone fx" style="left:1180px;top:110px;${st(S4+.6,'rise',1.6)}"><img src="emp-mese-light.jpg"></div>
+ <div class="noti fx" style="left:1040px;top:200px;${st(S4+4.8,'notiIn',.9)}"><img src="icon-192.png"><div><b>Turnario</b><span>${T.n1}</span></div></div></div>`;
+/* S5 37–45 */
+const S5=37;
+const row=(n,c,lab,d,ok)=>`<div class="who fx" style="${st(d,'right',.8)}"><div class="av sm" style="background:${c}">${n[0]}</div><div><b>${n}</b><small>${lab}</small></div>${ok?`<span class="acc" style="--d:${S5+4.6}s">✓ ${T.acc}</span>`:''}</div>`;
+H+=`<div class="scene tile" style="--s:${S5}s;--e:${S5+7.4}s"><div class="c h2 fx" style="top:110px;${st(S5+.3)}">${T.swap}</div>
+ <div class="req fx" style="left:170px;top:440px;width:640px;${st(S5+1,'left',.9)}"><div style="display:flex;gap:22px;align-items:center"><div class="av sm" style="background:#D97706">A</div><div>${T.r1}<small>${T.r1s}</small></div></div></div>
+ <div class="dash" style="left:850px;top:520px;width:200px;--d:${S5+2}s"></div>
+ <div class="list fx" style="${st(S5+2.3,'right',.9)}">${row('Luca','#2563EB',T.c1,S5+2.6,1)}${row('Sara','#c7c7cc',T.c2,S5+2.9)}${row('Marco','#c7c7cc',T.c3,S5+3.2)}</div>
+ <div class="c fx" style="top:900px;font-size:36px;font-weight:600;color:#1d1d1f;${st(S5+5.2,'upS',.8)}">${T.r2s}</div></div>`;
+/* S6 45–53 */
+const S6=45;
+H+=`<div class="scene dark" style="--s:${S6}s;--e:${S6+7.4}s"><div class="glow" style="left:860px;top:40px;--d:${S6+.5}s"></div>
+ <div class="h2 fx" style="position:absolute;left:150px;top:180px;width:820px;${st(S6+.3)}">${T.dir}</div>
+ <div class="phone fx" style="left:1060px;top:110px;background:#2c2c2e;${st(S6+.6,'rise',1.6)}"><img src="emp-oggi-dark.jpg"></div>
+ <div class="dcard fx" style="left:150px;top:470px;${st(S6+2.4,'left',.9)}">${T.d1}<small>${T.d1s}</small></div>
+ <div class="dcard fx" style="left:150px;top:620px;${st(S6+3.2,'left',.9)}">${T.d2}<small>${T.d2s}</small></div>
+ <div class="dcard fx" style="left:150px;top:770px;${st(S6+4,'left',.9)}">${T.d3}<small>${T.d3s}</small></div></div>`;
+/* S7 53–63 */
+const S7=53;
+H+=`<div class="scene" style="--s:${S7}s;--e:${S7+4.9}s"><div class="c h2 fx" style="top:90px;${st(S7+.3)}">${T.hotel}</div><div class="c sub fx" style="top:220px;${st(S7+.7)}">${T.occ}</div>
+ <div class="bars">${bars.map((v,i)=>`<i style="height:${(v*100).toFixed(1)}%;--d:${(S7+1.2+i*.04).toFixed(2)}s"></i>`).join('')}</div>
+ <div class="chips">${['OPERA','Protel','Mews','Ericsoft','Scrigno',T.others].map((c,i)=>`<span class="fx" style="${st(S7+2.4+i*.12,'upS',.6)}">${c}</span>`).join('')}</div>
+ <div class="c fx" style="top:960px;font-size:28px;color:#86868b;${st(S7+2.2,'fade',.8)}">${T.occs}</div></div>`;
+H+=`<div class="scene" style="--s:${S7+5}s;--e:${S7+9.4}s">
+ <div class="ft fx" style="left:150px;${st(S7+5.3,'up',1)}"><div class="ic">⏱</div><b>${T.f1}</b><span>${T.f1s}</span></div>
+ <div class="ft fx" style="left:710px;${st(S7+5.6,'up',1)}"><div class="ic">▤</div><b>${T.f2}</b><span>${T.f2s}</span></div>
+ <div class="ft fx" style="left:1270px;${st(S7+5.9,'up',1)}"><div class="ic">↗</div><b>${T.f3}</b><span>${T.f3s}</span></div></div>`;
+/* S8 63–69 */
+const S8=63;
+H+=`<div class="scene tile" style="--s:${S8}s;--e:${S8+5.6}s"><div class="c h2 fx" style="top:110px;${st(S8+.3)}">${T.price}</div>
+ <div class="c" style="top:330px">
+  <div class="plan fx" style="${st(S8+.8,'upS',.9)}"><b>${T.pf}</b><div class="pr">0 €</div><small>${T.fpp}</small></div><div class="plan fx" style="${st(S8+1,'upS',.9)}"><b>${T.pt}</b><s>109 €</s><div class="pr" style="margin-top:0">54,50 €</div><small>${T.f15}</small></div><div class="plan pro fx" style="${st(S8+1.2,'upS',.9)}"><b>${T.pc}</b><s>169 €</s><div class="pr" style="margin-top:0">84,50 €</div><small>${T.f15}</small></div><div class="plan fx" style="${st(S8+1.4,'upS',.9)}"><b>${T.pu}</b><s>199 €</s><div class="pr" style="margin-top:0">99,50 €</div><small>${T.fun}</small></div></div>
+ <div class="c fx" style="top:820px;${st(S8+2.4,'pop',.9)}"><span class="prom"><i></i>${T.off}</span></div></div>`;
+/* S9 69–75 */
+const S9=69;
+H+=`<div class="scene" style="--s:${S9}s;--e:999s"><img src="logo.svg" class="fx" style="position:absolute;left:50%;top:230px;width:200px;margin-left:-100px;border-radius:46px;box-shadow:0 40px 80px -30px rgba(10,102,194,.55);${st(S9+.3,'pop',1.2)}">
+ <div class="c h1 fx" style="top:480px;${st(S9+.8)}">${T.end}</div>
+ <div class="c fx" style="top:690px;${st(S9+1.5,'upS',.9)}"><span class="url">${T.endu}</span></div></div>`;
+document.getElementById('root').innerHTML=H;
+window.DUR=75;
+window.seek=t=>{document.getAnimations().forEach(a=>{a.pause();a.currentTime=t*1000})};
+window.seek(0);
+</script>
+</body></html>
