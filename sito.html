@@ -299,13 +299,11 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .bento .accent::before{background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.22),transparent 65%)}
 @media (hover:hover){.bento>div:hover::before{opacity:1}}
 /* gestionali che scorrono */
-.pms{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);margin-inline:-8px}
+.pms{display:block;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);margin-inline:-8px;cursor:grab}
+.pms::-webkit-scrollbar{display:none}
+.pms.drag{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .pms .track{display:flex;gap:8px;width:max-content;padding-inline:8px}
-.anim .pms .track{animation:marq 26s linear infinite}
-@media (hover:hover){.pms:hover .track{animation-play-state:paused}}
-@keyframes marq{to{transform:translateX(-50%)}}
 .pms .dup{display:none}
-html:not(.anim) .pms .track{flex-wrap:wrap;width:auto}
 /* bordo vivo del piano Completo */
 .plan.pro{border:2px solid transparent;background:linear-gradient(var(--tile2),var(--tile2)) padding-box,conic-gradient(from var(--a),var(--blue) 0deg,#9fd0ff 50deg,var(--blue) 110deg,color-mix(in srgb,var(--blue) 35%,transparent) 220deg,var(--blue) 360deg) border-box}
 .anim .plan.pro{animation:beam 5s linear infinite}
@@ -593,7 +591,33 @@ if(matchMedia('(hover:hover) and (pointer:fine)').matches){
  document.querySelectorAll('.bento>div').forEach(function(t){t.addEventListener('pointermove',function(e){var r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')})});
 }
 /* gestionali: raddoppio la fila per lo scorrimento continuo */
-var tr=document.querySelector('.pms .track');if(tr){[].slice.call(tr.querySelectorAll('span:not(.dup)')).forEach(function(c){var k=c.cloneNode(true);k.setAttribute('aria-hidden','true');tr.appendChild(k)})}
+
+})();
+</script>
+<script>
+/* gestionali: scorrono da soli in continuo e si possono trascinare a mano in tutte e due le direzioni (anche su iPhone) */
+(function(){var box=document.querySelector('.pms'),tr=box&&box.querySelector('.track');if(!tr)return;
+var orig=[].slice.call(tr.querySelectorAll('span:not(.dup)'));
+for(var c=0;c<2;c++)orig.forEach(function(o){var k=o.cloneNode(true);k.setAttribute('aria-hidden','true');tr.appendChild(k)});
+var W=0,pos=0,last=0,set=-1,hold=0,until=0,vis=true,run=false;
+function measure(){W=orig[orig.length-1].getBoundingClientRect().right-orig[0].getBoundingClientRect().left+8;if(!pos){pos=W;box.scrollLeft=pos;set=box.scrollLeft}}
+function wrap(){if(box.scrollLeft>=2*W){box.scrollLeft-=W}else if(box.scrollLeft<1){box.scrollLeft+=W}pos=box.scrollLeft;set=box.scrollLeft}
+box.addEventListener('scroll',function(){if(Math.abs(box.scrollLeft-set)>1.5){until=Date.now()+1500;wrap()}},{passive:true});
+function stop(){hold=1}function go(){hold=0;until=Date.now()+1500}
+box.addEventListener('touchstart',stop,{passive:true});box.addEventListener('touchend',go);box.addEventListener('touchcancel',go);
+box.addEventListener('mouseenter',stop);box.addEventListener('mouseleave',function(){go();until=Date.now()+300});
+/* trascinamento col mouse sul computer */
+var dx=null,sl=0;box.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')return;dx=e.clientX;sl=box.scrollLeft;box.classList.add('drag');box.setPointerCapture(e.pointerId)});
+box.addEventListener('pointermove',function(e){if(dx===null)return;box.scrollLeft=sl-(e.clientX-dx);if(box.scrollLeft>=2*W){box.scrollLeft-=W;sl-=W}else if(box.scrollLeft<1){box.scrollLeft+=W;sl+=W}pos=box.scrollLeft;set=box.scrollLeft});
+['pointerup','pointercancel'].forEach(function(ev){box.addEventListener(ev,function(){dx=null;box.classList.remove('drag')})});
+var red=matchMedia('(prefers-reduced-motion: reduce)').matches,SPEED=red?18:34;
+function tick(t){var dt=last?Math.min(t-last,64):0;last=t;
+ if(vis&&!hold&&dx===null&&Date.now()>until&&W){pos+=SPEED*dt/1000;if(pos>=2*W)pos-=W;box.scrollLeft=pos;set=box.scrollLeft}
+ if(vis)requestAnimationFrame(tick);else run=false}
+function start(){if(!run){run=true;last=0;requestAnimationFrame(tick)}}
+if('IntersectionObserver' in window)new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis){measure();start()}}).observe(box);else start();
+addEventListener('resize',function(){var r=W?box.scrollLeft/W:1;measure();pos=W*r;box.scrollLeft=pos;set=box.scrollLeft});
+if(document.fonts)document.fonts.ready.then(measure);measure();
 })();
 </script>
 <script type="module">
