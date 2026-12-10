@@ -52,6 +52,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 3. Leggi l'ultimo esito del robot (ramo `collaudo`, `last.json` e `log.txt`) e gli ultimi report del Direttore.
 4. Controlla che la funzione `api` pubblicata punti all'ultimo commit che tocca `main.ts`, e i log Supabase (errori 4xx/5xx ripetuti).
 5. Controlla gli avvisi di sicurezza e prestazioni di Supabase (advisors) e le policy RLS delle tabelle nuove
+   - Avviso «RLS attiva senza policy» (verificato il 10/12/2026, 43 tabelle): è **voluto**. Quelle tabelle le usa solo il server (`supabase/functions/api`, chiave di servizio, che salta l'RLS); l'app nel browser non le legge mai direttamente (le sue `sb.from(...)` toccano solo tabelle con policy; `sb.storage.from('incidents')` è lo spazio file, non la tabella). Senza policy nessuno può leggerle con la chiave pubblica: è la protezione giusta, non aggiungere policy. Se una tabella nuova deve essere letta dal browser, allora sì: aggiungi la sua policy.
    (`incidents`, `incident_events`, `job_posts`, `job_applications`, `workplace_ratings`, `availability`).
 Scrivi un breve riepilogo di cosa è sano e cosa no prima di toccare il codice.
 
