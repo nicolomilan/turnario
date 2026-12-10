@@ -686,7 +686,8 @@ v.addEventListener('play',function(){box.classList.add('playing')});v.addEventLi
 import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
 const PRESETS = {
   fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:30', 1, '#5B3FD1']] },
-  hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['P', 'Pomeriggio', '14:00', '20:30', 0, '#0E7490']] },
+  hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', people: 5, note: 'Nel weekend una persona in più per le camere delle partenze.', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['PA', 'Partenze', '10:00', '15:00', 0, '#0E7490'], ['C', 'Couverture (pomeriggio)', '17:00', '21:00', 1, '#B45309']],
+    needs: [['PA', 6, 1], ['PA', 0, 1]] },
   rist: { tab: 'Ristorante', name: 'Ristorante', shifts: [['L', 'Pranzo', '10:00', '15:30', 1, '#D1365A'], ['D', 'Cena', '18:00', '23:30', 1, '#A21CAF']] },
   bar: { tab: 'Caffetteria', name: 'Caffetteria e aperitivi', people: 11, note: 'Più persone alle colazioni (8–10) e all’aperitivo; la domenica il picco più alto, il sabato un po’ meno.', shifts: [['A', 'Apertura', '06:30', '14:30', 2, '#D97706'], ['CO', 'Colazioni', '07:30', '11:30', 1, '#C2410C'], ['P', 'Pomeriggio', '14:00', '21:30', 2, '#2563EB'], ['AP', 'Aperitivo', '17:30', '21:30', 1, '#A21CAF']],
     needs: [['CO', 0, 3], ['AP', 0, 2], ['CO', 6, 2], ['AP', 6, 2], ['AP', 5, 2]] },

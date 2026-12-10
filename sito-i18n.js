@@ -141,7 +141,10 @@ var K = [
 "Reception d’hotel 24 ore",
 "Pulizie camere",
 "Pulizie delle camere d’hotel",
-"Ristorante"
+"Ristorante",
+"Partenze",
+"Couverture (pomeriggio)",
+"Nel weekend una persona in più per le camere delle partenze."
 ];
 
 var L = {};
