@@ -158,6 +158,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .addp svg{width:14px;height:14px}
 .cap{font-size:13px;color:var(--ink3);margin-top:8px;text-align:center}
 .rules{font-size:14px;color:var(--ink3);text-align:center;max-width:60ch}
+.g.idle{min-width:0}
 .empty{padding:56px 16px;text-align:center;color:var(--ink3);font-size:15px}
 .morep{padding:clamp(72px,9vw,120px) 0}
 .trio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:clamp(36px,5vw,56px)}
@@ -186,7 +187,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   <div class="hero center">
     <div class="wrap">
       <h1 class="big">Prova con i tuoi nomi.</h1>
-      <p class="sub">Scegli il reparto e scrivi fino a quattro nomi: Turnario prepara tre versioni dei turni del mese. Nessuna registrazione, nulla viene salvato.</p>
+      <p class="sub">Scegli il reparto e scrivi i nomi delle persone: Turnario prepara tre versioni dei turni del mese. Nessuna registrazione, nulla viene salvato.</p>
       <form class="setup" id="f" novalidate>
         <div><span class="lbl" id="l-dep">Reparto</span><div class="seg" role="group" aria-labelledby="l-dep" id="dep"></div></div>
         <div><span class="lbl" id="l-mon">Mese</span><div class="seg" role="group" aria-labelledby="l-mon" id="mon"></div></div>
@@ -198,7 +199,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
     <div class="stage wrap">
       <div class="board" id="board" aria-live="polite">
         <div class="bhead"><div><h2 id="ttl">I tuoi turni</h2><p id="hint">Premi «Genera i turni»: compaiono qui, con tre versioni da confrontare.</p></div><div class="vtabs" role="tablist" aria-label="Versioni" id="tabs"></div></div>
-        <div class="gridwrap"><span class="scan" aria-hidden="true"></span><table class="g" id="grid"><tbody><tr><td class="empty">Qui compaiono i turni del mese.</td></tr></tbody></table></div>
+        <div class="gridwrap"><span class="scan" aria-hidden="true"></span><table class="g idle" id="grid"><tbody><tr><td class="empty">Qui compaiono i turni del mese.</td></tr></tbody></table></div>
         <div class="legend" id="legend"></div>
         <div class="foot"><p id="msg">Generati dal tuo browser con lo stesso motore dell'app.</p></div>
       </div>
@@ -226,7 +227,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=19"></script>
+<script src="sito-i18n.js?v=20"></script>
 <script>
 translatePage();
 (function(){var b=document.getElementById('langbtn'),m=document.getElementById('langmenu'),M=window.LANG_MENU,cur=window.LANG_CODE;
@@ -247,12 +248,13 @@ b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'da
 </script>
 <script type="module">
 import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
-const MAX = 4;
+let MAX = 4;
 const PRESETS = {
   fo: { tab: 'Ricevimento', name: 'Ricevimento 24 ore', shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:30', 1, '#5B3FD1']] },
   hk: { tab: 'Piani', name: 'Piani', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['P', 'Pomeriggio', '14:00', '20:30', 0, '#0E7490']] },
   rist: { tab: 'Sala', name: 'Sala ristorante', shifts: [['L', 'Pranzo', '10:00', '15:30', 1, '#D1365A'], ['D', 'Cena', '18:00', '23:30', 1, '#A21CAF']] },
-  bar: { tab: 'Bar', name: 'Bar e colazioni', shifts: [['C', 'Colazioni', '06:00', '11:30', 1, '#D97706'], ['B', 'Bar sera', '17:00', '00:30', 1, '#2563EB']] },
+  bar: { tab: 'Caffetteria', name: 'Caffetteria e aperitivi', people: 11, note: 'Più persone alle colazioni (8–10) e all’aperitivo; la domenica il picco più alto, il sabato un po’ meno.', shifts: [['A', 'Apertura', '06:30', '14:30', 2, '#D97706'], ['CO', 'Colazioni', '07:30', '11:30', 1, '#C2410C'], ['P', 'Pomeriggio', '14:00', '21:30', 2, '#2563EB'], ['AP', 'Aperitivo', '17:30', '21:30', 1, '#A21CAF']],
+    needs: [['CO', 0, 3], ['AP', 0, 2], ['CO', 6, 2], ['AP', 6, 2], ['AP', 5, 2]] },
 };
 const T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
 const WD = (() => { const f = new Intl.DateTimeFormat(LOC, { weekday: 'short' }); return [...Array(7).keys()].map((k) => f.format(new Date(2024, 0, 7 + k)).replace('.', '')); })();
@@ -272,7 +274,12 @@ function segment(el, items, cur, on) {
   addEventListener('resize', move); document.fonts && document.fonts.ready.then(move);
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); move(); on(b.dataset.k); });
 }
-segment($('#dep'), Object.entries(PRESETS).map(([k, p]) => [k, T(p.tab)]), dep, (k) => { dep = k; if (last) gen(); });
+const ALLN = ['Anna', 'Luca', 'Sara', 'Marco', 'Giulia', 'Davide', 'Elena', 'Paolo', 'Chiara', 'Matteo', 'Sofia'];
+function setDep(k) { dep = k; const p = PRESETS[k]; MAX = Math.max(4, p.people || 4); const want = p.people || 4;
+  while (names.length < want) names.push(ALLN.find((x) => !names.includes(x)) || ''); if (names.length > MAX) names = names.slice(0, MAX);
+  $('#cap').textContent = MAX > 4 ? T('Fino a {n} persone nella prova.', { n: MAX }) : T('Fino a quattro persone nella prova.'); paintNames(); }
+segment($('#dep'), Object.entries(PRESETS).map(([k, p]) => [k, T(p.tab)]), dep, (k) => { setDep(k); if (last) gen(); });
+// (le persone si dipingono in setDep)
 segment($('#mon'), months.map((m) => [m.v, m.l]), mon, (k) => { mon = k; if (last) gen(); });
 
 function paintNames() {
@@ -295,11 +302,11 @@ function paint(anim) {
   $('#tabs').innerHTML = V.map((x, i) => `<button type="button" role="tab" aria-selected="${i === tab}" data-tab="${i}">${esc(T(x.label))}</button>`).join('');
   const days = [...Array(n).keys()]; let k = 0;
   $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''}">${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(labels[i])}</th>${r.seq[e].map((c) => c === 'R' ? '<td class="r"><span>·</span></td>' : `<td class="c" title="${esc(labels[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}"><span style="--d:${k++};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td></tr>`).join('')}</tbody>`;
-  const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
-  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>`;
+  const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill', 'idle'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
+  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.note ? `<span>${esc(T(p.note))}</span>` : '');
   $('#msg').innerHTML = met.uncovered
     ? `<span class="warn">${esc(T('Con {p} persone restano {n} turni scoperti: Turnario lo dice subito e ti mostra quante persone servono.', { p: ids.length, n: met.uncovered }))}</span>`
-    : esc(T('Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}.', { n: met.nightsSpread }));
+    : (shifts.some((s) => s.end_time < s.start_time) ? esc(T('Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}.', { n: met.nightsSpread })) : esc(T('Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}.', { n: met.weekendSpread })));
 }
 
 function gen() {
@@ -311,8 +318,9 @@ function gen() {
       const dow = (d) => new Date(y, m - 1, d + 1).getDay();
       const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: 30 }));
       const ids = labels.map((_, i) => 'p' + i);
+      const needs = (p.needs || []).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
       const rules = { maxConsec: 5, maxConsecEx: 6, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true };
-      const runs = [0, 1, 2].map(() => planVariants({ shifts, memberIds: ids, n, rules, dow, seedBase: Math.floor(Math.random() * 9e4) }, 16));
+      const runs = [0, 1, 2].map(() => planVariants({ shifts, memberIds: ids, n, rules, dow, needs: needs.length ? [...shifts.map((x) => ({ shift_code: x.code, skill: null, weekday: null, need: x.need })), ...needs] : [], seedBase: Math.floor(Math.random() * 9e4) }, 16));
       const cost = (key, r) => { const q = planMetrics(r, ids, shifts, dow); return q.uncovered * 8 + (key === 'comfort' ? (r.comfortMisses + r.isolated) * 3 + q.nightsSpread + q.weekendSpread : key === 'fair' ? (q.nightsSpread + q.weekendSpread) * 4 + r.isolated : (q.nightsSpread + q.weekendSpread) * 2 + r.isolated + r.comfortMisses); };
       const V = runs[0].map((v, i) => ({ ...v, result: runs.map((R) => R[i].result).sort((a, c) => cost(v.key, a) - cost(v.key, c))[0] }));
       last = { V, ids, n, dow, shifts, p, labels, month: mon }; tab = 0; paint(true); document.documentElement.classList.add('past');

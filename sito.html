@@ -565,7 +565,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=19"></script>
+<script src="sito-i18n.js?v=20"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
@@ -688,9 +688,12 @@ const PRESETS = {
   fo: { tab: 'Ricevimento', name: 'Ricevimento 24 ore', shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:30', 1, '#5B3FD1']] },
   hk: { tab: 'Piani', name: 'Piani', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['P', 'Pomeriggio', '14:00', '20:30', 0, '#0E7490']] },
   rist: { tab: 'Sala', name: 'Sala ristorante', shifts: [['L', 'Pranzo', '10:00', '15:30', 1, '#D1365A'], ['D', 'Cena', '18:00', '23:30', 1, '#A21CAF']] },
-  bar: { tab: 'Bar', name: 'Bar e colazioni', shifts: [['C', 'Colazioni', '06:00', '11:30', 1, '#D97706'], ['B', 'Bar sera', '17:00', '00:30', 1, '#2563EB']] },
+  bar: { tab: 'Caffetteria', name: 'Caffetteria e aperitivi', people: 11, note: 'Più persone alle colazioni (8–10) e all’aperitivo; la domenica il picco più alto, il sabato un po’ meno.', shifts: [['A', 'Apertura', '06:30', '14:30', 2, '#D97706'], ['CO', 'Colazioni', '07:30', '11:30', 1, '#C2410C'], ['P', 'Pomeriggio', '14:00', '21:30', 2, '#2563EB'], ['AP', 'Aperitivo', '17:30', '21:30', 1, '#A21CAF']],
+    needs: [['CO', 0, 3], ['AP', 0, 2], ['CO', 6, 2], ['AP', 6, 2], ['AP', 5, 2]] },
 };
-const NAMES = ['Anna', 'Luca', 'Sara', 'Marco'], T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
+const ALLN = ['Anna', 'Luca', 'Sara', 'Marco', 'Giulia', 'Davide', 'Elena', 'Paolo', 'Chiara', 'Matteo', 'Sofia'], namesOf = (p) => ALLN.slice(0, p.people || 4);
+let NAMES = ALLN.slice(0, 4);
+const T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
 const WD = (() => { const f = new Intl.DateTimeFormat(LOC, { weekday: 'short' }); return [...Array(7).keys()].map((k) => f.format(new Date(2024, 0, 7 + k)).replace('.', '')); })();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -717,23 +720,24 @@ function paint(anim) {
   let k = 0;
   $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''}">${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${NAMES[i]}</th>${r.seq[e].map((c) => c === 'R' ? '<td class="r"><span>·</span></td>' : `<td class="c" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}"><span style="--d:${k++};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
-  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>`;
+  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.note ? `<span>${esc(T(p.note))}</span>` : '');
   $('#msg').innerHTML = met.uncovered
-    ? `<span class="warn">${esc(T('Con quattro persone restano {n} turni scoperti: Turnario lo dice subito e ti mostra quante persone servono.', { n: met.uncovered }))}</span>`
-    : esc(T('Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}. Nomi di prova.', { n: met.nightsSpread }));
+    ? `<span class="warn">${esc(T('Con {p} persone restano {n} turni scoperti: Turnario lo dice subito e ti mostra quante persone servono.', { p: ids.length, n: met.uncovered }))}</span>`
+    : (shifts.some((s) => s.end_time < s.start_time) ? esc(T('Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}. Nomi di prova.', { n: met.nightsSpread })) : esc(T('Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}. Nomi di prova.', { n: met.weekendSpread })));
 }
 
 function gen(anim) {
   const b = $('#go'), bl = b.querySelector('span'); b.disabled = true; bl.textContent = T('Preparo i turni…');
   setTimeout(() => {
     try {
-      const p = PRESETS[dep], y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
+      const p = PRESETS[dep]; NAMES = namesOf(p); const y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
       const dow = (d) => new Date(y, m - 1, d + 1).getDay();
       const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: 30 }));
       const ids = NAMES.map((_, i) => 'p' + i);
+      const needs = (p.needs || []).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
       const rules = { maxConsec: 5, maxConsecEx: 6, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true };
       const seeds = anim === true ? [Math.floor(Math.random() * 9e3), Math.floor(Math.random() * 9e3) + 9e3] : [0, 997];
-      const runs = seeds.map((s) => planVariants({ shifts, memberIds: ids, n, rules, dow, seedBase: s }, 14));
+      const runs = seeds.map((s) => planVariants({ shifts, memberIds: ids, n, rules, dow, needs: needs.length ? [...shifts.map((x) => ({ shift_code: x.code, skill: null, weekday: null, need: x.need })), ...needs] : [], seedBase: s }, 14));
       const cost = (key, r) => { const q = planMetrics(r, ids, shifts, dow); return q.uncovered * 8 + (key === 'comfort' ? (r.comfortMisses + r.isolated) * 3 + q.nightsSpread + q.weekendSpread : key === 'fair' ? (q.nightsSpread + q.weekendSpread) * 4 + r.isolated : (q.nightsSpread + q.weekendSpread) * 2 + r.isolated + r.comfortMisses); };
       const V = runs[0].map((v, i) => ({ ...v, result: runs.map((R) => R[i].result).sort((a, c) => cost(v.key, a) - cost(v.key, c))[0] }));
       last = { V, ids, n, dow, shifts, p }; tab = 0; paint(true);

@@ -127,7 +127,16 @@ var K = [
 "Aggiungi",
 "Con {p} persone restano {n} turni scoperti: Turnario lo dice subito e ti mostra quante persone servono.",
 "Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}.",
-"Non sono riuscito a preparare i turni di prova. Ricarica la pagina."
+"Non sono riuscito a preparare i turni di prova. Ricarica la pagina.",
+"Caffetteria",
+"Caffetteria e aperitivi",
+"Apertura",
+"Aperitivo",
+"Più persone alle colazioni (8–10) e all’aperitivo; la domenica il picco più alto, il sabato un po’ meno.",
+"Fino a {n} persone nella prova.",
+"Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}. Nomi di prova.",
+"Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}.",
+"Scegli il reparto e scrivi i nomi delle persone: Turnario prepara tre versioni dei turni del mese. Nessuna registrazione, nulla viene salvato."
 ];
 
 var L = {};
