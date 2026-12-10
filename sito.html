@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Turnario · I turni di hotel e ristoranti, fatti da soli</title>
-<meta name="description" content="Turnario prepara i turni del mese per hotel e ristoranti rispettando riposi, contratti e richieste del personale. Provalo subito: genera i turni di un reparto di prova direttamente nella pagina.">
+<meta name="description" content="Turnario prepara i turni del mese per hotel, ristoranti e ogni attività a turni rispettando riposi, contratti e richieste del personale. Provalo subito: genera i turni di un reparto di prova direttamente nella pagina.">
 <meta property="og:title" content="Turnario · I turni del mese, fatti da soli">
 <meta property="og:description" content="Turni automatici per hotel e ristoranti: riposi e contratti rispettati, cambi tra colleghi in un tocco.">
 <meta name="theme-color" content="#ffffff">
@@ -370,7 +370,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   <div class="hero center" id="prova">
     <div class="wrap">
       <h1 class="big">I turni del mese.<br>Fatti da soli.</h1>
-      <p class="sub">Per hotel e ristoranti. Riposi e contratti rispettati, e ognuno li trova sul telefono.</p>
+      <p class="sub">Per hotel, ristoranti e ogni attività a turni. Riposi e contratti rispettati, e ognuno li trova sul telefono.</p>
       <div class="try">
         <div class="seg" role="group" aria-label="Reparto di prova" id="dep"></div>
         <div class="row">
@@ -436,7 +436,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       <div class="trio">
         <div><h3>Disponibilità</h3><p>Prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.</p></div>
         <div><h3>Cambi senza telefonate</h3><p>La proposta di cambio arriva solo ai colleghi che possono coprire. Il primo che accetta aggiorna i turni.</p></div>
-        <div><h3>Anche senza rete</h3><p>L'ultimo planning scaricato resta leggibile.</p></div>
+        <div><h3>Anche senza rete</h3><p>Collega una volta il calendario del telefono: i turni restano lì anche offline.</p></div>
       </div>
     </div>
   </section>
@@ -465,8 +465,9 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <div class="w2"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina: orari e contratti diversi, full time, part time, a chiamata.</p></div>
         <div class="w2"><h3>Timbrature a confronto</h3><p>Il file del sistema che usi già (Zucchetti, Fluida, Solari…) confrontato con i turni: ritardi e timbrature mancanti.</p></div>
         <div class="w2"><h3>Foglio per il consulente</h3><p>A fine mese il foglio presenze è pronto: una riga per persona, con sigle e totali.</p></div>
-        <div class="w3"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
-        <div class="w3"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
+        <div class="w2"><h3>Su misura per ogni collega</h3><p>Andrea fa solo mattine, Gianluca solo notti: Turnario rispetta le preferenze di ognuno.</p></div>
+        <div class="w2"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
+        <div class="w2"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
       </div>
     </div>
   </section>
@@ -534,6 +535,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <details><summary>Dove sono i dati del personale?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Su server in Europa, e sono pochi: di ogni persona servono solo il nome, senza cognome, e l'email. Ognuno vede solo quello che gli serve.</p></details>
         <details><summary>In che lingue è l'app?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Oggi l'app è in italiano e in inglese: ognuno sceglie la sua lingua dal proprio profilo.</p></details>
         <details><summary>Va bene anche per il ristorante?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì: scegli "Ristorante" quando crei l'attività e parti già con sala e cucina.</p></details>
+        <details><summary>Funziona anche per altre attività?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì, per qualsiasi attività a turni: negozi, cliniche, palestre, sicurezza, assistenza. Crei i reparti e gli orari che ti servono.</p></details>
       </div>
     </div>
   </section>
@@ -556,7 +558,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=7"></script>
+<script src="sito-i18n.js?v=9"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};

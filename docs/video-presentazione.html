@@ -1,4 +1,4 @@
-<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4; per ora solo italiano, il testo inglese è già pronto con ?lang=en). Per rifarlo: copia accanto logo.svg, icon-192.png e le immagini di sito/img, apri ?lang=it e registra 75 s a 30 fps chiamando seek(t) per ogni fotogramma (Playwright + ffmpeg). -->
+<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4; per ora solo italiano, il testo inglese è già pronto con ?lang=en). Per rifarlo: copia accanto logo.svg, icon-192.png e le immagini di sito/img, apri ?lang=it e registra DUR secondi a 30 fps chiamando seek(t) per ogni fotogramma (Playwright + ffmpeg). -->
 <!doctype html>
 <html><head><meta charset="utf-8">
 <style>
@@ -94,6 +94,10 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 .who b{font-size:32px;display:block}.who small{font-size:24px;color:#86868b}
 .av.sm{width:76px;height:76px;font-size:32px;flex:none}
 .acc{position:absolute;right:20px;padding:12px 22px;border-radius:999px;background:#34C759;color:#fff;font-size:26px;font-weight:700;animation:pop .7s var(--E) var(--d) both}
+.prow{display:grid;grid-template-columns:90px 330px 1fr;align-items:center;gap:24px;padding:22px 0}
+.prow+.prow{border-top:1px solid #f0f0f3}
+.pn b{display:block;font-size:34px}.tag{display:inline-block;margin-top:8px;padding:8px 18px;border-radius:999px;font-size:24px;font-weight:700}
+.pc{display:grid;grid-template-columns:repeat(11,1fr);gap:10px}
 .dcard{position:absolute;padding:28px 34px;border-radius:28px;background:#1d1d1f;color:#f5f5f7;font-size:32px;font-weight:600;box-shadow:0 30px 60px -30px #000}
 .dcard small{display:block;font-size:24px;color:#a1a1a6;font-weight:500;margin-top:6px}
 .glow{position:absolute;width:1000px;height:1000px;border-radius:50%;background:radial-gradient(circle,rgba(45,140,235,.5),rgba(10,102,194,.12) 40%,transparent 68%);animation:fade 2s var(--E) var(--d) both}
@@ -121,8 +125,8 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 <script>
 const LANG=new URLSearchParams(location.search).get('lang')||'it';
 const T={
-it:{acc:'Accetta',c1:'Libero quel giorno: può coprire',c2:'In ferie',c3:'Già di turno',wd:['L','M','M','G','V','S','D'],tag1:'I turni del mese.',tag2:'Fatti da soli.',p1:'Ogni mese, ore sul foglio dei turni.',p2:'Turnario lo prepara in pochi secondi.',b1:'Riposi rispettati',b2:'Contratti rispettati',b3:'Ferie e richieste',steps:'Tre passi.',s1e:'Una volta',s1:'Carichi il planning',s1s:'Excel, PDF o una foto.',s2e:'Ogni mese',s2:'Scegli la versione',s2s:'Quante ne vuoi.',s3e:'Prima di pubblicare',s3:'Controlli e pubblichi',s3s:'Arriva a tutti.',imp:'Planning importato',v1:'Equilibrata',v2:'Più comoda',v3:'Più equa',pub:'Pubblica',done:'Pubblicato',pocket:'Il mese in tasca.',k1:'I turni sempre sul telefono',k2:'Ferie e permessi dall\'app',k3:'Anche senza rete',n1:'Turni di gennaio pubblicati. Domani: Mattina 07:00–15:30',swap:'Cambi senza telefonate.',r1:'Anna chiede il 9 libero',r1s:'La richiesta va solo a chi può coprire',r2:'Luca accetta',r2s:'I turni si aggiornano da soli',dir:'La giornata sotto controllo.',d1:'2 richieste da decidere',d1s:'In cima, subito',d2:'Ogni modifica registrata',d2s:'E si può annullare',d3:'Chat di reparto',d3s:'Senza numeri personali',hotel:'Pensato per gli hotel.',occ:'Il personale che serve, dall\'occupazione.',occs:'Camere occupate dal gestionale',others:'e altri',f1:'Timbrature a confronto',f1s:'Ritardi e mancanze, subito.',f2:'Foglio per il consulente',f2s:'Pronto a fine mese.',f3:'Report della direzione',f3s:'Ore, ferie, costi, equità.',price:'Si parte gratis.',pf:'Gratis',pt:'Turni',pc:'Completo',pu:'Senza limiti',mo:'/mese',fpp:'fino a 10 persone',f15:'fino a 15 persone',fun:'senza limiti',off:'−50% su tutti i piani, ora.',end:'Provalo ora.',endu:'nicolomilan.github.io/turnario'},
-en:{acc:'Accepts',c1:'Off that day: can cover',c2:'On holiday',c3:'Already on shift',wd:['M','T','W','T','F','S','S'],tag1:"This month's shifts.",tag2:'Done for you.',p1:'Every month, hours spent on the schedule.',p2:'Turnario builds it in seconds.',b1:'Rest days respected',b2:'Contracts respected',b3:'Holidays and requests',steps:'Three steps.',s1e:'Once',s1:'Upload your schedule',s1s:'Excel, PDF or a photo.',s2e:'Every month',s2:'Pick a version',s2s:'As many as you like.',s3e:'Before publishing',s3:'Check and publish',s3s:'It reaches everyone.',imp:'Schedule imported',v1:'Balanced',v2:'More comfortable',v3:'Fairer',pub:'Publish',done:'Published',pocket:'The month in your pocket.',k1:'Shifts always on your phone',k2:'Holidays and leave in the app',k3:'Even offline',n1:'January shifts published. Tomorrow: Morning 07:00–15:30',swap:'Swaps without phone calls.',r1:'Anna asks for the 9th off',r1s:'Only colleagues who can cover are asked',r2:'Luca accepts',r2s:'The schedule updates itself',dir:'The day under control.',d1:'2 requests to decide',d1s:'At the top, right away',d2:'Every change logged',d2s:'And it can be undone',d3:'Team chat',d3s:'No personal numbers',hotel:'Built for hotels.',occ:'The staff you need, from occupancy.',occs:'Occupied rooms from your PMS',others:'and more',f1:'Clock-ins compared',f1s:'Late arrivals, spotted at once.',f2:'Payroll sheet',f2s:'Ready at month end.',f3:'Management reports',f3s:'Hours, holidays, costs, fairness.',price:'Start for free.',pf:'Free',pt:'Shifts',pc:'Complete',pu:'Unlimited',mo:'/month',fpp:'up to 10 people',f15:'up to 15 people',fun:'unlimited people',off:'50% off all plans, now.',end:'Try it now.',endu:'nicolomilan.github.io/turnario'}}[LANG];
+it:{any:'Per hotel, ristoranti e ogni attività a turni.',pref:'Su misura per ogni collega.',pa:'Solo mattine',pg:'Solo notti',prs:'Le preferenze di ognuno, rispettate in automatico.',acc:'Accetta',c1:'Libero quel giorno: può coprire',c2:'In ferie',c3:'Già di turno',wd:['L','M','M','G','V','S','D'],tag1:'I turni del mese.',tag2:'Fatti da soli.',p1:'Ogni mese, ore sul foglio dei turni.',p2:'Turnario lo prepara in pochi secondi.',b1:'Riposi rispettati',b2:'Contratti rispettati',b3:'Ferie e richieste',steps:'Tre passi.',s1e:'Una volta',s1:'Carichi il planning',s1s:'Excel, PDF o una foto.',s2e:'Ogni mese',s2:'Scegli la versione',s2s:'Quante ne vuoi.',s3e:'Prima di pubblicare',s3:'Controlli e pubblichi',s3s:'Arriva a tutti.',imp:'Planning importato',v1:'Equilibrata',v2:'Più comoda',v3:'Più equa',pub:'Pubblica',done:'Pubblicato',pocket:'Il mese in tasca.',k1:'I turni sempre sul telefono',k2:'Ferie e permessi dall\'app',k3:'Offline, col calendario collegato',n1:'Turni di gennaio pubblicati. Domani: Mattina 07:00–15:30',swap:'Cambi senza telefonate.',r1:'Anna chiede il 9 libero',r1s:'La richiesta va solo a chi può coprire',r2:'Luca accetta',r2s:'I turni si aggiornano da soli',dir:'La giornata sotto controllo.',d1:'2 richieste da decidere',d1s:'In cima, subito',d2:'Ogni modifica registrata',d2s:'E si può annullare',d3:'Chat di reparto',d3s:'Senza numeri personali',hotel:'Pensato per gli hotel.',occ:'Il personale che serve, dall\'occupazione.',occs:'Camere occupate dal gestionale',others:'e altri',f1:'Timbrature a confronto',f1s:'Ritardi e mancanze, subito.',f2:'Foglio per il consulente',f2s:'Pronto a fine mese.',f3:'Report della direzione',f3s:'Ore, ferie, costi, equità.',price:'Si parte gratis.',pf:'Gratis',pt:'Turni',pc:'Completo',pu:'Senza limiti',mo:'/mese',fpp:'fino a 10 persone',f15:'fino a 15 persone',fun:'senza limiti',off:'−50% su tutti i piani, ora.',end:'Provalo ora.',endu:'nicolomilan.github.io/turnario'},
+en:{any:'For hotels, restaurants and any shift-based business.',pref:'Tailored to every colleague.',pa:'Mornings only',pg:'Nights only',prs:'Everyone’s preferences, respected automatically.',acc:'Accepts',c1:'Off that day: can cover',c2:'On holiday',c3:'Already on shift',wd:['M','T','W','T','F','S','S'],tag1:"This month's shifts.",tag2:'Done for you.',p1:'Every month, hours spent on the schedule.',p2:'Turnario builds it in seconds.',b1:'Rest days respected',b2:'Contracts respected',b3:'Holidays and requests',steps:'Three steps.',s1e:'Once',s1:'Upload your schedule',s1s:'Excel, PDF or a photo.',s2e:'Every month',s2:'Pick a version',s2s:'As many as you like.',s3e:'Before publishing',s3:'Check and publish',s3s:'It reaches everyone.',imp:'Schedule imported',v1:'Balanced',v2:'More comfortable',v3:'Fairer',pub:'Publish',done:'Published',pocket:'The month in your pocket.',k1:'Shifts always on your phone',k2:'Holidays and leave in the app',k3:'Offline, once the calendar is linked',n1:'January shifts published. Tomorrow: Morning 07:00–15:30',swap:'Swaps without phone calls.',r1:'Anna asks for the 9th off',r1s:'Only colleagues who can cover are asked',r2:'Luca accepts',r2s:'The schedule updates itself',dir:'The day under control.',d1:'2 requests to decide',d1s:'At the top, right away',d2:'Every change logged',d2s:'And it can be undone',d3:'Team chat',d3s:'No personal numbers',hotel:'Built for hotels.',occ:'The staff you need, from occupancy.',occs:'Occupied rooms from your PMS',others:'and more',f1:'Clock-ins compared',f1s:'Late arrivals, spotted at once.',f2:'Payroll sheet',f2s:'Ready at month end.',f3:'Management reports',f3s:'Hours, holidays, costs, fairness.',price:'Start for free.',pf:'Free',pt:'Shifts',pc:'Complete',pu:'Unlimited',mo:'/month',fpp:'up to 10 people',f15:'up to 15 people',fun:'unlimited people',off:'50% off all plans, now.',end:'Try it now.',endu:'nicolomilan.github.io/turnario'}}[LANG];
 const COL={M:'#D97706',P:'#2563EB',N:'#5B3FD1'};
 const PL=['MMPPRNNRMMPPRR','PPRMMMRNNRRMMP','NNRRPPMMRPPNNR','RMMNNRRPPMMRPP','MPPRRMMNNRRPMM','PRRMMPPRRNNMMR','RNNPPRMMPPRRNN'];
 const NM=['Anna','Luca','Sara','Marco','Giulia','Paolo','Elena'];
@@ -135,14 +139,19 @@ const bars=[...Array(30).keys()].map(i=>{const v=.35+.5*Math.abs(Math.sin(i*.45)
 let H='';
 /* S1 0–6.2 */
 H+=`<div class="scene" style="--s:0s;--e:5.6s"><img id="logo" src="logo.svg"><div class="c" id="brand">Turnario</div>
- <div class="c h1 fx" style="top:380px;${st(3.1)}">${T.tag1}</div><div class="c h1 fx blue" style="top:540px;${st(3.5)}">${T.tag2}</div></div>`;
+ <div class="c h1 fx" style="top:380px;${st(3.1)}">${T.tag1}</div><div class="c h1 fx blue" style="top:540px;${st(3.5)}">${T.tag2}</div><div class="c sub fx" style="top:740px;${st(3.9,'upS',.8)}">${T.any}</div></div>`;
 /* S2 6–15 */
 H+=`<div class="scene" style="--s:6s;--e:14.4s"><div class="c sub fxo" style="top:110px;${st(6.3,null,null,10.0)}">${T.p1}</div>
  <div class="card fx" style="left:170px;top:220px;width:1580px;padding:40px 50px;${st(6.8,'up',1.2)}">${grid(8.2)}<div class="scan" style="--d:7.9s;left:200px"></div></div>
  <div class="c" style="top:880px;display:flex;justify-content:center;gap:24px"><span class="pill fx" style="${st(10.9,'upS',.8)}"><i>✓</i>${T.b1}</span><span class="pill fx" style="${st(11.2,'upS',.8)}"><i>✓</i>${T.b2}</span><span class="pill fx" style="${st(11.5,'upS',.8)}"><i>✓</i>${T.b3}</span></div>
  <div class="c fx" style="top:100px;${st(10.4)}"><div style="font-size:64px;font-weight:700;letter-spacing:-.035em">${T.p2}</div></div></div>`;
-/* S3 15–28 */
-const S3=15;
+/* S2b 15–21: preferenze */
+{const P0=15,rowp=(nm,ini,col,lab,code,pat,d)=>`<div class="prow fx" style="${st(d,'left',.9)}"><div class="av sm" style="background:${col}">${ini}</div><div class="pn"><b>${nm}</b><span class="tag" style="background:${COL[code]}1f;color:${COL[code]}">${lab}</span></div><div class="pc">${pat.split('').map((c,i)=>c==='R'?'<div class="cell e"></div>':`<div class="cell fx" style="${st((d+.6+i*.06).toFixed(2),'drop',.5)}background:${COL[c]}1f;color:${COL[c]}">${c}</div>`).join('')}</div></div>`;
+H+=`<div class="scene" style="--s:${P0}s;--e:${P0+5.4}s"><div class="c h2 fx" style="top:140px;${st(P0+.3)}">${T.pref}</div>
+ <div class="card" style="left:220px;top:360px;width:1480px;padding:40px 50px">${rowp('Andrea','A','#D97706',T.pa,'M','MMMRMMMMRMM',P0+1)}${rowp('Gianluca','G','#5B3FD1',T.pg,'N','NNRRNNNRRNN',P0+1.8)}</div>
+ <div class="c sub fx" style="top:830px;${st(P0+3.2,'upS',.8)}">${T.prs}</div></div>`;}
+/* S3 */
+const S3=21;
 H+=`<div class="scene tile" style="--s:${S3}s;--e:${S3+12.4}s"><div class="h2 fx" style="position:absolute;left:150px;top:120px;${st(S3+.3)}">${T.steps}</div>
  <div class="steps fx" style="${st(S3+.6)}">
   <div class="st on" style="--d:${S3+1}s;--t:3.6s;--o:${S3+4.6}s"><em>${T.s1e}</em><b>${T.s1}</b><span>${T.s1s}</span></div>
@@ -165,7 +174,7 @@ H+=`<div class="scene tile" style="--s:${S3}s;--e:${S3+12.4}s"><div class="h2 fx
    <div class="c fx" style="top:490px;font-size:52px;font-weight:700;${st(S3+10.5)}">${T.done}</div></div>
  </div></div>`;
 /* S4 28–37 */
-const S4=28;
+const S4=34;
 H+=`<div class="scene" style="--s:${S4}s;--e:${S4+8.4}s"><div class="h2 fx" style="position:absolute;left:150px;top:200px;width:800px;${st(S4+.3)}">${T.pocket}</div>
  <div class="bul fx" style="left:150px;top:520px;${st(S4+2.6,'left',.9)}"><i></i>${T.k1}</div>
  <div class="bul fx" style="left:150px;top:610px;${st(S4+3.2,'left',.9)}"><i></i>${T.k2}</div>
@@ -173,7 +182,7 @@ H+=`<div class="scene" style="--s:${S4}s;--e:${S4+8.4}s"><div class="h2 fx" styl
  <div class="phone fx" style="left:1180px;top:110px;${st(S4+.6,'rise',1.6)}"><img src="emp-mese-light.jpg"></div>
  <div class="noti fx" style="left:1040px;top:200px;${st(S4+4.8,'notiIn',.9)}"><img src="icon-192.png"><div><b>Turnario</b><span>${T.n1}</span></div></div></div>`;
 /* S5 37–45 */
-const S5=37;
+const S5=43;
 const row=(n,c,lab,d,ok)=>`<div class="who fx" style="${st(d,'right',.8)}"><div class="av sm" style="background:${c}">${n[0]}</div><div><b>${n}</b><small>${lab}</small></div>${ok?`<span class="acc" style="--d:${S5+4.6}s">✓ ${T.acc}</span>`:''}</div>`;
 H+=`<div class="scene tile" style="--s:${S5}s;--e:${S5+7.4}s"><div class="c h2 fx" style="top:110px;${st(S5+.3)}">${T.swap}</div>
  <div class="req fx" style="left:170px;top:440px;width:640px;${st(S5+1,'left',.9)}"><div style="display:flex;gap:22px;align-items:center"><div class="av sm" style="background:#D97706">A</div><div>${T.r1}<small>${T.r1s}</small></div></div></div>
@@ -181,7 +190,7 @@ H+=`<div class="scene tile" style="--s:${S5}s;--e:${S5+7.4}s"><div class="c h2 f
  <div class="list fx" style="${st(S5+2.3,'right',.9)}">${row('Luca','#2563EB',T.c1,S5+2.6,1)}${row('Sara','#c7c7cc',T.c2,S5+2.9)}${row('Marco','#c7c7cc',T.c3,S5+3.2)}</div>
  <div class="c fx" style="top:900px;font-size:36px;font-weight:600;color:#1d1d1f;${st(S5+5.2,'upS',.8)}">${T.r2s}</div></div>`;
 /* S6 45–53 */
-const S6=45;
+const S6=51;
 H+=`<div class="scene dark" style="--s:${S6}s;--e:${S6+7.4}s"><div class="glow" style="left:860px;top:40px;--d:${S6+.5}s"></div>
  <div class="h2 fx" style="position:absolute;left:150px;top:180px;width:820px;${st(S6+.3)}">${T.dir}</div>
  <div class="phone fx" style="left:1060px;top:110px;background:#2c2c2e;${st(S6+.6,'rise',1.6)}"><img src="emp-oggi-dark.jpg"></div>
@@ -189,7 +198,7 @@ H+=`<div class="scene dark" style="--s:${S6}s;--e:${S6+7.4}s"><div class="glow" 
  <div class="dcard fx" style="left:150px;top:620px;${st(S6+3.2,'left',.9)}">${T.d2}<small>${T.d2s}</small></div>
  <div class="dcard fx" style="left:150px;top:770px;${st(S6+4,'left',.9)}">${T.d3}<small>${T.d3s}</small></div></div>`;
 /* S7 53–63 */
-const S7=53;
+const S7=59;
 H+=`<div class="scene" style="--s:${S7}s;--e:${S7+4.9}s"><div class="c h2 fx" style="top:90px;${st(S7+.3)}">${T.hotel}</div><div class="c sub fx" style="top:220px;${st(S7+.7)}">${T.occ}</div>
  <div class="bars">${bars.map((v,i)=>`<i style="height:${(v*100).toFixed(1)}%;--d:${(S7+1.2+i*.04).toFixed(2)}s"></i>`).join('')}</div>
  <div class="chips">${['OPERA','Protel','Mews','Ericsoft','Scrigno',T.others].map((c,i)=>`<span class="fx" style="${st(S7+2.4+i*.12,'upS',.6)}">${c}</span>`).join('')}</div>
@@ -199,18 +208,19 @@ H+=`<div class="scene" style="--s:${S7+5}s;--e:${S7+9.4}s">
  <div class="ft fx" style="left:710px;${st(S7+5.6,'up',1)}"><div class="ic">▤</div><b>${T.f2}</b><span>${T.f2s}</span></div>
  <div class="ft fx" style="left:1270px;${st(S7+5.9,'up',1)}"><div class="ic">↗</div><b>${T.f3}</b><span>${T.f3s}</span></div></div>`;
 /* S8 63–69 */
-const S8=63;
+const S8=69;
 H+=`<div class="scene tile" style="--s:${S8}s;--e:${S8+5.6}s"><div class="c h2 fx" style="top:110px;${st(S8+.3)}">${T.price}</div>
  <div class="c" style="top:330px">
   <div class="plan fx" style="${st(S8+.8,'upS',.9)}"><b>${T.pf}</b><div class="pr">0 €</div><small>${T.fpp}</small></div><div class="plan fx" style="${st(S8+1,'upS',.9)}"><b>${T.pt}</b><s>109 €</s><div class="pr" style="margin-top:0">54,50 €</div><small>${T.f15}</small></div><div class="plan pro fx" style="${st(S8+1.2,'upS',.9)}"><b>${T.pc}</b><s>169 €</s><div class="pr" style="margin-top:0">84,50 €</div><small>${T.f15}</small></div><div class="plan fx" style="${st(S8+1.4,'upS',.9)}"><b>${T.pu}</b><s>199 €</s><div class="pr" style="margin-top:0">99,50 €</div><small>${T.fun}</small></div></div>
  <div class="c fx" style="top:820px;${st(S8+2.4,'pop',.9)}"><span class="prom"><i></i>${T.off}</span></div></div>`;
 /* S9 69–75 */
-const S9=69;
+const S9=75;
 H+=`<div class="scene" style="--s:${S9}s;--e:999s"><img src="logo.svg" class="fx" style="position:absolute;left:50%;top:230px;width:200px;margin-left:-100px;border-radius:46px;box-shadow:0 40px 80px -30px rgba(10,102,194,.55);${st(S9+.3,'pop',1.2)}">
  <div class="c h1 fx" style="top:480px;${st(S9+.8)}">${T.end}</div>
- <div class="c fx" style="top:690px;${st(S9+1.5,'upS',.9)}"><span class="url">${T.endu}</span></div></div>`;
+ <div class="c sub fx" style="top:660px;${st(S9+1.3,'upS',.9)}">${T.any}</div>
+ <div class="c fx" style="top:780px;${st(S9+1.8,'upS',.9)}"><span class="url">${T.endu}</span></div></div>`;
 document.getElementById('root').innerHTML=H;
-window.DUR=75;
+window.DUR=81;
 window.seek=t=>{document.getAnimations().forEach(a=>{a.pause();a.currentTime=t*1000})};
 window.seek(0);
 </script>

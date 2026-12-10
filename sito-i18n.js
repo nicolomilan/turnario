@@ -5,7 +5,7 @@
 var K = [
 'Prova','Come funziona','Funzioni','Prezzi','Domande','Accedi','Inizia',
 'I turni del mese.','Fatti da soli.',
-'Per hotel e ristoranti. Riposi e contratti rispettati, e ognuno li trova sul telefono.',
+'Per hotel, ristoranti e ogni attività a turni. Riposi e contratti rispettati, e ognuno li trova sul telefono.',
 'Genera di nuovo','Prova con i tuoi nomi','Turni di prova',
 'Quattro persone, un mese intero. Rigenera quante volte vuoi.','Persona','Preparo i turni…',
 "Generati adesso dal tuo browser con lo stesso motore dell'app. Nomi di prova.",
@@ -21,7 +21,7 @@ var K = [
 'Il mese in tasca.',"Ognuno vede i suoi turni sul telefono e chiede ferie e permessi dall'app.",
 'Disponibilità','Prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.',
 'Cambi senza telefonate','La proposta di cambio arriva solo ai colleghi che possono coprire. Il primo che accetta aggiorna i turni.',
-'Anche senza rete',"L'ultimo planning scaricato resta leggibile.",
+'Anche senza rete','Collega una volta il calendario del telefono: i turni restano lì anche offline.',
 'La giornata sotto controllo.',
 'Per la direzione: le richieste da decidere in cima, gli avvisi importanti subito. Di notte, se vuoi, aspettano il mattino.',
 'Oggi in struttura','Chi è in turno adesso, reparto per reparto.',
@@ -65,7 +65,7 @@ var K = [
 'Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}. Nomi di prova.',
 'Non sono riuscito a preparare i turni di prova. Ricarica la pagina o apri la demo.',
 'Turnario · I turni di hotel e ristoranti, fatti da soli',
-'Turnario prepara i turni del mese per hotel e ristoranti rispettando riposi, contratti e richieste del personale. Provalo subito: genera i turni di un reparto di prova direttamente nella pagina.',
+'Turnario prepara i turni del mese per hotel, ristoranti e ogni attività a turni rispettando riposi, contratti e richieste del personale. Provalo subito: genera i turni di un reparto di prova direttamente nella pagina.',
 'Lingua','Contattaci per un preventivo',
 'Dicci qualcosa della struttura: ti rispondiamo entro un giorno lavorativo con un prezzo su misura. Nessun impegno.',
 'Nome','Hotel o ristorante','Email o telefono','Quante persone fanno i turni (circa)','Messaggio (facoltativo)',
@@ -84,14 +84,18 @@ var K = [
 'Dipendenti senza limiti',
 'Sconto del 50% su tutti i piani a pagamento, disponibile ora.',
 'Turnario, in poco più di un minuto.',
-'Guarda il video'
+'Guarda il video',
+'Su misura per ogni collega',
+'Andrea fa solo mattine, Gianluca solo notti: Turnario rispetta le preferenze di ognuno.',
+'Funziona anche per altre attività?',
+'Sì, per qualsiasi attività a turni: negozi, cliniche, palestre, sicurezza, assistenza. Crei i reparti e gli orari che ti servono.'
 ];
 
 var L = {};
 L.en = [
 'Try it','How it works','Features','Pricing','FAQ','Log in','Get started',
 "This month's shifts.",'Done for you.',
-'For hotels and restaurants. Rest days and contracts respected, and everyone finds them on their phone.',
+'For hotels, restaurants and any shift-based business. Rest days and contracts respected, and everyone finds them on their phone.',
 'Generate again','Try it with your names','Sample shifts',
 'Four people, a whole month. Generate again as often as you like.','Person','Preparing the shifts…',
 'Generated right now in your browser with the same engine as the app. Sample names.',
@@ -107,7 +111,7 @@ L.en = [
 'The month in your pocket.','Everyone sees their shifts on their phone and requests holidays and leave from the app.',
 'Availability','Before the month starts, people mark the days they "can\'t" work or "would rather have off", and Turnario takes it into account.',
 'Swaps without phone calls','A swap request only reaches colleagues who can cover. The first to accept updates the schedule.',
-'Even offline','The last downloaded schedule stays readable.',
+'Even offline','Connect your phone calendar once: your shifts stay there, even offline.',
 'The day under control.',
 'For management: requests to decide at the top, important alerts right away. At night, if you like, they wait until morning.',
 'On site today',"Who's on shift right now, department by department.",
@@ -170,12 +174,16 @@ L.en = [
 'Unlimited employees',
 '50% off all paid plans, available now.',
 'Turnario, in just over a minute.',
-'Watch the video'
+'Watch the video',
+'Tailored to every colleague',
+'Andrea only works mornings, Gianluca only nights: Turnario respects everyone’s preferences.',
+'Does it work for other businesses too?',
+'Yes, for any shift-based business: shops, clinics, gyms, security, care services. You create the departments and hours you need.'
 ];
 L.de = [
 'Ausprobieren','So funktioniert es','Funktionen','Preise','Fragen','Anmelden','Loslegen',
 'Die Dienstpläne des Monats.','Ganz von selbst.',
-'Für Hotels und Restaurants. Ruhezeiten und Verträge eingehalten, und jeder findet sie auf dem Handy.',
+'Für Hotels, Restaurants und jeden Betrieb mit Schichtarbeit. Ruhezeiten und Verträge eingehalten, und jeder findet sie auf dem Handy.',
 'Neu erstellen','Mit eigenen Namen testen','Beispiel-Dienstplan',
 'Vier Personen, ein ganzer Monat. Neu erstellen, so oft du willst.','Person','Dienstplan wird erstellt…',
 'Gerade in deinem Browser erstellt, mit derselben Technik wie die App. Beispielnamen.',
@@ -191,7 +199,7 @@ L.de = [
 'Der Monat in der Tasche.','Jeder sieht seine Schichten auf dem Handy und beantragt Urlaub und Freistellungen in der App.',
 'Verfügbarkeit','Vor Monatsbeginn markiert man die Tage „kann nicht“ oder „lieber frei“, und Turnario berücksichtigt sie.',
 'Tauschen ohne Telefonate','Die Tauschanfrage geht nur an Kollegen, die einspringen können. Wer zuerst annimmt, aktualisiert den Plan.',
-'Auch offline','Der zuletzt geladene Plan bleibt lesbar.',
+'Auch offline','Verbinde einmal den Kalender deines Handys: Die Schichten bleiben dort, auch offline.',
 'Der Tag im Griff.',
 'Für die Leitung: zu entscheidende Anfragen ganz oben, wichtige Meldungen sofort. Nachts warten sie, wenn du willst, bis zum Morgen.',
 'Heute im Haus','Wer gerade im Dienst ist, Abteilung für Abteilung.',
@@ -254,12 +262,16 @@ L.de = [
 'Unbegrenzt viele Mitarbeitende',
 '50 % Rabatt auf alle kostenpflichtigen Tarife, jetzt verfügbar.',
 'Turnario in gut einer Minute.',
-'Video ansehen'
+'Video ansehen',
+'Passend für jeden Kollegen',
+'Andrea arbeitet nur früh, Gianluca nur nachts: Turnario berücksichtigt die Wünsche aller.',
+'Funktioniert es auch für andere Betriebe?',
+'Ja, für jeden Betrieb mit Schichtarbeit: Geschäfte, Praxen, Fitnessstudios, Sicherheitsdienste, Pflege. Du legst die Abteilungen und Zeiten an, die du brauchst.'
 ];
 L.fr = [
 'Essayer','Comment ça marche','Fonctionnalités','Tarifs','Questions','Se connecter','Commencer',
 'Les plannings du mois.','Faits tout seuls.',
-'Pour hôtels et restaurants. Repos et contrats respectés, et chacun les retrouve sur son téléphone.',
+'Pour hôtels, restaurants et toute activité en horaires décalés. Repos et contrats respectés, et chacun les retrouve sur son téléphone.',
 'Générer à nouveau','Essayer avec vos noms','Planning d’essai',
 'Quatre personnes, un mois entier. Générez autant de fois que vous voulez.','Personne','Préparation du planning…',
 'Généré à l’instant dans votre navigateur, avec le même moteur que l’application. Noms fictifs.',
@@ -275,7 +287,7 @@ L.fr = [
 'Le mois dans la poche.','Chacun voit ses horaires sur son téléphone et demande congés et absences depuis l’application.',
 'Disponibilités','Avant le mois, on indique les jours « impossible » ou « je préfère être libre », et Turnario en tient compte.',
 'Échanges sans coups de fil','La demande d’échange n’arrive qu’aux collègues qui peuvent remplacer. Le premier qui accepte met à jour le planning.',
-'Même hors ligne','Le dernier planning téléchargé reste lisible.',
+'Même hors ligne','Reliez une fois le calendrier du téléphone : les horaires y restent, même hors ligne.',
 'La journée sous contrôle.',
 'Pour la direction : les demandes à traiter en haut, les alertes importantes tout de suite. La nuit, si vous voulez, elles attendent le matin.',
 'Aujourd’hui sur place','Qui est en poste maintenant, service par service.',
@@ -338,12 +350,16 @@ L.fr = [
 'Salariés illimités',
 '50 % de réduction sur toutes les formules payantes, disponible maintenant.',
 'Turnario, en un peu plus d’une minute.',
-'Regarder la vidéo'
+'Regarder la vidéo',
+'Sur mesure pour chaque collègue',
+'Andrea ne fait que les matins, Gianluca que les nuits : Turnario respecte les préférences de chacun.',
+'Ça marche aussi pour d’autres activités ?',
+'Oui, pour toute activité en horaires décalés : commerces, cliniques, salles de sport, sécurité, aide à la personne. Vous créez les services et horaires dont vous avez besoin.'
 ];
 L.es = [
 'Pruébalo','Cómo funciona','Funciones','Precios','Preguntas','Entrar','Empezar',
 'Los turnos del mes.','Hechos solos.',
-'Para hoteles y restaurantes. Descansos y contratos respetados, y cada uno los ve en su móvil.',
+'Para hoteles, restaurantes y cualquier negocio por turnos. Descansos y contratos respetados, y cada uno los ve en su móvil.',
 'Generar de nuevo','Pruébalo con tus nombres','Turnos de prueba',
 'Cuatro personas, un mes entero. Genera de nuevo cuantas veces quieras.','Persona','Preparando los turnos…',
 'Generados ahora en tu navegador con el mismo motor de la app. Nombres de ejemplo.',
@@ -359,7 +375,7 @@ L.es = [
 'El mes en el bolsillo.','Cada uno ve sus turnos en el móvil y pide vacaciones y permisos desde la app.',
 'Disponibilidad','Antes del mes se marcan los días «no puedo» o «prefiero libre», y Turnario los tiene en cuenta.',
 'Cambios sin llamadas','La propuesta de cambio solo llega a los compañeros que pueden cubrir. El primero que acepta actualiza los turnos.',
-'Incluso sin conexión','El último cuadrante descargado sigue disponible.',
+'Incluso sin conexión','Conecta una vez el calendario del móvil: los turnos se quedan ahí, también sin conexión.',
 'La jornada bajo control.',
 'Para la dirección: las solicitudes por decidir arriba, los avisos importantes al momento. Por la noche, si quieres, esperan a la mañana.',
 'Hoy en el establecimiento','Quién está de turno ahora, departamento por departamento.',
@@ -422,12 +438,16 @@ L.es = [
 'Empleados sin límite',
 '50 % de descuento en todos los planes de pago, disponible ahora.',
 'Turnario, en poco más de un minuto.',
-'Ver el vídeo'
+'Ver el vídeo',
+'A medida de cada compañero',
+'Andrea solo hace mañanas, Gianluca solo noches: Turnario respeta las preferencias de cada uno.',
+'¿Sirve también para otros negocios?',
+'Sí, para cualquier negocio por turnos: tiendas, clínicas, gimnasios, seguridad, asistencia. Creas los departamentos y horarios que necesitas.'
 ];
 L.pt = [
 'Experimentar','Como funciona','Funcionalidades','Preços','Perguntas','Entrar','Começar',
 'Os turnos do mês.','Feitos sozinhos.',
-'Para hotéis e restaurantes. Folgas e contratos respeitados, e cada um vê-os no telemóvel.',
+'Para hotéis, restaurantes e qualquer atividade por turnos. Folgas e contratos respeitados, e cada um vê-os no telemóvel.',
 'Gerar de novo','Experimente com os seus nomes','Turnos de exemplo',
 'Quatro pessoas, um mês inteiro. Gere de novo as vezes que quiser.','Pessoa','A preparar os turnos…',
 'Gerados agora no seu navegador com o mesmo motor da app. Nomes de exemplo.',
@@ -443,7 +463,7 @@ L.pt = [
 'O mês no bolso.','Cada um vê os seus turnos no telemóvel e pede férias e dispensas na app.',
 'Disponibilidade','Antes do mês, marcam-se os dias «não posso» ou «preferia folga», e o Turnario tem-nos em conta.',
 'Trocas sem telefonemas','O pedido de troca só chega aos colegas que podem substituir. O primeiro que aceita atualiza os turnos.',
-'Mesmo sem rede','A última escala descarregada continua legível.',
+'Mesmo sem rede','Ligue uma vez o calendário do telemóvel: os turnos ficam lá, mesmo sem rede.',
 'O dia sob controlo.',
 'Para a direção: os pedidos a decidir no topo, os avisos importantes logo. À noite, se quiser, esperam pela manhã.',
 'Hoje no estabelecimento','Quem está de turno agora, departamento a departamento.',
@@ -506,12 +526,16 @@ L.pt = [
 'Colaboradores sem limite',
 '50% de desconto em todos os planos pagos, disponível agora.',
 'O Turnario, em pouco mais de um minuto.',
-'Ver o vídeo'
+'Ver o vídeo',
+'À medida de cada colega',
+'O Andrea só faz manhãs, o Gianluca só noites: o Turnario respeita as preferências de cada um.',
+'Serve também para outras atividades?',
+'Sim, para qualquer atividade por turnos: lojas, clínicas, ginásios, segurança, apoio domiciliário. Cria os departamentos e horários de que precisa.'
 ];
 L.nl = [
 'Probeer','Zo werkt het','Functies','Prijzen','Vragen','Inloggen','Aan de slag',
 'De roosters van de maand.','Vanzelf gemaakt.',
-'Voor hotels en restaurants. Rusttijden en contracten gerespecteerd, en iedereen ziet ze op zijn telefoon.',
+'Voor hotels, restaurants en elk bedrijf met diensten. Rusttijden en contracten gerespecteerd, en iedereen ziet ze op zijn telefoon.',
 'Opnieuw maken','Probeer met je eigen namen','Voorbeeldrooster',
 'Vier personen, een hele maand. Maak het opnieuw zo vaak je wilt.','Persoon','Rooster wordt gemaakt…',
 'Zojuist in je browser gemaakt, met dezelfde motor als de app. Voorbeeldnamen.',
@@ -527,7 +551,7 @@ L.nl = [
 'De maand op zak.','Iedereen ziet zijn diensten op de telefoon en vraagt vakantie en verlof aan in de app.',
 'Beschikbaarheid','Voor de maand begint markeer je de dagen „kan niet” of „liever vrij”, en Turnario houdt er rekening mee.',
 'Ruilen zonder telefoontjes','Een ruilverzoek gaat alleen naar collega’s die kunnen invallen. Wie het eerst accepteert, werkt het rooster bij.',
-'Ook offline','Het laatst gedownloade rooster blijft leesbaar.',
+'Ook offline','Koppel één keer de agenda van je telefoon: je diensten blijven er staan, ook offline.',
 'De dag onder controle.',
 'Voor het management: te beslissen aanvragen bovenaan, belangrijke meldingen meteen. ’s Nachts wachten ze, als je wilt, tot de ochtend.',
 'Vandaag aanwezig','Wie er nu dienst heeft, afdeling per afdeling.',
@@ -590,12 +614,16 @@ L.nl = [
 'Onbeperkt medewerkers',
 '50% korting op alle betaalde abonnementen, nu beschikbaar.',
 'Turnario, in iets meer dan een minuut.',
-'Bekijk de video'
+'Bekijk de video',
+'Op maat van elke collega',
+'Andrea werkt alleen ’s ochtends, Gianluca alleen ’s nachts: Turnario respecteert ieders voorkeuren.',
+'Werkt het ook voor andere bedrijven?',
+'Ja, voor elk bedrijf met diensten: winkels, klinieken, sportscholen, beveiliging, zorg. Je maakt de afdelingen en tijden die je nodig hebt.'
 ];
 L.pl = [
 'Wypróbuj','Jak to działa','Funkcje','Cennik','Pytania','Zaloguj','Zacznij',
 'Grafiki na cały miesiąc.','Same się układają.',
-'Dla hoteli i restauracji. Odpoczynek i umowy przestrzegane, a każdy widzi grafik w telefonie.',
+'Dla hoteli, restauracji i każdej firmy pracującej na zmiany. Odpoczynek i umowy przestrzegane, a każdy widzi grafik w telefonie.',
 'Utwórz ponownie','Wypróbuj z własnymi imionami','Przykładowy grafik',
 'Cztery osoby, cały miesiąc. Twórz od nowa, ile razy chcesz.','Osoba','Przygotowuję grafik…',
 'Utworzony przed chwilą w Twojej przeglądarce, tym samym silnikiem co aplikacja. Przykładowe imiona.',
@@ -611,7 +639,7 @@ L.pl = [
 'Miesiąc w kieszeni.','Każdy widzi swoje zmiany w telefonie i prosi o urlop lub wolne w aplikacji.',
 'Dostępność','Przed początkiem miesiąca zaznacza się dni „nie mogę” lub „wolę wolne”, a Turnario bierze je pod uwagę.',
 'Zamiany bez telefonów','Prośba o zamianę trafia tylko do osób, które mogą zastąpić. Pierwsza, która się zgodzi, aktualizuje grafik.',
-'Także offline','Ostatnio pobrany grafik pozostaje czytelny.',
+'Także offline','Połącz raz kalendarz w telefonie: zmiany zostaną tam, także offline.',
 'Dzień pod kontrolą.',
 'Dla kierownictwa: prośby do decyzji na górze, ważne powiadomienia od razu. W nocy, jeśli chcesz, czekają do rana.',
 'Dziś w obiekcie','Kto jest teraz na zmianie, dział po dziale.',
@@ -674,12 +702,16 @@ L.pl = [
 'Bez limitu pracowników',
 '50% zniżki na wszystkie płatne plany, dostępne teraz.',
 'Turnario w nieco ponad minutę.',
-'Obejrzyj film'
+'Obejrzyj film',
+'Na miarę każdego pracownika',
+'Andrea pracuje tylko rano, Gianluca tylko w nocy: Turnario szanuje preferencje każdego.',
+'Czy działa też w innych firmach?',
+'Tak, w każdej firmie pracującej na zmiany: sklepy, przychodnie, siłownie, ochrona, opieka. Tworzysz działy i godziny, których potrzebujesz.'
 ];
 L.el = [
 'Δοκιμή','Πώς λειτουργεί','Λειτουργίες','Τιμές','Ερωτήσεις','Σύνδεση','Ξεκινήστε',
 'Οι βάρδιες του μήνα.','Φτιάχνονται μόνες τους.',
-'Για ξενοδοχεία και εστιατόρια. Ρεπό και συμβάσεις τηρούνται, και ο καθένας τις βλέπει στο κινητό του.',
+'Για ξενοδοχεία, εστιατόρια και κάθε επιχείρηση με βάρδιες. Ρεπό και συμβάσεις τηρούνται, και ο καθένας τις βλέπει στο κινητό του.',
 'Δημιουργία ξανά','Δοκιμάστε με τα δικά σας ονόματα','Δοκιμαστικές βάρδιες',
 'Τέσσερα άτομα, ένας ολόκληρος μήνας. Δημιουργήστε ξανά όσες φορές θέλετε.','Άτομο','Ετοιμάζω τις βάρδιες…',
 'Δημιουργήθηκαν μόλις στον browser σας, με την ίδια μηχανή της εφαρμογής. Δοκιμαστικά ονόματα.',
@@ -695,7 +727,7 @@ L.el = [
 'Ο μήνας στην τσέπη.','Ο καθένας βλέπει τις βάρδιές του στο κινητό και ζητά άδειες από την εφαρμογή.',
 'Διαθεσιμότητα','Πριν από τον μήνα σημειώνονται οι μέρες «δεν μπορώ» ή «θα ήθελα ρεπό», και το Turnario τις λαμβάνει υπόψη.',
 'Αλλαγές χωρίς τηλέφωνα','Το αίτημα αλλαγής φτάνει μόνο στους συναδέλφους που μπορούν να καλύψουν. Ο πρώτος που δέχεται ενημερώνει το πρόγραμμα.',
-'Ακόμη και χωρίς σύνδεση','Το τελευταίο πρόγραμμα που κατέβηκε παραμένει διαθέσιμο.',
+'Ακόμη και χωρίς σύνδεση','Συνδέστε μία φορά το ημερολόγιο του κινητού: οι βάρδιες μένουν εκεί, ακόμη και χωρίς σύνδεση.',
 'Η μέρα υπό έλεγχο.',
 'Για τη διεύθυνση: τα αιτήματα προς απόφαση στην κορυφή, οι σημαντικές ειδοποιήσεις αμέσως. Τη νύχτα, αν θέλετε, περιμένουν ως το πρωί.',
 'Σήμερα στη μονάδα','Ποιος είναι σε βάρδια τώρα, τμήμα προς τμήμα.',
@@ -758,12 +790,16 @@ L.el = [
 'Απεριόριστοι υπάλληλοι',
 'Έκπτωση 50% σε όλα τα πακέτα επί πληρωμή, διαθέσιμη τώρα.',
 'Το Turnario, σε λίγο περισσότερο από ένα λεπτό.',
-'Δείτε το βίντεο'
+'Δείτε το βίντεο',
+'Στα μέτρα κάθε συναδέλφου',
+'Ο Andrea κάνει μόνο πρωινά, ο Gianluca μόνο νύχτες: το Turnario σέβεται τις προτιμήσεις όλων.',
+'Λειτουργεί και για άλλες επιχειρήσεις;',
+'Ναι, για κάθε επιχείρηση με βάρδιες: καταστήματα, κλινικές, γυμναστήρια, φύλαξη, φροντίδα. Δημιουργείτε τα τμήματα και τα ωράρια που χρειάζεστε.'
 ];
 L.hr = [
 'Isprobaj','Kako radi','Značajke','Cijene','Pitanja','Prijava','Započni',
 'Smjene za cijeli mjesec.','Same od sebe.',
-'Za hotele i restorane. Odmori i ugovori poštovani, a svatko ih vidi na mobitelu.',
+'Za hotele, restorane i svaki posao u smjenama. Odmori i ugovori poštovani, a svatko ih vidi na mobitelu.',
 'Izradi ponovno','Isprobaj sa svojim imenima','Probne smjene',
 'Četiri osobe, cijeli mjesec. Izradi ponovno koliko god puta želiš.','Osoba','Pripremam smjene…',
 'Upravo izrađeno u tvom pregledniku, istim alatom kao aplikacija. Probna imena.',
@@ -779,7 +815,7 @@ L.hr = [
 'Mjesec u džepu.','Svatko vidi svoje smjene na mobitelu i traži godišnji i slobodne dane u aplikaciji.',
 'Dostupnost','Prije početka mjeseca označe se dani „ne mogu” ili „radije slobodno”, a Turnario ih uzima u obzir.',
 'Zamjene bez poziva','Zahtjev za zamjenu stiže samo kolegama koji mogu uskočiti. Tko prvi prihvati, ažurira raspored.',
-'I bez interneta','Zadnji preuzeti raspored ostaje čitljiv.',
+'I bez interneta','Jednom poveži kalendar na mobitelu: smjene ostaju tamo, i bez interneta.',
 'Dan pod kontrolom.',
 'Za upravu: zahtjevi za odluku na vrhu, važne obavijesti odmah. Noću, ako želiš, čekaju jutro.',
 'Danas u objektu','Tko je sada u smjeni, odjel po odjel.',
@@ -842,7 +878,11 @@ L.hr = [
 'Neograničen broj zaposlenika',
 '50 % popusta na sve plaćene pakete, dostupno sada.',
 'Turnario, u nešto više od minute.',
-'Pogledaj video'
+'Pogledaj video',
+'Po mjeri svakog kolege',
+'Andrea radi samo jutra, Gianluca samo noći: Turnario poštuje želje svakoga.',
+'Radi li i za druge djelatnosti?',
+'Da, za svaki posao u smjenama: trgovine, klinike, teretane, zaštitarstvo, skrb. Izradiš odjele i radno vrijeme koje ti treba.'
 ];
 
 /* lingue nel menu: codice, bandiera, nome. Inglese sia con la bandiera britannica sia con quella americana. */
