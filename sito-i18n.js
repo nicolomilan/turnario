@@ -89,7 +89,12 @@ var K = [
 'Su misura per ogni collega',
 'Andrea fa solo mattine, Gianluca solo notti: Turnario rispetta le preferenze di ognuno.',
 'Funziona anche per altre attività?',
-'Sì, per qualsiasi attività a turni: negozi, cliniche, palestre, sicurezza, assistenza. Crei i reparti e gli orari che ti servono.'
+'Sì, per qualsiasi attività a turni: negozi, cliniche, palestre, sicurezza, assistenza. Crei i reparti e gli orari che ti servono.',
+'Orari su misura',
+'Un orario diverso solo per un giorno, o un turno centrale da decidere il giorno prima: tutto in una casella.',
+'Lingue richieste per turno',
+'Per esempio almeno una persona che parla inglese la sera: Turnario la mette sempre in turno.',
+'E Turnario fa molto altro: lo scopri provandolo.'
 ];
 
 var L = {};
@@ -180,7 +185,12 @@ L.en = [
 'Tailored to every colleague',
 'Andrea only works mornings, Gianluca only nights: Turnario respects everyone’s preferences.',
 'Does it work for other businesses too?',
-'Yes, for any shift-based business: shops, clinics, gyms, security, care services. You create the departments and hours you need.'
+'Yes, for any shift-based business: shops, clinics, gyms, security, care services. You create the departments and hours you need.',
+'Custom hours',
+'Different hours for just one day, or a flexible middle shift decided the day before: all in one cell.',
+'Languages required per shift',
+'For example at least one English speaker in the evening: Turnario always schedules one.',
+'And Turnario does much more: you will find out by trying it.'
 ];
 L.de = [
 'Ausprobieren','So funktioniert es','Funktionen','Preise','Fragen','Anmelden','Loslegen',
@@ -269,7 +279,12 @@ L.de = [
 'Passend für jeden Kollegen',
 'Andrea arbeitet nur früh, Gianluca nur nachts: Turnario berücksichtigt die Wünsche aller.',
 'Funktioniert es auch für andere Betriebe?',
-'Ja, für jeden Betrieb mit Schichtarbeit: Geschäfte, Praxen, Fitnessstudios, Sicherheitsdienste, Pflege. Du legst die Abteilungen und Zeiten an, die du brauchst.'
+'Ja, für jeden Betrieb mit Schichtarbeit: Geschäfte, Praxen, Fitnessstudios, Sicherheitsdienste, Pflege. Du legst die Abteilungen und Zeiten an, die du brauchst.',
+'Individuelle Zeiten',
+'Andere Zeiten nur für einen Tag oder eine Zwischenschicht, die am Vortag festgelegt wird: alles in einem Feld.',
+'Sprachen pro Schicht',
+'Zum Beispiel abends mindestens eine Person, die Englisch spricht: Turnario plant sie immer ein.',
+'Und Turnario kann noch viel mehr: Probier es einfach aus.'
 ];
 L.fr = [
 'Essayer','Comment ça marche','Fonctionnalités','Tarifs','Questions','Se connecter','Commencer',
@@ -358,7 +373,12 @@ L.fr = [
 'Sur mesure pour chaque collègue',
 'Andrea ne fait que les matins, Gianluca que les nuits : Turnario respecte les préférences de chacun.',
 'Ça marche aussi pour d’autres activités ?',
-'Oui, pour toute activité en horaires décalés : commerces, cliniques, salles de sport, sécurité, aide à la personne. Vous créez les services et horaires dont vous avez besoin.'
+'Oui, pour toute activité en horaires décalés : commerces, cliniques, salles de sport, sécurité, aide à la personne. Vous créez les services et horaires dont vous avez besoin.',
+'Horaires sur mesure',
+'Un horaire différent pour un seul jour, ou un poste intermédiaire décidé la veille : tout dans une case.',
+'Langues requises par poste',
+'Par exemple au moins une personne qui parle anglais le soir : Turnario en prévoit toujours une.',
+'Et Turnario fait bien plus encore : vous le découvrirez en l’essayant.'
 ];
 L.es = [
 'Pruébalo','Cómo funciona','Funciones','Precios','Preguntas','Entrar','Empezar',
@@ -447,7 +467,12 @@ L.es = [
 'A medida de cada compañero',
 'Andrea solo hace mañanas, Gianluca solo noches: Turnario respeta las preferencias de cada uno.',
 '¿Sirve también para otros negocios?',
-'Sí, para cualquier negocio por turnos: tiendas, clínicas, gimnasios, seguridad, asistencia. Creas los departamentos y horarios que necesitas.'
+'Sí, para cualquier negocio por turnos: tiendas, clínicas, gimnasios, seguridad, asistencia. Creas los departamentos y horarios que necesitas.',
+'Horarios a medida',
+'Un horario distinto solo para un día, o un turno intermedio que se decide el día antes: todo en una casilla.',
+'Idiomas necesarios por turno',
+'Por ejemplo, al menos una persona que hable inglés por la noche: Turnario siempre la pone de turno.',
+'Y Turnario hace mucho más: lo descubrirás probándolo.'
 ];
 L.pt = [
 'Experimentar','Como funciona','Funcionalidades','Preços','Perguntas','Entrar','Começar',
@@ -536,7 +561,12 @@ L.pt = [
 'À medida de cada colega',
 'O Andrea só faz manhãs, o Gianluca só noites: o Turnario respeita as preferências de cada um.',
 'Serve também para outras atividades?',
-'Sim, para qualquer atividade por turnos: lojas, clínicas, ginásios, segurança, apoio domiciliário. Cria os departamentos e horários de que precisa.'
+'Sim, para qualquer atividade por turnos: lojas, clínicas, ginásios, segurança, apoio domiciliário. Cria os departamentos e horários de que precisa.',
+'Horários à medida',
+'Um horário diferente só para um dia, ou um turno intermédio decidido na véspera: tudo numa célula.',
+'Línguas necessárias por turno',
+'Por exemplo, pelo menos uma pessoa que fale inglês à noite: o Turnario põe-na sempre de turno.',
+'E o Turnario faz muito mais: descobre-o ao experimentar.'
 ];
 L.nl = [
 'Probeer','Zo werkt het','Functies','Prijzen','Vragen','Inloggen','Aan de slag',
@@ -625,7 +655,12 @@ L.nl = [
 'Op maat van elke collega',
 'Andrea werkt alleen ’s ochtends, Gianluca alleen ’s nachts: Turnario respecteert ieders voorkeuren.',
 'Werkt het ook voor andere bedrijven?',
-'Ja, voor elk bedrijf met diensten: winkels, klinieken, sportscholen, beveiliging, zorg. Je maakt de afdelingen en tijden die je nodig hebt.'
+'Ja, voor elk bedrijf met diensten: winkels, klinieken, sportscholen, beveiliging, zorg. Je maakt de afdelingen en tijden die je nodig hebt.',
+'Tijden op maat',
+'Andere tijden voor één dag, of een tussendienst die de dag ervoor wordt bepaald: alles in één vakje.',
+'Talen per dienst',
+'Bijvoorbeeld ’s avonds minstens iemand die Engels spreekt: Turnario roostert die altijd in.',
+'En Turnario doet nog veel meer: probeer het en ontdek het zelf.'
 ];
 L.pl = [
 'Wypróbuj','Jak to działa','Funkcje','Cennik','Pytania','Zaloguj','Zacznij',
@@ -714,7 +749,12 @@ L.pl = [
 'Na miarę każdego pracownika',
 'Andrea pracuje tylko rano, Gianluca tylko w nocy: Turnario szanuje preferencje każdego.',
 'Czy działa też w innych firmach?',
-'Tak, w każdej firmie pracującej na zmiany: sklepy, przychodnie, siłownie, ochrona, opieka. Tworzysz działy i godziny, których potrzebujesz.'
+'Tak, w każdej firmie pracującej na zmiany: sklepy, przychodnie, siłownie, ochrona, opieka. Tworzysz działy i godziny, których potrzebujesz.',
+'Godziny na miarę',
+'Inne godziny tylko na jeden dzień albo zmiana pośrednia ustalana dzień wcześniej: wszystko w jednym polu.',
+'Wymagane języki na zmianie',
+'Na przykład wieczorem co najmniej jedna osoba mówiąca po angielsku: Turnario zawsze ją przydziela.',
+'A Turnario potrafi dużo więcej: przekonasz się, gdy go wypróbujesz.'
 ];
 L.el = [
 'Δοκιμή','Πώς λειτουργεί','Λειτουργίες','Τιμές','Ερωτήσεις','Σύνδεση','Ξεκινήστε',
@@ -803,7 +843,12 @@ L.el = [
 'Στα μέτρα κάθε συναδέλφου',
 'Ο Andrea κάνει μόνο πρωινά, ο Gianluca μόνο νύχτες: το Turnario σέβεται τις προτιμήσεις όλων.',
 'Λειτουργεί και για άλλες επιχειρήσεις;',
-'Ναι, για κάθε επιχείρηση με βάρδιες: καταστήματα, κλινικές, γυμναστήρια, φύλαξη, φροντίδα. Δημιουργείτε τα τμήματα και τα ωράρια που χρειάζεστε.'
+'Ναι, για κάθε επιχείρηση με βάρδιες: καταστήματα, κλινικές, γυμναστήρια, φύλαξη, φροντίδα. Δημιουργείτε τα τμήματα και τα ωράρια που χρειάζεστε.',
+'Ωράρια στα μέτρα σας',
+'Διαφορετικό ωράριο μόνο για μία μέρα, ή μια ενδιάμεση βάρδια που ορίζεται την προηγούμενη: όλα σε ένα κελί.',
+'Γλώσσες ανά βάρδια',
+'Για παράδειγμα, τουλάχιστον ένα άτομο που μιλά αγγλικά το βράδυ: το Turnario το βάζει πάντα σε βάρδια.',
+'Και το Turnario κάνει πολλά ακόμη: θα το δείτε δοκιμάζοντάς το.'
 ];
 L.hr = [
 'Isprobaj','Kako radi','Značajke','Cijene','Pitanja','Prijava','Započni',
@@ -892,7 +937,12 @@ L.hr = [
 'Po mjeri svakog kolege',
 'Andrea radi samo jutra, Gianluca samo noći: Turnario poštuje želje svakoga.',
 'Radi li i za druge djelatnosti?',
-'Da, za svaki posao u smjenama: trgovine, klinike, teretane, zaštitarstvo, skrb. Izradiš odjele i radno vrijeme koje ti treba.'
+'Da, za svaki posao u smjenama: trgovine, klinike, teretane, zaštitarstvo, skrb. Izradiš odjele i radno vrijeme koje ti treba.',
+'Radno vrijeme po mjeri',
+'Drugačije radno vrijeme samo za jedan dan ili središnja smjena dogovorena dan ranije: sve u jednom polju.',
+'Jezici potrebni po smjeni',
+'Na primjer barem jedna osoba koja navečer govori engleski: Turnario je uvijek stavi u smjenu.',
+'A Turnario radi još puno toga: otkrij to isprobavanjem.'
 ];
 
 /* lingue nel menu: codice, bandiera, nome. Inglese sia con la bandiera britannica sia con quella americana. */

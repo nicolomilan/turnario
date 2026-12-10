@@ -145,7 +145,8 @@ section{padding:clamp(88px,11vw,140px) 0;scroll-margin-top:52px}
 
 .bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-top:clamp(48px,6vw,72px)}
 .bento>div{background:var(--tile);border-radius:28px;padding:clamp(26px,3vw,40px);display:flex;flex-direction:column;justify-content:flex-end;min-height:260px}
-.bento .w3{grid-column:span 3}.bento .w2{grid-column:span 2}.bento .w4{grid-column:span 4}
+.bento .w3{grid-column:span 3}
+.more-all{text-align:center;font-size:clamp(21px,2.2vw,28px);font-weight:600;letter-spacing:-.025em;color:var(--ink3);margin-top:clamp(36px,4vw,56px)}.bento .w2{grid-column:span 2}.bento .w4{grid-column:span 4}
 .bento h3{font-size:clamp(22px,2.4vw,30px);line-height:1.12;letter-spacing:-.03em;margin-bottom:10px}
 .bento p{color:var(--ink3);max-width:44ch}
 .bento .accent{background:var(--blue);color:#fff}
@@ -464,10 +465,13 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <div class="w2"><div class="big-num" aria-hidden="true">∞</div><h3>versioni, quante ne vuoi</h3><p class="roll" aria-hidden="true"><span>Equilibrata</span><span>Più comoda</span><span>Più equa</span><span>Equilibrata</span></p><p class="sr">Equilibrata, più comoda, più equa.</p></div>
         <div class="w3"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina: orari e contratti diversi, full time, part time, a chiamata.</p></div>
         <div class="w3"><h3>Timbrature a confronto</h3><p>Il file del sistema che usi già (Zucchetti, Fluida, Solari…) confrontato con i turni: ritardi e timbrature mancanti.</p></div>
+        <div class="w3"><h3>Orari su misura</h3><p>Un orario diverso solo per un giorno, o un turno centrale da decidere il giorno prima: tutto in una casella.</p></div>
+        <div class="w3"><h3>Lingue richieste per turno</h3><p>Per esempio almeno una persona che parla inglese la sera: Turnario la mette sempre in turno.</p></div>
         <div class="w2"><h3>Su misura per ogni collega</h3><p>Andrea fa solo mattine, Gianluca solo notti: Turnario rispetta le preferenze di ognuno.</p></div>
         <div class="w2"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
         <div class="w2"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
       </div>
+      <p class="more-all">E Turnario fa molto altro: lo scopri provandolo.</p>
     </div>
   </section>
 
@@ -558,7 +562,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=11"></script>
+<script src="sito-i18n.js?v=13"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
