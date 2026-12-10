@@ -25,10 +25,10 @@
     f.onsubmit=function(e){e.preventDefault();var b=f.querySelector('.pv-ok'),x={action:'lead',source:src};new FormData(f).forEach(function(v,k2){x[k2]=v});if(window.LANG_CODE&&window.LANG_CODE!=='it')x.message='[lingua: '+window.LANG_CODE+'] '+(x.message||'');
       if(!x.name||String(x.name).trim().length<2){m.textContent=t('Scrivi il tuo nome.');return}if(!x.contact){m.textContent=t('Scrivi un\'email o un numero di telefono.');return}
       b.disabled=true;b.textContent=t('Invio…');fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(x)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Invio non riuscito');return j})})
-        .then(function(j){f.innerHTML='<h3>'+t('Richiesta inviata')+' ✅</h3><p>'+esc((window.LANG&&window.LANG!=='it')?t('Grazie! Ti ricontattiamo presto.'):(j.message||'Grazie! Ti ricontattiamo presto.'))+'</p><div class="pv-row"><button type="button" class="pv-ok pv-x">'+t('Chiudi')+'</button></div>';f.querySelector('.pv-x').onclick=close})
+        .then(function(j){f.innerHTML='<h3>'+t('Richiesta inviata')+'</h3><p>'+esc((window.LANG&&window.LANG!=='it')?t('Grazie! Ti ricontattiamo presto.'):(j.message||'Grazie! Ti ricontattiamo presto.'))+'</p><div class="pv-row"><button type="button" class="pv-ok pv-x">'+t('Chiudi')+'</button></div>';f.querySelector('.pv-x').onclick=close})
         .catch(function(err){m.textContent=err.message+' '+t('Riprova tra poco.');b.disabled=false;b.textContent=t('Invia la richiesta')})}}
   window.apriPreventivo=open;
-  function fab(){if(document.querySelector('.pv-fab'))return;var b=document.createElement('button');b.className='pv-fab';b.type='button';b.innerHTML='💬 '+t('Contattaci per un preventivo');b.onclick=open;document.body.appendChild(b)}
+  function fab(){if(document.querySelector('.pv-fab'))return;var b=document.createElement('button');b.className='pv-fab';b.type='button';b.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-4 3v-3H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/></svg>'+t('Contattaci per un preventivo');b.onclick=open;document.body.appendChild(b)}
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-preventivo]');if(t){e.preventDefault();open()}});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fab);else fab();
 })();
