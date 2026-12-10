@@ -136,7 +136,12 @@ var K = [
 "Fino a {n} persone nella prova.",
 "Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}. Nomi di prova.",
 "Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}.",
-"Scegli il reparto e scrivi i nomi delle persone: Turnario prepara tre versioni dei turni del mese. Nessuna registrazione, nulla viene salvato."
+"Scegli il reparto e scrivi i nomi delle persone: Turnario prepara tre versioni dei turni del mese. Nessuna registrazione, nulla viene salvato.",
+"Reception hotel",
+"Reception d’hotel 24 ore",
+"Pulizie camere",
+"Pulizie delle camere d’hotel",
+"Ristorante"
 ];
 
 var L = {};
