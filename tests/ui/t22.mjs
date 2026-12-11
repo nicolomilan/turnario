@@ -4,6 +4,7 @@ const T=()=>w.document.getElementById('wz')?.textContent.replace(/\s+/g,' ')||''
 w.eval("wzOpen({name:'Hotel Prova',address:'Rimini',lat:44,lng:12.5})");
 const next=async()=>{await click('wznext');};
 const q=()=>T().match(/domanda (\d+) di (\d+)/).slice(1).join('/')+' · '+w.document.querySelector('#wz h2').textContent;
+console.log(q());await next();
 console.log(q());w.document.getElementById('wz-rooms').value='80';await next();
 console.log(q());await click('wzpick','season');await next();
 console.log(q());await click('wzpick','sala');await next();

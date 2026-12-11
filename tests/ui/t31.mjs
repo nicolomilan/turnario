@@ -4,7 +4,7 @@ const {w,errs,click,calls}=await boot({role:'manager'});
 const W=w.document,txt=()=>W.getElementById('wz').textContent,step=()=>w.eval("wzSteps()[ui.wz.i].id");
 w.eval("wzOpen({name:'Hotel Prova'})");
 await click('wzclose');o('close confirm',txt().includes("Chiudere l'installazione?"));await click('wzstay');o('stay',!txt().includes("Chiudere l'installazione?"));
-await click('wznext');o('step',step());await click('wznext');o('step',step());
+await click('wznext');await click('wznext');o('step',step());await click('wznext');o('step',step());
 // reparti: togli fo, aggiungi sala, scrivi Bububibi
 await click('wzpick','sala');W.getElementById('wz-o').value='Bububibi';W.getElementById('wz-o').dispatchEvent(new w.Event('input',{bubbles:true}));o('preview',W.getElementById('wz-dprev').textContent);
 await click('wznext');o('step',step(),txt().slice(0,140));

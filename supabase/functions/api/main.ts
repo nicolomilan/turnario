@@ -660,8 +660,9 @@ H.generate = async (me, p) => {
   // disponibilità: "non posso" = riposo fisso, "preferirei libero" = preferenza
   const crs = await courseCells(b, first0, last0), courseWarnAll: string[] = [];
   const onlyDays: Set<number> | null = Array.isArray(p.only_days) && p.only_days.length ? new Set(p.only_days.filter(isDate).filter((x: string) => x.startsWith(month)).map(idxOf)) : null;
-  const avail = (await q(db.from('availability').select('member_id,day,kind,status,busy_from,busy_to,rest,late').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.kind === 'part' ? { ...x, soft: x.status !== 'ok' || (x.late && biz.rules?.availabilityLate !== 'approve') } : x.status === 'ok' ? x : { ...x, kind: 'pref' }).filter((x: any) => !(x.kind === 'part' && x.status === 'rejected'));
+  const avail = (await q(db.from('availability').select('member_id,day,kind,status,busy_from,busy_to,rest,late,codes').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.kind === 'part' ? { ...x, soft: x.status !== 'ok' || (x.late && biz.rules?.availabilityLate !== 'approve') } : x.status === 'ok' ? x : { ...x, kind: 'pref' }).filter((x: any) => !(x.kind === 'part' && x.status === 'rejected'));
   for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
+  const patRows = (await q(db.from('avail_patterns').select('member_id,date_from,date_to,grid,status').eq('business_id', b).neq('status', 'rejected')) as any[]).filter((x: any) => (!x.date_to || x.date_to >= first0) && (!x.date_from || x.date_from <= last0));
   const prefs = await prefSetup(b, biz, memberRules);
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
   const T0 = targetDays(n, biz.rules), targetAdj: Record<string, number> = Object.fromEntries(Object.entries(leaveBy).map(([id, k]) => [id, Math.round((k * T0) / n)]));
@@ -702,13 +703,20 @@ H.generate = async (me, p) => {
       if (c.mode === 'within' && c.cover_gap && rr.codes && rr.codes.length) (courseAdj[d] ||= []).push({ department_id: dp.id, shift_code: rr.codes[0], skill: null, delta: 1 }); }
     // richieste a orario: la persona lavora quel giorno solo con turni che non toccano l'impegno (e il riposo prima/dopo, se l'ha chiesto)
     for (const a of avail) { if (a.kind !== 'part' || !ids.includes(a.member_id)) continue; const d = idxOf(a.day); if (d < fromIdx) continue;
-      const pr = partRules(sh.filter((s: any) => !s.is_course), a);
+      const pr = a.codes && a.codes.length ? { codes: a.codes as string[], prev: null, next: null } : partRules(sh.filter((s: any) => !s.is_course), a);
       if (a.soft) { const all = sh.map((s: any) => s.code), bad = (l: string[] | null) => l ? all.filter((c: string) => !l.includes(c)) : [];
         const soft = (dd: number, codes: string[]) => { if (dd >= 0 && dd < n && codes.length) (memberRules[a.member_id] ||= []).push({ kind: 'avoid_codes', day: dd, codes, weight: 2 }); };
         soft(d, bad(pr.codes)); soft(d - 1, bad(pr.prev)); soft(d + 1, bad(pr.next)); continue; }
       const add = (dd: number, codes: string[]) => { if (dd < 0 || dd >= n) return; const list = (memberRules[a.member_id] ||= []); const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === dd);
         if (ex) ex.codes = ex.codes.filter((x: string) => codes.includes(x)); else list.push({ kind: 'day_codes', day: dd, codes }); };
       add(d, pr.codes); if (pr.prev) add(d - 1, pr.prev); if (pr.next) add(d + 1, pr.next); }
+    // settimana tipo (anche solo per un periodo): approvata vale come regola, in attesa come preferenza
+    for (const pt of patRows) { if (!ids.includes(pt.member_id)) continue; const all = sh.filter((s: any) => !s.is_course).map((s: any) => s.code);
+      for (let d = fromIdx; d < n; d++) { const day = dateOf(month, d); if ((pt.date_from && day < pt.date_from) || (pt.date_to && day > pt.date_to)) continue;
+        const g = (pt.grid || {})[String(new Date(day + 'T12:00:00Z').getUTCDay())]; if (!Array.isArray(g)) continue; const okc = all.filter((c: string) => g.includes(c));
+        const list = (memberRules[pt.member_id] ||= []);
+        if (pt.status === 'ok') { const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === d); if (ex) ex.codes = ex.codes.filter((x: string) => okc.includes(x)); else list.push({ kind: 'day_codes', day: d, codes: okc }); }
+        else { const bad = all.filter((c: string) => !okc.includes(c)); if (bad.length) list.push({ kind: 'avoid_codes', day: d, codes: bad, weight: 2 }); } } }
     const dayAdjust = (d: number) => { const day = dateOf(month, d);
       const ev = evRows.filter((e: any) => e.date_from <= day && e.date_to >= day).flatMap((e: any) => (e.adjustments || []).filter((a: any) => a.department_id === dp.id));
       const ss = seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ department_id: dp.id, shift_code: s.code, skill: null, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === dp.id));
@@ -2278,6 +2286,34 @@ H.ann_remind = async (me, p) => {
   for (const m of ms) await notify(m, `📢 Promemoria: ${a.title} — conferma la lettura in Turnario.`);
   return { ok: true, message: `Promemoria mandato a ${ms.length} persone.` };
 };
+// settimana tipo: per ogni giorno della settimana i turni che la persona può fare (anche solo per un periodo); la approva il responsabile
+function cleanGrid(g: any, codes: string[]) { const out: any = {}; for (let i = 0; i < 7; i++) { const v = g?.[String(i)]; if (Array.isArray(v)) { const l = [...new Set(v.map(String))].filter((c) => codes.includes(c)); if (l.length < codes.length) out[String(i)] = l; } } return out; }
+H.my_patterns = async (me) => { needMember(me); return { items: await q(db.from('avail_patterns').select('*').eq('member_id', me.id).order('created_at', { ascending: false })) }; };
+H.save_pattern = async (me, p) => {
+  needMember(me); if (!me.department_id) fail(400, 'Serve un reparto per scegliere i turni.');
+  const codes = (await q(db.from('shift_types').select('code,is_course').eq('department_id', me.department_id)) as any[]).filter((x: any) => !x.is_course).map((x: any) => x.code);
+  const grid = cleanGrid(p.grid, codes); if (!Object.keys(grid).length) fail(400, 'Così puoi fare tutti i turni ogni giorno: non c\'è niente da salvare.');
+  const from = isDate(p.date_from) ? p.date_from : null, to = isDate(p.date_to) ? p.date_to : null; if (from && to && to < from) fail(400, 'La fine del periodo viene prima dell\'inizio.');
+  const row = { label: String(p.label || '').trim().slice(0, 60) || null, date_from: from, date_to: to, grid, note: String(p.note || '').trim().slice(0, 300) || null, status: 'pending', decided_by: null };
+  if (p.id) { const ex = (await q(db.from('avail_patterns').select('id').eq('id', p.id).eq('member_id', me.id)) as any[])[0]; if (!ex) fail(404, 'Non trovata.'); await q(db.from('avail_patterns').update(row).eq('id', p.id)); }
+  else await q(db.from('avail_patterns').insert({ ...row, member_id: me.id, business_id: me.business_id }));
+  for (const a of await approversOf(me)) await notify(a, `${me.name} ha indicato una settimana tipo${row.label ? ' (' + row.label + ')' : ''}: approvala in Note e regole del team.`);
+  return { ok: true, message: 'Inviata al responsabile: finché non la approva vale come preferenza.' };
+};
+H.delete_pattern = async (me, p) => { needMember(me); await q(db.from('avail_patterns').delete().eq('id', p.id).eq('member_id', me.id)); return { ok: true }; };
+H.team_patterns = async (me) => {
+  needMember(me); const teams = await myEditTeams(me); if (!teams.length) return { items: [] };
+  const ms = await q(db.from('members').select('id,name,department_id').eq('business_id', me.business_id).in('department_id', teams.map((d: any) => d.id))) as any[];
+  const rows = ms.length ? await q(db.from('avail_patterns').select('*').in('member_id', ms.map((m: any) => m.id)).order('created_at', { ascending: false })) as any[] : [];
+  return { items: rows.map((r: any) => ({ ...r, name: ms.find((m: any) => m.id === r.member_id)?.name || '', department_id: ms.find((m: any) => m.id === r.member_id)?.department_id })) };
+};
+H.decide_pattern = async (me, p) => {
+  needMember(me); const r = (await q(db.from('avail_patterns').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!r) fail(404, 'Non trovata.');
+  const m = (await q(db.from('members').select('*').eq('id', r.member_id)) as Member[])[0]; await needMemberEditor(me, m);
+  await q(db.from('avail_patterns').update({ status: p.approve ? 'ok' : 'rejected', decided_by: me.id }).eq('id', r.id));
+  await notify(m, p.approve ? `La tua settimana tipo${r.label ? ' (' + r.label + ')' : ''} è approvata: i turni la rispettano.` : `La tua settimana tipo${r.label ? ' (' + r.label + ')' : ''} non è stata approvata: parlane con il responsabile.`);
+  return { ok: true };
+};
 // meeting (di solito della direzione): chi lo crea sceglie reparto per reparto chi lo vede; chi non è invitato non lo vede
 const meetTime = (t: unknown) => typeof t === 'string' && /^\d\d:\d\d$/.test(t) ? t : null;
 async function meetCanCreate(me: Me) { return me.role === 'manager' || (await myEditTeams(me)).length > 0; }
@@ -2789,13 +2825,20 @@ H.set_availability = async (me, p) => {
   if (late && lateMode === 'no') fail(400, `Per ${m} la raccolta si è chiusa il ${dl} del mese.`);
   if (!p.kind) { await q(db.from('availability').delete().eq('member_id', me.id).eq('day', p.day)); return { ok: true }; }
   let kind = p.kind === 'no' ? 'no' : p.kind === 'part' ? 'part' : 'pref';
-  let part: any = { busy_from: null, busy_to: null, rest: false };
-  if (kind === 'part') { const hm = /^([01]\d|2[0-3]):[0-5]\d$/; const f = String(p.from || ''), t = String(p.to || '');
+  let part: any = { busy_from: null, busy_to: null, rest: false, codes: null };
+  if (kind === 'part' && Array.isArray(p.codes)) {
+    // turni possibili scelti uno per uno
+    const sh = me.department_id ? (await q(db.from('shift_types').select('code,is_course').eq('department_id', me.department_id)) as any[]).filter((x: any) => !x.is_course).map((x: any) => x.code) : [];
+    const codes = [...new Set(p.codes.map(String))].filter((c: string) => sh.includes(c));
+    if (sh.length && codes.length === sh.length) { await q(db.from('availability').delete().eq('member_id', me.id).eq('day', p.day)); return { ok: true, message: 'Puoi fare tutti i turni: quel giorno non serve segnare niente.' }; }
+    if (!codes.length) kind = 'no'; else part = { busy_from: null, busy_to: null, rest: false, codes };
+  } else if (kind === 'part') { const hm = /^([01]\d|2[0-3]):[0-5]\d$/; const f = String(p.from || ''), t = String(p.to || '');
     if (!hm.test(f) || !(hm.test(t) || t === '24:00') || tmin(t === '24:00' ? '24:00' : t) <= tmin(f)) fail(400, 'Orario non valido: scegli "dalle" e "alle" nello stesso giorno.');
     part = { busy_from: f, busy_to: t, rest: !!p.rest };
     // se l'orario non lascia nessun turno possibile quel giorno, è un "non posso" intero (e conta nel limite)
     if (me.department_id) { const sh = (await q(db.from('shift_types').select('code,start_time,end_time,start2,end2,is_course').eq('department_id', me.department_id)) as any[]).filter((x: any) => !x.is_course);
-      if (sh.length && !partRules(sh, part).codes.length) { kind = 'no'; part = { busy_from: null, busy_to: null, rest: false }; } } }
+      if (sh.length && !partRules(sh, part).codes.length) { kind = 'no'; part = { busy_from: null, busy_to: null, rest: false }; } }
+    part.codes = null; }
   const wasPart = p.kind === 'part' && kind === 'no';
   const ct = (await q(db.from('contracts').select('kind,part_days,days_per_week').eq('member_id', me.id)) as any[])[0];
   const toLeave = async (why: string) => { const r = await H.request_leave(me, { kind: 'ferie', from: p.day, to: p.day, note: `Dalle disponibilità (${why})` }); return { ok: true, leave: true, message: r.message }; };
@@ -2822,8 +2865,8 @@ H.set_availability = async (me, p) => {
   // richieste in ritardo: valgono come preferenza, oppure aspettano l'ok del responsabile
   let status = 'ok', msg: string | undefined;
   if (late && (kind === 'no' || kind === 'part')) { if (lateMode === 'approve') { status = 'pending'; msg = 'Richiesta in ritardo: la vede il responsabile, che decide se accettarla.'; } else if (kind === 'part') { msg = 'Richiesta in ritardo: il responsabile cercherà di rispettarla, ma non è garantita.'; } else { kind = 'pref'; msg = 'Richiesta in ritardo: segnata come "preferirei libero".'; } }
-  if (wasPart && !msg) msg = 'Con questo orario quel giorno non resta nessun turno: vale come un "non posso" intero.';
-  if (kind === 'pref') part = { busy_from: null, busy_to: null, rest: false };
+  if (wasPart && !msg) msg = Array.isArray(p.codes) ? 'Nessun turno scelto: vale come un "non posso" intero.' : 'Con questo orario quel giorno non resta nessun turno: vale come un "non posso" intero.';
+  if (kind === 'pref' || kind === 'no') part = { busy_from: null, busy_to: null, rest: false, codes: null };
   await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind, late, status, ...part, ask: null, note: String(p.note || '').slice(0, 200) || null }));
   if (status === 'pending') for (const a of await approversOf(me)) await notify(a, `${me.name} chiede in ritardo di non lavorare il ${fmt(p.day)}: decidi in Planning turni › Dai dipendenti.`);
   // direzione: più giorni "non posso" di fila diventano ferie (proposta automatica)
@@ -3177,7 +3220,7 @@ H.export_data = async (me) => {
   };
   const [business] = await q(db.from('businesses').select('*').eq('id', b)) as any[];
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-backup-1', business };
-  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'meetings', 'meeting_guests', 'shift_notes', 'change_log', 'audit_log'])
+  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'meetings', 'meeting_guests', 'avail_patterns', 'shift_notes', 'change_log', 'audit_log'])
     data[t] = await all(t);
   data.members = (await all('members')).map((m: any) => ({ ...m, user_id: m.user_id ? 'collegato' : null }));
   await accessLog(me, 'export_data', null);
@@ -3191,7 +3234,7 @@ H.my_data = async (me) => {
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-miei-dati-1' };
   const [m] = await q(db.from('members').select('*').eq('id', me.id)) as any[];
   data.profilo = m ? { ...m, user_id: m.user_id ? 'collegato' : null } : null;
-  for (const t of ['contracts', 'assignments', 'leaves', 'leave_balances', 'availability', 'preferences', 'member_rules', 'keep_days', 'punches', 'attendance_notes', 'course_people', 'notifications', 'notify_prefs', 'payslip_readings', 'workplace_ratings']) {
+  for (const t of ['contracts', 'assignments', 'leaves', 'leave_balances', 'availability', 'avail_patterns', 'preferences', 'member_rules', 'keep_days', 'punches', 'attendance_notes', 'course_people', 'notifications', 'notify_prefs', 'payslip_readings', 'workplace_ratings']) {
     const out: any[] = [];
     for (let i = 0; i < 20000; i += 1000) { const { data: part, error } = await db.from(t).select('*').eq('member_id', me.id).eq('business_id', me.business_id).range(i, i + 999); if (error || !part) break; out.push(...part); if (part.length < 1000) break; }
     data[t] = out;
