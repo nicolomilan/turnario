@@ -266,7 +266,7 @@ export function comfortSplit(seq, rules, dow, pre = []) {
 // fixed: { id: { giorno: {code, skill} } } celle che non si toccano (bloccate, già passate, altre persone)
 // history: { id: {nights, weekends, holidays} } lavorati negli ultimi 12 mesi → equità nel tempo
 // holidays: giorni festivi del mese; current: turni attuali (per "meno cambi"); weights: {fair, comfort, stable}
-export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {} }) {
+export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {}, hoursT = {} }) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const hol = new Set(holidays);
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
@@ -288,6 +288,9 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     for (let j = P - 1; j >= 0 && seq[e][j] !== 'R'; j--) consec[e]++;
     shifts.forEach((s) => (cnt[e][s.code] = 0));
   });
+  // monte ore: ore nette di ogni turno; chi ha un monte ore riceve turni finché le ore non sono finite
+  const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), hrOf = (c) => (c && c !== 'R' ? HR[c] || 0 : 0);
+  const hw = Object.fromEntries(emps.map((e) => [e, 0])), hasH = (e) => hoursT[e] != null && hoursT[e] > 0;
   const has = (e, skill) => !skill || (skills[e] || []).includes(skill);
   const rarity = (skill) => emps.filter((e) => has(e, skill)).length;
   const start = Object.fromEntries(shifts.map((s) => [s.code, toMin(s.start_time)]));
@@ -319,6 +322,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   // vincoli rigidi personali
   const hardOk = (e, code, md, useProt = false) => {
     if (prot[e].has(md) && !eventDay(md) && !useProt) return false;
+    if (rules.maxWeekHours > 0) { const k = known ? (dow(md) + 6) % 7 : md % 7; let t = hrOf(code); for (let j = md - k; j < md - k + 7; j++) if (j !== md && j >= 0 && j < n) t += hrOf(seq[e][j + P]); if (t > rules.maxWeekHours + 0.01) return false; }
     const mr = memberRules[e]; if (!mr || !mr.length) return true;
     if (mr.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(md) && !(r.except || []).includes(md))) return false;
     const mpw = mr.find((r) => r.kind === 'max_per_week'); // a chiamata: massimo di turni nella settimana (lunedì-domenica)
@@ -341,7 +345,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     for (const e of emps) {
       const f = fx(e, md); if (!f) continue;
       used.add(e); if (f.code === 'R') continue;
-      seq[e][d] = f.code; sk[e][md] = f.skill || null; w[e]++; cnt[e][f.code] = (cnt[e][f.code] || 0) + 1; if (md in weekIdx) wkw[e].add(weekIdx[md]);
+      seq[e][d] = f.code; sk[e][md] = f.skill || null; w[e]++; hw[e] += hrOf(f.code); cnt[e][f.code] = (cnt[e][f.code] || 0) + 1; if (md in weekIdx) wkw[e].add(weekIdx[md]);
       const sl = slots.find((x) => x.need > 0 && x.code === f.code && (x.skill || null) === (f.skill || null)) || slots.find((x) => x.need > 0 && x.code === f.code && (!x.skill || !f.skill));
       if (sl) sl.need--;
     }
@@ -361,6 +365,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
           for (const e of emps) {
             if (lastResort[e] && ti < tiers.length - 1) continue; // a chiamata "solo se serve": solo se nessun altro può coprire
             if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] >= (caps[e] != null ? caps[e] : TT[e] + extra)) continue;
+            if (hasH(e) && hw[e] + hrOf(sl.code) > hoursT[e] + (extra ? 9 : 1)) continue; // oltre il monte ore solo come giorno in più
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
             let bend = 0; // regole flessibili piegate per questa scelta
             if (prev !== 'R' && !gapOk(shifts, prev, sl.code, rules)) { if (!(gapOk(shifts, prev, sl.code, HRX) && flexOk('minRest'))) continue; bend += 6 + F.minRest * 0.25; }
@@ -368,7 +373,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (consec[e] >= exCap(rules)) bend += 10 + F.maxConsec * 0.3;
             if (!hardOk(e, sl.code, md, useProt)) continue;
             let s = bend + (w[e] - (TT[e] * (md + 1)) / n) * 4 + (cnt[e][sl.code] - avg) * 1.5 + consec[e] * 0.4 + R() * 1.5;
-            if (lastResort[e]) s += 25; // a chiamata "solo se serve": dopo tutti gli altri
+            if (lastResort[e]) s += 25;
+            if (hasH(e)) { const hs = emps.filter(hasH), tw = hs.reduce((a, x) => a + w[x], 0), ml = tw ? hs.reduce((a, x) => a + hw[x], 0) / tw : hrOf(sl.code); s += ((hw[e] - w[e] * ml) * (hrOf(sl.code) - ml)) / 16; } // a parità di giorni, chi ha fatto turni corti prende quelli lunghi
             if (prev === sl.code) s -= nights.has(sl.code) ? 9 : 4; // serie di notti più lunghe = meno riposi sprecati
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
@@ -403,7 +409,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
           }
           if (best) break;
         }
-        if (best) { seq[best][d] = sl.code; sk[best][md] = sl.skill; used.add(best); w[best]++; cnt[best][sl.code]++; if (md in weekIdx) wkw[best].add(weekIdx[md]); } else unc++;
+        if (best) { seq[best][d] = sl.code; sk[best][md] = sl.skill; used.add(best); w[best]++; hw[best] += hrOf(sl.code); cnt[best][sl.code]++; if (md in weekIdx) wkw[best].add(weekIdx[md]); } else unc++;
       }
     }
     emps.forEach((e) => (consec[e] = seq[e][d] === 'R' ? 0 : consec[e] + 1));
@@ -422,7 +428,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
         const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && runLen(f, d) <= (PW && PW.isolated > PW.sixth ? exCap(rules) : rules.maxConsec) && hardOk(f, c, md)
           && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0;
         if (!ok) { seq[f] = save; continue; }
-        seq[e][d] = 'R'; sk[f][md] = sk[e][md]; sk[e][md] = null; w[e]--; w[f]++; cnt[e][c]--; cnt[f][c]++;
+        seq[e][d] = 'R'; sk[f][md] = sk[e][md]; sk[e][md] = null; w[e]--; w[f]++; hw[e] -= hrOf(c); hw[f] += hrOf(c); cnt[e][c]--; cnt[f][c]++;
         break;
       }
     }
@@ -446,7 +452,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
           const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && hardOk(f, c, mx) && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0
             && !(singleOf(f) && [x - 1, x + 1].some((y) => y >= P && y < P + n && isoR(f, y)));
           if (!ok) { seq[f] = save; continue; }
-          seq[e][x] = 'R'; sk[f][mx] = sk[e][mx]; sk[e][mx] = null; w[e]--; w[f]++; cnt[e][c]--; cnt[f][c]++; done = true; break;
+          seq[e][x] = 'R'; sk[f][mx] = sk[e][mx]; sk[e][mx] = null; w[e]--; w[f]++; hw[e] -= hrOf(c); hw[f] += hrOf(c); cnt[e][c]--; cnt[f][c]++; done = true; break;
         }
         if (done) break;
       }
@@ -473,8 +479,11 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   let base = 0;
   emps.forEach((e) => {
     base += (w[e] - TT[e]) ** 2 * 5;
+
     for (let d = 1; d < n - 1; d++) if (seq[e][d] === 'R' && seq[e][d - 1] !== 'R' && seq[e][d + 1] !== 'R') base += 2;
   });
+  // monte ore: le ore lavorate restano proporzionali al contratto di ognuno
+  { const hs = emps.filter(hasH); if (hs.length > 1) { const r = hs.map((e) => seq[e].slice(P).reduce((a, c) => a + hrOf(c), 0) / hoursT[e]), m = r.reduce((a, x) => a + x, 0) / r.length; hs.forEach((e, i) => { base += ((r[i] - m) * hoursT[e] / 8) ** 2 * 3; }); } }
   // problemi di squadra: nuovo assunto da solo, coppia da separare insieme, lingua mancante
   let teamIssues = 0;
   for (let d = 0; d < n; d++) {

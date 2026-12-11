@@ -3177,7 +3177,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v123';
+const APP_V='v124';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5343,6 +5343,18 @@ const _acC=availCard;availCard=function(){let h0=_acC();const c=callInfo();if(!c
 const _tapC=A.avtap;A.avtap=async function(v){const c=callInfo();if(!c||!c.offer_only)return _tapC.apply(this,arguments);
   const cur=EMP.av.find(a=>a.member_id===D.me.id&&a.day===v);if(isPublished(D.me.department_id,String(v).slice(0,7)))return toast('I turni di quel mese sono già pubblicati: chiedi un cambio.');
   try{if(cur&&cur.kind==='yes'){await api('set_availability',{day:v,kind:null});EMP.av=EMP.av.filter(a=>a!==cur)}else if(!cur){await api('set_availability',{day:v,kind:'yes'});EMP.av.push({member_id:D.me.id,day:v,kind:'yes',status:'ok'})}else return _tapC.apply(this,arguments);render()}catch(e){toast(e.message)}};
+})();
+</script>
+<script>
+/* ===== Ore di lavoro: monte ore del contratto (i turni corti non valgono un giorno intero) e tetto di ore a settimana ===== */
+(function(){
+const _rgH=V.regole;V.regole=()=>{const html=_rgH();if(!isMgr())return html;const r=rules(),on=r.hoursTarget!==false,mx=r.maxWeekHours??0;
+  return html+`<div class="card"><h3>Ore di lavoro</h3><p class="muted" style="margin-top:0;font-size:13px">Con il monte ore ognuno lavora le ore del suo contratto nel mese: un turno di 4 ore non vale come uno di 8. Utile con i turni corti (colazioni, aperitivo) e con i part time.</p>
+  <div class="seg"><button class="${on?'on':''}" data-act="hrset" data-v="on|1">Conta le ore</button><button class="${on?'':'on'}" data-act="hrset" data-v="on|0">Conta solo i giorni</button></div>
+  <label class="f" style="margin-top:10px">Massimo di ore a settimana per persona<select id="hr-max">${[[0,'Nessun tetto'],[36,'36 ore'],[40,'40 ore'],[44,'44 ore'],[48,'48 ore (limite di legge, straordinari compresi)']].map(([v,l])=>`<option value="${v}" ${+mx===v?'selected':''}>${l}</option>`).join('')}</select></label>
+  <p class="muted" style="font-size:12px;margin:4px 0 0">Il tetto è una regola rigida: oltre, il turno resta scoperto e te lo segnalo.</p></div>`};
+A.hrset=function(v){const[k,val]=v.split('|');const on=val==='1';run(()=>api('save_settings',{rules:{...rules(),hoursTarget:on},shifts:[]}),on?'Ora conto le ore del contratto':'Ora conto solo i giorni')};
+document.addEventListener('change',e=>{if(!e.target||e.target.id!=='hr-max')return;const v=+e.target.value;run(()=>api('save_settings',{rules:{...rules(),maxWeekHours:v},shifts:[]}),v?`Massimo ${v} ore a settimana`:'Nessun tetto di ore a settimana')});
 })();
 </script>
 </body>

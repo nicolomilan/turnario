@@ -433,7 +433,7 @@ async function needNotesAccess(me: Me | null, memberId: string) {
   await needNotesFor(me, dp);
   return { m, dp };
 }
-const RULE_KINDS = ['avoid_shift', 'prefer_shift', 'only_shifts', 'max_per_month', 'unavailable_weekday', 'avoid_weekday', 'max_weekends_per_month', 'only_if_short', 'if_other'];
+const RULE_KINDS = ['avoid_shift', 'prefer_shift', 'only_shifts', 'max_per_month', 'unavailable_weekday', 'avoid_weekday', 'max_weekends_per_month', 'only_if_short', 'if_other', 'no_split'];
 async function cleanRules(me: Me, m: Member, rules: any[], source: 'pref' | 'note') {
   if (!Array.isArray(rules) || rules.length > 12) fail(400, 'Regole non valide.');
   const codes = ((await q(db.from('shift_types').select('code').eq('department_id', m.department_id)) as any[]) || []).map((x) => x.code);
@@ -581,12 +581,15 @@ async function historyFor(b: string, month: string, members: any[], shifts: any[
   const nightsBy: Record<string, Set<string>> = {};
   for (const m of members) nightsBy[m.id] = nightCodes(shifts.filter((s: any) => s.department_id === m.department_id));
   const holCache: Record<number, Record<string, string>> = {};
-  const out: Record<string, { nights: number; weekends: number; holidays: number }> = {};
-  members.forEach((m) => (out[m.id] = { nights: 0, weekends: 0, holidays: 0 }));
+  const out: Record<string, { nights: number; weekends: number; holidays: number; splits: number }> = {};
+  members.forEach((m) => (out[m.id] = { nights: 0, weekends: 0, holidays: 0, splits: 0 }));
+  const splitBy: Record<string, Set<string>> = {};
+  for (const m of members) splitBy[m.id] = new Set(shifts.filter((s: any) => s.department_id === m.department_id && s.start2 && s.end2).map((s: any) => s.code));
   for (const r of rows) {
     const h = out[r.member_id]; if (!h) continue;
     const yy = Number(r.day.slice(0, 4)), wd = new Date(r.day + 'T12:00:00Z').getUTCDay();
     if (nightsBy[r.member_id].has(r.code)) h.nights++;
+    if (splitBy[r.member_id].has(r.code)) h.splits++;
     if (wd === 0 || wd === 6) h.weekends++;
     if ((holCache[yy] ||= italianHolidays(yy))[r.day.slice(5)]) h.holidays++;
   }
@@ -1066,6 +1069,8 @@ H.save_settings = async (me, p) => {
   if (r.empPrefs != null) (rules as any).empPrefs = empPrefDef({ empPrefs: r.empPrefs });
   if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
   if (r.hoursTarget != null) (rules as any).hoursTarget = !!r.hoursTarget;
+  if (r.splitMaxWeek != null) (rules as any).splitMaxWeek = int(r.splitMaxWeek, 0, 7, 0);
+  if (r.splitMinPause != null) (rules as any).splitMinPause = int(r.splitMinPause, 0, 360, 0);
   if (r.maxWeekHours != null) (rules as any).maxWeekHours = int(r.maxWeekHours, 0, 80, 48);
   if (r.tbd && typeof r.tbd === 'object') (rules as any).tbd = Object.fromEntries(Object.entries(r.tbd).slice(0, 50).map(([k, v]: any) => [String(k).slice(0, 40), (Array.isArray(v) ? v : []).slice(0, 10).map((x: any) => String(x).slice(0, 2))]));
   if (['often', 'rare'].includes(r.customTimes)) (rules as any).customTimes = r.customTimes;
@@ -1077,6 +1082,8 @@ H.save_settings = async (me, p) => {
     const t = /^\d\d:\d\d$/;
     if (!t.test(s.start_time) || !t.test(s.end_time)) fail(400, 'Orari non validi.');
     const sp = t.test(s.start2 || '') && t.test(s.end2 || '');
+    // spezzato: pausa minima tra le due parti (se impostata)
+    const minP = Number(r.splitMinPause ?? 0); if (sp && minP > 0) { let gap = tmin(s.start2) - tmin(s.end_time); if (gap < 0) gap += 1440; if (gap < minP) fail(400, `Spezzato "${String(s.name || '').trim()}": tra le due parti servono almeno ${Math.floor(minP / 60)} ore${minP % 60 ? ' e ' + (minP % 60) + ' minuti' : ''} di pausa.`); }
     await q(db.from('shift_types').update({ name: String(s.name).trim() || 'Turno', start_time: s.start_time, end_time: s.end_time, start2: sp ? s.start2 : null, end2: sp ? s.end2 : null, need: int(s.need, 0, 50, 1), ...(s.break_min != null ? { break_min: int(s.break_min, 0, 180, 0) } : {}) }).eq('id', s.id).eq('business_id', me.business_id));
   }
   await log(me.business_id, `${me.name} ha aggiornato le regole.`);
