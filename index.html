@@ -3153,7 +3153,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v118';
+const APP_V='v119';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3181,6 +3181,7 @@ const KB=[
  ['Come delego i turni a un collega?','delega sostituto ferie responsabile periodo','Planning turni › Delega: scegli la persona e le date. In quel periodo può generare, cambiare e pubblicare i turni del team; poi torna tutto come prima.','turni','lead'],
  ['Come salvo un mese come modello?','modello mese tipo bassa stagione riusare','Planning turni › Modelli: salva il mese e riusalo in un altro mese; il generatore parte dal modello e lo adatta a ferie e regole.','turni','lead'],
  ['Cos\'è la votazione sui festivi?','votazione festivi natale capodanno ferragosto sorteggio','Da Planning turni › Dai dipendenti › Votazione festivo: il team vota chi vuole lavorare, poi il sorteggio equo favorisce chi vuole lavorare e chi ha fatto meno festivi.','turni','lead'],
+ ['Come creo un meeting e scelgo chi lo vede?','meeting riunione direzione invito reparto nascosto visibile','Menu › Meeting › Nuovo meeting: giorno, orario, luogo e note. In "Chi lo vede" ogni reparto ha una tendina: nascosto, tutto il reparto o solo alcune persone. Chi non è invitato non vede il meeting. Vedi chi c\'è e chi quel giorno è di riposo o in ferie.','meeting','lead'],
  ['Come mando un annuncio al team?','annuncio comunicazione riunione team lettura','Annunci › Nuovo annuncio: scegli il team, scrivi e chiedi la conferma di lettura. Vedi chi l\'ha letto e puoi ricordarlo a chi manca.','annunci','lead'],
  ['Cosa sono gli avvisi nel Planning?','avvisi weekend di fila giorni di fila riposo','Ogni mattina controllo chi lavora troppi giorni di fila, chi ha 4 weekend lavorati di seguito, i turni non pubblicati e le ferie in attesa: avviso solo chi fa i turni.','turni','lead'],
  ['Come vedo la settimana di tutti i team?','settimana tutti team planning opera vista','Planning › Settimana di tutti i team: una pagina per la settimana, con camere occupate e commenti riservati ai responsabili.','settimana','lead'],
@@ -5139,6 +5140,69 @@ const _rgp=V.regole;V.regole=()=>{const html=_rgp();if(!isMgr())return html;cons
   return html+`<div class="card"><h3>Preferenze dei dipendenti</h3><p class="muted" style="margin-top:0;font-size:13px">Ognuno può indicare quanto vorrebbe fare di ogni turno e come preferisce i giorni liberi. Qui scegli l'impostazione per tutti; ogni responsabile può cambiarla persona per persona in Personalizza. Le indicazioni della direzione vincono sempre.</p>
   <div class="seg"><button class="${ep.on!==false?'on':''}" data-act="pfdef" data-v="on|1">Attive</button><button class="${ep.on===false?'on':''}" data-act="pfdef" data-v="on|0">Spente</button></div>
   ${ep.on!==false?`<div class="pfseg" style="margin-top:8px">${[[20,'Giusto un po\' (20%)'],[50,'Abbastanza (50%)'],[80,'Molto (80%)']].map(([w,l])=>`<button class="ghost sm ${(ep.weight??50)===w?'on':''}" data-act="pfdef" data-v="weight|${w}">${l}</button>`).join('')}</div>`:''}</div>`};
+})();
+</script>
+<script>
+/* ===== Meeting: di solito della direzione; chi lo crea sceglie reparto per reparto chi lo vede ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`.mg-g{border:1px solid var(--hair);border-radius:14px;padding:10px 12px;margin:8px 0}.mg-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.mg-h b{font-size:15px}.mg-h small{display:block;color:var(--muted);font-size:12px}.mg-h select{max-width:52%}.mg-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px;margin-top:8px}.mg-p label{display:flex;gap:6px;align-items:center;font-size:14px;min-height:32px}.mg-p[hidden]{display:none}.mg-q{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.mt-d{display:flex;gap:12px;align-items:flex-start}.mt-cal{min-width:52px;text-align:center;border-radius:12px;background:var(--accent-soft,rgba(127,127,127,.12));padding:6px 4px;line-height:1.1}.mt-cal b{display:block;font-size:20px}.mt-cal small{font-size:11px;text-transform:uppercase}.mt-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.mt-a .on{outline:2px solid var(--accent)}.mt-gl{margin:8px 0 0;padding:0;list-style:none;font-size:14px}.mt-gl li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--hair)}.mt-warn{color:var(--warn)}`;document.head.appendChild(st);
+const ANS={yes:'Ci sono',maybe:'Forse',no:'Non ci sono'};
+const dayLbl=d=>new Date(d+'T12:00:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+const hrs=m=>m.time_from?(m.time_to?`${m.time_from}–${m.time_to}`:`alle ${m.time_from}`):'';
+function loadMeet(force){if(ui.mtBusy||(ui.mt&&!force))return;ui.mtBusy=true;api('meet_list').then(r=>{ui.mt={meetings:(r&&r.meetings)||[],canNew:!!(r&&r.canNew),people:(r&&r.people)||[]};ui.mtBusy=false;render()}).catch(()=>{ui.mt={meetings:[],canNew:false,people:[]};ui.mtBusy=false})}
+const upcoming=()=>((ui.mt||{}).meetings||[]).filter(m=>m.day>=todayStr());
+const shiftLbl=g=>!g.shift?'<span class="mt-warn">di riposo</span>':g.shift==='FERIE'?'<span class="mt-warn">in ferie</span>':g.shift==='R'?'<span class="mt-warn">di riposo</span>':'in turno '+h(g.shift);
+function card(m){const d=new Date(m.day+'T12:00:00'),past=m.day<todayStr();
+  const ans=m.guest&&!past?`<div class="mt-a">${['yes','maybe','no'].map(a=>`<button class="ghost sm ${m.answer===a?'on':''}" data-act="mtans" data-v="${m.id}|${a}">${ANS[a]}</button>`).join('')}</div>`:'';
+  const gl=m.guests?`<details style="margin-top:8px"><summary><small><b>${m.yes}</b> su ${m.count} ci sono · ${m.guests.filter(g=>!g.answer).length} non hanno risposto</small></summary><ul class="mt-gl">${m.guests.map(g=>`<li><span>${h(g.name)} <small class="muted">${h(((dept(g.department_id)||{}).name)||'Direzione')} · ${shiftLbl(g)}</small></span><small>${g.answer?ANS[g.answer]:'—'}</small></li>`).join('')}</ul></details>`:`<small class="muted">${m.yes} su ${m.count} ci sono</small>`;
+  const own=m.mine&&!past?`<div class="row" style="gap:6px;margin-top:8px"><button class="ghost sm" data-act="mtedit" data-v="${m.id}">Modifica</button><button class="ghost sm danger" data-act="mtdel" data-v="${m.id}">Annulla il meeting</button></div>`:'';
+  return`<div class="card mt-d" style="${past?'opacity:.6':''}"><div class="mt-cal"><small>${d.toLocaleDateString('it-IT',{month:'short'})}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString('it-IT',{weekday:'short'})}</small></div><div style="flex:1;min-width:0"><b>${h(m.title)}</b><div class="muted" style="font-size:14px">${[hrs(m),m.place&&h(m.place)].filter(Boolean).join(' · ')}${m.author?` · da ${h(m.author)}`:''}</div>${m.notes?`<div style="white-space:pre-wrap;margin-top:6px;font-size:14px">${h(m.notes)}</div>`:''}${ans}<div style="margin-top:6px">${gl}</div>${own}</div></div>`}
+V.meeting=()=>{loadMeet();const R=ui.mt;const head=`<h2>Meeting</h2>${R&&R.canNew?'<div class="toolbar"><button class="primary sm" data-act="mtnew">Nuovo meeting</button></div>':''}`;
+  if(!R)return head+'<div class="card empty">Caricamento…</div>';const up=upcoming(),past=R.meetings.filter(m=>m.day<todayStr()).reverse();
+  return head+(up.length?up.map(card).join(''):`<div class="card empty">Nessun meeting in programma.${R.canNew?' Creane uno e scegli chi lo vede, reparto per reparto.':''}</div>`)+(past.length?`<details style="margin-top:14px"><summary>Meeting passati (${past.length})</summary>${past.map(card).join('')}</details>`:'')};
+const _nMt=navItems;navItems=function(){const it=_nMt();if(D&&D.me&&!it.some(x=>x.id==='meeting')){const i=it.findIndex(x=>x.id==='calendario');const o={id:'meeting',mod:it[i]?it[i].mod:'Oggi in struttura',label:'Meeting',key:'',show:true};i>=0?it.splice(i+1,0,o):it.push(o)}return it};
+const _dMt=V.dashboard;V.dashboard=()=>{const h0=_dMt();loadMeet();const up=upcoming().slice(0,3);if(!up.length)return h0;
+  const tile=`<div class="tile card" data-act="tab" data-v="meeting"><h4>Prossimi meeting</h4><ul>${up.map(m=>`<li><b>${h(m.title)}</b> <small>${new Date(m.day+'T12:00:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'})}${m.time_from?' · '+m.time_from:''}${m.guest&&!m.answer?' · <span style="color:var(--accent)">rispondi</span>':''}</small></li>`).join('')}</ul></div>`;
+  const t=document.createElement('template');t.innerHTML=h0;const box=t.content.querySelector('.tiles');if(!box)return h0+tile;
+  const calm=[...box.querySelectorAll('.tile')].find(x=>/Tutto tranquillo/.test(x.textContent));if(calm)calm.remove();box.insertAdjacentHTML('afterbegin',tile);return t.innerHTML};
+/* scelta di chi lo vede: un gruppo per reparto con una tendina (nascosto, tutti, solo alcune persone) */
+function groups(){const P=(ui.mt||{}).people||[],G=[];const dir=P.filter(p=>p.role==='manager');if(dir.length)G.push({id:'dir',name:'Direzione',people:dir});
+  D.departments.forEach(d=>{const ps=P.filter(p=>p.department_id===d.id&&p.role!=='manager');if(ps.length)G.push({id:d.id,name:d.name,people:ps,heads:[d.scheduler_id,d.deputy_id].filter(Boolean)})});
+  const rest=P.filter(p=>p.role!=='manager'&&!D.departments.some(d=>d.id===p.department_id));if(rest.length)G.push({id:'none',name:'Senza reparto',people:rest});return G}
+function guestUI(sel){const G=groups(),me=D.me.id;
+  const heads=new Set(D.departments.flatMap(d=>[d.scheduler_id,d.deputy_id]).filter(Boolean));
+  return`<div class="mg-q"><button class="ghost sm" data-act="mgpre" data-v="dir">Solo direzione</button><button class="ghost sm" data-act="mgpre" data-v="heads">Direzione e responsabili</button><button class="ghost sm" data-act="mgpre" data-v="all">Tutti</button></div>`+
+  G.map(g=>{const ps=g.people.filter(p=>p.id!==me);if(!ps.length)return'';const on=ps.filter(p=>sel.has(p.id)).length,mode=!on?'none':on===ps.length?'all':'some';
+    return`<div class="mg-g" data-mgg="${g.id}"><div class="mg-h"><div><b>${h(g.name)}</b><small data-mgc="${g.id}">${on?`${on} su ${ps.length} lo vedono`:'Nessuno lo vede'}</small></div>
+    <select data-mgs="${g.id}" aria-label="Chi lo vede in ${h(g.name)}"><option value="none" ${mode==='none'?'selected':''}>Nascosto a tutto il reparto</option><option value="all" ${mode==='all'?'selected':''}>Tutto il reparto</option><option value="some" ${mode==='some'?'selected':''}>Solo alcune persone</option></select></div>
+    <div class="mg-p" ${mode==='some'?'':'hidden'}>${ps.map(p=>`<label><input type="checkbox" data-mgp="${p.id}" ${sel.has(p.id)?'checked':''}>${h(p.name)}${heads.has(p.id)?' <small class="muted">resp.</small>':''}</label>`).join('')}</div></div>`}).join('')+`<p class="muted" id="mg-n" style="font-size:13px"></p>`}
+const picked=()=>[...document.querySelectorAll('[data-mgp]')].filter(x=>x.checked).map(x=>x.dataset.mgp);
+function count(){const n=picked().length,el=document.getElementById('mg-n');if(el)el.textContent=n?`Lo ${n===1?'vede 1 persona':'vedono '+n+' persone'}, oltre a te. Gli altri non sanno che esiste.`:'Scegli almeno una persona.';
+  document.querySelectorAll('.mg-g').forEach(g=>{const cb=[...g.querySelectorAll('[data-mgp]')],on=cb.filter(x=>x.checked).length,c=g.querySelector('[data-mgc]');if(c)c.textContent=on?`${on} su ${cb.length} lo vedono`:'Nessuno lo vede'})}
+function setGroup(g,mode){const box=document.querySelector(`[data-mgg="${g}"]`);if(!box)return;const s=box.querySelector('select');
+  if(mode==='all'||mode==='none')box.querySelectorAll('[data-mgp]').forEach(x=>x.checked=mode==='all');
+  box.querySelector('.mg-p').hidden=mode!=='some';s.value=mode}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.mgs){setGroup(t.dataset.mgs,t.value);count()}
+  else if(t.dataset&&t.dataset.mgp){const g=t.closest('.mg-g'),cb=[...g.querySelectorAll('[data-mgp]')],on=cb.filter(x=>x.checked).length;g.querySelector('select').value=!on?'none':on===cb.length?'all':'some';count()}});
+function form(m){m=m||{};const sel=new Set(m.guests?m.guests.map(g=>g.id):[]);
+  if(!m.id){const heads=new Set(D.departments.flatMap(d=>[d.scheduler_id,d.deputy_id]).filter(Boolean));((ui.mt||{}).people||[]).forEach(p=>{if(p.role==='manager'||heads.has(p.id))sel.add(p.id)})}
+  modal(`<h3>${m.id?'Modifica meeting':'Nuovo meeting'}</h3><label class="f">Titolo<input id="mt-t" maxlength="120" value="${h(m.title||'')}" placeholder="Es. Riunione di direzione"></label>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 140px">Giorno<input type="date" id="mt-d" min="${todayStr()}" value="${h(m.day||todayStr())}"></label><label class="f" style="flex:1 1 90px">Dalle<input type="time" id="mt-a" value="${h(m.time_from||'')}"></label><label class="f" style="flex:1 1 90px">Alle<input type="time" id="mt-b" value="${h(m.time_to||'')}"></label></div>
+  <label class="f">Dove (facoltativo)<input id="mt-p" maxlength="120" value="${h(m.place||'')}" placeholder="Es. Sala riunioni, online"></label><label class="f">Note e ordine del giorno (facoltativo)<textarea id="mt-n" rows="3" maxlength="2000">${h(m.notes||'')}</textarea></label>
+  <h4 style="margin:12px 0 2px">Chi lo vede</h4><p class="muted" style="font-size:13px;margin:0 0 4px">Per ogni reparto scegli dalla tendina: nascosto, tutto il reparto o solo alcune persone.</p>${guestUI(sel)}`,
+  `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mtsave" data-v="${m.id||''}">${m.id?'Salva':'Crea il meeting'}</button>`);setTimeout(count,0)}
+Object.assign(A,{
+  mtnew(){if(!ui.mt){loadMeet(true);return toast('Un attimo…')}form()},
+  mtedit(v){form((ui.mt.meetings||[]).find(m=>m.id===v))},
+  mgpre(v){const heads=new Set(D.departments.flatMap(d=>[d.scheduler_id,d.deputy_id]).filter(Boolean)),P=(ui.mt||{}).people||[];
+    document.querySelectorAll('[data-mgp]').forEach(x=>{const p=P.find(y=>y.id===x.dataset.mgp)||{};x.checked=v==='all'||p.role==='manager'||(v==='heads'&&heads.has(p.id))});
+    document.querySelectorAll('.mg-g').forEach(g=>{const cb=[...g.querySelectorAll('[data-mgp]')],on=cb.filter(x=>x.checked).length;setGroup(g.dataset.mgg,!on?'none':on===cb.length?'all':'some')});count()},
+  async mtsave(v){const g=i=>document.getElementById(i);if(!g('mt-t').value.trim())return toast('Scrivi il titolo');if(!g('mt-d').value)return toast('Scegli il giorno');const guests=picked();if(!guests.length)return toast('Scegli almeno una persona');
+    const body={id:v||null,title:g('mt-t').value,day:g('mt-d').value,time_from:g('mt-a').value,time_to:g('mt-b').value,place:g('mt-p').value,notes:g('mt-n').value,guests};closeModal();
+    try{const r=await api('meet_save',body);toast(r.message);loadMeet(true)}catch(e){toast(e.message)}},
+  async mtans(v){const[id,a]=v.split('|');try{await api('meet_answer',{id,answer:a});const m=ui.mt.meetings.find(x=>x.id===id);if(m){if(m.answer!=='yes'&&a==='yes')m.yes++;if(m.answer==='yes'&&a!=='yes')m.yes--;m.answer=a}render()}catch(e){toast(e.message)}},
+  mtdel(v){confirmBox('Annullare il meeting? Chi lo vedeva riceve un avviso.','Annulla il meeting',async()=>{try{const r=await api('meet_delete',{id:v});toast(r.message);loadMeet(true)}catch(e){toast(e.message)}},true)},
+});
 })();
 </script>
 </body>

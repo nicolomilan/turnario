@@ -2278,6 +2278,79 @@ H.ann_remind = async (me, p) => {
   for (const m of ms) await notify(m, `📢 Promemoria: ${a.title} — conferma la lettura in Turnario.`);
   return { ok: true, message: `Promemoria mandato a ${ms.length} persone.` };
 };
+// meeting (di solito della direzione): chi lo crea sceglie reparto per reparto chi lo vede; chi non è invitato non lo vede
+const meetTime = (t: unknown) => typeof t === 'string' && /^\d\d:\d\d$/.test(t) ? t : null;
+async function meetCanCreate(me: Me) { return me.role === 'manager' || (await myEditTeams(me)).length > 0; }
+H.meet_list = async (me) => {
+  needMember(me);
+  const b = me.business_id, from = addDays(todayRome(), -30), canNew = await meetCanCreate(me);
+  const mine = await q(db.from('meeting_guests').select('meeting_id').eq('member_id', me.id)) as any[];
+  let mq = db.from('meetings').select('*').eq('business_id', b).gte('day', from).order('day').order('time_from');
+  const all = await q(mq) as any[];
+  const ids = new Set(mine.map((g: any) => g.meeting_id));
+  const rows = all.filter((m: any) => ids.has(m.id) || m.created_by === me.id || me.role === 'manager');
+  const gs = rows.length ? await q(db.from('meeting_guests').select('*').in('meeting_id', rows.map((r: any) => r.id))) as any[] : [];
+  const ms = await q(db.from('members').select('id,name,department_id,role,job').eq('business_id', b).eq('active', true).order('name')) as any[];
+  const days = [...new Set(rows.map((r: any) => r.day))];
+  const [asg, lv] = days.length ? await Promise.all([
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', b).in('day', days)),
+    q(db.from('leaves').select('member_id,date_from,date_to').eq('business_id', b).eq('status', 'approved').lte('date_from', days[days.length - 1]).gte('date_to', days[0])),
+  ]) as any[] : [[], []];
+  const out = rows.map((m: any) => {
+    const own = m.created_by === me.id || me.role === 'manager', G = gs.filter((g: any) => g.meeting_id === m.id), my = G.find((g: any) => g.member_id === me.id);
+    const r: any = { id: m.id, title: m.title, day: m.day, time_from: m.time_from, time_to: m.time_to, place: m.place, notes: m.notes, mine: own,
+      author: ms.find((x: any) => x.id === m.created_by)?.name || '', answer: my ? my.answer : null, guest: !!my, count: G.length, yes: G.filter((g: any) => g.answer === 'yes').length };
+    if (own) r.guests = G.map((g: any) => { const p = ms.find((x: any) => x.id === g.member_id); if (!p) return null;
+      const a = asg.find((x: any) => x.member_id === g.member_id && x.day === m.day), off = lv.some((l: any) => l.member_id === g.member_id && l.date_from <= m.day && l.date_to >= m.day);
+      return { id: p.id, name: p.name, department_id: p.department_id, answer: g.answer, shift: off ? 'FERIE' : a ? a.code : null }; }).filter(Boolean);
+    return r; });
+  return { meetings: out, canNew, people: canNew ? ms : [] };
+};
+H.meet_save = async (me, p) => {
+  needMember(me); if (!await meetCanCreate(me)) fail(403, 'I meeting li creano direzione e responsabili.');
+  const b = me.business_id, title = String(p.title || '').trim().slice(0, 120); if (!title) fail(400, 'Scrivi il titolo del meeting.');
+  if (!isDate(p.day)) fail(400, 'Scegli il giorno.');
+  const ms = await q(db.from('members').select('*').eq('business_id', b).eq('active', true)) as Member[];
+  const want = new Set<string>((Array.isArray(p.guests) ? p.guests : []).filter((x: any) => ms.some((m) => m.id === x)));
+  want.add(me.id);
+  if (want.size < 2) fail(400, 'Scegli almeno una persona che vede il meeting.');
+  const row = { title, day: p.day, time_from: meetTime(p.time_from), time_to: meetTime(p.time_to), place: String(p.place || '').trim().slice(0, 120) || null, notes: String(p.notes || '').trim().slice(0, 2000) || null };
+  let id = p.id, before: any = null, old: string[] = [];
+  if (id) {
+    before = (await q(db.from('meetings').select('*').eq('id', id).eq('business_id', b)) as any[])[0]; if (!before) fail(404, 'Meeting non trovato.');
+    if (before.created_by !== me.id && me.role !== 'manager') fail(403, 'Puoi cambiare solo i tuoi meeting.');
+    await q(db.from('meetings').update(row).eq('id', id));
+    old = (await q(db.from('meeting_guests').select('member_id').eq('meeting_id', id)) as any[]).map((g: any) => g.member_id);
+    const gone = old.filter((x) => !want.has(x)); if (gone.length) await q(db.from('meeting_guests').delete().eq('meeting_id', id).in('member_id', gone));
+  } else id = (await q(db.from('meetings').insert({ ...row, business_id: b, created_by: me.id }).select('id').single()) as any).id;
+  const add = [...want].filter((x) => !old.includes(x));
+  if (add.length) await q(db.from('meeting_guests').insert(add.map((m) => ({ meeting_id: id, member_id: m, business_id: b, answer: m === me.id ? 'yes' : null, answered_at: m === me.id ? new Date().toISOString() : null }))));
+  const when = `${new Date(p.day + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}${row.time_from ? ' alle ' + row.time_from : ''}`;
+  const moved = before && (before.day !== row.day || before.time_from !== row.time_from);
+  for (const m of ms) {
+    if (m.id === me.id || !want.has(m.id)) continue;
+    if (add.includes(m.id)) await notify(m, `🗓️ Meeting: ${title}, ${when}${row.place ? ' · ' + row.place : ''}. Apri Turnario per dire se ci sei.`);
+    else if (moved) { await q(db.from('meeting_guests').update({ answer: null, answered_at: null }).eq('meeting_id', id).eq('member_id', m.id)); await notify(m, `🗓️ Meeting spostato: ${title}, ora ${when}. Conferma di nuovo se ci sei.`); }
+  }
+  return { ok: true, id, message: before ? 'Meeting aggiornato.' : `Meeting creato: lo vedono ${want.size - 1} persone.` };
+};
+H.meet_answer = async (me, p) => {
+  needMember(me); const ans = ['yes', 'no', 'maybe'].includes(p.answer) ? p.answer : null; if (!ans) fail(400, 'Risposta non valida.');
+  const g = (await q(db.from('meeting_guests').select('*').eq('meeting_id', p.id).eq('member_id', me.id)) as any[])[0]; if (!g) fail(404, 'Meeting non trovato.');
+  await q(db.from('meeting_guests').update({ answer: ans, answered_at: new Date().toISOString() }).eq('meeting_id', p.id).eq('member_id', me.id));
+  if (ans === 'no') { const m = (await q(db.from('meetings').select('title,created_by').eq('id', p.id)) as any[])[0];
+    if (m?.created_by && m.created_by !== me.id) { const c = (await q(db.from('members').select('*').eq('id', m.created_by)) as Member[])[0]; await notify(c, `🗓️ ${me.name} non c'è al meeting "${m.title}".`); } }
+  return { ok: true };
+};
+H.meet_delete = async (me, p) => {
+  needMember(me);
+  const m = (await q(db.from('meetings').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0]; if (!m) fail(404, 'Meeting non trovato.');
+  if (m.created_by !== me.id && me.role !== 'manager') fail(403, 'Puoi annullare solo i tuoi meeting.');
+  const gs = (await q(db.from('meeting_guests').select('member_id').eq('meeting_id', m.id)) as any[]).map((g: any) => g.member_id).filter((x: string) => x !== me.id);
+  await q(db.from('meetings').delete().eq('id', m.id));
+  if (m.day >= todayRome() && gs.length) for (const x of await q(db.from('members').select('*').in('id', gs)) as Member[]) await notify(x, `🗓️ Meeting annullato: ${m.title} (${m.day.split('-').reverse().join('/')}).`);
+  return { ok: true, message: 'Meeting annullato.' };
+};
 // export per il consulente del lavoro: foglio presenze del mese
 H.payroll_export = async (me, p) => {
   const rules = await needDirection(me);
@@ -3104,7 +3177,7 @@ H.export_data = async (me) => {
   };
   const [business] = await q(db.from('businesses').select('*').eq('id', b)) as any[];
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-backup-1', business };
-  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'shift_notes', 'change_log', 'audit_log'])
+  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'meetings', 'meeting_guests', 'shift_notes', 'change_log', 'audit_log'])
     data[t] = await all(t);
   data.members = (await all('members')).map((m: any) => ({ ...m, user_id: m.user_id ? 'collegato' : null }));
   await accessLog(me, 'export_data', null);
@@ -3124,6 +3197,7 @@ H.my_data = async (me) => {
     data[t] = out;
   }
   data.pref_profiles = await q(db.from('pref_profiles').select('mix,off_block,single_off,updated_at').eq('member_id', me.id).eq('side', 'emp'));
+  data.meetings = await q(db.from('meeting_guests').select('answer,answered_at,meetings(title,day,time_from,time_to,place)').eq('member_id', me.id));
   await accessLog(me, 'my_data', me.id);
   return data;
 };
