@@ -3177,7 +3177,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v128';
+const APP_V='v129';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5456,6 +5456,22 @@ computePlan=async function(opts){opts=opts||{};const key=ui.dept+'|'+ui.month;if
    <p class="muted" style="font-size:13px">Cosa puoi fare: chiedere a qualcuno di accorciare un "non posso", prendere in prestito una persona da un altro reparto, chiamare chi è a chiamata o abbassare il fabbisogno di quel giorno.</p>`,
    `<button class="ghost" data-act="mclose">Sistemo prima</button><button class="primary" data-act="pcgo">Calcola lo stesso</button>`)};
 A.pcgo=function(){closeModal();ui.pcSeen=ui.dept+'|'+ui.month;computePlan({...(ui.pcOpts||{}),skipCheck:true})};
+})();
+</script>
+<script>
+/* ===== Il dipendente vede quanto i turni hanno rispettato le sue preferenze ===== */
+(function(){
+const st=document.createElement('style');st.textContent='.prr{display:grid;grid-template-columns:110px 1fr 74px;gap:8px;align-items:center;font-size:14px;margin:6px 0}.prr .bar{position:relative;height:10px;border-radius:5px;background:var(--hair)}.prr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;opacity:.85}.prr .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text,#111)}.prr small{color:var(--muted);text-align:right}';document.head.appendChild(st);
+function loadPR(){const m=ui.month;if(ui.prBusy||(ui.pr&&ui.pr.month===m))return;ui.prBusy=true;api('my_pref_report',{month:m}).then(r=>{ui.pr={...(r||{}),month:m};ui.prBusy=false;render()}).catch(()=>{ui.pr={ok:false,month:m};ui.prBusy=false})}
+function prCard(){if(!D.me.department_id)return'';loadPR();const R=ui.pr;if(!R||!R.ok||R.month!==ui.month)return'';const parts=[];
+  if(R.mix)parts.push(`<p style="margin:0 0 6px">Turni come li preferisci: <b>${R.mix.met??'—'}%</b></p>${R.mix.rows.map(x=>`<div class="prr"><span>${h(x.name)}</span><span class="bar" title="Volevi ${x.want}%, hai ${x.got}%"><i style="width:${Math.min(100,x.got)}%;background:${x.color||'var(--accent)'}"></i><b style="left:${Math.min(100,x.want)}%"></b></span><small>${x.got}% · volevi ${x.want}%</small></div>`).join('')}`);
+  const line=(t,o)=>`<p style="margin:6px 0">${t}: <b>${o.ok} su ${o.asked}</b></p>`;
+  if(R.noDays)parts.push(line('Giorni "non posso" liberi',R.noDays));if(R.prefDays)parts.push(line('Giorni "preferirei libero" liberi',R.prefDays));if(R.partDays)parts.push(line('Giorni con i turni scelti da te rispettati',R.partDays));
+  if(R.rest){if(R.rest.single_off&&R.rest.single_off!=='ok')parts.push(`<p style="margin:6px 0">Giorni liberi da soli: <b>${R.rest.singles}</b></p>`);if(R.rest.off_block)parts.push(`<p style="margin:6px 0">Riposo più lungo: <b>${R.rest.longest} giorni di fila</b> (volevi ${R.rest.off_block})</p>`)}
+  if(!parts.length)return'';
+  return`<div class="card"><h3>Le tue preferenze a ${h(monthLabel(ui.month))}</h3>${parts.join('')}<p class="muted" style="font-size:12px;margin:8px 0 0">Le preferenze aiutano, ma non sono garantite: prima vengono la copertura dei turni, i riposi e l'equità tra colleghi. La linea indica quanto volevi.</p></div>`}
+window.prCard=prCard;
+const _mP=V.mese;V.mese=()=>{const h0=_mP();const c=prCard();if(!c)return h0;return h0+c};
 })();
 </script>
 </body>

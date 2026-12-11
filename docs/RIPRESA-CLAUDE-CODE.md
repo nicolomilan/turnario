@@ -21,7 +21,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 
 ## Com'è fatto il progetto
 - Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
-  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v128).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v129).
 - Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
 - Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
   Si pubblica con uno `index.ts` di una riga:
@@ -114,3 +114,16 @@ Non introdurre servizi a pagamento. Non cambiare il nome.
 - `sito.html` + `sito/` (caratteri e schermate con nomi di prova): chiara di base, tasto luna/sole per la modalità notte (scelta salvata in `turnario-tema`).
 - `index.html` manda a `sito.html` solo chi arriva la prima volta senza accesso salvato (chiave `turnario:sito`). Non reindirizza: app installata, link con `?` o `#`, test automatici (`navigator.webdriver`, jsdom).
 - "Crea la tua attività" apre `./#crea` (modulo di registrazione). Dalla pagina di accesso c'è il link "Cos'è Turnario".
+
+## Novità v119–v129 (11/12/2026)
+- Meeting (v119): tabelle `meetings`, `meeting_guests`; chi lo crea sceglie reparto per reparto (tendina: nascosto, tutto il reparto, solo alcune persone). Chi non è invitato non lo vede.
+- Installazione per ogni attività (v120): hotel, ristorante, bar/caffetteria, negozio, altro; modelli di turni pronti (`WZPRESET`); camere, tipo di hotel e PMS solo negli hotel.
+- Disponibilità (v121): `availability.codes` (turni possibili in un giorno), `avail_patterns` (settimana tipo con periodo, approvata dal responsabile). Le preferenze scritte a parole non diventano più regole rigide (`soften` in `prefSetup`).
+- Chat (v122): vocali fino a 5 minuti, velocità 0,75x–2,5x.
+- A chiamata (v123): `contracts.min_week/max_week/notice_days/only_if_needed/offer_only`, `call_confirms`, disponibilità `kind='yes'`. Motore: `caps`, `lastResort`, regola `max_per_week`.
+- Monte ore (v124): `hoursT` nel motore, `rules.hoursTarget`, `rules.maxWeekHours`.
+- Spezzati (v125): `rules.splitMaxWeek`, `rules.splitMinPause`, regola `no_split`, storico `splits`.
+- Picchi e festivi (v126): `dept_peaks`, `peakAdjust`; `shift_needs.weekday` 7 = festivo, 8 = prefestivo.
+- Prestiti (v127): `loans`, `member_teams`.
+- Controllo prima del calcolo (v128): `generate` con `precheck: true` (funzione `precheck` in logic.js). Piano Gratis: 6 persone per reparto (`planRoom`).
+- Preferenze rispettate (v129): `my_pref_report`, scheda in "I miei turni".

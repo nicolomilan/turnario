@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, mixShares, restRuns, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -3630,6 +3630,32 @@ H.save_needs = async (me, p) => {
   await q(db.from('shift_needs').delete().eq('shift_type_id', st.id));
   if (rows.length) await q(db.from('shift_needs').insert(rows));
   return { ok: true };
+};
+
+// il dipendente vede quanto i turni pubblicati hanno rispettato le sue preferenze (solo le sue, mai quelle dei colleghi)
+H.my_pref_report = async (me, p) => {
+  needMember(me); if (!me.department_id) return { ok: false };
+  const month = /^\d{4}-\d\d$/.test(p.month || '') ? p.month : todayRome().slice(0, 7), n = daysIn(month), a0 = dateOf(month, 0), z0 = dateOf(month, n - 1);
+  if (!(await q(db.from('publications').select('month').eq('department_id', me.department_id).eq('month', a0)) as any[]).length) return { ok: false, reason: 'not_published' };
+  const [asg, prof, av, sh, lv] = await Promise.all([
+    q(db.from('assignments').select('day,code').eq('member_id', me.id).gte('day', a0).lte('day', z0)),
+    q(db.from('pref_profiles').select('mix,off_block,single_off').eq('member_id', me.id).eq('side', 'emp')),
+    q(db.from('availability').select('day,kind,status,codes').eq('member_id', me.id).gte('day', a0).lte('day', z0)),
+    q(db.from('shift_types').select('code,name,color').eq('department_id', me.department_id)),
+    leaveDays(me.business_id, a0, z0),
+  ]) as any[];
+  const seq = Array(n).fill('R'); for (const a of asg) seq[idxOf(a.day)] = a.code;
+  const pf = prof[0] || null, out: any = { ok: true, month };
+  if (pf && pf.mix && Object.keys(pf.mix).length) { const t = mixShares(pf.mix), W = seq.filter((c) => c !== 'R').length;
+    out.mix = { met: mixMet(pf.mix, seq), rows: sh.filter((s: any) => (t && t[s.code]) || seq.includes(s.code)).map((s: any) => ({ code: s.code, name: s.name, color: s.color, want: Math.round(((t || {})[s.code] || 0) * 100), got: W ? Math.round((seq.filter((c) => c === s.code).length / W) * 100) : 0 })) }; }
+  const free = (d: number) => seq[d] === 'R' && !lv.has(`${me.id}|${dateOf(month, d)}`);
+  const prefDays = av.filter((a: any) => a.kind === 'pref'), okPref = prefDays.filter((a: any) => seq[idxOf(a.day)] === 'R').length;
+  if (prefDays.length) out.prefDays = { asked: prefDays.length, ok: okPref };
+  const noDays = av.filter((a: any) => a.kind === 'no' && a.status !== 'rejected'); if (noDays.length) out.noDays = { asked: noDays.length, ok: noDays.filter((a: any) => seq[idxOf(a.day)] === 'R').length };
+  const partDays = av.filter((a: any) => a.kind === 'part' && a.codes); if (partDays.length) out.partDays = { asked: partDays.length, ok: partDays.filter((a: any) => seq[idxOf(a.day)] === 'R' || a.codes.includes(seq[idxOf(a.day)])).length };
+  const runs = restRuns(seq), singles = [...Array(n).keys()].filter((d) => free(d) && d > 0 && d < n - 1 && seq[d - 1] !== 'R' && seq[d + 1] !== 'R').length;
+  if (pf && (pf.single_off || pf.off_block)) out.rest = { single_off: pf.single_off, singles, off_block: pf.off_block, longest: runs.length ? Math.max(...runs) : 0 };
+  return out;
 };
 
 // prestito per un giorno: una persona di un altro reparto copre un turno qui
