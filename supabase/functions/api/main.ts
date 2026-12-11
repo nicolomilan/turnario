@@ -470,6 +470,11 @@ async function prefSetup(b: string, biz: any, memberRules: Record<string, any[]>
   const def = empPrefDef(biz.rules), ctrl = new Map((pc as any[]).map((x: any) => [x.member_id, x]));
   const eff = (id: string) => { const e = prefEff(def, ctrl.get(id)); return { on: e.on, w: e.on ? e.weight / 100 : 0 }; };
   // le vecchie preferenze scritte a parole seguono le stesse scelte del responsabile
+  // una preferenza del dipendente non diventa mai una regola rigida: "il sabato non posso" scritto a parole diventa "evita il sabato"
+  const soften = (r: any) => r.source !== 'pref' ? [r] : r.kind === 'unavailable_weekday' ? [{ ...r, kind: 'avoid_weekday', weight: Math.max(3, r.weight || 0) }]
+    : r.kind === 'only_shifts' ? (r.shift_codes || []).map((c: string) => ({ ...r, kind: 'prefer_shift', shift_code: c, weight: 3 }))
+    : r.kind === 'max_per_month' && !r.value ? [{ ...r, kind: 'avoid_shift', weight: 3 }] : r.kind === 'max_per_month' ? [] : [r];
+  for (const id of Object.keys(memberRules)) memberRules[id] = (memberRules[id] as any[]).flatMap(soften);
   for (const [id, list] of Object.entries(memberRules)) { const e = eff(id); memberRules[id] = (list as any[]).filter((r: any) => r.source !== 'pref' || r.kind === 'avoid_day' || (e.on && e.w > 0)).map((r: any) => r.source === 'pref' && r.kind !== 'avoid_day' ? { ...r, pw: e.w } : r); }
   const prefs: Record<string, any> = {};
   for (const x of pp as any[]) {

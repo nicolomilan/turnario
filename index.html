@@ -1126,7 +1126,7 @@ function parseNotes(text,people,forced){
     const e=out.get(cur.id)||{person:cur,text:[],rules:[]};e.text.push(raw);e.rules.push(...parseSentence(t,cur.department_id));out.set(cur.id,e)}
   return[...out.values()].map(e=>({...e,text:e.text.join(' ')}));
 }
-function ruleChip(r,depId,del){return`<span class="rule ${r.source==='pref'?'pref':''} ${['only_shifts','max_per_month','unavailable_weekday'].includes(r.kind)?'hard':''}">${h(r.label||ruleLabel(r,depId))}${r.weight&&!['only_shifts','max_per_month','unavailable_weekday'].includes(r.kind)?` · ${PRI[r.weight]}`:''}${r.source==='pref'?' · dal dipendente':''}${del?`<button data-act="${del.act}" data-v="${del.v}" aria-label="Elimina">✕</button>`:''}</span>`}
+function ruleChip(r,depId,del){return`<span class="rule ${r.source==='pref'?'pref':''} ${r.source!=='pref'&&['only_shifts','max_per_month','unavailable_weekday'].includes(r.kind)?'hard':''}">${h(r.label||ruleLabel(r,depId))}${r.weight&&!['only_shifts','max_per_month','unavailable_weekday'].includes(r.kind)?` · ${PRI[r.weight]}`:''}${r.source==='pref'?' · dal dipendente':''}${del?`<button data-act="${del.act}" data-v="${del.v}" aria-label="Elimina">✕</button>`:''}</span>`}
 
 /* ================= Personalizzazione (responsabile) ================= */
 ui.perso={dept:null,data:null,draft:null,loading:false,err:''};
@@ -2596,7 +2596,7 @@ const EMP={};
 async function loadEmp(force){if(!D||(!D.me.department_id&&!editableTeams().length))return;if(EMP.busy||(EMP.ok&&!force))return;EMP.busy=true;
   try{const me=D.me,nx=monthAdd(todayStr().slice(0,7),1);
     const [av,bp,pl,vt]=await Promise.all([
-      sb.from('availability').select('day,kind,note,member_id,status,late,busy_from,busy_to,rest,ask,ask_answer').gte('day',todayStr()),
+      sb.from('availability').select('day,kind,note,member_id,status,late,busy_from,busy_to,rest,ask,ask_answer,codes').gte('day',todayStr()),
       sb.from('board_posts').select('*').eq('business_id',D.business.id).in('status',['open','pending']).order('day'),
       sb.from('holiday_polls').select('*').eq('business_id',D.business.id).neq('status','cancelled').gte('day',todayStr()).order('day'),
       sb.from('holiday_votes').select('*').eq('business_id',D.business.id)]);
@@ -3173,7 +3173,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v120';
+const APP_V='v121';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3326,7 +3326,7 @@ availCard=function(){let h0=_availCardDS();const m=EMP.next,dl=Number(rules().av
 // richieste in ritardo da approvare (responsabili)
 const _mgrEmpDS=mgrEmpCard;
 mgrEmpCard=function(){let h0=_mgrEmpDS();if(!EMP.ok)return h0;const ts=editableTeams().map(d=>d.id),pend=EMP.av.filter(a=>a.status==='pending'&&ts.includes((mem(a.member_id)||{}).department_id));if(!pend.length)return h0;
-  const rows=pend.map(a=>`<div class="bprow"><div style="flex:1">In ritardo: <b>${h(name(a.member_id))}</b> non può il ${fmtS(a.day)}${a.kind==='part'?` dalle ${h(a.busy_from)} alle ${h(a.busy_to)}`:''}</div><button class="ghost sm" data-act="avdec" data-v="${a.member_id}|${a.day}|0">No</button><button class="primary sm" data-act="avdec" data-v="${a.member_id}|${a.day}|1">Ok</button></div>`).join('');
+  const rows=pend.map(a=>`<div class="bprow"><div style="flex:1">In ritardo: <b>${h(name(a.member_id))}</b> non può il ${fmtS(a.day)}${a.kind==='part'?(a.codes?` solo con ${h(a.codes.join(', '))}`:` dalle ${h(a.busy_from)} alle ${h(a.busy_to)}`):''}</div><button class="ghost sm" data-act="avdec" data-v="${a.member_id}|${a.day}|0">No</button><button class="primary sm" data-act="avdec" data-v="${a.member_id}|${a.day}|1">Ok</button></div>`).join('');
   return h0.replace('<div class="card"><h3>Dai dipendenti</h3>',`<div class="card"><h3>Dai dipendenti</h3>${rows}`)};
 A.avdec=async function(v){const[mid,day,ok]=v.split('|');try{await api('decide_availability',{member_id:mid,day,approve:ok==='1'});EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}};
 // disponibilità: dopo ogni tocco si rilegge quello che ha salvato il server; griglia bloccata a turni pubblicati; contatore e scadenza con il mese
@@ -3378,7 +3378,7 @@ const ptVals=()=>{const g=id=>document.getElementById(id);let t=g('pt-t').value;
 function ptRefresh(){const v=ptVals(),o=ui.pt,dep=o.mode==='ask'?(mem(o.member)||{}).department_id:D.me.department_id,b=document.getElementById('pt-fit');if(b)b.innerHTML=v.from&&v.to&&tm(v.to)>tm(v.from)?fitTxt(dep,v.from,v.to,v.rest):'<div class="pt-ok none">"Alle" deve venire dopo "dalle".</div>'}
 Object.assign(A,{
   ptpre(v){const[f,t]=v.split('|');document.getElementById('pt-f').value=f;document.getElementById('pt-t').value=t==='24:00'?'23:59':t;ptRefresh()},
-  avpart(day){const m=EMP.next,n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),days=[...Array(n)].map((_,i)=>`${m}-${pad(i+1)}`);const ex=EMP.av.find(a=>a.member_id===D.me.id&&a.day===day&&a.kind==='part');
+  avpart(day){const m=EMP.next,n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),days=[...Array(n)].map((_,i)=>`${m}-${pad(i+1)}`);const ex=EMP.av.find(a=>a.member_id===D.me.id&&a.day===day&&a.kind==='part');if(ex&&ex.codes)return A.avcodes(day);
     ptForm({mode:'me',day:day||days[0],days:day?null:days,from:ex?ex.busy_from:'08:00',to:ex?ex.busy_to:'12:00',rest:ex?ex.rest:false,existing:!!ex})},
   async ptdel(){const d=ui.pt.day;closeModal();try{await api('set_availability',{day:d,kind:null});EMP.ok=false;loadEmp(true);toast('Tolta')}catch(e){toast(e.message)}},
   async ptsave(){const v=ptVals(),o=ui.pt;if(!(tm(v.to)>tm(v.from)))return toast('"Alle" deve venire dopo "dalle"');
@@ -3391,7 +3391,7 @@ Object.assign(A,{
 const _tap=A.avtap;A.avtap=async function(v){const cur=EMP.av.find(a=>a.member_id===D.me.id&&a.day===v);if(cur&&cur.kind==='part')return A.avpart(v);return _tap.apply(this,arguments)};
 // calendario del dipendente: giorni a orario, domande del responsabile, tasto "spezza un giorno"
 const _ac=availCard;availCard=function(){let h0=_ac();const me=D.me,m=EMP.next;
-  EMP.av.filter(a=>a.member_id===me.id&&a.kind==='part'&&a.day.startsWith(m)).forEach(a=>{h0=h0.replace(`class="avd " `,`class="avd " `).replace(new RegExp(`class="avd ([a-z ]*)"([^>]*)data-v="${a.day}">${+a.day.slice(8)}`),`class="avd part"$2data-v="${a.day}">${+a.day.slice(8)}<small>${a.busy_from.replace(':00','')}-${a.busy_to.replace(':00','')}</small>`)});
+  EMP.av.filter(a=>a.member_id===me.id&&a.kind==='part'&&a.day.startsWith(m)).forEach(a=>{h0=h0.replace(`class="avd " `,`class="avd " `).replace(new RegExp(`class="avd ([a-z ]*)"([^>]*)data-v="${a.day}">${+a.day.slice(8)}`),`class="avd part"$2data-v="${a.day}">${+a.day.slice(8)}<small>${a.codes?h(a.codes.join(' ')):a.busy_from.replace(':00','')+'-'+a.busy_to.replace(':00','')}</small>`)});
   const asks=EMP.av.filter(a=>a.member_id===me.id&&a.ask);
   const ak=asks.map(a=>`<div class="askc"><b>${h(a.ask.by||'Il responsabile')}</b> ti chiede: il <b>${fmtS(a.day)}</b> puoi lavorare se sei impegnato solo <b>dalle ${h(a.ask.from)} alle ${h(a.ask.to)}</b>${a.ask.rest?' (con riposo prima e dopo)':''}?${a.ask.msg?`<br><small>"${h(a.ask.msg)}"</small>`:''}${fitTxt(me.department_id,a.ask.from,a.ask.to,a.ask.rest)}
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="primary sm" data-act="ptreply" data-v="${a.day}|1">Va bene</button><button class="ghost sm" data-act="ptreply" data-v="${a.day}|0">No, mi serve tutto il giorno</button></div></div>`).join('');
@@ -3404,15 +3404,15 @@ st.textContent+=`td.c{position:relative}td.c i.avm{position:absolute;top:1px;lef
 function avConflicts(id,ds){const out=[];if(!EMP.ok||!EMP.av)return out;const m=mem(id);if(!m)return out;const seq=seqOf(id);const di=+ds.slice(8)-1;
   EMP.av.filter(a=>a.member_id===id&&a.status!=='rejected'&&a.day.slice(0,7)===ui.month&&(a.kind==='no'||a.kind==='part')).forEach(a=>{const d=+a.day.slice(8)-1;
     if(a.kind==='no'){if(d===di&&seq[d]&&seq[d]!=='R')out.push(`${h(m.name.split(" ")[0])} ha chiesto di non lavorare il ${fmtS(a.day)}`);return}
-    const f=partFit(m.department_id,a.busy_from,a.busy_to,a.rest),bad=(dd,list)=>dd===di&&seq[dd]&&seq[dd]!=='R'&&list(seq[dd]);
-    if(bad(d,c=>!f.day.some(s=>s.code===c)))out.push(`${h(m.name.split(" ")[0])} il ${fmtS(a.day)} è impegnato dalle ${a.busy_from} alle ${a.busy_to}`);
+    const f=a.codes?{day:shiftsOf(m.department_id).filter(s=>a.codes.includes(s.code)),prev:[],next:[]}:partFit(m.department_id,a.busy_from,a.busy_to,a.rest),bad=(dd,list)=>dd===di&&seq[dd]&&seq[dd]!=='R'&&list(seq[dd]);
+    if(bad(d,c=>!f.day.some(s=>s.code===c)))out.push(a.codes?`${h(m.name.split(" ")[0])} il ${fmtS(a.day)} può fare solo ${h(a.codes.join(', '))}`:`${h(m.name.split(" ")[0])} il ${fmtS(a.day)} è impegnato dalle ${a.busy_from} alle ${a.busy_to}`);
     if(bad(d-1,c=>f.prev.some(s=>s.code===c)))out.push(`${h(m.name.split(" ")[0])} il giorno dopo è impegnato dalle ${a.busy_from}${a.rest?' e gli serve riposo prima':''}`);
     if(bad(d+1,c=>f.next.some(s=>s.code===c)))out.push(`${h(m.name.split(" ")[0])} il giorno prima è impegnato fino alle ${a.busy_to}${a.rest?' e gli serve riposo dopo':''}`)});return out}
 window.avConflicts=avConflicts;
 const _rg=render;render=function(){_rg.apply(this,arguments);try{if(!EMP.ok||!EMP.av||!editableTeams().length)return;
   EMP.av.filter(a=>a.day.slice(0,7)===ui.month&&a.status!=='rejected'&&(a.kind==='no'||a.kind==='part')).forEach(a=>{const d=+a.day.slice(8)-1;
     const td=document.querySelector(`#app td.c[data-v="${a.member_id}|${d}"]`);if(!td||td.querySelector('i.avm'))return;
-    td.insertAdjacentHTML('beforeend',`<i class="avm ${a.kind==='part'?'part':''}"></i>`);td.title=a.kind==='part'?`Impegnato dalle ${a.busy_from} alle ${a.busy_to}${a.rest?' (con riposo)':''}`:'Ha chiesto di non lavorare'});
+    td.insertAdjacentHTML('beforeend',`<i class="avm ${a.kind==='part'?'part':''}"></i>`);td.title=a.kind==='part'?(a.codes?`Può fare solo ${a.codes.join(', ')}`:`Impegnato dalle ${a.busy_from} alle ${a.busy_to}${a.rest?' (con riposo)':''}`):'Ha chiesto di non lavorare'});
   document.querySelectorAll('#app td.c[data-v]').forEach(td=>{const[id,d]=td.dataset.v.split('|');if(avConflicts(id,`${ui.month}-${pad(+d+1)}`).length)td.classList.add('avx')})}catch(_){}};
 const _cl=A.cell;A.cell=function(v){const r=_cl.apply(this,arguments);const[id,d]=String(v).split('|');setTimeout(()=>{const c=avConflicts(id,`${ui.month}-${pad(+d+1)}`);if(c.length)toast('Attenzione: '+c[0])},60);return r};
 // turni scoperti: chi ha chiesto il giorno libero e potrebbe coprire con un orario ridotto (decide lui o lei)
@@ -5223,6 +5223,60 @@ Object.assign(A,{
   async mtans(v){const[id,a]=v.split('|');try{await api('meet_answer',{id,answer:a});const m=ui.mt.meetings.find(x=>x.id===id);if(m){if(m.answer!=='yes'&&a==='yes')m.yes++;if(m.answer==='yes'&&a!=='yes')m.yes--;m.answer=a}render()}catch(e){toast(e.message)}},
   mtdel(v){confirmBox('Annullare il meeting? Chi lo vedeva riceve un avviso.','Annulla il meeting',async()=>{try{const r=await api('meet_delete',{id:v});toast(r.message);loadMeet(true)}catch(e){toast(e.message)}},true)},
 });
+})();
+</script>
+<script>
+/* ===== Disponibilità più precisa: turni possibili per un giorno · settimana tipo che si ripete (anche per un periodo) ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`.cdl{display:grid;gap:6px;margin:10px 0}.cdl label{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--hair);border-radius:12px;font-size:15px}.cdl small{color:var(--muted)}
+.wkg{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px}.wkg th,.wkg td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--hair)}.wkg th:first-child,.wkg td:first-child{text-align:left}.wkg input{width:22px;height:22px}.wkg td.off{color:var(--warn);font-size:12px}
+.patc{padding:10px 12px;border:1px solid var(--hair);border-radius:12px;margin:6px 0;font-size:14px}.patc .tag{margin-left:6px}`;document.head.appendChild(st);
+const WD=[[1,'Lunedì'],[2,'Martedì'],[3,'Mercoledì'],[4,'Giovedì'],[5,'Venerdì'],[6,'Sabato'],[0,'Domenica']];
+const myShifts=()=>D.me.department_id?shiftsOf(D.me.department_id).filter(s=>!s.is_course):[];
+const STS={pending:['In attesa del responsabile: per ora vale come preferenza','warn'],ok:['Approvata: i turni la rispettano','ok'],rejected:['Non approvata','bad']};
+const gridTxt=(g,sh)=>WD.filter(([i])=>Array.isArray(g[String(i)])).map(([i,l])=>{const c=g[String(i)];return`${l.slice(0,3)}: ${c.length?'solo '+c.map(x=>h((sh.find(s=>s.code===x)||{}).name||x)).join(', '):'libero'}`}).join(' · ');
+const period=p=>p.date_from||p.date_to?`${p.date_from?'dal '+fmtS(p.date_from):''}${p.date_to?' al '+fmtS(p.date_to):''}`:'sempre';
+function loadPat(force){if(ui.patBusy||(ui.pat&&!force))return;ui.patBusy=true;api('my_patterns').then(r=>{ui.pat=(r&&r.items)||[];ui.patBusy=false;render()}).catch(()=>{ui.pat=[];ui.patBusy=false})}
+/* turni possibili in un giorno */
+A.avcodes=function(v){const day=v||(document.getElementById('pt-d')||{}).value||(ui.pt||{}).day;if(!day)return;const ex=EMP.av.find(a=>a.member_id===D.me.id&&a.day===day&&a.kind==='part'),cur=ex&&ex.codes?ex.codes:null,sh=myShifts();
+  modal(`<h3>Quel giorno posso fare solo…</h3><p style="margin:0"><b>${fmtS(day)}</b></p><p class="muted" style="font-size:14px;margin:6px 0 0">Togli la spunta ai turni che non puoi fare. Se non ne resta nessuno, vale come un "non posso" intero.</p>
+   <div class="cdl">${sh.map(s=>`<label><input type="checkbox" data-avc="${h(s.code)}" ${!cur||cur.includes(s.code)?'checked':''}><span><b>${h(s.name)}</b> <small>${shTimes(s)}</small></span></label>`).join('')}</div>`,
+   `${ex?'<button class="ghost" data-act="avcdel" data-v="'+day+'">Togli</button>':''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="avcsave" data-v="${day}">Salva</button>`)};
+A.avcsave=async function(day){const codes=[...document.querySelectorAll('[data-avc]')].filter(x=>x.checked).map(x=>x.dataset.avc);
+  if(isPublished(D.me.department_id,day.slice(0,7)))return toast('I turni di quel mese sono già pubblicati: chiedi un cambio.');
+  try{const r=await api('set_availability',{day,kind:'part',codes});closeModal();toast(r.message||'Salvato');EMP.ok=false;loadEmp(true)}catch(e){toast(e.message)}};
+A.avcdel=async function(day){closeModal();try{await api('set_availability',{day,kind:null});EMP.ok=false;loadEmp(true);toast('Tolto')}catch(e){toast(e.message)}};
+const _avp=A.avpart;A.avpart=function(day){const r=_avp.apply(this,arguments);const box=document.querySelector('#modal .box');if(box&&!box.querySelector('[data-act=avcodes]')&&document.getElementById('pt-f')){const f=box.querySelector('.pt-pre');if(f)f.insertAdjacentHTML('beforebegin','<p style="margin:8px 0 0"><button class="link" data-act="avcodes" data-v="">Oppure scegli i turni che puoi fare quel giorno ›</button></p>')}return r};
+/* settimana tipo */
+function patForm(p){p=p||{grid:{}};const sh=myShifts();ui.patEd=p.id||'';
+  modal(`<h3>La mia settimana tipo</h3><p class="muted" style="font-size:14px;margin-top:0">Per ogni giorno spunta i turni che puoi fare. Vale ogni settimana, oppure solo nel periodo che scegli (es. esami, scuola, un secondo lavoro). La approva il responsabile: fino ad allora vale come preferenza.</p>
+   <label class="f">Nome (facoltativo)<input id="pa-l" maxlength="60" value="${h(p.label||'')}" placeholder="Es. Esami di giugno, Università"></label>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 140px">Dal (facoltativo)<input type="date" id="pa-f" value="${h(p.date_from||'')}"></label><label class="f" style="flex:1 1 140px">Al (facoltativo)<input type="date" id="pa-t" value="${h(p.date_to||'')}"></label></div>
+   <div style="overflow-x:auto"><table class="wkg"><tr><th></th>${sh.map(s=>`<th title="${h(s.name)} ${shTimes(s)}">${h(s.name)}<br><small class="muted">${h(s.start_time||'').slice(0,5)}</small></th>`).join('')}<th></th></tr>
+   ${WD.map(([i,l])=>{const g=p.grid[String(i)];return`<tr><td>${l}</td>${sh.map(s=>`<td><input type="checkbox" aria-label="${l} ${h(s.name)}" data-pag="${i}|${h(s.code)}" ${!Array.isArray(g)||g.includes(s.code)?'checked':''}></td>`).join('')}<td class="off" data-pao="${i}"></td></tr>`}).join('')}</table></div>
+   <label class="f">Nota per il responsabile (facoltativa)<input id="pa-n" maxlength="300" value="${h(p.note||'')}" placeholder="Es. il martedì e giovedì ho lezione fino alle 14"></label>`,
+   `${p.id?`<button class="ghost danger" data-act="padel" data-v="${p.id}">Togli</button>`:''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="pasave">Invia al responsabile</button>`);setTimeout(paOff,0)}
+function paOff(){WD.forEach(([i])=>{const c=[...document.querySelectorAll(`[data-pag^="${i}|"]`)],el=document.querySelector(`[data-pao="${i}"]`);if(el)el.textContent=c.length&&!c.some(x=>x.checked)?'libero':''})}
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.pag)paOff()});
+Object.assign(A,{
+  patnew(){patForm()},patedit(v){patForm((ui.pat||[]).find(p=>p.id===v))},
+  async pasave(){const g=i=>document.getElementById(i),sh=myShifts(),grid={};WD.forEach(([i])=>{const ok=sh.filter(s=>{const c=document.querySelector(`[data-pag="${i}|${s.code}"]`);return c&&c.checked}).map(s=>s.code);if(ok.length<sh.length)grid[String(i)]=ok});
+    if(!Object.keys(grid).length)return toast('Hai spuntato tutti i turni: togli quelli che non puoi fare');
+    try{const r=await api('save_pattern',{id:ui.patEd||null,label:g('pa-l').value,date_from:g('pa-f').value||null,date_to:g('pa-t').value||null,note:g('pa-n').value,grid});closeModal();toast(r.message);loadPat(true)}catch(e){toast(e.message)}},
+  padel(v){confirmBox('Togliere questa settimana tipo?','Togli',async()=>{try{await api('delete_pattern',{id:v});loadPat(true)}catch(e){toast(e.message)}},true)},
+  async padec(v){const[id,ok]=v.split('|');try{await api('decide_pattern',{id,approve:ok==='1'});ui.tpat=null;render()}catch(e){toast(e.message)}}});
+const _acP=availCard;availCard=function(){let h0=_acP();if(!D.me.department_id||!myShifts().length)return h0;loadPat();const sh=myShifts(),L=(ui.pat||[]).filter(p=>!p.date_to||p.date_to>=todayStr());
+  const box=`<div style="margin-top:12px"><b>Settimana tipo</b> <span class="tipi" data-tip="Se ogni settimana ci sono giorni o turni che non puoi fare (scuola, esami, un altro lavoro), segnali una volta sola. Puoi indicare anche un periodo.">i</span>
+   ${L.map(p=>`<div class="patc">${p.label?`<b>${h(p.label)}</b> · `:''}<small>${period(p)}</small><span class="tag ${STS[p.status][1]}">${STS[p.status][0]}</span><div style="margin-top:4px">${gridTxt(p.grid||{},sh)}</div><button class="link" data-act="patedit" data-v="${p.id}">Modifica</button></div>`).join('')}
+   <div style="margin-top:6px"><button class="ghost sm" data-act="patnew">${L.length?'Aggiungi un periodo…':'Indica la tua settimana tipo…'}</button></div></div>`;
+  return h0.replace(/<\/div>$/,box+'</div>')};
+/* responsabile: settimane tipo da approvare, nella pagina del team */
+const _vpP=V.perso;V.perso=()=>{let x=_vpP();if(!editableTeams().length)return x;if(ui.tpat===undefined||ui.tpat===null){if(!ui.tpatBusy){ui.tpatBusy=true;api('team_patterns').then(r=>{ui.tpat=(r&&r.items)||[];ui.tpatBusy=false;render()}).catch(()=>{ui.tpat=[];ui.tpatBusy=false})}return x}
+  const L=ui.tpat.filter(p=>p.status!=='rejected'&&(!p.date_to||p.date_to>=todayStr()));if(!L.length)return x;
+  const card=`<div class="card"><h3>Settimane tipo</h3><p class="muted" style="font-size:14px;margin-top:0">Giorni e turni che una persona può fare ogni settimana o in un periodo. Approvate valgono come regola; in attesa, solo come preferenza.</p>
+   ${L.map(p=>{const sh=shiftsOf(p.department_id).filter(s=>!s.is_course);return`<div class="patc"><b>${h(p.name)}</b>${p.label?` · ${h(p.label)}`:''} <small>${period(p)}</small><span class="tag ${STS[p.status][1]}">${p.status==='ok'?'Approvata':'Da decidere'}</span><div style="margin-top:4px">${gridTxt(p.grid||{},sh)}</div>${p.note?`<div class="muted" style="margin-top:4px">"${h(p.note)}"</div>`:''}
+    ${p.status==='pending'?`<div class="row" style="gap:6px;margin-top:6px"><button class="primary sm" data-act="padec" data-v="${p.id}|1">Approva</button><button class="ghost sm" data-act="padec" data-v="${p.id}|0">Non approvare</button></div>`:''}</div>`}).join('')}</div>`;
+  const i=x.indexOf('</h2>');return i<0?card+x:x.slice(0,i+5)+card+x.slice(i+5)};
 })();
 </script>
 </body>
