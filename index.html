@@ -3173,7 +3173,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v121';
+const APP_V='v122';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4441,11 +4441,44 @@ const chatOff=()=>!!ui.asMember&&!rules().demo;
 async function loadList(){if(CH.loading||!D||chatOff())return;CH.loading=true;
   try{const r=await api('chat_list');if(okList(r)){CH.list=r;CH.err=''}else if(!CH.list)CH.list={days:90,info_ack:false,threads:[]};CH.at=Date.now();paint();if(ui.tab==='chat'&&!CH.open)render()}
   catch(e){CH.at=Date.now();if(!CH.list)CH.err=e.message||'Chat non disponibile';if(ui.tab==='chat'&&!CH.open)render()}finally{CH.loading=false}}
-function chatFilesHtml(F){if(!F||!F.length)return'';const img=F.filter(f=>/^image\//.test(f.mime||'')&&f.url),vid=F.filter(f=>/^video\//.test(f.mime||'')&&f.url),oth=F.filter(f=>!img.includes(f)&&!vid.includes(f));
+/* vocali: registrazione dal telefono e lettore con la velocità a scelta (fino a 2,5x) */
+const VR={on:false,rec:null,chunks:[],t0:0,timer:null,stream:null},VO=new Audio(),VSP=[1,1.25,1.5,1.75,2,2.25,2.5,0.75],VMAX=300;let VCUR=null;
+const vSpeed=()=>{const v=+(localStorage.getItem('turnario:vspeed')||1);return VSP.includes(v)?v:1};
+const isVoice=f=>/^audio\//.test(f.mime||'')||/^vocale-/.test(f.name||'')||/\.(weba|m4a|oga|ogg|mp3|aac|wav|opus)$/i.test(f.name||'');
+const vDur=f=>{const m=String(f.name||'').match(/vocale-(\d+)s/);return m?+m[1]:0};
+const mmss=x=>{x=Math.max(0,Math.round(x||0));return`${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`};
+const spd=v=>String(v).replace('.',',')+'x';
+function voiceHtml(f){const on=VCUR===f.url,d=vDur(f)||(on&&isFinite(VO.duration)?VO.duration:0),pos=on?VO.currentTime:0;
+  return`<div class="cvoice" data-vurl="${h(f.url||'')}"><button class="vplay" data-act="vplay" data-v="${h(f.url||'')}" aria-label="${on&&!VO.paused?'Pausa':'Ascolta'}" ${f.url?'':'disabled'}>${on&&!VO.paused?'⏸':'▶'}</button><span class="vbar"><i style="width:${d?Math.min(100,pos/d*100):0}%"></i></span><span class="vt">${on?mmss(pos)+' / ':''}${d?mmss(d):'🎤'}</span><button class="vsp" data-act="vspeed" aria-label="Velocità">${spd(vSpeed())}</button></div>`}
+function vPaint(){document.querySelectorAll('.cvoice').forEach(el=>{const u=el.dataset.vurl,on=u===VCUR,f={url:u,name:''};const b=el.querySelector('.vplay');if(b){b.textContent=on&&!VO.paused?'⏸':'▶'}
+  const i=el.querySelector('.vbar i'),t=el.querySelector('.vt'),d=on&&isFinite(VO.duration)?VO.duration:0;if(on&&i&&d)i.style.width=Math.min(100,VO.currentTime/d*100)+'%';if(!on&&i)i.style.width='0%';
+  if(on&&t)t.textContent=mmss(VO.currentTime)+(d?' / '+mmss(d):'');const s=el.querySelector('.vsp');if(s)s.textContent=spd(vSpeed())})}
+['timeupdate','play','pause','ended','loadedmetadata'].forEach(ev=>VO.addEventListener(ev,()=>{if(ev==='ended'){VO.currentTime=0;VCUR=null}vPaint()}));
+function recBar(){return`<span class="vrec">● Registrazione <b id="vr-t">${mmss((Date.now()-VR.t0)/1000)}</b> / ${mmss(VMAX)}</span> <button class="link" data-act="chatmicx">Annulla</button> <button class="primary sm" data-act="chatmic">Invia il vocale</button>`}
+async function recStart(){if(!navigator.mediaDevices||!window.MediaRecorder)return toast('Questo telefono o browser non registra l\'audio: aggiornalo o usa Chrome o Safari.');
+  try{VR.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){return toast('Serve il permesso del microfono: attivalo nelle impostazioni del browser.')}
+  const mt=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  VR.rec=new MediaRecorder(VR.stream,mt?{mimeType:mt,audioBitsPerSecond:32000}:undefined);VR.chunks=[];VR.rec.ondataavailable=e=>{if(e.data&&e.data.size)VR.chunks.push(e.data)};
+  VR.rec.start(1000);VR.on=true;VR.t0=Date.now();const fl=document.getElementById('chat-fl');if(fl)fl.innerHTML=recBar();document.querySelector('.chat-mic')?.classList.add('rec');
+  VR.timer=setInterval(()=>{const s=(Date.now()-VR.t0)/1000,t=document.getElementById('vr-t');if(t)t.textContent=mmss(s);if(s>=VMAX)recStop(true)},500)}
+function recStop(send){return new Promise(res=>{if(!VR.rec){VR.on=false;return res(null)}const r=VR.rec,dur=Math.round((Date.now()-VR.t0)/1000);clearInterval(VR.timer);
+  r.onstop=()=>{const type=(r.mimeType||'audio/webm').split(';')[0],ext=/mp4/.test(type)?'m4a':/ogg/.test(type)?'oga':'weba';
+    const f=send&&VR.chunks.length?new File(VR.chunks,`vocale-${Math.max(1,dur)}s.${ext}`,{type}):null;VR.stream&&VR.stream.getTracks().forEach(t=>t.stop());Object.assign(VR,{on:false,rec:null,chunks:[],stream:null});
+    const fl=document.getElementById('chat-fl');if(fl)fl.innerHTML='';document.querySelector('.chat-mic')?.classList.remove('rec');res(f)};
+  try{r.stop()}catch(_){r.onstop()}})}
+async function voiceSend(f){if(!f||!CH.open)return;if(f.size<800)return toast('Vocale troppo corto');
+  try{const r=await api('chat_send',{thread_id:CH.open,text:'',files:1,voice:true});if(r&&r.item){CH.msgs=(CH.msgs||[]).concat({...r.item,files:[{name:f.name,mime:f.type,size:f.size,url:null}]});paintMsgs(true);
+    try{await upFiles('chat',r.item.id,[f])}catch(e){toast('Il vocale non è partito: '+e.message)}CH.msgs=null;loadMsgs(true)}}catch(e){toast(e.message)}}
+Object.assign(A,{
+  async chatmic(){if(VR.on){const f=await recStop(true);voiceSend(f)}else recStart()},
+  async chatmicx(){await recStop(false);toast('Vocale annullato')},
+  vplay(u){if(!u)return;if(VCUR===u){VO.paused?VO.play().catch(()=>{}):VO.pause();return}VCUR=u;VO.src=u;VO.playbackRate=vSpeed();VO.preservesPitch=true;VO.play().catch(()=>toast('Non riesco a riprodurre il vocale'));vPaint()},
+  vspeed(){const i=VSP.indexOf(vSpeed()),n=VSP[(i+1)%VSP.length];try{localStorage.setItem('turnario:vspeed',String(n))}catch(_){}VO.playbackRate=n;vPaint()}});
+function chatFilesHtml(F){if(!F||!F.length)return'';const aud=F.filter(isVoice),img=F.filter(f=>/^image\//.test(f.mime||'')&&f.url),vid=F.filter(f=>/^video\//.test(f.mime||'')&&f.url&&!isVoice(f)),oth=F.filter(f=>!img.includes(f)&&!vid.includes(f)&&!aud.includes(f));
   const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
-  return`${img.length?`<div class="cimgs">${img.map(f=>`<a href="${h(f.url)}" target="_blank" rel="noopener"><img src="${h(f.url)}" alt="${h(f.name)}" loading="lazy"></a>`).join('')}</div>`:''}${vid.map(f=>`<video class="cvid" src="${h(f.url)}" controls playsinline preload="metadata"></video>`).join('')}${oth.map(f=>f.url?`<a class="cdoc" href="${h(f.url)}" target="_blank" rel="noopener" download="${h(f.name)}">📄 ${h(f.name)} · ${kb(f.size||0)}</a>`:`<span class="cdoc muted">📄 ${h(f.name)} (in caricamento)</span>`).join('')}`}
+  return`${aud.map(voiceHtml).join('')}${img.length?`<div class="cimgs">${img.map(f=>`<a href="${h(f.url)}" target="_blank" rel="noopener"><img src="${h(f.url)}" alt="${h(f.name)}" loading="lazy"></a>`).join('')}</div>`:''}${vid.map(f=>`<video class="cvid" src="${h(f.url)}" controls playsinline preload="metadata"></video>`).join('')}${oth.map(f=>f.url?`<a class="cdoc" href="${h(f.url)}" target="_blank" rel="noopener" download="${h(f.name)}">📄 ${h(f.name)} · ${kb(f.size||0)}</a>`:`<span class="cdoc muted">📄 ${h(f.name)} (in caricamento)</span>`).join('')}`}
 function msgsHtml(){const L=CH.msgs||[];if(!L.length)return'<div class="muted" style="text-align:center;padding:16px">Nessun messaggio. Scrivi tu il primo!</div>';
-  return L.map(m=>`<div class="cm ${m.mine?'me':''}"><small>${h(fName(m.member_id))} · ${h(when(m.created_at))}</small><br><span class="cb">${m.deleted?'<i>Messaggio cancellato</i>':(m.files&&m.files.length&&m.text==='📎'?'':h(m.text))}</span>${m.deleted?'':chatFilesHtml(m.files)}${m.deleted?'':`<button class="link cmx" data-act="chatmsg" data-v="${m.id}" aria-label="Opzioni del messaggio">⋯</button>`}</div>`).join('')}
+  return L.map(m=>`<div class="cm ${m.mine?'me':''}"><small>${h(fName(m.member_id))} · ${h(when(m.created_at))}</small><br><span class="cb">${m.deleted?'<i>Messaggio cancellato</i>':(m.files&&m.files.length&&(m.text==='📎'||m.text==='🎤')?'':h(m.text))}</span>${m.deleted?'':chatFilesHtml(m.files)}${m.deleted?'':`<button class="link cmx" data-act="chatmsg" data-v="${m.id}" aria-label="Opzioni del messaggio">⋯</button>`}</div>`).join('')}
 function paintMsgs(force){const box=document.getElementById('chat-msgs');if(!box){render();return}
   const near=force||box.scrollHeight-box.scrollTop-box.clientHeight<80;box.innerHTML=msgsHtml();if(near)box.scrollTop=box.scrollHeight;
   const mb=document.querySelector('[data-act="chatmute"]');if(mb)mb.textContent=CH.muted?'🔕 Silenziata':'🔔 Notifiche';}
@@ -4458,7 +4491,7 @@ window.__chatTick=tick;
 function poll(){if(!CH.timer)CH.timer=setInterval(tick,8000)}
 function info(){return`<h2>Chat</h2><div class="card"><h3 style="margin-top:0">Prima di iniziare</h3><p>La chat è per comunicazioni di lavoro. La direzione non legge i messaggi diretti. I messaggi spariscono dopo ${days()} giorni. Non usarla per dati sanitari o personali delicati.</p><p class="muted" style="font-size:13px">🔒 <b>I messaggi sono protetti con crittografia</b>, durante l'invio e sul server in Unione Europea (Francoforte, Germania). Li leggono solo i colleghi della tua struttura che fanno parte della conversazione: nessun altro hotel, nessuna pubblicità.</p><button class="primary" data-act="chatok">Ho capito</button></div>`}
 function listView(){const T=CH.list.threads||[],ic={hotel:'🏨',team:'👥',dm:'💬'};
-  const row=t=>{const l=t.last;return`<div class="card chat-row" data-act="chatopen" data-v="${t.id}"><span style="font-size:22px">${ic[t.kind]||'💬'}</span><div class="grow"><b>${h(tName(t))}</b>${t.muted?' <span title="Notifiche spente">🔕</span>':''}<small>${l?h(fName(l.member_id)+': '+(l.deleted?'messaggio cancellato':l.text)):'Nessun messaggio'}</small></div>${t.unread?`<i class="badge">${t.unread}</i>`:''}</div>`};
+  const row=t=>{const l=t.last;return`<div class="card chat-row" data-act="chatopen" data-v="${t.id}"><span style="font-size:22px">${ic[t.kind]||'💬'}</span><div class="grow"><b>${h(tName(t))}</b>${t.muted?' <span title="Notifiche spente">🔕</span>':''}<small>${l?h(fName(l.member_id)+': '+(l.deleted?'messaggio cancellato':l.text==='🎤'?'🎤 Vocale':l.text)):'Nessun messaggio'}</small></div>${t.unread?`<i class="badge">${t.unread}</i>`:''}</div>`};
   const grp=T.filter(t=>t.kind!=='dm'),dm=T.filter(t=>t.kind==='dm');
   return`<h2>Chat</h2><p class="muted">Messaggi brevi tra colleghi, solo per il lavoro.</p>${grp.map(row).join('')}
   <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="margin:0">Messaggi diretti</h3><button class="primary sm" data-act="chatnew">+ Scrivi a un collega</button></div>
@@ -4470,9 +4503,9 @@ function threadView(){const t=(CH.list.threads||[]).find(x=>x.id===CH.open)||CH.
   if(!CH.msgs)loadMsgs(true);
   return`<div class="chat-head"><button class="link backlink" data-act="chatback">‹ Chat</button><b>${h(tName(t))}</b>${t.kind&&t.kind!=='dm'?`<button class="ghost sm" data-act="chatmute">${CH.muted?'🔕 Silenziata':'🔔 Notifiche'}</button>`:''}</div>
   <div id="chat-msgs" class="chat-msgs card">${CH.msgs?msgsHtml():'<div class="muted" style="text-align:center;padding:16px">Carico…</div>'}</div>
-  <div id="chat-fl" class="muted" style="font-size:12px">${CH.files&&CH.files.length?h(CH.files.length+' allegat'+(CH.files.length>1?'i':'o')+': '+CH.files.map(f=>f.name).slice(0,4).join(', ')+(CH.files.length>4?'…':''))+' <button class="link" data-act="chatfclear">togli</button>':''}</div>
-  <div class="chat-box"><label class="ghost chat-att" title="Allega foto, video o documenti" aria-label="Allega">📎<input type="file" id="chat-f" multiple hidden></label><textarea id="chat-t" maxlength="${MAX}" rows="2" placeholder="Scrivi un messaggio…" aria-label="Messaggio">${h(CH.draft)}</textarea><button class="primary" data-act="chatsend">Invia</button></div>
-  <p class="muted" style="font-size:12px;margin:4px 0 0"><span id="chat-n">${CH.draft.length}/${MAX}</span> · 📎 fino a 30 foto, un video di 45 secondi o documenti · Sparisce dopo ${days()} giorni</p>`}
+  <div id="chat-fl" class="muted" style="font-size:12px">${VR.on?recBar():CH.files&&CH.files.length?h(CH.files.length+' allegat'+(CH.files.length>1?'i':'o')+': '+CH.files.map(f=>f.name).slice(0,4).join(', ')+(CH.files.length>4?'…':''))+' <button class="link" data-act="chatfclear">togli</button>':''}</div>
+  <div class="chat-box"><label class="ghost chat-att" title="Allega foto, video o documenti" aria-label="Allega">📎<input type="file" id="chat-f" multiple hidden></label><button class="ghost chat-att chat-mic ${VR.on?'rec':''}" data-act="chatmic" title="Registra un vocale" aria-label="Registra un vocale">🎤</button><textarea id="chat-t" maxlength="${MAX}" rows="2" placeholder="Scrivi un messaggio…" aria-label="Messaggio">${h(CH.draft)}</textarea><button class="primary" data-act="chatsend">Invia</button></div>
+  <p class="muted" style="font-size:12px;margin:4px 0 0"><span id="chat-n">${CH.draft.length}/${MAX}</span> · 📎 fino a 30 foto, un video di 45 secondi o documenti · 🎤 vocali fino a 5 minuti · Sparisce dopo ${days()} giorni</p>`}
 function reportsView(){if(!CH.reports){api('chat_reports').then(r=>{CH.reports=(r&&r.items)||[];render()}).catch(e=>{toast(e.message);CH.rmode=false;render()});return'<h2>Messaggi segnalati</h2><div class="card empty">Carico…</div>'}
   const L=CH.reports;return`<button class="link backlink" data-act="chatback">‹ Chat</button><h2>Messaggi segnalati</h2><p class="muted">Qui ci sono solo i singoli messaggi che qualcuno ha segnalato. Le conversazioni non sono visibili alla direzione.</p>
   ${L.length?L.map(x=>`<div class="card"><small class="muted">Scritto da <b>${h((mem(x.author_id)||{}).name||'ex collega')}</b> il ${h(when(x.message_at))} · segnalato da ${h((mem(x.reporter_id)||{}).name||'ex collega')} il ${h(when(x.created_at))}</small>
@@ -4491,7 +4524,7 @@ Object.assign(A,{
   chatretry(){CH.err='';loadList()},
   async chatok(){try{localStorage.setItem(ackKey(),'1')}catch(_){}CH.list.info_ack=true;render();try{await api('chat_info_ack')}catch(_){}},
   chatopen(v){const t=(CH.list.threads||[]).find(x=>x.id===v);openT(v,t)},
-  chatback(){CH.open=null;CH.msgs=null;CH.rmode=false;CH.reports=null;render();loadList()},
+  chatback(){if(VR.on)recStop(false);VO.pause();VCUR=null;CH.open=null;CH.msgs=null;CH.rmode=false;CH.reports=null;render();loadList()},
   async chatsend(){const ta=document.getElementById('chat-t');if(!ta||!CH.open)return;const text=ta.value.trim(),fs=CH.files||[];
     if(!text&&!fs.length)return toast('Scrivi un messaggio.');if(text.length>MAX)return toast(`Massimo ${MAX} caratteri.`);
     const b=document.querySelector('[data-act="chatsend"]');if(b){b.disabled=true;if(fs.length)b.textContent='Invio…'}
@@ -4967,7 +5000,7 @@ const _ruleaddok89=A.ruleaddok;A.ruleaddok=async function(v){const k=(document.g
 </script>
 <script>
 /* --- v90 allegati in chat: stile --- */
-(function(){const st=document.createElement('style');st.textContent=`.cimgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:4px;margin-top:6px;max-width:320px}.cimgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+(function(){const st=document.createElement('style');st.textContent=`.cvoice{display:flex;align-items:center;gap:8px;margin:6px 0 2px;min-width:220px;max-width:320px}.cvoice .vplay{width:40px;height:40px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:15px;flex:none;cursor:pointer}.cvoice .vbar{flex:1;height:6px;border-radius:3px;background:var(--hair);overflow:hidden}.cvoice .vbar i{display:block;height:100%;background:var(--accent);transition:width .2s linear}.cvoice .vt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.cvoice .vsp{min-width:52px;min-height:32px;border-radius:999px;border:1px solid var(--hair);background:transparent;color:inherit;font-weight:700;font-size:13px;cursor:pointer}.chat-mic{font:inherit;cursor:pointer}.chat-mic.rec{background:var(--bad-soft);color:var(--bad)}.vrec{color:var(--bad);font-weight:600}@media (prefers-reduced-motion:reduce){.cvoice .vbar i{transition:none}}.cimgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:4px;margin-top:6px;max-width:320px}.cimgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .cvid{display:block;width:100%;max-width:320px;border-radius:12px;margin-top:6px}.cdoc{display:inline-block;margin-top:6px;padding:6px 10px;border-radius:10px;border:1px solid var(--hair);font-size:13px;text-decoration:none;color:inherit}
 .chat-att{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:12px;cursor:pointer;font-size:20px;border:1px solid var(--hair)}`;document.head.appendChild(st)})();
 </script>

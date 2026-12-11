@@ -675,7 +675,16 @@ H.generate = async (me, p) => {
   const cts = await q(db.from('contracts').select('*').eq('business_id', b)) as any[];
   if (p.simulate && p.simulate.contract) { const c = p.simulate.contract; for (const m of members) if (String(m.id).startsWith('00000000-0000-0000-0000-')) cts.push({ member_id: m.id, days_per_week: Math.max(1, Math.min(6, Number(c.days_per_week) || 5)), part_days: Array.isArray(c.part_days) ? c.part_days.filter((x: any) => Number.isInteger(x) && x >= 0 && x <= 6) : null }); }
   const ctBy = new Map(cts.map((c: any) => [c.member_id, c]));
-  for (const c of cts) { const tgt = Math.round((n * Number(c.days_per_week)) / 7); targetAdj[c.member_id] = (targetAdj[c.member_id] || 0) + Math.max(0, T0 - tgt); }
+  const caps: Record<string, number> = {}, lastResort: Record<string, boolean> = {};
+  for (const c of cts) {
+    if (c.kind === 'call') {
+      // a chiamata: il monte giorni è il minimo concordato (zero se "solo se serve"), il tetto è il massimo a settimana
+      const mn = c.only_if_needed ? 0 : Number(c.min_week ?? 0), mx = Number(c.max_week ?? c.days_per_week ?? 5);
+      targetAdj[c.member_id] = (targetAdj[c.member_id] || 0) + Math.max(0, T0 - Math.round((n * mn) / 7));
+      caps[c.member_id] = Math.round((n * mx) / 7); if (c.only_if_needed) lastResort[c.member_id] = true;
+      if (c.max_week != null) (memberRules[c.member_id] ||= []).push({ kind: 'max_per_week', value: Number(c.max_week) });
+      continue; }
+    const tgt = Math.round((n * Number(c.days_per_week)) / 7); targetAdj[c.member_id] = (targetAdj[c.member_id] || 0) + Math.max(0, T0 - tgt); }
   // recupero: chi il mese prima ha coperto un collega (giorno in più) ora lavora un giorno in meno; chi è stato coperto uno in più
   if (biz.rules?.swapExtra === 'recupero') { const pm = monthAdd(month, -1), p0 = dateOf(pm, 0), p1 = dateOf(pm, daysIn(pm) - 1);
     const cov = await q(db.from('change_log').select('member_id,old_code,new_code').eq('business_id', b).eq('source', 'copertura').is('undone_at', null).gte('day', p0).lte('day', p1)) as any[];
@@ -756,7 +765,14 @@ H.generate = async (me, p) => {
     }
     const team = { pairs, conds, condsRev, trainees: members.filter((m: any) => ids.includes(m.id) && m.trainee_until && m.trainee_until >= first0).map((m: any) => m.id),
       langs: Object.fromEntries(members.filter((m: any) => ids.includes(m.id)).map((m: any) => [m.id, m.languages || []])), langRules: dp.lang_rules || [] };
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs }, p.simulate ? 12 : 30);
+    // a chiamata: solo nei giorni offerti (se scelto) e niente chiamate nuove dentro il preavviso
+    const today0 = todayRome();
+    for (const id of ids) { const c = ctBy.get(id) as any; if (!c || c.kind !== 'call') continue; const list = (memberRules[id] ||= []);
+      const lim = (d: number, codes: string[]) => { const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === d); if (ex) ex.codes = ex.codes.filter((x: string) => codes.includes(x)); else list.push({ kind: 'day_codes', day: d, codes }); };
+      for (let d = fromIdx; d < n; d++) { const day = dateOf(month, d), cur0 = current && current[id] ? current[id][d] : 'R';
+        if (c.offer_only && !avail.some((a: any) => a.member_id === id && a.kind === 'yes' && a.day === day) && (!cur0 || cur0 === 'R')) lim(d, []);
+        if (c.notice_days && day < addDays(today0, Number(c.notice_days))) lim(d, cur0 && cur0 !== 'R' ? [cur0] : []); } }
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
       const m = planMetrics(v.result, ids, sh, dow, holidays, history);
@@ -2291,6 +2307,38 @@ H.ann_remind = async (me, p) => {
   for (const m of ms) await notify(m, `📢 Promemoria: ${a.title} — conferma la lettura in Turnario.`);
   return { ok: true, message: `Promemoria mandato a ${ms.length} persone.` };
 };
+// a chiamata: la persona conferma ogni turno pubblicato (se non può, il responsabile è avvisato e cerca una copertura)
+async function callRows(b: string, ids: string[]) {
+  if (!ids.length) return [];
+  const from = todayRome(), to = addDays(from, 60);
+  const [asg, pubs, cf, ms] = await Promise.all([
+    q(db.from('assignments').select('member_id,day,code').eq('business_id', b).in('member_id', ids).gte('day', from).lte('day', to).neq('code', 'R')),
+    q(db.from('publications').select('department_id,month').eq('business_id', b)),
+    q(db.from('call_confirms').select('*').in('member_id', ids).gte('day', from)),
+    q(db.from('members').select('id,name,department_id').in('id', ids)),
+  ]) as any[];
+  return asg.filter((a: any) => { const m = ms.find((x: any) => x.id === a.member_id); return m && pubs.some((p: any) => p.department_id === m.department_id && String(p.month).slice(0, 7) === a.day.slice(0, 7)); })
+    .map((a: any) => { const c = cf.find((x: any) => x.member_id === a.member_id && x.day === a.day), m = ms.find((x: any) => x.id === a.member_id);
+      return { member_id: a.member_id, name: m.name, department_id: m.department_id, day: a.day, code: a.code, status: c && c.code === a.code ? c.status : 'pending' }; })
+    .sort((x: any, y: any) => x.day < y.day ? -1 : 1);
+}
+H.my_calls = async (me) => {
+  needMember(me); const ct = (await q(db.from('contracts').select('kind').eq('member_id', me.id)) as any[])[0];
+  return { call: ct?.kind === 'call', items: ct?.kind === 'call' ? await callRows(me.business_id, [me.id]) : [] };
+};
+H.call_answer = async (me, p) => {
+  needMember(me); if (!isDate(p.day)) fail(400, 'Data non valida.');
+  const a = (await q(db.from('assignments').select('code').eq('member_id', me.id).eq('day', p.day)) as any[])[0]; if (!a || a.code === 'R') fail(404, 'Quel giorno non hai turni.');
+  await q(db.from('call_confirms').upsert({ member_id: me.id, day: p.day, business_id: me.business_id, code: a.code, status: p.ok ? 'ok' : 'no', answered_at: new Date().toISOString() }));
+  for (const x of await approversOf(me)) await notify(x, p.ok ? `${me.name} conferma il turno a chiamata del ${fmt(p.day)} (${a.code}).` : `${me.name} non può fare il turno a chiamata del ${fmt(p.day)} (${a.code}): serve una copertura.`);
+  return { ok: true, message: p.ok ? 'Confermato: grazie!' : 'Ok, il responsabile è avvisato e cerca chi ti sostituisce.' };
+};
+H.team_calls = async (me) => {
+  needMember(me); const teams = await myEditTeams(me); if (!teams.length) return { items: [] };
+  const ms = await q(db.from('members').select('id').eq('business_id', me.business_id).eq('active', true).in('department_id', teams.map((d: any) => d.id))) as any[];
+  const cts = ms.length ? await q(db.from('contracts').select('member_id').eq('kind', 'call').in('member_id', ms.map((m: any) => m.id))) as any[] : [];
+  return { items: await callRows(me.business_id, cts.map((c: any) => c.member_id)) };
+};
 // settimana tipo: per ogni giorno della settimana i turni che la persona può fare (anche solo per un periodo); la approva il responsabile
 function cleanGrid(g: any, codes: string[]) { const out: any = {}; for (let i = 0; i < 7; i++) { const v = g?.[String(i)]; if (Array.isArray(v)) { const l = [...new Set(v.map(String))].filter((c) => codes.includes(c)); if (l.length < codes.length) out[String(i)] = l; } } return out; }
 H.my_patterns = async (me) => { needMember(me); return { items: await q(db.from('avail_patterns').select('*').eq('member_id', me.id).order('created_at', { ascending: false })) }; };
@@ -2814,8 +2862,8 @@ H.availability_limits = async (me) => {
   needMember(me);
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any, R = biz.rules || {};
   if (await isDirFree(me, R)) return { month: null, week: null, dir: true };
-  const ct = (await q(db.from('contracts').select('kind,part_days,days_per_week').eq('member_id', me.id)) as any[])[0];
-  return { month: ct?.kind === 'call' ? null : Number(R.availabilityMaxNo ?? 4), week: weeklyNoLimit(R, ct) };
+  const ct = (await q(db.from('contracts').select('*').eq('member_id', me.id)) as any[])[0];
+  return { month: ct?.kind === 'call' ? null : Number(R.availabilityMaxNo ?? 4), week: weeklyNoLimit(R, ct), call: ct?.kind === 'call' ? { offer_only: !!ct.offer_only, only_if_needed: !!ct.only_if_needed, min_week: ct.min_week, max_week: ct.max_week, notice_days: ct.notice_days } : null };
 };
 H.set_availability = async (me, p) => {
   needMember(me);
@@ -2829,7 +2877,9 @@ H.set_availability = async (me, p) => {
   const late = m === next && now.getUTCDate() > dl;
   if (late && lateMode === 'no') fail(400, `Per ${m} la raccolta si è chiusa il ${dl} del mese.`);
   if (!p.kind) { await q(db.from('availability').delete().eq('member_id', me.id).eq('day', p.day)); return { ok: true }; }
-  let kind = p.kind === 'no' ? 'no' : p.kind === 'part' ? 'part' : 'pref';
+  let kind = p.kind === 'no' ? 'no' : p.kind === 'part' ? 'part' : p.kind === 'yes' ? 'yes' : 'pref';
+  if (kind === 'yes') { const c0 = (await q(db.from('contracts').select('kind').eq('member_id', me.id)) as any[])[0]; if (c0?.kind !== 'call') fail(400, '"Ci sono" si usa solo con il contratto a chiamata.');
+    await q(db.from('availability').upsert({ business_id: me.business_id, member_id: me.id, day: p.day, kind: 'yes', late, status: 'ok', busy_from: null, busy_to: null, rest: false, codes: null, ask: null, note: null })); return { ok: true, kind }; }
   let part: any = { busy_from: null, busy_to: null, rest: false, codes: null };
   if (kind === 'part' && Array.isArray(p.codes)) {
     // turni possibili scelti uno per uno
@@ -3225,7 +3275,7 @@ H.export_data = async (me) => {
   };
   const [business] = await q(db.from('businesses').select('*').eq('id', b)) as any[];
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-backup-1', business };
-  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'meetings', 'meeting_guests', 'avail_patterns', 'shift_notes', 'change_log', 'audit_log'])
+  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'meetings', 'meeting_guests', 'avail_patterns', 'call_confirms', 'shift_notes', 'change_log', 'audit_log'])
     data[t] = await all(t);
   data.members = (await all('members')).map((m: any) => ({ ...m, user_id: m.user_id ? 'collegato' : null }));
   await accessLog(me, 'export_data', null);
@@ -3239,7 +3289,7 @@ H.my_data = async (me) => {
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-miei-dati-1' };
   const [m] = await q(db.from('members').select('*').eq('id', me.id)) as any[];
   data.profilo = m ? { ...m, user_id: m.user_id ? 'collegato' : null } : null;
-  for (const t of ['contracts', 'assignments', 'leaves', 'leave_balances', 'availability', 'avail_patterns', 'preferences', 'member_rules', 'keep_days', 'punches', 'attendance_notes', 'course_people', 'notifications', 'notify_prefs', 'payslip_readings', 'workplace_ratings']) {
+  for (const t of ['contracts', 'assignments', 'leaves', 'leave_balances', 'availability', 'avail_patterns', 'call_confirms', 'preferences', 'member_rules', 'keep_days', 'punches', 'attendance_notes', 'course_people', 'notifications', 'notify_prefs', 'payslip_readings', 'workplace_ratings']) {
     const out: any[] = [];
     for (let i = 0; i < 20000; i += 1000) { const { data: part, error } = await db.from(t).select('*').eq('member_id', me.id).eq('business_id', me.business_id).range(i, i + 999); if (error || !part) break; out.push(...part); if (part.length < 1000) break; }
     data[t] = out;
@@ -3360,7 +3410,12 @@ H.set_contract = async (me, p) => {
     part_days: kind === 'part' && parts && parts.length ? parts : null,
     leave_days_year: n(p.leave_days_year, 0, 60, 26), rol_hours_year: n(p.rol_hours_year, 0, 300, 104),
     start_date: isDate(p.start_date) ? p.start_date : null, updated_at: new Date().toISOString(),
-    hourly_cost: p.hourly_cost === '' || p.hourly_cost == null || !Number.isFinite(Number(p.hourly_cost)) ? null : Math.min(500, Math.max(0, Number(p.hourly_cost))) };
+    hourly_cost: p.hourly_cost === '' || p.hourly_cost == null || !Number.isFinite(Number(p.hourly_cost)) ? null : Math.min(500, Math.max(0, Number(p.hourly_cost))) } as any;
+  // a chiamata: turni minimi e massimi a settimana, preavviso, solo se serve, solo nei giorni offerti
+  const opt = (v: any, lo: number, hi: number) => v === '' || v == null || !Number.isFinite(Number(v)) ? null : Math.min(hi, Math.max(lo, Math.round(Number(v))));
+  Object.assign(row, kind === 'call' ? { min_week: opt(p.min_week, 0, 7), max_week: opt(p.max_week, 0, 7), notice_days: opt(p.notice_days, 0, 14), only_if_needed: !!p.only_if_needed, offer_only: !!p.offer_only }
+    : { min_week: null, max_week: null, notice_days: null, only_if_needed: false, offer_only: false });
+  if (row.min_week != null && row.max_week != null && row.min_week > row.max_week) fail(400, 'Il minimo di turni a settimana supera il massimo.');
   await q(db.from('contracts').upsert(row));
   await log(me.business_id, `${me.name} ha aggiornato il contratto di ${m.name}.`);
   return { ok: true };
@@ -4319,11 +4374,11 @@ H.chat_send = async (me, p) => {
     if (!((await q(db.from('members').select('id').eq('id', other).eq('business_id', me.business_id).eq('active', true)) as any[]).length)) fail(409, 'Questa persona non fa più parte dell\'hotel.');
   }
   await limit('chat:' + me.id, 20, 60); await limit('chatday:' + me.id, 400, 86400); await limit('chatbiz:' + me.business_id, 3000, 86400);
-  const m = await q(db.from('chat_messages').insert({ thread_id: t.id, business_id: me.business_id, member_id: me.id, text: text || '📎' }).select().single()) as any;
+  const m = await q(db.from('chat_messages').insert({ thread_id: t.id, business_id: me.business_id, member_id: me.id, text: text || (p.voice && nf === 1 ? '🎤' : '📎') }).select().single()) as any;
   await Promise.all([db.from('chat_threads').update({ last_at: m.created_at }).eq('id', t.id),
     db.from('chat_reads').upsert({ member_id: me.id, thread_id: t.id, last_read_at: m.created_at }, { onConflict: 'member_id,thread_id', ignoreDuplicates: false })]);
   // push breve "Nome: messaggio" (passa da sendPush, che rispetta le ore di silenzio); nessuna riga in notifications
-  const flat = (text || (nf === 1 ? '📎 1 allegato' : `📎 ${nf} allegati`)).replace(/\s+/g, ' '), push = `${first(me)}: ${flat.length > 90 ? flat.slice(0, 89) + '…' : flat}`;
+  const flat = (text || (p.voice && nf === 1 ? '🎤 Messaggio vocale' : nf === 1 ? '📎 1 allegato' : `📎 ${nf} allegati`)).replace(/\s+/g, ' '), push = `${first(me)}: ${flat.length > 90 ? flat.slice(0, 89) + '…' : flat}`;
   const to = await chatRecipients(me, t, cx);
   await Promise.all(to.map((id) => sendPush(id, push).catch((e) => console.warn('chat push', e?.message))));
   return { ok: true, item: chatOut(m, me) };
