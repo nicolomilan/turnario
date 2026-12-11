@@ -24,7 +24,8 @@ const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/turnario/
     if(b.action==='dev_status')res={dev:false};
     if(b.action==='my_bugs')res=globalThis.MYBUGS||{items:[]};
     if(globalThis.CHATSTUB&&globalThis.CHATSTUB[b.action])res=globalThis.CHATSTUB[b.action];
-    if(b.action==='generate'&&b.simulate){res={ok:true,simulate:true,variants:[{key:'bal',label:'Equilibrato',metrics:{uncovered:b.simulate.exclude.length*3,isolated:2,comfortMisses:1,exceptions:0,nightsSpread:2,weekendSpread:2,holidaySpread:0,changes:0,teamIssues:0}}]}}
+    if(b.action==='generate'&&b.precheck){res=globalThis.PRECHECK||{ok:true,precheck:[]}}
+    else if(b.action==='generate'&&b.simulate){res={ok:true,simulate:true,variants:[{key:'bal',label:'Equilibrato',metrics:{uncovered:b.simulate.exclude.length*3,isolated:2,comfortMisses:1,exceptions:0,nightsSpread:2,weekendSpread:2,holidaySpread:0,changes:0,teamIssues:0}}]}}
     else if(b.action==='generate'){const V=planVariants({shifts:sh,memberIds:ids,n,rules,dow,current:r.seq},5);res={ok:true,keeps:[{id:'k1',member_id:'m1',day:month+'-12',code:'R'},{id:'k2',member_id:'m3',day:month+'-15',code:'M'}],draft_id:'dr1',from:b.from||month+'-01',locked:1,published,variants:V.map(v=>({key:v.key,label:v.label,hint:v.hint,metrics:{uncovered:v.result.uncovered,isolated:v.result.isolated,comfortMisses:v.result.comfortMisses,exceptions:v.result.exceptions,changes:v.result.changes,nightsSpread:1,weekendSpread:2,holidaySpread:1},rows:ids.flatMap(id=>v.result.seq[id].map((c,d)=>c==='R'?null:[id,d,c,null]).filter(Boolean))}))}}
     if(b.action==='history')res={groups:[{batch:'bt',at:new Date().toISOString(),source:'piano',actor:'Giorgio Bellini',undone:false,items:[{member:'Persona 1',day:month+'-03',from:'M',to:'R'}]}]};
     if(b.action==='fairness')res={history:{m1:{nights:10,weekends:12,holidays:2}}};

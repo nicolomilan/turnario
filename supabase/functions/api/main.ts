@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -360,7 +360,7 @@ H.signup_business = async (_me, p) => {
   if (!validEmail(email)) fail(400, 'Email non valida.');
   if (String(p.password || '').length < 8) fail(400, 'La password deve avere almeno 8 caratteri.');
   const user = await createAuthUser(email, p.password, name);
-  // chi si iscrive da solo parte dal piano Gratis (fino a 10 persone, con pubblicità della casa)
+  // chi si iscrive da solo parte dal piano Gratis (fino a 6 persone per reparto, con pubblicità della casa)
   const biz = await q(db.from('businesses').insert({ name: bname, kind, plan: 'free' }).select().single()) as any;
   let i = 0;
   for (const t of TEMPLATES[kind]) {
@@ -494,17 +494,19 @@ async function cleanProfile(m: any, p: any) {
   return { mix: cleanMix(p.mix, codes), off_block: ob >= 1 && ob <= 4 ? ob : null, single_off: ['ok', 'avoid', 'no'].includes(p.single_off) ? p.single_off : null };
 }
 
-const FREE_MAX = 10;
-// piano Gratis: al massimo 10 persone attive (responsabile compreso)
-async function planRoom(b: string, adding = 1) {
+const FREE_MAX = 6;
+// piano Gratis: al massimo 6 persone attive per reparto (la direzione senza reparto non conta)
+async function planRoom(b: string, deptId: string | null, adding = 1) {
+  if (!deptId) return;
   const biz = (await q(db.from('businesses').select('plan').eq('id', b)) as any[])[0];
   if (biz?.plan !== 'free') return;
-  const n = ((await q(db.from('members').select('id').eq('business_id', b).eq('active', true)) as any[]) || []).length;
-  if (n + adding > FREE_MAX) fail(402, `Il piano Gratis arriva a ${FREE_MAX} persone: per aggiungerne altre passa al piano Turni (ora con lo sconto del 50%).`);
+  const n = ((await q(db.from('members').select('id').eq('business_id', b).eq('department_id', deptId).eq('active', true)) as any[]) || []).length;
+  if (n + adding > FREE_MAX) { const dn = ((await q(db.from('departments').select('name').eq('id', deptId)) as any[])[0] || {}).name || 'questo reparto';
+    fail(402, `Il piano Gratis arriva a ${FREE_MAX} persone per reparto e ${dn} è al completo: per aggiungerne altre passa al piano Turni (ora con lo sconto del 50%).`); }
 }
 H.add_member = async (me, p) => {
   needManager(me);
-  if (!me._dev) await planRoom(me.business_id);
+  if (!me._dev) await planRoom(me.business_id, p.role === 'manager' ? null : (p.department_id || null));
   const name = String(p.name || '').trim();
   if (!name) fail(400, 'Inserisci il nome.');
   if (p.department_id && !(await q(db.from('departments').select('id').eq('id', p.department_id).eq('business_id', me.business_id)) as any[]).length) fail(400, 'Team non valido.');
@@ -627,7 +629,7 @@ H.generate = async (me, p) => {
   const depts = allDepts.filter((d: any) => (me.role === 'manager' || schedulesDept(me, d)) && (!p.department_id || d.id === p.department_id));
   if (!depts.length) fail(403, 'Non gestisci i turni di nessun team.');
   // piano Gratis: per ogni team, un solo calcolo al mese (le 3 versioni); i calcoli successivi sono del piano Turni
-  const freeRuns = biz.plan === 'free' && !p.simulate && !me._dev;
+  const freeRuns = biz.plan === 'free' && !p.simulate && !p.precheck && !me._dev;
   if (freeRuns) {
     const used = await q(db.from('plan_runs').select('department_id').eq('business_id', b).eq('month', first0).in('department_id', depts.map((d: any) => d.id))) as any[];
     if (used.length) { const names = [...new Set(used.map((u: any) => (depts.find((d: any) => d.id === u.department_id) || {}).name).filter(Boolean))].join(', ');
@@ -708,7 +710,7 @@ H.generate = async (me, p) => {
   // stagioni (si ripetono ogni anno): chiusura o personale in più/in meno
   const seasons = await q(db.from('seasons').select('*').eq('business_id', b)) as any[];
   const seasonOn = (day: string) => { const md = day.slice(5); return seasons.filter((x: any) => x.from_md <= x.to_md ? md >= x.from_md && md <= x.to_md : md >= x.from_md || md <= x.to_md); };
-  const variants: any[] = [];
+  const variants: any[] = [], prechecks: any[] = [];
   let locked = 0;
   for (const dp of depts) {
     const ids = members.filter((m: any) => m.department_id === dp.id).map((m: any) => m.id);
@@ -783,6 +785,8 @@ H.generate = async (me, p) => {
       for (let d = fromIdx; d < n; d++) { const day = dateOf(month, d), cur0 = current && current[id] ? current[id][d] : 'R';
         if (c.offer_only && !avail.some((a: any) => a.member_id === id && a.kind === 'yes' && a.day === day) && (!cur0 || cur0 === 'R')) lim(d, []);
         if (c.notice_days && day < addDays(today0, Number(c.notice_days))) lim(d, cur0 && cur0 !== 'R' ? [cur0] : []); } }
+    if (p.precheck) { const pc = precheck({ shifts: sh.filter((x: any) => !x.is_course), memberIds: ids, n, needs, memberRules, dow, dayAdjust, fixed, peaks: peakRows.filter((x: any) => x.department_id === dp.id), holidays, rules: biz.rules, targetAdj, caps, from: fromIdx });
+      prechecks.push({ department_id: dp.id, name: dp.name, ...pc, days: pc.days.map((x: any) => ({ ...x, day: dateOf(month, x.d) })) }); continue; }
     const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id) }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
@@ -797,6 +801,7 @@ H.generate = async (me, p) => {
         if (emp != null || mgr != null) t.prefs.push({ id, emp, mgr, clash: !!(pf.emp && pf.mgr && (mixMet(pf.emp.mix, Object.entries(pf.mgr.mix).flatMap(([k, x]: any) => Array(Math.round(x)).fill(k))) ?? 100) < 70) }); }
     });
   }
+  if (p.precheck) return { ok: true, precheck: prechecks };
   if (!variants.length) fail(400, 'Mancano persone o turni nei team.');
   if (p.simulate) return { ok: true, simulate: true, variants: variants.map((v) => ({ key: v.key, label: v.label, metrics: v.metrics, rows: v.rows.filter((r: any) => String(r[0]).startsWith('00000000-0000-0000-0000-')) })), shifts: shifts.filter((s: any) => depts.some((d: any) => d.id === s.department_id)).map((s: any) => ({ code: s.code, name: s.name, start_time: s.start_time, end_time: s.end_time, start2: s.start2, end2: s.end2, break_min: s.break_min })), hourlyCost: baseHourly(biz.rules) };
   const scope = { depts: depts.map((d: any) => d.id), from: fromIdx, members: onlyIds, month };
@@ -3596,6 +3601,7 @@ H.update_member = async (me, p) => {
   if (p.department_id !== undefined) {
     if (p.department_id && !(await deptRow(me, p.department_id))) fail(400, 'Team non valido.');
     upd.department_id = p.department_id || null;
+    if (upd.department_id && upd.department_id !== m.department_id && m.active && !me._dev) await planRoom(me.business_id, upd.department_id);
   }
   if (p.role !== undefined && m.id !== me.id) upd.role = p.role === 'manager' ? 'manager' : 'employee';
   await q(db.from('members').update(upd).eq('id', m.id));

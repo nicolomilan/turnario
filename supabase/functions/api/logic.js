@@ -764,3 +764,30 @@ export function bugAutoFix(b, { version = '', collaudoGreenAt = null, now = Date
   if (b.dev_note && b.status === 'seen' && now - last > 24 * H) return { status: 'fixed', note: b.dev_note };
   return null;
 }
+
+// Controllo prima del calcolo: giorni in cui le persone disponibili non bastano, turni che nessuno può fare,
+// picchi che nessun turno copre e monte giorni del mese contro il fabbisogno. Non genera niente: avvisa.
+export function precheck({ shifts, memberIds, n, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, peaks = [], holidays = [], rules = {}, targetAdj = {}, caps = {}, from = 0 }) {
+  const hol = new Set(holidays), days = [], T0 = targetDays(n, rules);
+  const canDo = (e, code, d) => {
+    const f = fixed[e] && fixed[e][d]; if (f) return f.code === code;
+    const mr = memberRules[e] || [];
+    if (mr.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(d) && !(r.except || []).includes(d))) return false;
+    const dc = mr.find((r) => r.kind === 'day_codes' && r.day === d); if (dc && !dc.codes.includes(code)) return false;
+    const only = mr.find((r) => r.kind === 'only_shifts'); if (only && !(only.shift_codes || []).includes(code)) return false;
+    if (shifts.some((s) => s.code === code && s.start2 && s.end2) && mr.some((r) => r.kind === 'no_split')) return false;
+    return true;
+  };
+  let needTot = 0;
+  for (let d = from; d < n; d++) {
+    const spc = hol.has(d) ? 7 : hol.has(d + 1) ? 8 : null;
+    const sl = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(d), spc), peaks, dow(d), spc), dayAdjust(d));
+    const need = sl.reduce((a, x) => a + x.need, 0); needTot += need; if (!need) continue;
+    const avail = memberIds.filter((e) => shifts.some((s) => canDo(e, s.code, d))).length;
+    const codes = [...new Set(sl.map((x) => x.code))].map((c) => ({ code: c, need: sl.filter((x) => x.code === c).reduce((a, x) => a + x.need, 0), can: memberIds.filter((e) => canDo(e, c, d)).length })).filter((x) => x.can < x.need);
+    if (avail < need || codes.length) days.push({ d, need, avail, codes });
+  }
+  const monte = memberIds.reduce((a, e) => a + (caps[e] != null ? caps[e] : Math.max(0, T0 - (targetAdj[e] || 0))), 0) * (n - from) / n;
+  const peaksOff = peaks.filter((p) => !shifts.some((s) => shiftCovers(s, p.time_from, p.time_to)));
+  return { days, peaksOff, need: needTot, monte: Math.round(monte) };
+}
