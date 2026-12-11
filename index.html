@@ -1126,7 +1126,7 @@ function parseNotes(text,people,forced){
     const e=out.get(cur.id)||{person:cur,text:[],rules:[]};e.text.push(raw);e.rules.push(...parseSentence(t,cur.department_id));out.set(cur.id,e)}
   return[...out.values()].map(e=>({...e,text:e.text.join(' ')}));
 }
-function ruleChip(r,depId,del){return`<span class="rule ${r.source==='pref'?'pref':''} ${r.source!=='pref'&&['only_shifts','max_per_month','unavailable_weekday'].includes(r.kind)?'hard':''}">${h(r.label||ruleLabel(r,depId))}${r.weight&&!['only_shifts','max_per_month','unavailable_weekday'].includes(r.kind)?` · ${PRI[r.weight]}`:''}${r.source==='pref'?' · dal dipendente':''}${del?`<button data-act="${del.act}" data-v="${del.v}" aria-label="Elimina">✕</button>`:''}</span>`}
+function ruleChip(r,depId,del){return`<span class="rule ${r.source==='pref'?'pref':''} ${r.source!=='pref'&&['only_shifts','max_per_month','unavailable_weekday','no_split'].includes(r.kind)?'hard':''}">${h(r.label||ruleLabel(r,depId))}${r.weight&&!['only_shifts','max_per_month','unavailable_weekday'].includes(r.kind)?` · ${PRI[r.weight]}`:''}${r.source==='pref'?' · dal dipendente':''}${del?`<button data-act="${del.act}" data-v="${del.v}" aria-label="Elimina">✕</button>`:''}</span>`}
 
 /* ================= Personalizzazione (responsabile) ================= */
 ui.perso={dept:null,data:null,draft:null,loading:false,err:''};
@@ -3177,7 +3177,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v124';
+const APP_V='v125';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5355,6 +5355,22 @@ const _rgH=V.regole;V.regole=()=>{const html=_rgH();if(!isMgr())return html;cons
   <p class="muted" style="font-size:12px;margin:4px 0 0">Il tetto è una regola rigida: oltre, il turno resta scoperto e te lo segnalo.</p></div>`};
 A.hrset=function(v){const[k,val]=v.split('|');const on=val==='1';run(()=>api('save_settings',{rules:{...rules(),hoursTarget:on},shifts:[]}),on?'Ora conto le ore del contratto':'Ora conto solo i giorni')};
 document.addEventListener('change',e=>{if(!e.target||e.target.id!=='hr-max')return;const v=+e.target.value;run(()=>api('save_settings',{rules:{...rules(),maxWeekHours:v},shifts:[]}),v?`Massimo ${v} ore a settimana`:'Nessun tetto di ore a settimana')});
+})();
+</script>
+<script>
+/* ===== Spezzati: massimo a settimana, pausa minima tra le parti, "niente spezzati" per persona ===== */
+(function(){
+const hasSplit=()=>D&&D.shifts.some(s=>s.start2&&s.end2);
+const _rgS=V.regole;V.regole=()=>{const html=_rgS();if(!isMgr())return html;const r=rules(),mw=r.splitMaxWeek||0,mp=r.splitMinPause||0;
+  return html+`<div class="card"><h3>Turni spezzati</h3><p class="muted" style="margin-top:0;font-size:13px">${hasSplit()?'Valgono per tutti i reparti con turni spezzati.':'Nessun turno spezzato per ora: le regole valgono quando ne aggiungi uno.'} Gli spezzati si dividono in modo equo anche guardando i mesi passati. Per togliere gli spezzati a una persona: Note e regole del team › aggiungi regola › Niente spezzati.</p>
+  <div class="two"><label class="f">Massimo a settimana per persona<select id="sp-mw">${[[0,'Nessun limite'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5']].map(([v,l])=>`<option value="${v}" ${+mw===v?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label class="f">Pausa minima tra le due parti<select id="sp-mp">${[[0,'Nessuna'],[120,'2 ore'],[150,'2 ore e mezza'],[180,'3 ore'],[240,'4 ore']].map(([v,l])=>`<option value="${v}" ${+mp===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div>`};
+document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id!=='sp-mw'&&id!=='sp-mp')return;const v=+e.target.value,k=id==='sp-mw'?'splitMaxWeek':'splitMinPause';
+  run(()=>api('save_settings',{rules:{...rules(),[k]:v},shifts:[]}),k==='splitMaxWeek'?(v?`Massimo ${v} spezzat${v>1?'i':'o'} a settimana`:'Spezzati senza limite a settimana'):(v?'Pausa minima salvata':'Nessuna pausa minima'))});
+const _rlS=ruleLabel;ruleLabel=function(r,depId){if(r.kind==='no_split')return'Niente spezzati';return _rlS.apply(this,arguments)};
+const _raS=A.ruleadd;A.ruleadd=function(v){_raS.apply(this,arguments);const k=document.getElementById('ra-kind');if(k&&shiftsOf((mem(v)||{}).department_id).some(s=>s.start2&&s.end2))k.insertAdjacentHTML('beforeend','<option value="no_split">Niente spezzati</option>')};
+const _rokS=A.ruleaddok;A.ruleaddok=async function(v){const k=(document.getElementById('ra-kind')||{}).value;if(k!=='no_split')return _rokS.apply(this,arguments);
+  const m=mem(v),r={kind:'no_split',weight:3};r.label=ruleLabel(r,m.department_id);closeModal();try{await api('add_note',{member_id:v,text:'',rules:[r]});toast('Regola aggiunta: niente spezzati');await loadPerso()}catch(e){toast(e.message)}};
 })();
 </script>
 </body>

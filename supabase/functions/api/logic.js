@@ -291,6 +291,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   // monte ore: ore nette di ogni turno; chi ha un monte ore riceve turni finché le ore non sono finite
   const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), hrOf = (c) => (c && c !== 'R' ? HR[c] || 0 : 0);
   const hw = Object.fromEntries(emps.map((e) => [e, 0])), hasH = (e) => hoursT[e] != null && hoursT[e] > 0;
+  const SPL = new Set(shifts.filter((s) => s.start2 && s.end2).map((s) => s.code)); // spezzati
   const has = (e, skill) => !skill || (skills[e] || []).includes(skill);
   const rarity = (skill) => emps.filter((e) => has(e, skill)).length;
   const start = Object.fromEntries(shifts.map((s) => [s.code, toMin(s.start_time)]));
@@ -302,7 +303,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const flexOk = (k) => F[k] < 100 && R() * 100 >= F[k]; // la regola si può piegare questa volta?
   const hv = (e, k) => ((history[e] || {})[k] || 0);
   const havg = (k) => emps.reduce((a, e) => a + hv(e, k), 0) / (emps.length || 1);
-  const HA = { nights: havg('nights'), weekends: havg('weekends'), holidays: havg('holidays') };
+  const HA = { nights: havg('nights'), weekends: havg('weekends'), holidays: havg('holidays'), splits: havg('splits') };
   // --- riposi protetti: a ognuno un weekend libero, allungato a un blocco di 3 giorni (ven-dom o sab-lun)
   const wk = known ? weekendsOf(n, dow) : [];
   const weekIdx = {}; wk.forEach(([a, b], i) => { weekIdx[a] = i; weekIdx[b] = i; });
@@ -323,7 +324,9 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const hardOk = (e, code, md, useProt = false) => {
     if (prot[e].has(md) && !eventDay(md) && !useProt) return false;
     if (rules.maxWeekHours > 0) { const k = known ? (dow(md) + 6) % 7 : md % 7; let t = hrOf(code); for (let j = md - k; j < md - k + 7; j++) if (j !== md && j >= 0 && j < n) t += hrOf(seq[e][j + P]); if (t > rules.maxWeekHours + 0.01) return false; }
+    if (SPL.has(code) && rules.splitMaxWeek > 0) { const k = known ? (dow(md) + 6) % 7 : md % 7; let c = 0; for (let j = md - k; j < md - k + 7; j++) if (j !== md && j >= 0 && j < n && SPL.has(seq[e][j + P])) c++; if (c >= rules.splitMaxWeek) return false; }
     const mr = memberRules[e]; if (!mr || !mr.length) return true;
+    if (SPL.has(code) && mr.some((r) => r.kind === 'no_split')) return false;
     if (mr.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(md) && !(r.except || []).includes(md))) return false;
     const mpw = mr.find((r) => r.kind === 'max_per_week'); // a chiamata: massimo di turni nella settimana (lunedì-domenica)
     if (mpw) { const k = known ? (dow(md) + 6) % 7 : md % 7; let c = 0; for (let j = md - k; j < md - k + 7; j++) if (j !== md && j >= 0 && j < n && seq[e][j + P] !== 'R') c++; if (c >= mpw.value) return false; }
@@ -387,6 +390,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (prefs[e]) s += prefCost(prefs[e], sl.code, cnt[e], w[e], seq[e], d);
             // equità nel tempo: chi ha fatto più notti/weekend/festivi negli ultimi mesi ne riceve meno
             if (nights.has(sl.code)) s += (hv(e, 'nights') - HA.nights) * 0.5 * wf;
+            if (SPL.has(sl.code)) s += (hv(e, 'splits') - HA.splits) * 0.5 * wf; // spezzati divisi anche guardando i mesi passati
             if (isWE(md)) s += (hv(e, 'weekends') - HA.weekends) * 0.6 * wf;
             if (hol.has(md)) s += (hv(e, 'holidays') - HA.holidays) * 2 * wf + 1;
             // meno cambi: preferisco lasciare il turno a chi lo ha già
