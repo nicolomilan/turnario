@@ -3177,7 +3177,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v126';
+const APP_V='v127';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5401,6 +5401,43 @@ Object.assign(A,{
   async pksave(v){const rows=[...document.querySelectorAll('#pk-'+v+' .pkrow')].map(r=>{const g=k=>r.querySelector(`[data-p=${k}]`).value;return{time_from:g('time_from'),time_to:g('time_to'),min_people:+g('min_people'),weekday:g('weekday')===''?null:+g('weekday')}});
     try{await api('save_peaks',{department_id:v,rows});ui.pk=(ui.pk||[]).filter(p=>p.department_id!==v).concat(rows.map(r=>({...r,department_id:v})));toast('Picchi salvati');render()}catch(e){toast(e.message)}}});
 const st=document.createElement('style');st.textContent='.pkrow{display:grid;grid-template-columns:1fr 1fr 70px 1fr 40px;gap:6px;align-items:center;margin:4px 0}';document.head.appendChild(st);
+})();
+</script>
+<script>
+/* ===== Prestito per un giorno tra reparti; "può lavorare anche qui" ===== */
+(function(){
+const st=document.createElement('style');st.textContent='.lnr{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--hair);flex-wrap:wrap}.lnr:first-of-type{border-top:0}';document.head.appendChild(st);
+function loadLoans(){const m=ui.month;if(ui.lnBusy||(ui.ln&&ui.ln.month===m))return;ui.lnBusy=true;api('loans_list',{month:m}).then(r=>{ui.ln={month:m,items:(r&&r.items)||[],teams:(r&&r.teams)||[]};ui.lnBusy=false;render()}).catch(()=>{ui.ln={month:m,items:[],teams:[]};ui.lnBusy=false})}
+const loans=()=>ui.ln&&ui.ln.month===ui.month?ui.ln.items:[];
+// copertura: i prestiti contano nel reparto che li riceve
+const _cr=covRows;covRows=function(depId,emps,days){const R=_cr(depId,emps,days),L=loans().filter(l=>l.department_id===depId);if(!L.length)return R;
+  R.forEach(r=>{const code=r.label.split(' · ')[0];r.cells.forEach((c,i)=>{if(c&&/copertura$/.test(r.label))c.k+=L.filter(l=>l.code===code&&l.day===dateOf(days[i])).length})});return R};
+function loanCard(depId){loadLoans();if(!ui.ln)return'';const L=loans(),inn=L.filter(l=>l.department_id===depId),out=L.filter(l=>(mem(l.member_id)||{}).department_id===depId);
+  const row=(l,dir)=>`<div class="lnr"><b>${fmtS(l.day)}</b><span>${h((mem(l.member_id)||{}).name||'')}</span><small class="muted">${dir==='in'?`da ${h((dept((mem(l.member_id)||{}).department_id)||{}).name||'—')} · turno ${h(l.code)}`:`a ${h((dept(l.department_id)||{}).name||'')} · turno ${h(l.code)}`}</small>${dir==='in'?`<button class="link" data-act="loandel" data-v="${l.member_id}|${l.day}">Togli</button>`:''}</div>`;
+  return`<div class="card"><h3>Prestiti tra reparti</h3><p class="muted" style="margin-top:0;font-size:13px">Manca qualcuno? Prendi per un giorno una persona di un altro reparto: conta nella copertura qui e come giorno lavorato nel suo.</p>
+  ${inn.map(l=>row(l,'in')).join('')}${out.map(l=>row(l,'out')).join('')}${!inn.length&&!out.length?'<p class="muted" style="margin:0">Nessun prestito questo mese.</p>':''}
+  <div style="margin-top:8px"><button class="ghost sm" data-act="loannew" data-v="${depId}">Prendi in prestito…</button></div></div>`}
+const _vt=V.turni;V.turni=()=>{const h0=_vt();const dep=ui.dept||(editableTeams()[0]||{}).id;if(!dep||!editableTeams().some(d=>d.id===dep)||notGenerated())return h0;return h0+loanCard(dep)};
+function lnStatus(id,ds){const a=D.assignments.find(x=>x.member_id===id&&x.day===ds),l=loans().find(x=>x.member_id===id&&x.day===ds);return l?'già in prestito':a&&a.code!=='R'?`in turno ${a.code}`:'di riposo'}
+function lnPeople(depId,ds){const often=new Set(((ui.ln||{}).teams||[]).filter(t=>t.department_id===depId).map(t=>t.member_id));
+  return D.members.filter(m=>m.active!==false&&m.department_id&&m.department_id!==depId).map(m=>({m,often:often.has(m.id),st:lnStatus(m.id,ds)})).sort((a,b)=>(b.often-a.often)||((a.st==='di riposo'?0:1)-(b.st==='di riposo'?0:1))||a.m.name.localeCompare(b.m.name))}
+function lnForm(depId,ds){const days=[...Array(daysIn()).keys()].map(i=>dateOf(i)),sh=shiftsOf(depId).filter(s=>!s.is_course);ui.lnDep=depId;
+  modal(`<h3>Prendi in prestito · ${h(dept(depId).name)}</h3><div class="two"><label class="f">Giorno<select id="ln-d">${days.map(d=>`<option value="${d}" ${d===ds?'selected':''}>${fmtS(d)}</option>`).join('')}</select></label><label class="f">Turno<select id="ln-c">${sh.map(s=>`<option value="${h(s.code)}">${h(s.name)} ${shTimes(s)}</option>`).join('')}</select></label></div>
+   <label class="f">Persona<select id="ln-p">${lnPeople(depId,ds).map(x=>`<option value="${x.m.id}">${h(x.m.name)} · ${h((dept(x.m.department_id)||{}).name||'')} · ${x.st}${x.often?' · lavora anche qui':''}</option>`).join('')}</select></label>
+   <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="ln-o"> Può lavorare spesso anche qui (proponila per prima)</label>
+   <p class="muted" style="font-size:13px">Se quel giorno è in turno nel suo reparto, il turno lì viene tolto: lo può fare solo chi prepara anche quei turni, o la direzione. Chi fa i turni del suo reparto riceve un avviso.</p>`,
+   `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="loansave">Salva il prestito</button>`);
+  setTimeout(()=>{const d=document.getElementById('ln-d');if(d)d.onchange=()=>{const p=document.getElementById('ln-p'),cur=p.value;p.innerHTML=lnPeople(depId,d.value).map(x=>`<option value="${x.m.id}" ${x.m.id===cur?'selected':''}>${h(x.m.name)} · ${h((dept(x.m.department_id)||{}).name||'')} · ${x.st}${x.often?' · lavora anche qui':''}</option>`).join('')}},20)}
+Object.assign(A,{
+  loannew(v){const t=todayStr();lnForm(v,t.slice(0,7)===ui.month?t:dateOf(0))},
+  async loansave(){const g=i=>document.getElementById(i);const body={department_id:ui.lnDep,day:g('ln-d').value,code:g('ln-c').value,member_id:g('ln-p').value,often:g('ln-o').checked};if(!body.member_id)return toast('Scegli la persona');
+    try{const r=await api('loan_save',body);closeModal();toast(r.message);ui.ln=null;loadLoans()}catch(e){toast(e.message)}},
+  loandel(v){const[member_id,day]=v.split('|');confirmBox('Togliere questo prestito?','Togli',async()=>{try{await api('loan_delete',{member_id,day});ui.ln=null;loadLoans()}catch(e){toast(e.message)}},true)}});
+// chi è prestato lo vede nei suoi turni
+function loadMyLoans(){if(ui.mlBusy||ui.ml)return;ui.mlBusy=true;api('my_loans').then(r=>{ui.ml=(r&&r.items)||[];ui.mlBusy=false;render()}).catch(()=>{ui.ml=[];ui.mlBusy=false})}
+const _mL=V.mese;V.mese=()=>{const h0=_mL();loadMyLoans();const L=(ui.ml||[]).filter(l=>l.day>=todayStr());if(!L.length)return h0;
+  const card=`<div class="card"><h3>Giorni in un altro reparto</h3>${L.map(l=>`<div class="lnr"><b>${fmtS(l.day)}</b><span>${h((dept(l.department_id)||{}).name||'')}</span><span class="code" style="background:${(sdef(l.department_id,l.code)||{}).color||'#999'}">${h(l.code)}</span></div>`).join('')}</div>`;
+  const i=h0.indexOf('</h2>');return i<0?card+h0:h0.slice(0,i+5)+card+h0.slice(i+5)};
 })();
 </script>
 </body>

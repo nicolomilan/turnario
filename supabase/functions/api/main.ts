@@ -671,6 +671,8 @@ H.generate = async (me, p) => {
   const avail = (await q(db.from('availability').select('member_id,day,kind,status,busy_from,busy_to,rest,late,codes').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.kind === 'part' ? { ...x, soft: x.status !== 'ok' || (x.late && biz.rules?.availabilityLate !== 'approve') } : x.status === 'ok' ? x : { ...x, kind: 'pref' }).filter((x: any) => !(x.kind === 'part' && x.status === 'rejected'));
   for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
   const peakRows = await q(db.from('dept_peaks').select('*').eq('business_id', b)) as any[];
+  // prestiti: chi è prestato a un altro reparto quel giorno non lavora nel suo (ma il giorno conta come lavorato)
+  const loanRows = await q(db.from('loans').select('member_id,day,department_id,code').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[];
   const patRows = (await q(db.from('avail_patterns').select('member_id,date_from,date_to,grid,status').eq('business_id', b).neq('status', 'rejected')) as any[]).filter((x: any) => (!x.date_to || x.date_to >= first0) && (!x.date_from || x.date_from <= last0));
   const prefs = await prefSetup(b, biz, memberRules);
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
@@ -679,6 +681,7 @@ H.generate = async (me, p) => {
   const cts = await q(db.from('contracts').select('*').eq('business_id', b)) as any[];
   if (p.simulate && p.simulate.contract) { const c = p.simulate.contract; for (const m of members) if (String(m.id).startsWith('00000000-0000-0000-0000-')) cts.push({ member_id: m.id, days_per_week: Math.max(1, Math.min(6, Number(c.days_per_week) || 5)), part_days: Array.isArray(c.part_days) ? c.part_days.filter((x: any) => Number.isInteger(x) && x >= 0 && x <= 6) : null }); }
   const ctBy = new Map(cts.map((c: any) => [c.member_id, c]));
+  for (const l of loanRows) { const d = idxOf(l.day); (memberRules[l.member_id] ||= []).push({ kind: 'day_codes', day: d, codes: [] }); targetAdj[l.member_id] = (targetAdj[l.member_id] || 0) + 1; }
   // monte ore: ore del contratto nel mese (meno ferie e assenze); così i turni corti non valgono come un giorno intero
   const hoursT: Record<string, number> = {};
   if (biz.rules?.hoursTarget !== false) for (const m of members as any[]) { const c = ctBy.get(m.id) as any; if (c && c.kind === 'call') continue;
@@ -742,7 +745,7 @@ H.generate = async (me, p) => {
     const dayAdjust = (d: number) => { const day = dateOf(month, d);
       const ev = evRows.filter((e: any) => e.date_from <= day && e.date_to >= day).flatMap((e: any) => (e.adjustments || []).filter((a: any) => a.department_id === dp.id));
       const ss = seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ department_id: dp.id, shift_code: s.code, skill: null, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === dp.id));
-      return ev.concat(occAdjust(dp, occ.get(day), totalRooms), ss, courseAdj[d] || []); };
+      return ev.concat(occAdjust(dp, occ.get(day), totalRooms), ss, courseAdj[d] || [], loanRows.filter((l: any) => l.department_id === dp.id && l.day === day).map((l: any) => ({ department_id: dp.id, shift_code: l.code, skill: null, delta: -1 }))); };
     // celle fisse: bloccate, prima del giorno scelto, persone escluse
     const fixed: Record<string, Record<number, any>> = {};
     for (const id of ids) {
@@ -3290,7 +3293,7 @@ H.export_data = async (me) => {
   };
   const [business] = await q(db.from('businesses').select('*').eq('id', b)) as any[];
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-backup-1', business };
-  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'meetings', 'meeting_guests', 'avail_patterns', 'call_confirms', 'shift_notes', 'change_log', 'audit_log'])
+  for (const t of ['departments', 'shift_types', 'shift_needs', 'events', 'occupancy', 'assignments', 'cell_locks', 'publications', 'leaves', 'leave_balances', 'requests', 'request_days', 'offers', 'preferences', 'member_rules', 'pref_profiles', 'pref_control', 'meetings', 'meeting_guests', 'avail_patterns', 'call_confirms', 'loans', 'member_teams', 'dept_peaks', 'shift_notes', 'change_log', 'audit_log'])
     data[t] = await all(t);
   data.members = (await all('members')).map((m: any) => ({ ...m, user_id: m.user_id ? 'collegato' : null }));
   await accessLog(me, 'export_data', null);
@@ -3304,7 +3307,7 @@ H.my_data = async (me) => {
   const data: any = { exported_at: new Date().toISOString(), format: 'turnario-miei-dati-1' };
   const [m] = await q(db.from('members').select('*').eq('id', me.id)) as any[];
   data.profilo = m ? { ...m, user_id: m.user_id ? 'collegato' : null } : null;
-  for (const t of ['contracts', 'assignments', 'leaves', 'leave_balances', 'availability', 'avail_patterns', 'call_confirms', 'preferences', 'member_rules', 'keep_days', 'punches', 'attendance_notes', 'course_people', 'notifications', 'notify_prefs', 'payslip_readings', 'workplace_ratings']) {
+  for (const t of ['contracts', 'assignments', 'leaves', 'leave_balances', 'availability', 'avail_patterns', 'call_confirms', 'loans', 'preferences', 'member_rules', 'keep_days', 'punches', 'attendance_notes', 'course_people', 'notifications', 'notify_prefs', 'payslip_readings', 'workplace_ratings']) {
     const out: any[] = [];
     for (let i = 0; i < 20000; i += 1000) { const { data: part, error } = await db.from(t).select('*').eq('member_id', me.id).eq('business_id', me.business_id).range(i, i + 999); if (error || !part) break; out.push(...part); if (part.length < 1000) break; }
     data[t] = out;
@@ -3622,6 +3625,44 @@ H.save_needs = async (me, p) => {
   if (rows.length) await q(db.from('shift_needs').insert(rows));
   return { ok: true };
 };
+
+// prestito per un giorno: una persona di un altro reparto copre un turno qui
+H.loans_list = async (me, p) => {
+  needMember(me); const m0 = /^\d{4}-\d\d$/.test(p.month || '') ? p.month : todayRome().slice(0, 7);
+  const [items, teams] = await Promise.all([q(db.from('loans').select('*').eq('business_id', me.business_id).gte('day', dateOf(m0, 0)).lte('day', dateOf(m0, daysIn(m0) - 1))), q(db.from('member_teams').select('member_id,department_id').eq('business_id', me.business_id))]) as any[];
+  return { items, teams };
+};
+H.loan_save = async (me, p) => {
+  needMember(me); if (!isDate(p.day)) fail(400, 'Data non valida.');
+  const b = me.business_id, dp = (await q(db.from('departments').select('*').eq('id', p.department_id).eq('business_id', b)) as any[])[0]; if (!dp) fail(404, 'Reparto non trovato.');
+  await needTeamEditor(me, dp.id);
+  const sh = (await q(db.from('shift_types').select('code,is_course').eq('department_id', dp.id).eq('code', p.code)) as any[])[0]; if (!sh) fail(400, 'Turno non valido.');
+  const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', b).eq('active', true)) as any[])[0] as Member; if (!m) fail(404, 'Persona non trovata.');
+  if (m.department_id === dp.id) fail(400, 'Fa già parte di questo reparto: mettila in turno dalla griglia.');
+  if ((await leaveDays(b, p.day, p.day)).has(`${m.id}|${p.day}`)) fail(409, `${m.name} quel giorno è in ferie o assente.`);
+  const own = (await q(db.from('assignments').select('code').eq('member_id', m.id).eq('day', p.day)) as any[])[0];
+  if (own && own.code !== 'R') {
+    // è in turno nel suo reparto: lo può spostare solo chi fa anche quei turni (o la direzione)
+    const src = m.department_id ? (await q(db.from('departments').select('*').eq('id', m.department_id)) as any[])[0] : null;
+    if (!(me.role === 'manager' || (src && schedulesDept(me, src)))) fail(403, `${m.name} quel giorno è in turno (${own.code}) nel suo reparto: chiedi a chi fa quei turni.`);
+    await q(db.from('assignments').delete().eq('member_id', m.id).eq('day', p.day));
+    await db.from('change_log').insert({ business_id: b, batch: crypto.randomUUID(), member_id: m.id, day: p.day, old_code: own.code, new_code: 'R', actor: me.id, source: 'prestito' });
+  }
+  await q(db.from('loans').upsert({ member_id: m.id, day: p.day, business_id: b, department_id: dp.id, code: p.code, created_by: me.id }));
+  if (p.often) await q(db.from('member_teams').upsert({ member_id: m.id, department_id: dp.id, business_id: b }));
+  await notify(m, `Il ${fmt(p.day)} lavori in ${dp.name} (turno ${p.code}).`);
+  if (m.department_id) { const src = (await q(db.from('departments').select('*').eq('id', m.department_id)) as any[])[0];
+    for (const id of [src?.scheduler_id, src?.deputy_id].filter((x) => x && x !== me.id)) { const x = (await q(db.from('members').select('*').eq('id', id)) as Member[])[0]; await notify(x, `${m.name} il ${fmt(p.day)} è in prestito a ${dp.name}${own && own.code !== 'R' ? ' al posto del suo turno ' + own.code : ''}.`); } }
+  await log(b, `${me.name}: ${m.name} in prestito a ${dp.name} il ${fmt(p.day)} (${p.code}).`);
+  return { ok: true, message: own && own.code !== 'R' ? `Prestito salvato: il suo turno ${own.code} nel reparto di origine è tolto.` : 'Prestito salvato.' };
+};
+H.loan_delete = async (me, p) => {
+  needMember(me); const l = (await q(db.from('loans').select('*').eq('member_id', p.member_id).eq('day', p.day).eq('business_id', me.business_id)) as any[])[0]; if (!l) fail(404, 'Prestito non trovato.');
+  await needTeamEditor(me, l.department_id); await q(db.from('loans').delete().eq('member_id', l.member_id).eq('day', l.day));
+  const m = (await q(db.from('members').select('*').eq('id', l.member_id)) as Member[])[0]; await notify(m, `Il prestito del ${fmt(l.day)} è annullato: quel giorno sei di riposo, salvo turni nel tuo reparto.`);
+  return { ok: true };
+};
+H.my_loans = async (me) => { needMember(me); return { items: await q(db.from('loans').select('day,department_id,code').eq('member_id', me.id).gte('day', addDays(todayRome(), -31)).order('day')) }; };
 
 // picchi per fascia oraria: "dalle 8 alle 10 servono almeno 3 persone"
 H.peaks_list = async (me) => { needMember(me); return { items: await q(db.from('dept_peaks').select('*').eq('business_id', me.business_id).order('time_from')) }; };
