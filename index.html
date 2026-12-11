@@ -2005,16 +2005,20 @@ Object.assign(A,{
 /* ===== Contratti (CCNL Turismo), maturazione ferie, part time, lettura della busta paga ===== */
 const fmtN=x=>{const n=Math.round((+x||0)*100)/100;return String(n).replace('.',',')};
 const GGS=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
-function ctLabel(c){if(!c)return'Full time 40h';if(c.kind==='call')return'A chiamata';return c.kind==='part'?`Part time ${fmtN(c.weekly_hours)}h${c.part_days&&c.part_days.length?' · '+c.part_days.map(d=>GGS[d]).join(' '):''}`:`Full time ${fmtN(c.weekly_hours)}h/${fmtN(c.days_per_week)}gg`}
+function ctLabel(c){if(!c)return'Full time 40h';if(c.kind==='call')return'A chiamata'+(c.min_week!=null||c.max_week!=null?` · ${c.min_week??0}–${c.max_week??'…'} turni a settimana`:'')+(c.only_if_needed?' · solo se serve':'');return c.kind==='part'?`Part time ${fmtN(c.weekly_hours)}h${c.part_days&&c.part_days.length?' · '+c.part_days.map(d=>GGS[d]).join(' '):''}`:`Full time ${fmtN(c.weekly_hours)}h/${fmtN(c.days_per_week)}gg`}
 A.lvbal=function(v){const p=ui.lv.people.find(x=>x.id===v),c=p.contract||{},pd=new Set(c.part_days||[]);
   const prev=(()=>{const d=new Date();d.setMonth(d.getMonth()-1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})();
   modal(`<h3>${h(p.name)}</h3>
    <h4 style="margin:6px 0">Contratto · CCNL Turismo</h4>
-   <div class="two"><label class="f">Tipo<select id="c-kind" onchange="document.getElementById('c-pd').style.display=this.value==='part'?'':'none'"><option value="full" ${c.kind!=='part'?'selected':''}>Full time</option><option value="part" ${c.kind==='part'?'selected':''}>Part time</option><option value="call" ${c.kind==='call'?'selected':''}>A chiamata</option></select></label>
+   <div class="two"><label class="f">Tipo<select id="c-kind" onchange="document.getElementById('c-pd').style.display=this.value==='part'?'':'none';document.getElementById('c-call').style.display=this.value==='call'?'':'none'"><option value="full" ${c.kind!=='part'?'selected':''}>Full time</option><option value="part" ${c.kind==='part'?'selected':''}>Part time</option><option value="call" ${c.kind==='call'?'selected':''}>A chiamata</option></select></label>
    <label class="f">Ore a settimana<input type="number" id="c-h" min="1" max="48" step="0.5" value="${c.weekly_hours??40}"></label></div>
    <div class="two"><label class="f">Giorni di lavoro a settimana<input type="number" id="c-d" min="1" max="6" step="0.5" value="${c.days_per_week??5}"></label>
    <label class="f">Assunto il (facoltativo)<input type="date" id="c-start" value="${c.start_date||''}"></label></div>
    <div id="c-pd" style="${c.kind==='part'?'':'display:none'}"><label class="f">Giorni fissi del part time (vuoto = qualsiasi)</label><div class="row" style="flex-wrap:wrap;gap:6px">${[1,2,3,4,5,6,0].map(d=>`<label style="display:flex;gap:4px;align-items:center;font-weight:500"><input type="checkbox" class="c-day" value="${d}" ${pd.has(d)?'checked':''}>${GGS[d]}</label>`).join('')}</div></div>
+   <div id="c-call" style="${c.kind==='call'?'':'display:none'}"><div class="two"><label class="f">Turni minimi a settimana<input type="number" id="c-mn" min="0" max="7" placeholder="nessuno" value="${c.min_week??''}"></label><label class="f">Turni massimi a settimana<input type="number" id="c-mx" min="0" max="7" placeholder="come i giorni" value="${c.max_week??''}"></label></div>
+   <label class="f">Preavviso (giorni)<input type="number" id="c-nt" min="0" max="14" placeholder="nessuno" value="${c.notice_days??''}"></label>
+   <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="c-oin" ${c.only_if_needed?'checked':''}> Chiamalo solo se serve (dopo tutti gli altri)</label>
+   <label style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="checkbox" id="c-oo" ${c.offer_only?'checked':''}> Lavora solo nei giorni in cui dice "ci sono"</label></div>
    <div class="two"><label class="f">Ferie all'anno (giorni)<input type="number" id="c-fe" min="0" max="60" step="0.5" value="${c.leave_days_year??26}"></label>
    <label class="f">Permessi ROL + ex festività (ore/anno)<input type="number" id="c-rol" min="0" max="300" step="0.5" value="${c.rol_hours_year??104}"></label></div>
    <label class="f">Ferie residue dall'anno prima (giorni)<input type="number" id="b-car" min="0" max="99" step="0.5" value="${p.carried}"></label>
@@ -2028,7 +2032,7 @@ A.lvbal=function(v){const p=ui.lv.people.find(x=>x.id===v),c=p.contract||{},pd=n
    `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="ctsave" data-v="${v}">Salva</button>`);
   setTimeout(()=>{const f=document.getElementById('ps-file');if(f)f.onchange=()=>f.files[0]&&readPayslip(f.files[0],(+document.getElementById('c-h').value||40)/(+document.getElementById('c-d').value||5))},30)};
 A.ctsave=async function(v){const g=id=>(document.getElementById(id)||{}).value;
-  const body={member_id:v,kind:g('c-kind'),weekly_hours:g('c-h'),days_per_week:g('c-d'),start_date:g('c-start')||null,leave_days_year:g('c-fe'),rol_hours_year:g('c-rol'),part_days:[...document.querySelectorAll('.c-day:checked')].map(x=>+x.value)};
+  const body={member_id:v,kind:g('c-kind'),weekly_hours:g('c-h'),days_per_week:g('c-d'),start_date:g('c-start')||null,leave_days_year:g('c-fe'),rol_hours_year:g('c-rol'),part_days:[...document.querySelectorAll('.c-day:checked')].map(x=>+x.value),min_week:g('c-mn'),max_week:g('c-mx'),notice_days:g('c-nt'),only_if_needed:!!(document.getElementById('c-oin')||{}).checked,offer_only:!!(document.getElementById('c-oo')||{}).checked};
   const car=g('b-car'),fe=g('ps-fe'),rol=g('ps-rol'),per=g('ps-period');closeModal();
   await run(async()=>{await api('set_contract',body);await api('set_balance',{member_id:v,year:ui.lv.year,entitled:body.leave_days_year,carried:car});
     if(fe!==''||rol!=='')await api('save_payslip',{member_id:v,period:per,leave_left:fe,rol_left_hours:rol});return{message:'Salvato'}});
@@ -3173,7 +3177,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v122';
+const APP_V='v123';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5310,6 +5314,35 @@ const _vpP=V.perso;V.perso=()=>{let x=_vpP();if(!editableTeams().length)return x
    ${L.map(p=>{const sh=shiftsOf(p.department_id).filter(s=>!s.is_course);return`<div class="patc"><b>${h(p.name)}</b>${p.label?` · ${h(p.label)}`:''} <small>${period(p)}</small><span class="tag ${STS[p.status][1]}">${p.status==='ok'?'Approvata':'Da decidere'}</span><div style="margin-top:4px">${gridTxt(p.grid||{},sh)}</div>${p.note?`<div class="muted" style="margin-top:4px">"${h(p.note)}"</div>`:''}
     ${p.status==='pending'?`<div class="row" style="gap:6px;margin-top:6px"><button class="primary sm" data-act="padec" data-v="${p.id}|1">Approva</button><button class="ghost sm" data-act="padec" data-v="${p.id}|0">Non approvare</button></div>`:''}</div>`}).join('')}</div>`;
   const i=x.indexOf('</h2>');return i<0?card+x:x.slice(0,i+5)+card+x.slice(i+5)};
+})();
+</script>
+<script>
+/* ===== Contratti a chiamata: "ci sono" nei giorni offerti, conferma dei turni chiamati, riepilogo per il responsabile ===== */
+(function(){
+const st=document.createElement('style');st.textContent=`.avd.yes{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}.avk.yes{background:var(--ok)}.clr{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--hair);flex-wrap:wrap}.clr:first-of-type{border-top:0}.clr b{min-width:96px}`;document.head.appendChild(st);
+const CS={pending:['Da confermare','warn'],ok:['Confermato','ok'],no:['Non può','bad']};
+const callInfo=()=>ui.avLim&&ui.avLim.call;
+function loadCalls(){if(ui.clBusy||ui.cl)return;ui.clBusy=true;api('my_calls').then(r=>{ui.cl=r||{call:false,items:[]};ui.clBusy=false;render()}).catch(()=>{ui.cl={call:false,items:[]};ui.clBusy=false})}
+function loadTeamCalls(){if(ui.tclBusy||ui.tcl)return;ui.tclBusy=true;api('team_calls').then(r=>{ui.tcl=(r&&r.items)||[];ui.tclBusy=false;render()}).catch(()=>{ui.tcl=[];ui.tclBusy=false})}
+function myCallsCard(){loadCalls();const C=ui.cl;if(!C||!C.call)return'';const L=C.items.filter(x=>x.status!=='ok').slice(0,8);if(!L.length)return'';
+  return`<div class="card"><h3>Turni a chiamata da confermare</h3><p class="muted" style="font-size:14px;margin-top:0">Conferma ogni turno: se non puoi, il responsabile lo sa subito e cerca chi ti sostituisce.</p>${L.map(x=>`<div class="clr"><b>${fmtS(x.day)}</b><span class="code" style="background:${(sdef(x.department_id,x.code)||{}).color||'#999'}">${h(x.code)}</span><span class="tag ${CS[x.status][1]}">${CS[x.status][0]}</span><span style="flex:1"></span>${x.status==='pending'?`<button class="primary sm" data-act="clans" data-v="${x.day}|1">Confermo</button><button class="ghost sm" data-act="clans" data-v="${x.day}|0">Non posso</button>`:''}</div>`).join('')}</div>`}
+const ins=(h0,card)=>{if(!card)return h0;const i=h0.indexOf('</h2>');return i<0?card+h0:h0.slice(0,i+5)+card+h0.slice(i+5)};
+const _mC=V.mese;V.mese=()=>ins(_mC(),myCallsCard());
+const _dC=V.dashboard;V.dashboard=()=>{let h0=ins(_dC(),myCallsCard());if(!editableTeams().length)return h0;loadTeamCalls();const T=ui.tcl||[];const pend=T.filter(x=>x.status==='pending'),no=T.filter(x=>x.status==='no');if(!pend.length&&!no.length)return h0;
+  const tile=`<div class="tile card" data-act="tclopen"><h4>Turni a chiamata</h4><div class="big" style="color:${no.length?'var(--bad)':'var(--warn)'}">${no.length?no.length+' da coprire':pend.length+' da confermare'}</div><ul>${no.slice(0,2).map(x=>`<li>${h(x.name.split(' ')[0])} non può ${fmtS(x.day)}</li>`).join('')}${pend.length?`<li>${pend.length} in attesa di conferma</li>`:''}</ul></div>`;
+  return h0.replace('<div class="tiles">','<div class="tiles">'+tile)};
+Object.assign(A,{
+  async clans(v){const[day,ok]=v.split('|');try{const r=await api('call_answer',{day,ok:ok==='1'});toast(r.message);ui.cl=null;loadCalls()}catch(e){toast(e.message)}},
+  tclopen(){const T=ui.tcl||[];modal(`<h3>Turni a chiamata</h3>${T.length?T.map(x=>`<div class="clr"><b>${fmtS(x.day)}</b><span>${h(x.name)}</span><span class="code" style="background:${(sdef(x.department_id,x.code)||{}).color||'#999'}">${h(x.code)}</span><span class="tag ${CS[x.status][1]}">${CS[x.status][0]}</span></div>`).join(''):'<p class="muted">Nessun turno a chiamata nei prossimi due mesi.</p>'}`,`<button class="primary" data-act="mclose">Chiudi</button>`)}});
+/* disponibilità: chi è a chiamata con "solo nei giorni che offro" tocca i giorni in cui c'è */
+const _acC=availCard;availCard=function(){let h0=_acC();const c=callInfo();if(!c)return h0;const me=D.me,m=EMP.next;
+  const yes=EMP.av.filter(a=>a.member_id===me.id&&a.kind==='yes'&&a.day.startsWith(m));
+  yes.forEach(a=>{h0=h0.replace(new RegExp(`class="avd [a-z ]*"([^>]*)data-v="${a.day}"`),`class="avd yes"$1data-v="${a.day}"`)});
+  const txt=`<p class="tag" style="display:block;margin:6px 0">Contratto a chiamata${c.min_week!=null||c.max_week!=null?`: da ${c.min_week??0} a ${c.max_week??'…'} turni a settimana`:''}${c.notice_days?`, preavviso ${c.notice_days} giorni`:''}${c.only_if_needed?', solo se serve':''}.${c.offer_only?` Tocca i giorni in cui <b>ci sei</b> (${yes.length} segnati): ti chiamano solo in quelli.`:''}</p>`;
+  return h0.replace('<div class="avg">',txt+'<div class="avg">')};
+const _tapC=A.avtap;A.avtap=async function(v){const c=callInfo();if(!c||!c.offer_only)return _tapC.apply(this,arguments);
+  const cur=EMP.av.find(a=>a.member_id===D.me.id&&a.day===v);if(isPublished(D.me.department_id,String(v).slice(0,7)))return toast('I turni di quel mese sono già pubblicati: chiedi un cambio.');
+  try{if(cur&&cur.kind==='yes'){await api('set_availability',{day:v,kind:null});EMP.av=EMP.av.filter(a=>a!==cur)}else if(!cur){await api('set_availability',{day:v,kind:'yes'});EMP.av.push({member_id:D.me.id,day:v,kind:'yes',status:'ok'})}else return _tapC.apply(this,arguments);render()}catch(e){toast(e.message)}};
 })();
 </script>
 </body>

@@ -675,6 +675,10 @@ H.generate = async (me, p) => {
   const cts = await q(db.from('contracts').select('*').eq('business_id', b)) as any[];
   if (p.simulate && p.simulate.contract) { const c = p.simulate.contract; for (const m of members) if (String(m.id).startsWith('00000000-0000-0000-0000-')) cts.push({ member_id: m.id, days_per_week: Math.max(1, Math.min(6, Number(c.days_per_week) || 5)), part_days: Array.isArray(c.part_days) ? c.part_days.filter((x: any) => Number.isInteger(x) && x >= 0 && x <= 6) : null }); }
   const ctBy = new Map(cts.map((c: any) => [c.member_id, c]));
+  // monte ore: ore del contratto nel mese (meno ferie e assenze); così i turni corti non valgono come un giorno intero
+  const hoursT: Record<string, number> = {};
+  if (biz.rules?.hoursTarget !== false) for (const m of members as any[]) { const c = ctBy.get(m.id) as any; if (c && c.kind === 'call') continue;
+    const wh = Number(c?.weekly_hours ?? 40), dw = Number(c?.days_per_week ?? 5) || 5; hoursT[m.id] = Math.max(0, Math.round((wh * n) / 7 - (leaveBy[m.id] || 0) * (wh / dw))); }
   const caps: Record<string, number> = {}, lastResort: Record<string, boolean> = {};
   for (const c of cts) {
     if (c.kind === 'call') {
@@ -772,7 +776,7 @@ H.generate = async (me, p) => {
       for (let d = fromIdx; d < n; d++) { const day = dateOf(month, d), cur0 = current && current[id] ? current[id][d] : 'R';
         if (c.offer_only && !avail.some((a: any) => a.member_id === id && a.kind === 'yes' && a.day === day) && (!cur0 || cur0 === 'R')) lim(d, []);
         if (c.notice_days && day < addDays(today0, Number(c.notice_days))) lim(d, cur0 && cur0 !== 'R' ? [cur0] : []); } }
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort }, p.simulate ? 12 : 30);
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
       const m = planMetrics(v.result, ids, sh, dow, holidays, history);
@@ -1061,6 +1065,8 @@ H.save_settings = async (me, p) => {
   if (r.leaveSwap != null) (rules as any).leaveSwap = r.leaveSwap !== false && r.leaveSwap !== 'no';
   if (r.empPrefs != null) (rules as any).empPrefs = empPrefDef({ empPrefs: r.empPrefs });
   if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
+  if (r.hoursTarget != null) (rules as any).hoursTarget = !!r.hoursTarget;
+  if (r.maxWeekHours != null) (rules as any).maxWeekHours = int(r.maxWeekHours, 0, 80, 48);
   if (r.tbd && typeof r.tbd === 'object') (rules as any).tbd = Object.fromEntries(Object.entries(r.tbd).slice(0, 50).map(([k, v]: any) => [String(k).slice(0, 40), (Array.isArray(v) ? v : []).slice(0, 10).map((x: any) => String(x).slice(0, 2))]));
   if (['often', 'rare'].includes(r.customTimes)) (rules as any).customTimes = r.customTimes;
   if (typeof r.pms === 'string') (rules as any).pms = r.pms.trim().slice(0, 40) || undefined;

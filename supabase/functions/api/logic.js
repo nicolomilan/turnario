@@ -266,7 +266,7 @@ export function comfortSplit(seq, rules, dow, pre = []) {
 // fixed: { id: { giorno: {code, skill} } } celle che non si toccano (bloccate, già passate, altre persone)
 // history: { id: {nights, weekends, holidays} } lavorati negli ultimi 12 mesi → equità nel tempo
 // holidays: giorni festivi del mese; current: turni attuali (per "meno cambi"); weights: {fair, comfort, stable}
-export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {} }) {
+export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {} }) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const hol = new Set(holidays);
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
@@ -321,6 +321,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     if (prot[e].has(md) && !eventDay(md) && !useProt) return false;
     const mr = memberRules[e]; if (!mr || !mr.length) return true;
     if (mr.some((r) => r.kind === 'unavailable_weekday' && r.weekday === dow(md) && !(r.except || []).includes(md))) return false;
+    const mpw = mr.find((r) => r.kind === 'max_per_week'); // a chiamata: massimo di turni nella settimana (lunedì-domenica)
+    if (mpw) { const k = known ? (dow(md) + 6) % 7 : md % 7; let c = 0; for (let j = md - k; j < md - k + 7; j++) if (j !== md && j >= 0 && j < n && seq[e][j + P] !== 'R') c++; if (c >= mpw.value) return false; }
     const dc = mr.find((r) => r.kind === 'day_codes' && r.day === md); // corsi: turni compatibili con l'orario del corso
     if (dc && !dc.codes.includes(code)) return false;
     const mx = mr.find((r) => r.kind === 'max_per_month' && r.shift_code === code);
@@ -355,9 +357,10 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
           : [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [exCap(rules), 1, false], [exCap(rules), 1, true]];
         // regola flessibile: oltre il 6° giorno di fila solo se serve e con la probabilità scelta
         if (F.maxConsec < 100 && flexOk('maxConsec')) tiers.push([consecMax(rules), 1, true]);
-        for (const [cap, extra, useProt] of tiers) {
+        for (const [ti, [cap, extra, useProt]] of tiers.entries()) {
           for (const e of emps) {
-            if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] >= TT[e] + extra) continue;
+            if (lastResort[e] && ti < tiers.length - 1) continue; // a chiamata "solo se serve": solo se nessun altro può coprire
+            if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] >= (caps[e] != null ? caps[e] : TT[e] + extra)) continue;
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
             let bend = 0; // regole flessibili piegate per questa scelta
             if (prev !== 'R' && !gapOk(shifts, prev, sl.code, rules)) { if (!(gapOk(shifts, prev, sl.code, HRX) && flexOk('minRest'))) continue; bend += 6 + F.minRest * 0.25; }
@@ -365,6 +368,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (consec[e] >= exCap(rules)) bend += 10 + F.maxConsec * 0.3;
             if (!hardOk(e, sl.code, md, useProt)) continue;
             let s = bend + (w[e] - (TT[e] * (md + 1)) / n) * 4 + (cnt[e][sl.code] - avg) * 1.5 + consec[e] * 0.4 + R() * 1.5;
+            if (lastResort[e]) s += 25; // a chiamata "solo se serve": dopo tutti gli altri
             if (prev === sl.code) s -= nights.has(sl.code) ? 9 : 4; // serie di notti più lunghe = meno riposi sprecati
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
@@ -413,7 +417,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       for (const f of emps) {
         if (f === e || seq[f][d] !== 'R' || !has(f, sk[e][md]) || prot[f].has(md) || fx(f, md)) continue;
         if (!(seq[f][d - 1] !== 'R' || (d + 1 < P + n && seq[f][d + 1] !== 'R'))) continue; // deve allungare una serie
-        if (w[f] >= TT[f] + 1) continue;
+        if (w[f] >= TT[f] + 1 || lastResort[f]) continue;
         const save = [...seq[f]]; seq[f][d] = c;
         const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && runLen(f, d) <= (PW && PW.isolated > PW.sixth ? exCap(rules) : rules.maxConsec) && hardOk(f, c, md)
           && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0;
@@ -436,7 +440,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
         if (x < P || x >= P + n) continue;
         const c = seq[e][x], mx = x - P; if (c === 'R' || fx(e, mx) || eventDay(mx)) continue;
         for (const f of emps) {
-          if (f === e || seq[f][x] !== 'R' || !has(f, sk[e][mx]) || prot[f].has(mx) || fx(f, mx) || w[f] >= TT[f] + 1) continue;
+          if (f === e || seq[f][x] !== 'R' || !has(f, sk[e][mx]) || prot[f].has(mx) || fx(f, mx) || w[f] >= TT[f] + 1 || lastResort[f]) continue;
           if (!(seq[f][x - 1] !== 'R' || (x + 1 < P + n && seq[f][x + 1] !== 'R'))) continue;
           const save = [...seq[f]]; seq[f][x] = c;
           const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && hardOk(f, c, mx) && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0
