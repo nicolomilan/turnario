@@ -816,9 +816,9 @@ function applyAdjust(slots,adj){const out=slots.map(x=>({...x}));for(const a of 
 function occPct(d){const r=D.occ&&D.occ.get(dateOf(d)),t=+(rules().totalRooms||0);return r==null||!t?null:Math.round(r/t*100)}
 function occAdj(depId,d){const p=occPct(d),dp=dept(depId);if(p==null||!dp)return[];return(dp.occ_rules||[]).filter(r=>(r.min!=null&&p>=r.min)||(r.max!=null&&p<=r.max)).map(r=>({department_id:depId,shift_code:r.shift_code,skill:r.skill||null,delta:+r.delta||0}))}
 function slotsForDay(depId,d){return applyAdjust(baseSlots(depId,d),eventsOn(dateOf(d)).flatMap(e=>(e.adjustments||[]).filter(a=>a.department_id===depId)).concat(occAdj(depId,d)))}
-function baseSlots(depId,d){const out=[],wd=dow(d);for(const sh of shiftsOf(depId)){const rows=D.needs.filter(x=>x.shift_type_id===sh.id);
+function baseSlots(depId,d){const out=[],wd=dow(d),spc=isHol(d)?7:(d+1<daysIn()&&isHol(d+1))?8:null;for(const sh of shiftsOf(depId)){const rows=D.needs.filter(x=>x.shift_type_id===sh.id);
   if(!rows.length){if(sh.need>0)out.push({code:sh.code,skill:null,need:sh.need});continue}
-  const by={};rows.forEach(r=>{const k=r.skill||'';if(r.weekday===null&&!(k in by))by[k]=r.need});rows.forEach(r=>{if(r.weekday===wd)by[r.skill||'']=r.need});
+  const by={};rows.forEach(r=>{const k=r.skill||'';if(r.weekday===null&&!(k in by))by[k]=r.need});rows.forEach(r=>{if(r.weekday===wd)by[r.skill||'']=r.need});if(spc!=null)rows.forEach(r=>{if(r.weekday===spc)by[r.skill||'']=r.need});
   Object.entries(by).forEach(([k,need])=>{if(need>0)out.push({code:sh.code,skill:k||null,need})})}return out}
 function covRows(depId,emps,days){const keys=new Map();days.forEach(d=>slotsForDay(depId,d).forEach(sl=>keys.set(sl.code+'|'+(sl.skill||''),sl)));
   return[...keys.values()].map(k=>({label:k.code+(k.skill?' · '+k.skill:' · copertura'),cells:days.map(d=>{const sl=slotsForDay(depId,d).find(x=>x.code===k.code&&(x.skill||'')===(k.skill||''));if(!sl)return null;
@@ -1200,7 +1200,7 @@ function needEditor(s){const rows=D.needs.filter(x=>x.shift_type_id===s.id);
   return`<div style="margin:6px 0 14px"><small style="font-weight:600">Fabbisogno per mansione ${rows.length?'':'(ora: '+s.need+' persone qualsiasi)'}</small>
   <div id="needs-${s.id}" style="margin-top:6px">${rows.map(r=>needRow(r)).join('')}</div>
   <div class="row"><button class="link" style="padding-left:0" data-act="needadd" data-v="${s.id}">+ Aggiungi riga</button><button class="ghost sm" data-act="needsave" data-v="${s.id}">Salva fabbisogno</button></div></div>`}
-function needRow(r={}){return`<div class="needrow"><input list="skills-list" placeholder="mansione (vuoto = chiunque)" value="${h(r.skill||'')}" data-n="skill"><select data-n="weekday"><option value="">ogni giorno</option>${WDS.map((d,i)=>`<option value="${i}" ${r.weekday===i?'selected':''}>${d}</option>`).join('')}</select><input type="number" min="0" max="50" value="${r.need??1}" data-n="need"><button class="ghost sm danger" data-act="needdel" aria-label="Elimina riga">✕</button></div>`}
+function needRow(r={}){return`<div class="needrow"><input list="skills-list" placeholder="mansione (vuoto = chiunque)" value="${h(r.skill||'')}" data-n="skill"><select data-n="weekday"><option value="">ogni giorno</option>${WDS.map((d,i)=>`<option value="${i}" ${r.weekday===i?'selected':''}>${d}</option>`).join('')}<option value="7" ${r.weekday===7?'selected':''}>festivi</option><option value="8" ${r.weekday===8?'selected':''}>prefestivi</option></select><input type="number" min="0" max="50" value="${r.need??1}" data-n="need"><button class="ghost sm danger" data-act="needdel" aria-label="Elimina riga">✕</button></div>`}
 V.regole=()=>{const M=isMgr(),teams=editableTeams();
   return`<h2>Regole dei turni</h2><datalist id="skills-list">${allSkills().map(x=>`<option value="${h(x)}">`).join('')}</datalist>
   ${teams.map(dp=>`<div class="card"><h3>${h(dp.name)}</h3>${shiftsOf(dp.id).map(s=>`<div class="shiftrow"><label><span class="code" style="background:${s.color}">${h(s.code)}</span>Nome<input data-sh="${s.id}|name" value="${h(s.name)}" ${M?'':'disabled'}></label><label>Inizio<input type="time" data-sh="${s.id}|start_time" value="${s.start_time}" ${M?'':'disabled'}></label><label>Fine<input type="time" data-sh="${s.id}|end_time" value="${s.end_time}" ${M?'':'disabled'}></label><label>Pausa (min)<input type="number" min="0" max="180" step="5" data-sh="${s.id}|break_min" value="${s.break_min||0}" ${M?'':'disabled'}></label><label title="Turno spezzato: seconda parte (facoltativa)">Poi dalle<input type="time" data-sh="${s.id}|start2" value="${s.start2||''}" ${M?'':'disabled'}></label><label>alle<input type="time" data-sh="${s.id}|end2" value="${s.end2||''}" ${M?'':'disabled'}></label><label>Persone<input type="number" min="0" max="50" data-sh="${s.id}|need" value="${s.need}" ${M?'':'disabled'}></label><button class="ghost sm danger" data-act="delshift" data-v="${s.id}" title="Elimina" aria-label="Elimina turno">✕</button></div>${needEditor(s)}`).join('')||'<p class="muted">Nessun turno</p>'}
@@ -3177,7 +3177,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v125';
+const APP_V='v126';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5371,6 +5371,36 @@ const _rlS=ruleLabel;ruleLabel=function(r,depId){if(r.kind==='no_split')return'N
 const _raS=A.ruleadd;A.ruleadd=function(v){_raS.apply(this,arguments);const k=document.getElementById('ra-kind');if(k&&shiftsOf((mem(v)||{}).department_id).some(s=>s.start2&&s.end2))k.insertAdjacentHTML('beforeend','<option value="no_split">Niente spezzati</option>')};
 const _rokS=A.ruleaddok;A.ruleaddok=async function(v){const k=(document.getElementById('ra-kind')||{}).value;if(k!=='no_split')return _rokS.apply(this,arguments);
   const m=mem(v),r={kind:'no_split',weight:3};r.label=ruleLabel(r,m.department_id);closeModal();try{await api('add_note',{member_id:v,text:'',rules:[r]});toast('Regola aggiunta: niente spezzati');await loadPerso()}catch(e){toast(e.message)}};
+})();
+</script>
+<script>
+/* ===== Picchi per fascia oraria ("dalle 8 alle 10 almeno 3 persone") e fabbisogno festivi/prefestivi ===== */
+(function(){
+const DN=['dom','lun','mar','mer','gio','ven','sab','festivi','prefestivi'];
+const pm=x=>+String(x).slice(0,2)*60+ +String(x).slice(3,5);
+const covers=(s,f,t)=>{const F=pm(f),T=pm(t)<=F?pm(t)+1440:pm(t);return[[s.start_time,s.end_time],[s.start2,s.end2]].filter(([a,b])=>a&&b).some(([a,b])=>{const A=pm(a);let B=pm(b);if(B<=A)B+=1440;return(A<=F&&B>=T)||(A+1440<=F&&B+1440>=T)})};
+const net=s=>{let x=0;[[s.start_time,s.end_time],[s.start2,s.end2]].filter(([a,b])=>a&&b).forEach(([a,b])=>{let d=pm(b)-pm(a);if(d<=0)d+=1440;x+=d});return x-(+s.break_min||0)};
+function loadPeaks(){if(ui.pkBusy||ui.pk)return;ui.pkBusy=true;api('peaks_list').then(r=>{ui.pk=(r&&r.items)||[];ui.pkBusy=false;render()}).catch(()=>{ui.pk=[];ui.pkBusy=false})}
+// copertura del giorno: stessa regola del server
+const _bs=baseSlots;baseSlots=function(depId,d){const out=_bs(depId,d);const P=(ui.pk||[]).filter(p=>p.department_id===depId);if(!P.length)return out;const wd=dow(d),spc=isHol(d)?7:(d+1<daysIn()&&isHol(d+1))?8:null,sh=shiftsOf(depId).filter(s=>!s.is_course);
+  for(const p of P){if(p.weekday!=null&&p.weekday!==wd&&p.weekday!==spc)continue;const cov=sh.filter(s=>covers(s,p.time_from,p.time_to));if(!cov.length)continue;
+    const have=out.filter(x=>cov.some(s=>s.code===x.code)).reduce((a,x)=>a+x.need,0),miss=p.min_people-have;if(miss<=0)continue;const best=cov.slice().sort((a,b)=>net(a)-net(b))[0],sl=out.find(x=>x.code===best.code&&!x.skill);
+    if(sl)sl.need+=miss;else out.push({code:best.code,skill:null,need:miss})}return out};
+window.peakCovers=covers;
+function peakRow(p={}){return`<div class="needrow pkrow"><input type="time" data-p="time_from" value="${h(p.time_from||'08:00')}" aria-label="Dalle"><input type="time" data-p="time_to" value="${h(p.time_to||'10:00')}" aria-label="Alle"><input type="number" min="1" max="50" data-p="min_people" value="${p.min_people||3}" aria-label="Almeno persone"><select data-p="weekday"><option value="">ogni giorno</option>${DN.map((d,i)=>`<option value="${i}" ${p.weekday===i?'selected':''}>${d}</option>`).join('')}</select><button class="ghost sm danger" data-act="pkdel" aria-label="Elimina riga">✕</button></div>`}
+function peakCard(dep){const L=(ui.pk||[]).filter(p=>p.department_id===dep.id),sh=shiftsOf(dep.id).filter(s=>!s.is_course);
+  const warn=L.filter(p=>!sh.some(s=>covers(s,p.time_from,p.time_to)));
+  return`<div class="card pkcard"><h3>Picchi di lavoro · ${h(dep.name)}</h3><p class="muted" style="margin-top:0;font-size:13px">Una fascia oraria con più lavoro, per esempio le colazioni dalle 8 alle 10: scrivi quante persone servono in tutto. Se i turni non bastano, aggiungo chi manca al turno più corto che copre la fascia.</p>
+  <div class="muted" style="font-size:12px;display:grid;grid-template-columns:1fr 1fr 70px 1fr 40px;gap:6px"><span>Dalle</span><span>Alle</span><span>Almeno</span><span>Quando</span><span></span></div>
+  <div id="pk-${dep.id}">${L.map(peakRow).join('')}</div>${warn.length?`<p class="tag warn" style="display:block">Nessun turno copre ${warn.map(p=>`${p.time_from}–${p.time_to}`).join(', ')}: aggiungi un turno che copra tutta la fascia.</p>`:''}
+  <div class="row"><button class="link" style="padding-left:0" data-act="pkadd" data-v="${dep.id}">+ Aggiungi un picco</button><button class="ghost sm" data-act="pksave" data-v="${dep.id}">Salva i picchi</button></div></div>`}
+const _rgP=V.regole;V.regole=()=>{const html=_rgP();const T=editableTeams();if(!T.length)return html;loadPeaks();if(!ui.pk)return html;return html+T.filter(d=>shiftsOf(d.id).length).map(peakCard).join('')};
+Object.assign(A,{
+  pkadd(v){document.getElementById('pk-'+v).insertAdjacentHTML('beforeend',peakRow())},
+  pkdel(_v,t){t.closest('.pkrow').remove()},
+  async pksave(v){const rows=[...document.querySelectorAll('#pk-'+v+' .pkrow')].map(r=>{const g=k=>r.querySelector(`[data-p=${k}]`).value;return{time_from:g('time_from'),time_to:g('time_to'),min_people:+g('min_people'),weekday:g('weekday')===''?null:+g('weekday')}});
+    try{await api('save_peaks',{department_id:v,rows});ui.pk=(ui.pk||[]).filter(p=>p.department_id!==v).concat(rows.map(r=>({...r,department_id:v})));toast('Picchi salvati');render()}catch(e){toast(e.message)}}});
+const st=document.createElement('style');st.textContent='.pkrow{display:grid;grid-template-columns:1fr 1fr 70px 1fr 40px;gap:6px;align-items:center;margin:4px 0}';document.head.appendChild(st);
 })();
 </script>
 </body>

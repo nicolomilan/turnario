@@ -183,7 +183,8 @@ export function mixMet(mix, seq) {
 const seqSoft = (seq, mrules, dow) => seq.reduce((a, c, d) => a + (c === 'R' ? 0 : softCost(c, d, mrules, dow)), 0);
 
 // Posti da coprire in un giorno: per turno e mansione (es. Mattina·cameriere 3 il sabato).
-export function slotsFor(shifts, needs, weekday) {
+// special: 7 = festivo, 8 = prefestivo (vincono sul giorno della settimana)
+export function slotsFor(shifts, needs, weekday, special = null) {
   const out = [];
   for (const sh of shifts) {
     const rows = needs.filter((x) => x.shift_code === sh.code);
@@ -191,9 +192,31 @@ export function slotsFor(shifts, needs, weekday) {
     const bySkill = {};
     rows.forEach((r) => { const k = r.skill || ''; if (r.weekday === null || r.weekday === undefined) { if (!(k in bySkill)) bySkill[k] = r.need; } });
     rows.forEach((r) => { if (r.weekday === weekday) bySkill[r.skill || ''] = r.need; });
+    if (special != null) rows.forEach((r) => { if (r.weekday === special) bySkill[r.skill || ''] = r.need; });
     Object.entries(bySkill).forEach(([k, need]) => { if (need > 0) out.push({ code: sh.code, skill: k || null, need }); });
   }
   return out;
+}
+
+// Picchi per fascia oraria ("dalle 8 alle 10 almeno 3 persone"): se i turni del giorno non bastano,
+// si aggiunge chi serve al turno più corto che copre tutta la fascia
+const pMin = (x) => +String(x).slice(0, 2) * 60 + +String(x).slice(3, 5);
+export function shiftCovers(s, from, to) {
+  const F = pMin(from), T = pMin(to) <= F ? pMin(to) + 1440 : pMin(to);
+  const parts = [[s.start_time, s.end_time], [s.start2, s.end2]].filter(([a, b]) => a && b).map(([a, b]) => { const A = pMin(a); let B = pMin(b); if (B <= A) B += 1440; return [A, B]; });
+  return parts.some(([A, B]) => (A <= F && B >= T) || (A + 1440 <= F && B + 1440 >= T));
+}
+export function peakAdjust(shifts, slots, peaks = [], weekday = -1, special = null) {
+  const out = slots.map((x) => ({ ...x })), notes = [];
+  for (const p of peaks) {
+    if (p.weekday != null && p.weekday !== weekday && p.weekday !== special) continue;
+    const cov = shifts.filter((s) => shiftCovers(s, p.time_from, p.time_to)); if (!cov.length) { notes.push({ peak: p, missing: p.min_people }); continue; }
+    const have = out.filter((x) => cov.some((s) => s.code === x.code)).reduce((a, x) => a + x.need, 0), miss = p.min_people - have; if (miss <= 0) continue;
+    const best = cov.slice().sort((a, b) => netMinutes(a) - netMinutes(b))[0], sl = out.find((x) => x.code === best.code && !x.skill);
+    if (sl) sl.need += miss; else out.push({ code: best.code, skill: null, need: miss });
+    notes.push({ peak: p, added: miss, code: best.code });
+  }
+  out.notes = notes; return out;
 }
 
 // Eventi (fiere, settimane della moda…): aggiustano il fabbisogno di un giorno, es. Mattina·cameriere +1
@@ -266,7 +289,7 @@ export function comfortSplit(seq, rules, dow, pre = []) {
 // fixed: { id: { giorno: {code, skill} } } celle che non si toccano (bloccate, già passate, altre persone)
 // history: { id: {nights, weekends, holidays} } lavorati negli ultimi 12 mesi → equità nel tempo
 // holidays: giorni festivi del mese; current: turni attuali (per "meno cambi"); weights: {fair, comfort, stable}
-export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {}, hoursT = {} }) {
+export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {}, hoursT = {}, peaks = [] }) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const hol = new Set(holidays);
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
@@ -343,7 +366,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   let unc = 0;
   for (let d = P; d < P + n; d++) {
     const md = d - P, used = new Set();
-    const slots = applyAdjust(slotsFor(shifts, needs, dow(md)), dayAdjust(md)).map((x) => ({ ...x })).sort((a, b) => rarity(a.skill) - rarity(b.skill) || start[b.code] - start[a.code]);
+    const spc = hol.has(md) ? 7 : hol.has(md + 1) ? 8 : null;
+    const slots = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(md), spc), peaks, dow(md), spc), dayAdjust(md)).map((x) => ({ ...x })).sort((a, b) => rarity(a.skill) - rarity(b.skill) || start[b.code] - start[a.code]);
     // celle fisse: occupano il loro posto e tolgono la persona dai candidati
     for (const e of emps) {
       const f = fx(e, md); if (!f) continue;

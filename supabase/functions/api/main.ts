@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -670,6 +670,7 @@ H.generate = async (me, p) => {
   const onlyDays: Set<number> | null = Array.isArray(p.only_days) && p.only_days.length ? new Set(p.only_days.filter(isDate).filter((x: string) => x.startsWith(month)).map(idxOf)) : null;
   const avail = (await q(db.from('availability').select('member_id,day,kind,status,busy_from,busy_to,rest,late,codes').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[]).map((x: any) => x.kind === 'part' ? { ...x, soft: x.status !== 'ok' || (x.late && biz.rules?.availabilityLate !== 'approve') } : x.status === 'ok' ? x : { ...x, kind: 'pref' }).filter((x: any) => !(x.kind === 'part' && x.status === 'rejected'));
   for (const a of avail) if (a.kind === 'pref') (memberRules[a.member_id] ||= []).push({ kind: 'avoid_day', day: idxOf(a.day), weight: 2, source: 'pref' });
+  const peakRows = await q(db.from('dept_peaks').select('*').eq('business_id', b)) as any[];
   const patRows = (await q(db.from('avail_patterns').select('member_id,date_from,date_to,grid,status').eq('business_id', b).neq('status', 'rejected')) as any[]).filter((x: any) => (!x.date_to || x.date_to >= first0) && (!x.date_from || x.date_from <= last0));
   const prefs = await prefSetup(b, biz, memberRules);
   lv.forEach((_k, key) => { const [id] = key.split('|'); leaveBy[id] = (leaveBy[id] || 0) + 1; });
@@ -779,7 +780,7 @@ H.generate = async (me, p) => {
       for (let d = fromIdx; d < n; d++) { const day = dateOf(month, d), cur0 = current && current[id] ? current[id][d] : 'R';
         if (c.offer_only && !avail.some((a: any) => a.member_id === id && a.kind === 'yes' && a.day === day) && (!cur0 || cur0 === 'R')) lim(d, []);
         if (c.notice_days && day < addDays(today0, Number(c.notice_days))) lim(d, cur0 && cur0 !== 'R' ? [cur0] : []); } }
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT }, p.simulate ? 12 : 30);
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id) }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
       const m = planMetrics(v.result, ids, sh, dow, holidays, history);
@@ -1991,6 +1992,7 @@ H.director_report = async (me, p) => {
   // 3, 4, 18. organico: necessario contro assegnato, giorno per giorno
   const seasonOn = (day: string) => { const md = day.slice(5); return seasons.filter((x: any) => x.from_md <= x.to_md ? md >= x.from_md && md <= x.to_md : md >= x.from_md || md <= x.to_md); };
   let under = 0, over = 0, uncovered = 0; const underDays: any[] = [], evStats: any[] = [];
+  const holM = new Set(holidaysOfMonth(month)), pkAll = await q(db.from('dept_peaks').select('*').eq('business_id', b)) as any[];
   for (const d of depts) {
     const sh = shifts.filter((x: any) => x.department_id === d.id); if (!sh.length) continue;
     const needs = needsRows.filter((x: any) => sh.some((s: any) => s.id === x.shift_type_id)).map((x: any) => ({ ...x, shift_code: sh.find((s: any) => s.id === x.shift_type_id).code }));
@@ -1999,7 +2001,7 @@ H.director_report = async (me, p) => {
       const ev = evRows.filter((e: any) => e.date_from <= day && e.date_to >= day);
       const adj = ev.flatMap((e: any) => (e.adjustments || []).filter((a: any) => a.department_id === d.id))
         .concat(seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ shift_code: s.code, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === d.id)));
-      const slots = applyAdjust(slotsFor(sh, needs, dow(i)), adj);
+      const spc = holM.has(i) ? 7 : holM.has(i + 1) ? 8 : null, slots = applyAdjust(peakAdjust(sh, slotsFor(sh, needs, dow(i), spc), pkAll.filter((x: any) => x.department_id === d.id), dow(i), spc), adj);
       let need = 0, have = 0;
       for (const s of sh) { const nd = slots.filter((x: any) => x.code === s.code).reduce((t: number, x: any) => t + x.need, 0), hv = asg.filter((a: any) => a.day === day && a.code === s.code && teamOf(a.member_id) === d.id).length; need += nd; have += hv; if (hv < nd) uncovered += nd - hv; }
       if (have < need) { under++; underDays.push({ day, team: d.name, missing: need - have }); } else if (have > need) over++;
@@ -3613,11 +3615,25 @@ H.save_needs = async (me, p) => {
   const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 40).map((r: any) => ({
     business_id: me.business_id, shift_type_id: st.id,
     skill: r.skill ? cleanSkills([r.skill])[0] || null : null,
-    weekday: r.weekday === null || r.weekday === undefined || r.weekday === '' ? null : Math.min(6, Math.max(0, Math.round(Number(r.weekday)))),
+    weekday: r.weekday === null || r.weekday === undefined || r.weekday === '' ? null : Math.min(8, Math.max(0, Math.round(Number(r.weekday)))),
     need: Math.min(50, Math.max(0, Math.round(Number(r.need) || 0))),
   }));
   await q(db.from('shift_needs').delete().eq('shift_type_id', st.id));
   if (rows.length) await q(db.from('shift_needs').insert(rows));
+  return { ok: true };
+};
+
+// picchi per fascia oraria: "dalle 8 alle 10 servono almeno 3 persone"
+H.peaks_list = async (me) => { needMember(me); return { items: await q(db.from('dept_peaks').select('*').eq('business_id', me.business_id).order('time_from')) }; };
+H.save_peaks = async (me, p) => {
+  needMember(me); const dp = (await q(db.from('departments').select('id').eq('id', p.department_id).eq('business_id', me.business_id)) as any[])[0]; if (!dp) fail(404, 'Reparto non trovato.');
+  await needTeamEditor(me, dp.id); const hm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 20).map((r: any) => {
+    if (!hm.test(r.time_from || '') || !hm.test(r.time_to || '') || r.time_from === r.time_to) fail(400, 'Orario del picco non valido.');
+    const mn = Math.round(Number(r.min_people)); if (!(mn >= 1 && mn <= 50)) fail(400, 'Numero di persone non valido.');
+    const wd = r.weekday === null || r.weekday === undefined || r.weekday === '' ? null : Math.min(8, Math.max(0, Math.round(Number(r.weekday))));
+    return { business_id: me.business_id, department_id: dp.id, time_from: r.time_from, time_to: r.time_to, min_people: mn, weekday: wd }; });
+  await q(db.from('dept_peaks').delete().eq('department_id', dp.id)); if (rows.length) await q(db.from('dept_peaks').insert(rows));
   return { ok: true };
 };
 
