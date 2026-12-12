@@ -1748,7 +1748,7 @@ H.unlock_keep = async (me, p) => {
 
 /* ---------- Presenze: timbrature importate e anomalie, per la direzione ---------- */
 const hm = (t: string | null) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-const attCfg = (rules: any) => ({ tolIn: 5, tolOut: 5, grave: 30, extra: 30, retentionMonths: 12, viewers: [] as string[], askEmployee: true, ...(rules?.attendance || {}) });
+const attCfg = (rules: any) => ({ tolIn: 5, tolOut: 5, grave: 30, extra: 30, retentionMonths: 2, viewers: [] as string[], askEmployee: true, ...(rules?.attendance || {}), ...{ retentionMonths: Math.min(2, Number(rules?.attendance?.retentionMonths ?? 2) || 2) } });
 async function needAttendance(me: Me) {
   needMember(me);
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
@@ -1762,7 +1762,7 @@ H.att_settings = async (me, p) => {
   needManager(me);
   const n = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
   const ms = await q(db.from('members').select('id').eq('business_id', me.business_id)) as any[], ok = new Set(ms.map((m: any) => m.id));
-  const next = { tolIn: n(p.tolIn, 0, 60, 5), tolOut: n(p.tolOut, 0, 60, 5), grave: n(p.grave, 5, 240, 30), extra: n(p.extra, 5, 480, 30), retentionMonths: n(p.retentionMonths, 1, 60, 12),
+  const next = { tolIn: n(p.tolIn, 0, 60, 5), tolOut: n(p.tolOut, 0, 60, 5), grave: n(p.grave, 5, 240, 30), extra: n(p.extra, 5, 480, 30), retentionMonths: n(p.retentionMonths, 1, 2, 2),
     viewers: (Array.isArray(p.viewers) ? p.viewers : []).filter((x: string) => ok.has(x)).slice(0, 10), askEmployee: p.askEmployee !== false, template: p.template ?? cfg.template ?? null };
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
   await q(db.from('businesses').update({ rules: { ...biz.rules, attendance: next } }).eq('id', me.business_id));
@@ -1791,7 +1791,8 @@ H.att_import = async (me, p) => {
     const pick = exact.length ? exact : ok;
     return pick.length === 1 ? [pick[0].id] : pick.length > 1 ? ['?'] : [];
   };
-  const who = (r: any) => { if (isH(r.h) && byH.has(r.h)) return byH.get(r.h);
+  // abbinamento fatto sul telefono: arriva solo l'id della persona (nessun nome)
+  const who = (r: any) => { if (r.m && ms.some((m: any) => m.id === r.m)) return r.m; if (isH(r.h) && byH.has(r.h)) return byH.get(r.h);
     const ids = new Set<string>(); for (const c of (Array.isArray(r.k) ? r.k : [r.k]).slice(0, 8)) for (const id of one(String(c || '').slice(0, 80))) ids.add(id);
     return ids.size === 1 && !ids.has('?') ? [...ids][0] : null; };
   const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 20000), miss = new Map<string, number>(), agg = new Map<string, any>();
@@ -1812,11 +1813,32 @@ H.att_import = async (me, p) => {
   return { ok: true, imported: out.length, from: days[0], to: days[days.length - 1], unmatched: [...miss.entries()].map(([k, n]) => ({ key: k, rows: n })), members: ms.map((m: any) => ({ id: m.id, name: m.name })) };
 };
 H.att_imports = async (me) => { await needAttendance(me); return { imports: await q(db.from('attendance_imports').select('*').eq('business_id', me.business_id).order('created_at', { ascending: false }).limit(20)) }; };
+// chiude il mese: salva il riepilogo (conteggi, senza orari), lo manda alla direzione e cancella le timbrature del mese
+H.att_close_month = async (me, p) => {
+  await needAttendance(me); if (me.role !== 'manager') fail(403, 'Il mese lo chiude la direzione.');
+  const m0 = /^\d{4}-\d\d$/.test(p.month || '') ? p.month : null; if (!m0) fail(400, 'Mese non valido.');
+  const from = `${m0}-01`, to = dateOf(m0, daysIn(m0) - 1); if (to >= todayRome()) fail(400, 'Si può chiudere solo un mese già finito.');
+  const R0 = await H.att_report(me, { from, to }) as any; if (R0.closed) fail(409, 'Mese già chiuso.');
+  const summary = { from, to, rows: R0.rows, anomalies: (R0.anomalies || []).map((a: any) => ({ day: a.day, name: a.name, kind: a.kind, member_id: a.member_id, detail: '', note: a.note ? { status: a.note.status } : null })), depts: R0.depts, covered: [from] };
+  await q(db.from('attendance_reports').upsert({ business_id: me.business_id, month: from, summary, sent_by: me.id }));
+  await q(db.from('punches').delete().eq('business_id', me.business_id).gte('day', from).lte('day', to));
+  await q(db.from('attendance_notes').delete().eq('business_id', me.business_id).gte('day', from).lte('day', to));
+  const cfg = attCfg((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules);
+  const to2 = await q(db.from('members').select('*').eq('business_id', me.business_id).eq('active', true).or(`role.eq.manager${cfg.viewers.length ? ',id.in.(' + cfg.viewers.join(',') + ')' : ''}`)) as Member[];
+  for (const x of to2) if (x.id !== me.id) await notify(x, `Presenze di ${MESI[Number(m0.slice(5)) - 1]}: riepilogo pronto in Presenze. Le timbrature del mese sono state cancellate.`);
+  await log(me.business_id, `${me.name} ha chiuso le presenze di ${m0}: riepilogo salvato, timbrature cancellate.`);
+  return { ok: true, message: 'Mese chiuso: il riepilogo resta, le timbrature sono cancellate.' };
+};
 H.att_undo_import = async (me, p) => { await needAttendance(me); await q(db.from('punches').delete().eq('business_id', me.business_id).eq('import_id', p.id)); await q(db.from('attendance_imports').delete().eq('id', p.id).eq('business_id', me.business_id)); return { ok: true }; };
 // confronto timbrature ↔ turni pianificati
 H.att_report = async (me, p) => {
   const cfg = await needAttendance(me);
   if (!isDate(p.from) || !isDate(p.to) || p.to < p.from) fail(400, 'Periodo non valido.');
+  // mese chiuso: resta solo il riepilogo inviato alla direzione, le timbrature sono già cancellate
+  if (p.from.slice(8) === '01' && p.to === dateOf(p.from.slice(0, 7), daysIn(p.from.slice(0, 7)) - 1)) {
+    const rep = (await q(db.from('attendance_reports').select('*').eq('business_id', me.business_id).eq('month', p.from)) as any[])[0];
+    if (rep) return { ...rep.summary, closed: { at: rep.created_at }, settings: cfg };
+  }
   const b = me.business_id, from = p.from, to = p.to, today = new Date().toISOString().slice(0, 10);
   const [ms, shifts, depts] = await Promise.all([
     q(db.from('members').select('id,name,department_id').eq('business_id', b).eq('active', true)),
@@ -2371,6 +2393,42 @@ H.team_calls = async (me) => {
   const ms = await q(db.from('members').select('id').eq('business_id', me.business_id).eq('active', true).in('department_id', teams.map((d: any) => d.id))) as any[];
   const cts = ms.length ? await q(db.from('contracts').select('member_id').eq('kind', 'call').in('member_id', ms.map((m: any) => m.id))) as any[] : [];
   return { items: await callRows(me.business_id, cts.map((c: any) => c.member_id)) };
+};
+// accordo sul trattamento dei dati (art. 28 GDPR) e condizioni d'uso: il referente privacy spunta ogni paragrafo, uno per uno
+const TERMS_V = '2026-12-12';
+const TERMS = [
+  ['ruoli', 'Chi fa cosa', 'L’attività è titolare dei dati del proprio personale. Turnario li tratta per conto dell’attività, come responsabile del trattamento, solo per gestire turni, ferie, presenze e comunicazioni di lavoro, e non li usa per altri scopi.'],
+  ['dati', 'Quali dati', 'Nome, email (facoltativa), reparto e mansione, turni, ferie e assenze (senza il motivo medico), disponibilità e preferenze, timbrature importate e messaggi della chat. Non vanno inseriti dati sanitari, codice fiscale o altri dati che non servono ai turni.'],
+  ['timbrature', 'Timbrature', 'Il file del portale presenze viene letto sul telefono o sul computer: al server arrivano solo la persona, il giorno e gli orari, senza nomi. Le timbrature restano al massimo 2 mesi; quando la direzione chiude il mese resta solo il riepilogo.'],
+  ['dove', 'Dove sono i dati', 'I dati sono conservati su server nell’Unione Europea. I fornitori tecnici che li ospitano sono indicati nell’informativa privacy.'],
+  ['accessi', 'Chi li vede', 'Ognuno vede solo quello che serve al suo ruolo; gli accessi ai dati del personale vengono registrati. La direzione decide chi fa i turni e chi vede le presenze.'],
+  ['diritti', 'Diritti delle persone', 'Ogni dipendente può scaricare i propri dati dall’app. La direzione può esportare tutti i dati dell’attività e chiederne la cancellazione alla fine del servizio.'],
+  ['violazioni', 'Problemi di sicurezza', 'Se si verifica una violazione dei dati, Turnario avvisa l’attività senza ingiustificato ritardo e la aiuta a gestirla.'],
+  ['impegni', 'Impegni dell’attività', 'L’attività informa il proprio personale sull’uso di Turnario, usa l’app solo per il lavoro e tiene aggiornati i dati delle persone (per esempio togliendo chi non lavora più).'],
+];
+const termsOf = (rules: any) => rules?.privacy || {};
+H.terms_get = async (me) => {
+  needMember(me); const biz = (await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any), P = termsOf(biz.rules);
+  const ok = P.accepted && P.accepted.version === TERMS_V, mine = P.referente ? P.referente === me.id : me.role === 'manager';
+  const ref = P.referente ? ((await q(db.from('members').select('id,name').eq('id', P.referente)) as any[])[0] || null) : null;
+  return { version: TERMS_V, items: TERMS.map(([id, title, text]) => ({ id, title, text })), accepted: ok ? P.accepted : null, mustAccept: !ok && mine, referente: ref };
+};
+H.terms_accept = async (me, p) => {
+  needMember(me); const biz = (await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any), r0 = biz.rules || {}, P = termsOf(r0);
+  if (P.referente ? P.referente !== me.id : me.role !== 'manager') fail(403, 'Le condizioni le accetta il referente privacy.');
+  const it = p.items && typeof p.items === 'object' ? p.items : {};
+  const miss = TERMS.filter(([id]) => !it[id] || isNaN(Date.parse(it[id]))); if (miss.length) fail(400, `Spunta ogni paragrafo: manca «${miss[0][1]}».`);
+  const accepted = { version: TERMS_V, by: me.id, name: me.name, at: new Date().toISOString(), items: Object.fromEntries(TERMS.map(([id]) => [id, String(it[id]).slice(0, 30)])) };
+  await q(db.from('businesses').update({ rules: { ...r0, privacy: { ...P, referente: P.referente || me.id, accepted } } }).eq('id', me.business_id));
+  await log(me.business_id, `${me.name} ha accettato, paragrafo per paragrafo, l'accordo sul trattamento dei dati (versione ${TERMS_V}).`);
+  return { ok: true };
+};
+H.terms_referente = async (me, p) => {
+  needManager(me); const m = (await q(db.from('members').select('id,name,role').eq('id', p.member_id).eq('business_id', me.business_id).eq('active', true)) as any[])[0]; if (!m) fail(404, 'Persona non trovata.');
+  const biz = (await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any), r0 = biz.rules || {}, P = termsOf(r0);
+  await q(db.from('businesses').update({ rules: { ...r0, privacy: { ...P, referente: m.id, accepted: P.referente === m.id ? P.accepted : null } } }).eq('id', me.business_id));
+  if (m.id !== me.id) { const x = (await q(db.from('members').select('*').eq('id', m.id)) as Member[])[0]; await notify(x, 'Sei il referente privacy di Turnario: alla prossima apertura leggi e spunta i paragrafi dell’accordo sul trattamento dei dati.'); }
+  return { ok: true, message: `Referente privacy: ${m.name}.` };
 };
 // settimana tipo: per ogni giorno della settimana i turni che la persona può fare (anche solo per un periodo); la approva il responsabile
 function cleanGrid(g: any, codes: string[]) { const out: any = {}; for (let i = 0; i < 7; i++) { const v = g?.[String(i)]; if (Array.isArray(v)) { const l = [...new Set(v.map(String))].filter((c) => codes.includes(c)); if (l.length < codes.length) out[String(i)] = l; } } return out; }
@@ -4110,7 +4168,7 @@ D.dev_setup_apply = async (u, p) => {
     managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3, dirNoLimit: c.dirNoLimit !== false,
     availabilityDeadline: num(r.availabilityDeadline, 1, 28, 20), availabilityMaxNo: num(r.availabilityMaxNo, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block',
     availabilityLate: ['no', 'pref', 'approve'].includes(r.availabilityLate) ? r.availabilityLate : 'pref', publishBy: num(r.publishBy, 1, 28, 25), draftShare: r.draftShare === 'auto' ? 'auto' : 'manual', availabilityWeekly: { full: 3, partV: 4, partO: 3 }, totalRooms: num(c.totalRooms, 0, 5000, 0),
-    attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 12, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
+    attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 2, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
     dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r),
@@ -4163,6 +4221,8 @@ D.dev_setup_apply = async (u, p) => {
     const sch = d.scheduler && mid[d.scheduler], dep = d.deputy && mid[d.deputy];
     if (sch || dep) await q(db.from('departments').update({ scheduler_id: sch || null, deputy_id: dep || null }).eq('id', depId[d.key]));
   }
+  // referente privacy scelto nell'installazione: alla prima apertura spunta uno per uno i paragrafi dell'accordo
+  if (c.privacy && mid[c.privacy]) { const r0 = (await q(db.from('businesses').select('rules').eq('id', b).single()) as any).rules || {}; await q(db.from('businesses').update({ rules: { ...r0, privacy: { referente: mid[c.privacy] } } }).eq('id', b)); }
   // regole della direzione nel weekend
   const R: any[] = [], dr = c.direction || {};
   const lab = (k: string, extra: any, label: string, who: string) => mid[who] && R.push({ business_id: b, member_id: mid[who], source: 'note', kind: k, weight: 3, label, ...extra });
