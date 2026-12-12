@@ -25,4 +25,12 @@ let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x||'');i
  const st=w.eval("JSON.stringify(wzSteps().find(s=>s.id==='privacy'))");ok('spiega che spunterà uno per uno',/uno per uno/.test(st)&&/accetta tutto/.test(st));
  ok('configurazione con il referente',!!w.eval("wzConfig().privacy"));
  ok('nessun errore (installazione)',!errs.length,errs.join(' | '))}
+{const {w,errs}=await boot({role:'emp'});const D=w.document;
+ w.eval(`const _a0=api;api=async(a,p)=>{if(a==='terms_get')return{version:'v',mustAccept:false,blocked:true,referente:{id:'boss',name:'Giorgio Bellini'},items:[]};return _a0(a,p)};termsReset();render()`);await wait(300);
+ const T=D.getElementById('terms');ok('dopo 3 giorni senza accordo: app in pausa per tutti',!!T&&/Turnario è in pausa/.test(T.textContent)&&/Giorgio Bellini/.test(T.textContent)&&!T.querySelector('[data-act=termsme]'));
+ ok('nessun errore (blocco)',!errs.length,errs.join(' | '))}
+{const {w,errs}=await boot({role:'manager'});const D=w.document;
+ w.eval(`const _a0=api;api=async(a,p)=>{if(a==='terms_get')return{version:'v',mustAccept:false,blocked:true,referente:{id:'m9',name:'Ada'},items:[]};return _a0(a,p)};termsReset();render()`);await wait(300);
+ ok('direzione: "Me ne occupo io"',!!D.querySelector('#terms [data-act=termsme]'));
+ ok('nessun errore (blocco direzione)',!errs.length,errs.join(' | '))}
 console.log(bad?`PRIVACY: ${bad} PROBLEMI`:'PRIVACY: TUTTO OK');process.exit(bad?1:0);

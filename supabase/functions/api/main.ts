@@ -2409,11 +2409,21 @@ const TERMS = [
   ['impegni', 'Impegni dell’attività', 'L’attività informa il proprio personale sull’uso di Turnario, usa l’app solo per il lavoro e tiene aggiornati i dati delle persone (per esempio togliendo chi non lavora più).'],
 ];
 const termsOf = (rules: any) => rules?.privacy || {};
+const TERMS_GRACE_DAYS = 3, TERMS_FROM = '2026-12-12T00:00:00Z';
+const TERMS_OPEN = new Set(['terms_get', 'terms_accept', 'terms_referente', 'my_data', 'push_subscribe', 'push_key', 'notify_prefs_get', 'my_businesses', 'switch_business']);
+const termsDeadline = (createdAt: string) => new Date(Math.max(Date.parse(createdAt || TERMS_FROM), Date.parse(TERMS_FROM)) + TERMS_GRACE_DAYS * 864e5).toISOString();
+const termsCache = new Map<string, { t: number; v: boolean }>();
+async function termsBlocked(b: string) {
+  const c = termsCache.get(b); if (c && Date.now() - c.t < 60e3) return c.v;
+  const biz = (await q(db.from('businesses').select('rules,created_at').eq('id', b)) as any[])[0]; const P = termsOf(biz?.rules);
+  const v = !!biz && !(P.accepted && P.accepted.version === TERMS_V) && Date.now() > Date.parse(termsDeadline(biz.created_at));
+  termsCache.set(b, { t: Date.now(), v }); return v;
+}
 H.terms_get = async (me) => {
-  needMember(me); const biz = (await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any), P = termsOf(biz.rules);
-  const ok = P.accepted && P.accepted.version === TERMS_V, mine = P.referente ? P.referente === me.id : me.role === 'manager';
+  needMember(me); const biz = (await q(db.from('businesses').select('rules,created_at').eq('id', me.business_id).single()) as any), P = termsOf(biz.rules);
+  const ok = P.accepted && P.accepted.version === TERMS_V, mine = P.referente ? P.referente === me.id : me.role === 'manager', deadline = termsDeadline(biz.created_at);
   const ref = P.referente ? ((await q(db.from('members').select('id,name').eq('id', P.referente)) as any[])[0] || null) : null;
-  return { version: TERMS_V, items: TERMS.map(([id, title, text]) => ({ id, title, text })), accepted: ok ? P.accepted : null, mustAccept: !ok && mine, referente: ref };
+  return { version: TERMS_V, items: TERMS.map(([id, title, text]) => ({ id, title, text })), accepted: ok ? P.accepted : null, mustAccept: !ok && mine, referente: ref, deadline: ok ? null : deadline, blocked: !ok && Date.now() > Date.parse(deadline) };
 };
 H.terms_accept = async (me, p) => {
   needMember(me); const biz = (await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any), r0 = biz.rules || {}, P = termsOf(r0);
@@ -2422,6 +2432,7 @@ H.terms_accept = async (me, p) => {
   const miss = TERMS.filter(([id]) => !it[id] || isNaN(Date.parse(it[id]))); if (miss.length) fail(400, `Spunta ogni paragrafo: manca «${miss[0][1]}».`);
   const accepted = { version: TERMS_V, by: me.id, name: me.name, at: new Date().toISOString(), items: Object.fromEntries(TERMS.map(([id]) => [id, String(it[id]).slice(0, 30)])) };
   await q(db.from('businesses').update({ rules: { ...r0, privacy: { ...P, referente: P.referente || me.id, accepted } } }).eq('id', me.business_id));
+  termsCache.delete(me.business_id);
   await log(me.business_id, `${me.name} ha accettato, paragrafo per paragrafo, l'accordo sul trattamento dei dati (versione ${TERMS_V}).`);
   return { ok: true };
 };
@@ -4711,6 +4722,8 @@ Deno.serve(async (req) => {
       const isDev = (await q(db.from('platform_admins').select('user_id').eq('user_id', user.id)) as any[]).length > 0;
       if (isDev) me._dev = true;
     }
+    // privacy: dopo 3 giorni d'uso senza l'accordo accettato l'app si ferma per tutti (tranne le azioni per accettarlo)
+    if (me && !me._dev && !TERMS_OPEN.has(body.action) && await termsBlocked(me.business_id)) fail(423, 'Turnario è in pausa finché il referente privacy non accetta l\'accordo sul trattamento dei dati.');
     return json(await fn(me, body));
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);

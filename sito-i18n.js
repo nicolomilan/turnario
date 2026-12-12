@@ -165,7 +165,9 @@ var K = [
 "Da {a} a {n} persone nella prova.",
 "+ installazione",
 "una tantum",
-"Piani a pagamento: installazione fatta da noi, 300 € una tantum, ora scontata a 195 €. Il piano Gratis lo installi da solo."
+"Piani a pagamento: installazione fatta da noi, 300 € una tantum, ora scontata a 195 €. Il piano Gratis lo installi da solo.",
+"Turni di gennaio pubblicati.",
+"Domani hai la Mattina, 07:00–15:30."
 ];
 
 var L = {};

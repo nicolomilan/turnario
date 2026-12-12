@@ -3182,7 +3182,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v134';
+const APP_V='v135';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5507,10 +5507,15 @@ const st=document.createElement('style');st.textContent=`#terms{position:fixed;i
 #terms .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--card,#fff);border-top:1px solid var(--hair)}#terms .bar .in2{max-width:640px;margin:0 auto;display:flex;gap:10px;align-items:center}#terms .bar .cnt{flex:1;font-size:14px;color:var(--muted)}`;document.head.appendChild(st);
 const T={data:null,ticks:{}};window.termsReset=()=>{T.data=null;T.ticks={}};
 function check(){if(T.busy||!D||!D.me||ui.view!=='app'||ui.asMember)return;if(T.data&&T.data.biz===D.business.id)return;T.busy=true;
-  api('terms_get').then(r=>{T.data={...r,biz:D.business.id};T.busy=false;if(r.mustAccept)show();else render()}).catch(()=>{T.busy=false;T.data={biz:D.business.id,mustAccept:false}})}
+  api('terms_get').then(r=>{T.data={...r,biz:D.business.id};T.busy=false;if(r.mustAccept)show();else if(r.blocked)showBlock();else render()}).catch(()=>{T.busy=false;T.data={biz:D.business.id,mustAccept:false}})}
+// dopo 3 giorni senza accordo l'app si ferma per tutti finché il referente non lo accetta
+function showBlock(){const d=T.data;let el=document.getElementById('terms');if(!el){el=document.createElement('div');el.id='terms';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
+  el.innerHTML=`<div class="in" style="text-align:center;padding-top:12vh"><h2>Turnario è in pausa</h2><p>${d.referente?`<b>${h(d.referente.name)}</b>, referente privacy,`:'La direzione'} deve ancora accettare l'accordo sul trattamento dei dati. Finché non lo fa, l'app resta ferma per tutti.</p>
+   ${isMgr()?`<div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px"><button class="primary" data-act="termsme">Me ne occupo io</button><button class="ghost" data-act="termsother">Indica chi se ne occupa</button></div>`:'<p class="muted">Avvisa chi fa i turni o la direzione.</p>'}<p style="margin-top:18px"><button class="link" data-act="termsretry">Riprova</button></p></div>`}
 function show(){const d=T.data;let el=document.getElementById('terms');if(!el){el=document.createElement('div');el.id='terms';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','terms-t');document.body.appendChild(el)}
   const n=d.items.filter(i=>T.ticks[i.id]).length;
   el.innerHTML=`<div class="in"><small class="muted">Turnario · versione ${h(d.version)}</small><h2 id="terms-t">Accordo sul trattamento dei dati</h2>
+   ${d.deadline&&!d.blocked?`<p class="tag warn" style="display:block">Da accettare entro il ${new Date(d.deadline).toLocaleDateString('it-IT',{day:'numeric',month:'long'})}: dopo, l'app si ferma per tutti finché non lo fai.</p>`:''}${d.blocked?'<p class="tag bad" style="display:block">L\'app è in pausa per tutti finché non accetti.</p>':''}
    <p class="muted">${d.referente?`Sei il referente privacy di ${h(D.business.name)}.`:`Ultimo passo: chi si occupa della privacy di ${h(D.business.name)}? Se sei tu, leggi ogni paragrafo e spuntalo; altrimenti indica la persona qui sotto.`} Serve una spunta per ogni paragrafo, non c'è un "accetta tutto".</p>
    ${d.items.map(i=>`<div class="tp ${T.ticks[i.id]?'ok':''}"><h4>${h(i.title)}</h4><p>${h(i.text)}</p><label><input type="checkbox" data-term="${i.id}" ${T.ticks[i.id]?'checked':''}> Ho letto e accetto</label></div>`).join('')}
    <p class="muted" style="font-size:13px">Il testo completo per i dipendenti è nell'<a href="privacy.html" target="_blank" rel="noopener">informativa privacy</a>. ${isMgr()?'<button class="link" data-act="termsother">Non sono io: indica chi se ne occupa</button>':''}</p></div>
@@ -5521,9 +5526,11 @@ Object.assign(A,{
   termsother(){const L=D.members.filter(m=>m.active!==false&&m.id!==D.me.id&&(m.role==='manager'||D.departments.some(d=>d.scheduler_id===m.id||d.deputy_id===m.id)));
     const el=document.getElementById('terms');if(el)el.remove();modal(`<h3>Chi si occupa della privacy?</h3><p class="muted" style="margin-top:0">Riceverà un avviso e al primo accesso spunterà lui o lei i paragrafi.</p><label class="f">Persona<select id="tr-m">${L.map(m=>`<option value="${m.id}">${h(m.name)}${m.job?' · '+h(m.job):''}</option>`).join('')}</select></label>`,
     `<button class="ghost" data-act="termsback">Indietro</button><button class="primary" data-act="termsref">Conferma</button>`)},
-  termsback(){closeModal();if(T.data&&T.data.mustAccept)show()},
+  termsback(){closeModal();if(T.data&&T.data.mustAccept)show();else if(T.data&&T.data.blocked)showBlock()},
+  async termsme(){try{await api('terms_referente',{member_id:D.me.id});T.data=null;check()}catch(e){toast(e.message)}},
+  termsretry(){T.data=null;const el=document.getElementById('terms');if(el)el.remove();check()},
   async termsref(){const v=(document.getElementById('tr-m')||{}).value;if(!v)return;try{const r=await api('terms_referente',{member_id:v});closeModal();toast(r.message);T.data=null;check()}catch(e){toast(e.message)}}});
-const _r=render;render=function(){_r.apply(this,arguments);try{check();if(T.data&&T.data.mustAccept&&!document.getElementById('terms')&&!document.querySelector('#modal .box'))show()}catch(_){}};
+const _r=render;render=function(){_r.apply(this,arguments);try{check();if(T.data&&!document.getElementById('terms')&&!document.querySelector('#modal .box')){if(T.data.mustAccept)show();else if(T.data.blocked)showBlock()}}catch(_){}};
 // Regole: chi è il referente privacy e se l'accordo è accettato
 const _rg=V.regole;V.regole=()=>{const x=_rg();if(!isMgr()||!T.data||!T.data.items)return x;const d=T.data;
   return x+`<div class="card"><h3>Privacy</h3><p style="margin:0 0 6px">Referente privacy: <b>${h((d.referente||{}).name||'non scelto')}</b></p><p class="muted" style="margin:0 0 8px;font-size:14px">${d.accepted?`Accordo sul trattamento dei dati accettato da ${h(d.accepted.name)} il ${new Date(d.accepted.at).toLocaleDateString('it-IT')}, paragrafo per paragrafo.`:'Accordo sul trattamento dei dati ancora da accettare.'}</p><button class="ghost sm" data-act="termsother">Cambia referente</button></div>`};
