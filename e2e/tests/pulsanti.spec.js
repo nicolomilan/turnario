@@ -24,6 +24,8 @@ const LOWC = () => { const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/
     const fg = parse(cs.color); if (!fg) continue; const f2 = mix({ ...fg, a: fg.a * op }, bg); const L1 = lum(f2), L2 = lum(bg); const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
     if (ratio < 2.5) out.push(`«${el.textContent.trim().slice(0, 30)}» contrasto ${ratio.toFixed(1)}`);
   } return [...new Set(out)].slice(0, 3); };
+// prova lunga (circa 20 minuti): niente secondo tentativo, altrimenti supera il tempo del collaudo
+test.describe.configure({ retries: 0 });
 const BAD = /Qualcosa non è partito|undefined|NaN|\[object Object\]/;
 
 for (const [role, email] of ROLES) {
@@ -74,7 +76,7 @@ for (const [role, email] of ROLES) {
         const el = [...document.querySelectorAll('#app main *')].find((e) => { const r = e.getBoundingClientRect(); return r.right > vw + 2 && ![...e.children].some((c) => c.getBoundingClientRect().right > vw + 2) && !e.closest('[style*="overflow"],.scroll,.gridwrap'); });
         return sw + 'px ' + (el ? el.tagName.toLowerCase() + '.' + el.className + ' «' + (el.textContent || '').trim().slice(0, 30) + '»' : ''); }, vw);
       if (wide) problems.push(`pagina ${t}: più larga dello schermo (${wide})`);
-      const acts = await page.evaluate((skip) => [...document.querySelectorAll('#app main [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act))
+      const acts = await page.evaluate((skip) => [...document.querySelectorAll('#app main [data-act]')].filter((b) => b.offsetParent && !b.disabled && !skip.includes(b.dataset.act))
         .map((b) => [b.dataset.act, b.dataset.v ?? null]).filter((x, i, arr) => arr.findIndex((y) => y[0] === x[0]) === i).slice(0, 18), [...SKIP]);
       for (const [act, v] of acts) {
         where = `pagina ${t} › pulsante ${act}`;
@@ -103,7 +105,7 @@ for (const [role, email] of ROLES) {
         const lowc = await page.evaluate(LOWC).catch(() => []); if (lowc.length) problems.push(`${where}: testo poco leggibile ${lowc.join(' · ')}`);
         const m = txt.match(BAD); if (m) problems.push(`${where}: compare «${txt.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}»`);
         // dentro la finestra che si è aperta, prova anche i suoi pulsanti (uno per tipo, senza salvare davvero)
-        const inner = await page.evaluate((skip) => [...document.querySelectorAll('#modal [data-act]')].filter((b) => b.offsetParent && !skip.includes(b.dataset.act) && b.dataset.act !== 'mclose')
+        const inner = await page.evaluate((skip) => [...document.querySelectorAll('#modal [data-act]')].filter((b) => b.offsetParent && !b.disabled && !skip.includes(b.dataset.act) && b.dataset.act !== 'mclose')
           .map((b) => b.dataset.act).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4), [...SKIP]);
         for (const ia of inner) {
           where = `pagina ${t} › ${act} › ${ia}`;

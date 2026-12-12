@@ -3,6 +3,8 @@ const { defineConfig, devices } = require('@playwright/test');
 module.exports = defineConfig({
   testDir: './tests',
   timeout: 90_000,
+  // si ferma da solo prima del limite di GitHub, così l'esito viene sempre scritto
+  globalTimeout: 45 * 60_000,
   retries: 1,
   workers: 3,
   reporter: [['list'], ['json', { outputFile: 'results.json' }]],

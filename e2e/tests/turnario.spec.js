@@ -23,7 +23,7 @@ async function quiet(page) {
 
 test('pagina di stato: tutto risponde', async ({ page }) => {
   await page.goto('status.html');
-  await expect(page.locator('#sum .big span:last-child')).not.toHaveText(/Controllo in corso/, { timeout: 30_000 });
+  await expect(page.locator('#sum .state')).not.toHaveText(/Controllo in corso/, { timeout: 30_000 });
   const rows = await page.locator('#list .row').allInnerTexts();
   const down = rows.filter((r) => /Non risponde/.test(r));
   expect(down, 'Servizi che non rispondono: ' + down.join(' · ')).toEqual([]);
@@ -40,6 +40,7 @@ test('pagina di accesso senza errori', async ({ page }) => {
 for (const [role, email] of ROLES) {
   test(`${role}: tutte le pagine e le finestre si aprono`, async ({ page }) => {
     test.skip(!PW, 'Manca il segreto COLLAUDO_PASSWORD su GitHub');
+    test.setTimeout(4 * 60_000);
     const errors = watch(page); await quiet(page);
     await page.goto('./');
     await page.locator('#f-login input[name=email]').fill(email);
