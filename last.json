@@ -1,0 +1,15 @@
+{
+ "at": "2026-12-12T09:29:01.443Z",
+ "ok": 10,
+ "ko": 5,
+ "sk": 3,
+ "failures": [
+  "- direzione: tutti i pulsanti (iPhone (Safari)): Test timeout of 1200000ms exceeded.",
+  "- dipendente: tutti i pulsanti (iPhone (Safari)): ",
+  "- direzione: tutte le pagine e le finestre si aprono (iPhone (Safari)): Test timeout of 240000ms exceeded.",
+  "- Errore di configurazione: Timed out waiting 2700s for the test suite to run",
+  "- Errore di configurazione: Timed out waiting 2700s for the teardown for test suite to run"
+ ],
+ "sha": "8bcf9d3fd86227425195db5501e7eedcb37371a5",
+ "run": "https://github.com/nicolomilan/turnario/actions/runs/48949599683"
+}
