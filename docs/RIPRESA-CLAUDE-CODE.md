@@ -21,7 +21,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 
 ## Com'è fatto il progetto
 - Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
-  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v137).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v139).
 - Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
 - Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
   Si pubblica con uno `index.ts` di una riga:
@@ -131,3 +131,4 @@ Non introdurre servizi a pagamento. Non cambiare il nome.
 - Pause (v131): sempre da scegliere (`BREAKS`, `breakCheck`): nessuna solo per spezzati e turni fino a 6 ore.
 - Questionario rapido del Gratis (v133): `signup_business` con `quick` non crea reparti; al primo accesso si apre l'installazione in modalità rapida (filtro `KEEP`), `H.setup_quick` → `applySetup` nell'attività esistente, con i limiti del Gratis.
 - Lavoro del giorno (v136): `occupancy.arrivals/departures`, `departments.flow` (`cleanFlow`, `save_flow`, `flowShifts`); `flowWindows`/`flowPeaks` in logic.js (copia identica nell'app); ore di punta calcolate da check-out, check-in e colazione se non scritte; pulizie = partenze + fermate × 0,5 / camere per persona; turni corti "Partenze"/"Arrivi" di preferenza ai part time. Privacy: blocco dopo 3 giorni (`termsBlocked`, `TERMS_OPEN`).
+- Ritmo sonno-veglia (v139): `rhythmMode`/`rhythmJump`/`rhythmOk`/`rhythmCost` in logic.js; `rules.rhythm` 'strict' (di base) | 'soft' | 'off'; per persona `pref_profiles.rhythm` ('low' | 'normal' | 'high'); nel punteggio delle versioni (`parts.rhy`) e in `planMetrics.rhythmJumps`; chi fa più notti riceve pomeriggi invece delle mattine. Turni `optional` (es. il centrale della prova) lasciati per ultimi. 6° giorno di fila: ultima scelta.

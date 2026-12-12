@@ -22,6 +22,34 @@ export function gapOk(shifts, a, b, rules) {
   return 1440 + toMin(s2.start_time) - end >= rules.minRest * 60;
 }
 
+// Ritmo sonno-veglia: tra due giorni di lavoro di fila il turno resta uguale o inizia più tardi
+// (mattina → centrale → pomeriggio → notte), mai prima; alla notte si arriva solo da un turno che inizia
+// dalle 12 in poi o dopo un riposo. rules.rhythm: 'strict' (di base, regola), 'soft' (solo preferenza), 'off'.
+export const rhythmMode = (rules = {}) => (rules.rhythm === false || rules.rhythm === 'off' ? 'off' : rules.rhythm === 'soft' ? 'soft' : 'strict');
+export function rhythmJump(shifts, a, b) {
+  if (!a || !b || a === 'R' || b === 'R' || a === b) return false;
+  const s1 = shifts.find((s) => s.code === a), s2 = shifts.find((s) => s.code === b); if (!s1 || !s2) return false;
+  const t1 = toMin(s1.start_time), t2 = toMin(s2.start_time);
+  return (isNight(s2) && !isNight(s1) && t1 < 720) || t2 < t1;
+}
+// quanto pesa il ritmo per ogni persona: preferenza della direzione, poi del dipendente ('low' | 'normal' | 'high')
+export const rhythmWeight = (pf) => { const v = (pf && pf.mgr && pf.mgr.rhythm) || (pf && pf.emp && pf.emp.w > 0 && pf.emp.rhythm) || 'normal'; return v === 'low' ? 0.5 : v === 'high' ? 2 : 1; };
+// punteggio del ritmo di una sequenza: salti all'indietro o giorno → notte, cambi dentro una serie, mattine e notti mescolate nel mese
+export function rhythmCost(seq, shifts) {
+  const by = Object.fromEntries(shifts.map((s) => [s.code, s])), nights = nightCodes(shifts);
+  let jumps = 0, changes = 0, nN = 0, nM = 0;
+  for (let d = 0; d < seq.length; d++) { const c = seq[d]; if (c === 'R' || !by[c]) continue;
+    if (nights.has(c)) nN++; else if (toMin(by[c].start_time) < 720) nM++;
+    if (d > 0 && seq[d - 1] !== 'R') { if (rhythmJump(shifts, seq[d - 1], c)) jumps++; else if (seq[d - 1] !== c) changes++; } }
+  return { jumps, changes, mix: Math.min(nN, nM), cost: jumps * 6 + changes + Math.min(nN, nM) * 0.8 };
+}
+export function rhythmOk(shifts, a, b, rules = {}) {
+  if (rhythmMode(rules) !== 'strict' || !a || !b || a === 'R' || b === 'R' || a === b) return true;
+  const s1 = shifts.find((s) => s.code === a), s2 = shifts.find((s) => s.code === b); if (!s1 || !s2) return true;
+  const t1 = toMin(s1.start_time), t2 = toMin(s2.start_time);
+  if (isNight(s2) && !isNight(s1) && t1 < 720) return false;
+  return t2 >= t1;
+}
 // Turno notturno = turno che finisce il giorno dopo (es. 23:00–07:00).
 export const isNight = (s) => !!s && toMin(s.end_time) <= toMin(s.start_time);
 export const nightCodes = (shifts) => new Set(shifts.filter(isNight).map((s) => s.code));
@@ -72,6 +100,7 @@ export function violFlags(seq, shifts, rules) {
     run++;
     if (run > rules.maxConsec) f[d] = true;
     if (d > 0 && seq[d - 1] !== 'R' && !gapOk(shifts, seq[d - 1], seq[d], rules)) f[d] = true;
+    if (d > 0 && seq[d - 1] !== 'R' && !rhythmOk(shifts, seq[d - 1], seq[d], rules)) f[d] = true;
     if (k > 0 && !nightRestOk(seq, d, seq[d], nights, k)) f[d] = true;
   }
   return f;
@@ -315,6 +344,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), hrOf = (c) => (c && c !== 'R' ? HR[c] || 0 : 0);
   const hw = Object.fromEntries(emps.map((e) => [e, 0])), hasH = (e) => hoursT[e] != null && hoursT[e] > 0;
   const SPL = new Set(shifts.filter((s) => s.start2 && s.end2).map((s) => s.code)); // spezzati
+  const OPT = new Set(shifts.filter((s) => s.optional).map((s) => s.code)); // se mancano persone resta scoperto questo, non mattina, pomeriggio o notte
+  const RHM = rhythmMode(rules), RW = (e) => rhythmWeight(prefs[e]); // ritmo sonno-veglia
   const has = (e, skill) => !skill || (skills[e] || []).includes(skill);
   const rarity = (skill) => emps.filter((e) => has(e, skill)).length;
   const start = Object.fromEntries(shifts.map((s) => [s.code, toMin(s.start_time)]));
@@ -367,7 +398,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   for (let d = P; d < P + n; d++) {
     const md = d - P, used = new Set();
     const spc = hol.has(md) ? 7 : hol.has(md + 1) ? 8 : null;
-    const slots = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(md), spc), peaks.concat(dayPeaks(md)), dow(md), spc), dayAdjust(md)).map((x) => ({ ...x })).sort((a, b) => rarity(a.skill) - rarity(b.skill) || start[b.code] - start[a.code]);
+    const slots = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(md), spc), peaks.concat(dayPeaks(md)), dow(md), spc), dayAdjust(md)).map((x) => ({ ...x })).sort((a, b) => (OPT.has(a.code) - OPT.has(b.code)) || rarity(a.skill) - rarity(b.skill) || start[b.code] - start[a.code]); // i turni facoltativi (es. il centrale) per ultimi
     // celle fisse: occupano il loro posto e tolgono la persona dai candidati
     for (const e of emps) {
       const f = fx(e, md); if (!f) continue;
@@ -383,18 +414,24 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
         // 1) limite normale  2) un giorno extra sul monte  3) eccezione: 6° giorno di fila solo se serve a coprire
         // 4) ultima risorsa: si usa un riposo protetto piuttosto che lasciare il turno scoperto
         // se il weekend libero conta meno del 6° giorno di fila, prima si usa un riposo protetto e solo dopo il 6° giorno
-        const tiers = PW && PW.weekend < PW.sixth
-          ? [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [rules.maxConsec, 1, true], [exCap(rules), 1, false], [exCap(rules), 1, true]]
-          : [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [exCap(rules), 1, false], [exCap(rules), 1, true]];
+        // il 6° giorno di fila è l'ultima scelta: prima si usa anche un riposo protetto (weekend o giorni di fila),
+        // salvo che la scala di priorità dica che il 6° giorno conta meno del weekend libero
+        const tiers = PW && PW.sixth < PW.weekend
+          ? [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [exCap(rules), 1, false], [exCap(rules), 1, true]]
+          : [[rules.maxConsec, 0, false], [rules.maxConsec, 1, false], [rules.maxConsec, 1, true], [exCap(rules), 1, false], [exCap(rules), 1, true]];
         // regola flessibile: oltre il 6° giorno di fila solo se serve e con la probabilità scelta
         if (F.maxConsec < 100 && flexOk('maxConsec')) tiers.push([consecMax(rules), 1, true]);
         for (const [ti, [cap, extra, useProt]] of tiers.entries()) {
           for (const e of emps) {
             if (lastResort[e] && ti < tiers.length - 1) continue; // a chiamata "solo se serve": solo se nessun altro può coprire
+            if (OPT.has(sl.code) && (ti > 0 || w[e] + 1 > (TT[e] * (md + 1)) / n + 0.5)) continue; // turno facoltativo: solo a chi ha giorni in avanzo, mai con eccezioni
             if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] >= (caps[e] != null ? caps[e] : TT[e] + extra)) continue;
             if (hasH(e) && hw[e] + hrOf(sl.code) > hoursT[e] + (extra ? 9 : 1)) continue; // oltre il monte ore solo come giorno in più
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
             let bend = 0; // regole flessibili piegate per questa scelta
+            // ritmo sonno-veglia: niente salti all'indietro (es. pomeriggio → mattina) né giorno → notte; solo come ultimissima risorsa
+            if (RHM === 'soft' && prev !== 'R' && rhythmJump(shifts, prev, sl.code)) bend += 8 * RW(e);
+            if (prev !== 'R' && !rhythmOk(shifts, prev, sl.code, rules)) { if (F.minRest < 100 && !gapOk(shifts, prev, sl.code, rules) && flexOk('minRest')) bend += 10; /* chiusura-apertura permessa dall'hotel */ else if (ti < tiers.length - 1) continue; else bend += 20; }
             if (prev !== 'R' && !gapOk(shifts, prev, sl.code, rules)) { if (!(gapOk(shifts, prev, sl.code, HRX) && flexOk('minRest'))) continue; bend += 6 + F.minRest * 0.25; }
             if (kN > 0 && !nightRestOk(seq[e], d, sl.code, nights, kN)) { if (!(nightRestOk(seq[e], d, sl.code, nights, kNx) && flexOk('restAfterNight'))) continue; bend += 6 + F.restAfterNight * 0.25; }
             if (consec[e] >= exCap(rules)) bend += 10 + F.maxConsec * 0.3;
@@ -404,6 +441,12 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (hasH(e)) { const hs = emps.filter(hasH), tw = hs.reduce((a, x) => a + w[x], 0), ml = tw ? hs.reduce((a, x) => a + hw[x], 0) / tw : hrOf(sl.code); s += ((hw[e] - w[e] * ml) * (hrOf(sl.code) - ml)) / 16; } // a parità di giorni, chi ha fatto turni corti prende quelli lunghi
             if (prev === sl.code) s -= nights.has(sl.code) ? 9 : 4; // serie di notti più lunghe = meno riposi sprecati
             else if (nights.has(sl.code)) s += (cnt[e][sl.code] - avg) * 3 * wf; // una nuova serie di notti va a chi ne ha fatte meno
+            if (RHM !== 'off') {
+              if (prev !== 'R' && prev !== sl.code) s += 5 * wc * RW(e); // meglio serie dello stesso turno che un turno diverso ogni giorno
+              // nel mese: chi fa tante notti riceve pomeriggi, non mattine (sbalzo troppo forte)
+              const nOf = (x) => [...nights].reduce((a, c) => a + (cnt[x][c] || 0), 0), nN = nOf(e), nAvg = emps.reduce((a, x) => a + nOf(x), 0) / (emps.length || 1);
+              if (nN && !nights.has(sl.code)) s += (start[sl.code] < 720 ? (nN - nAvg + 1) * 1.5 : -(nN - nAvg + 1) * 0.5) * RW(e) * (RHM === 'soft' ? 0.6 : 1);
+            }
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
             if (rules.noSingleDays !== false && consec[e] === 1) s -= 6 * wc * (F.isolated / 100);
@@ -512,7 +555,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     for (let d = 1; d < n - 1; d++) if (seq[e][d] === 'R' && seq[e][d - 1] !== 'R' && seq[e][d + 1] !== 'R') base += 2;
   });
   // monte ore: le ore lavorate restano proporzionali al contratto di ognuno
-  { const hs = emps.filter(hasH); if (hs.length > 1) { const r = hs.map((e) => seq[e].slice(P).reduce((a, c) => a + hrOf(c), 0) / hoursT[e]), m = r.reduce((a, x) => a + x, 0) / r.length; hs.forEach((e, i) => { base += ((r[i] - m) * hoursT[e] / 8) ** 2 * 3; }); } }
+  { const hs = emps.filter(hasH); if (hs.length > 1) { const r = hs.map((e) => seq[e].reduce((a, c) => a + hrOf(c), 0) / hoursT[e]), m = r.reduce((a, x) => a + x, 0) / r.length; hs.forEach((e, i) => { base += ((r[i] - m) * hoursT[e] / 8) ** 2 * 3; }); } }
   // problemi di squadra: nuovo assunto da solo, coppia da separare insieme, lingua mancante
   let teamIssues = 0;
   for (let d = 0; d < n; d++) {
@@ -527,7 +570,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   // quante volte si è piegata una regola flessibile (rispetto alle regole normali)
   const strict = { ...rules, maxConsec: exCap(rules) };
   let flexUsed = 0; if (FLEX_KEYS.some((k) => F[k] < 100)) emps.forEach((e) => { flexUsed += violations(seq[e], shifts, strict); });
-  const parts = { unc, exc, soft, iso, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed };
+  const rhy = RHM === 'off' ? 0 : emps.reduce((a, e) => a + rhythmCost(seq[e], shifts).cost * RW(e), 0) * (RHM === 'soft' ? 0.6 : 1);
+  const parts = { unc, exc, soft, iso, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed, rhy };
   return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues, flexUsed };
 }
 export function scoreOf(p, weights = {}) {
@@ -538,10 +582,10 @@ export function scoreOf(p, weights = {}) {
   if (pw && p.fairWE != null) {
     // con la scala scelta: ogni problema costa in base al posto che occupa
     return p.unc * 1000 + (p.team || 0) * 120 + p.soft + p.changes * 3 * ws + p.base
-      + (p.exc * pw.sixth + p.iso * pw.isolated + (p.cWe || 0) * pw.weekend + (p.cBl || 0) * pw.block) * wc
+      + (p.exc * pw.sixth + p.iso * pw.isolated + (p.cWe || 0) * pw.weekend + (p.cBl || 0) * pw.block + (p.rhy || 0) * 4) * wc
       + (p.fairN * pw.nights + p.fairWE * pw.wefair + p.fairO) * wf;
   }
-  return p.unc * 1000 + (p.team || 0) * 120 + p.exc * 40 + p.soft + (p.iso * 25 + p.comfort * 60) * wc + p.changes * 3 * ws + p.fair * wf + p.base;
+  return p.unc * 1000 + (p.team || 0) * 120 + p.exc * 40 + p.soft + (p.iso * 25 + p.comfort * 60 + (p.rhy || 0) * 4) * wc + p.changes * 3 * ws + p.fair * wf + p.base;
 }
 
 export function bestSchedule(opts, tries = 60) {
@@ -582,6 +626,7 @@ export function planMetrics(r, ids, shifts, dow, holidays = [], history = {}) {
   const cnt = (f, k) => ids.map((e) => hv(e, k) + r.seq[e].filter((c, d) => c !== 'R' && f(c, d)).length);
   const spread = (a) => (a.length ? Math.max(...a) - Math.min(...a) : 0);
   return {
+    rhythmJumps: ids.reduce((a, e) => a + rhythmCost(r.seq[e], shifts).jumps, 0), rhythmMix: ids.reduce((a, e) => a + rhythmCost(r.seq[e], shifts).mix, 0),
     uncovered: r.uncovered, isolated: r.isolated, comfortMisses: r.comfortMisses, exceptions: r.exceptions, changes: r.changes || 0, teamIssues: r.teamIssues || 0, flexUsed: r.flexUsed || 0,
     nightsSpread: spread(cnt((c) => nights.has(c), 'nights')), weekendSpread: spread(cnt((c, d) => dow(d) === 0 || dow(d) === 6, 'weekends')), holidaySpread: spread(cnt((c, d) => hol.has(d), 'holidays')),
   };

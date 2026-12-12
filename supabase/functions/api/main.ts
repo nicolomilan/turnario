@@ -480,7 +480,7 @@ async function prefSetup(b: string, biz: any, memberRules: Record<string, any[]>
   for (const [id, list] of Object.entries(memberRules)) { const e = eff(id); memberRules[id] = (list as any[]).filter((r: any) => r.source !== 'pref' || r.kind === 'avoid_day' || (e.on && e.w > 0)).map((r: any) => r.source === 'pref' && r.kind !== 'avoid_day' ? { ...r, pw: e.w } : r); }
   const prefs: Record<string, any> = {};
   for (const x of pp as any[]) {
-    const e = eff(x.member_id), o = (prefs[x.member_id] ||= {}), v = { mix: x.mix || {}, block: x.off_block || 0, single: x.single_off || null };
+    const e = eff(x.member_id), o = (prefs[x.member_id] ||= {}), v = { mix: x.mix || {}, block: x.off_block || 0, single: x.single_off || null, rhythm: x.rhythm || null };
     if (x.side === 'mgr') o.mgr = { ...v, s: (x.strength ?? 60) / 100 }; else if (e.on && e.w > 0) o.emp = { ...v, w: e.w };
   }
   return prefs;
@@ -493,7 +493,7 @@ function cleanMix(mix: any, codes: string[]) {
 async function cleanProfile(m: any, p: any) {
   const codes = ((await q(db.from('shift_types').select('code').eq('department_id', m.department_id)) as any[]) || []).map((x) => x.code).filter((c: string) => c !== 'R');
   const ob = Math.round(Number(p.off_block));
-  return { mix: cleanMix(p.mix, codes), off_block: ob >= 1 && ob <= 4 ? ob : null, single_off: ['ok', 'avoid', 'no'].includes(p.single_off) ? p.single_off : null };
+  return { mix: cleanMix(p.mix, codes), off_block: ob >= 1 && ob <= 4 ? ob : null, single_off: ['ok', 'avoid', 'no'].includes(p.single_off) ? p.single_off : null, rhythm: ['low', 'normal', 'high'].includes(p.rhythm) ? p.rhythm : null };
 }
 
 // piano Gratis: massimo 10 persone attive in tutto, 6 per reparto, 2 senza reparto (direzione) e 2 reparti
@@ -1094,6 +1094,7 @@ H.save_settings = async (me, p) => {
   if (r.empPrefs != null) (rules as any).empPrefs = empPrefDef({ empPrefs: r.empPrefs });
   if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
   if (r.hoursTarget != null) (rules as any).hoursTarget = !!r.hoursTarget;
+  if (['strict', 'soft', 'off'].includes(r.rhythm)) (rules as any).rhythm = r.rhythm;
   if (r.splitMaxWeek != null) (rules as any).splitMaxWeek = int(r.splitMaxWeek, 0, 7, 0);
   if (r.splitMinPause != null) (rules as any).splitMinPause = int(r.splitMinPause, 0, 360, 0);
   if (r.maxWeekHours != null) (rules as any).maxWeekHours = int(r.maxWeekHours, 0, 80, 48);
@@ -3425,7 +3426,7 @@ H.my_data = async (me) => {
     for (let i = 0; i < 20000; i += 1000) { const { data: part, error } = await db.from(t).select('*').eq('member_id', me.id).eq('business_id', me.business_id).range(i, i + 999); if (error || !part) break; out.push(...part); if (part.length < 1000) break; }
     data[t] = out;
   }
-  data.pref_profiles = await q(db.from('pref_profiles').select('mix,off_block,single_off,updated_at').eq('member_id', me.id).eq('side', 'emp'));
+  data.pref_profiles = await q(db.from('pref_profiles').select('mix,off_block,single_off,rhythm,updated_at').eq('member_id', me.id).eq('side', 'emp'));
   data.meetings = await q(db.from('meeting_guests').select('answer,answered_at,meetings(title,day,time_from,time_to,place)').eq('member_id', me.id));
   await accessLog(me, 'my_data', me.id);
   return data;
@@ -3915,7 +3916,7 @@ H.my_prefs = async (me) => {
   const [prefs, rules, prof, ctl, bz] = await Promise.all([
     q(db.from('preferences').select('*').eq('member_id', me.id).order('created_at', { ascending: false })),
     q(db.from('member_rules').select('*').eq('member_id', me.id).eq('source', 'pref').order('created_at')),
-    q(db.from('pref_profiles').select('mix,off_block,single_off,updated_at').eq('member_id', me.id).eq('side', 'emp')),
+    q(db.from('pref_profiles').select('mix,off_block,single_off,rhythm,updated_at').eq('member_id', me.id).eq('side', 'emp')),
     q(db.from('pref_control').select('enabled,weight').eq('member_id', me.id)),
     q(db.from('businesses').select('rules').eq('id', me.business_id).single()),
   ]) as any[];
@@ -3934,7 +3935,7 @@ H.save_my_profile = async (me, p) => {
 H.save_mgr_profile = async (me, p) => {
   const { m } = await needNotesAccess(me, p.member_id);
   const row = await cleanProfile(m, p), st = Math.round(Number(p.strength));
-  const empty = !Object.keys(row.mix).length && !row.off_block && !row.single_off;
+  const empty = !Object.keys(row.mix).length && !row.off_block && !row.single_off && !row.rhythm;
   if (empty) await q(db.from('pref_profiles').delete().eq('member_id', m.id).eq('side', 'mgr'));
   else await q(db.from('pref_profiles').upsert({ member_id: m.id, side: 'mgr', business_id: m.business_id, ...row, strength: Number.isFinite(st) ? Math.min(100, Math.max(0, st)) : 60, updated_by: me!.id, updated_at: new Date().toISOString() }));
   await accessLog(me!, 'mgr_profile', m.id);
@@ -4226,7 +4227,7 @@ async function applySetup(c: any, into: { b: string; me: Me; biz: any } | null) 
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 2, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
-    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r),
+    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r), rhythm: ['strict', 'soft', 'off'].includes(r.rhythm) ? r.rhythm : 'strict',
     customTimes: ['often', 'rare'].includes(r.customTimes) ? r.customTimes : undefined, wantCentrale: r.wantCentrale === true || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };

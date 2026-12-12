@@ -28,7 +28,7 @@ let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x);if(!c
  const td=w.document.querySelector(`td.c[data-v="m2|${dd}"]`);ok('casella segnata e in rosso se il turno non va bene',!!td&&!!td.querySelector('i.avm.part')&&td.classList.contains('avx'),td&&td.outerHTML.slice(0,200));
  ok('avviso con il motivo',w.eval(`avConflicts('m2','${day}')`).some(x=>/impegnato dalle 08:00/.test(x)));
  // turni scoperti: suggerimento di chi potrebbe coprire con un orario ridotto
- w.eval(`ui.dept='d1';const ds=ui.month+'-20';D.assignments=D.assignments.filter(a=>!(a.day===ds&&a.code==='P'));D.assignments=D.assignments.filter(a=>!(a.day===ds&&a.member_id==='m4'));EMP.ok=true;EMP.av=[{member_id:'m4',day:ds,kind:'no',status:'ok'}];render()`);await wait(150);
+ w.eval(`ui.dept='d1';const dd0=[...Array(28).keys()].find(d=>d>=14&&seqOf('m4')[d]==='R'&&D.assignments.some(a=>a.day===dateOf(d)&&a.code==='P'));window.__ds=dateOf(dd0);const ds=window.__ds;D.assignments=D.assignments.filter(a=>!(a.day===ds&&a.code==='P'));D.assignments=D.assignments.filter(a=>!(a.day===ds&&a.member_id==='m4'));EMP.ok=true;EMP.av=[{member_id:'m4',day:ds,kind:'no',status:'ok'}];render()`);await wait(150);
  const g=w.eval('JSON.stringify(gapAsks("d1"))');ok('propone chi può coprire il turno scoperto',/"id":"m4"/.test(g)&&/"to":"15:00"/.test(g),g);
  ok('scheda nella pagina turni',/a chi chiedere/.test(w.document.querySelector('main').textContent));
  await click('ptask2',w.document.querySelector('[data-act=ptask2]').dataset.v);ok('la proposta è già compilata',w.document.getElementById('pt-t').value==='15:00'&&/Pomeriggio/.test(w.document.getElementById('pt-fit').textContent),w.document.getElementById('pt-fit').textContent);w.eval('closeModal()');

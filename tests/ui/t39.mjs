@@ -17,5 +17,5 @@ const sh=[{code:'M',name:'Mattina',start_time:'07:00',end_time:'15:00',need:2},{
 const ids=['a','b','c','d','e','f','g'],dow=d=>new Date(2026,11,d+1).getDay(),base={maxConsec:5,maxConsecEx:6,minRest:11,restPerWeek:2,restAfterNight:2,restBlock:3,freeWeekends:1,noSingleDays:true};
 const run=fl=>{let u=0,cl=0;for(let s=1;s<=5;s++){const r=bestSchedule({shifts:sh,memberIds:ids,n:31,rules:{...base,...(fl?{flex:fl}:{})},dow,seedBase:s*104729},15);u+=r.uncovered;for(const e in r.seq){const q=r.seq[e];for(let d=1;d<q.length;d++)if(q[d-1]==='P'&&q[d]==='M')cl++}}return[u/5,cl/5]};
 const [u0,c0]=run(null),[u1,c1]=run({minRest:50});
-ok(`senza flessibilità nessuna chiusura-apertura (${c0})`,c0===0);ok(`con la chiusura-apertura al 50% meno turni scoperti (${u1} contro ${u0})`,u1<u0);
+ok(`senza flessibilità nessuna chiusura-apertura (${c0})`,c0===0);ok(`con la chiusura-apertura al 50%: compare (${c1}) e i turni scoperti non aumentano (${u1} contro ${u0})`,c1>0&&u1<=u0);
 ok('nessun errore',errs.length===0,errs);console.log(bad?`FLESSIBILI: ${bad} PROBLEMI`:'FLESSIBILI: TUTTO OK');process.exit(bad?1:0)

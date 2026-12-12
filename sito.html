@@ -711,7 +711,7 @@ v.addEventListener('play',function(){box.classList.add('playing')});v.addEventLi
 </script>
 <script type="module">
 import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
-import { breakOf, gapsOf, breakGaps } from './prova.js?v=2';
+import { breakOf, gapsOf, breakGaps } from './prova.js?v=3';
 const PRESETS = {
   fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', people: 7, shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['C', 'Centrale', '10:30', '19:30', 1, '#0F9F6E'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']] },
   hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', people: 5, note: 'Nel weekend una persona in più per le camere delle partenze.', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['PA', 'Partenze', '10:00', '15:00', 0, '#0E7490'], ['C', 'Couverture (pomeriggio)', '17:00', '21:00', 1, '#B45309']],
@@ -760,7 +760,8 @@ function paint(anim) {
   if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td></tr>`);
   $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>`;
   const warn = [];
-  if (met.uncovered) warn.push(T('Mancano persone in {n} turni: li vedi nella riga rossa.', { n: met.uncovered }));
+  const miss = gaps.reduce((a, x) => a + x.reduce((b, g) => b + g.k, 0), 0);
+  if (miss) warn.push(T('Mancano persone in {n} turni: li vedi nella riga rossa.', { n: miss }));
   if (bg.miss) warn.push(T('In {n} turni la pausa resta senza un collega.', { n: bg.miss }));
   $('#msg').innerHTML = warn.map((x) => `<span class="warn">${esc(x)}</span>`).join(' ');
 }
@@ -771,7 +772,7 @@ function gen(anim) {
     try {
       const p = PRESETS[dep]; NAMES = namesOf(p); const y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
       const dow = (d) => new Date(y, m - 1, d + 1).getDay();
-      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: breakOf(code, start_time, end_time) }));
+      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: breakOf(code, start_time, end_time), optional: name === 'Centrale' }));
       const ids = NAMES.map((_, i) => 'p' + i);
       const needs = (p.needs || []).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
       const rules = { maxConsec: 5, maxConsecEx: 5, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true };

@@ -17,10 +17,10 @@ ok('persone del weekend salvate',w.eval(`wzDepts().find(d=>d.key==='${k0}').shif
 for(let i=0;i<10&&step()!=='people';i++)await click('wznext');
 D.getElementById('wz-o').value='Luca, Banco e caffetteria, barista\nSara, Banco e caffetteria, barista\nOmar, Sala e tavoli, cameriere';await click('wznext');
 ok('cambi turno: di base serve l\'ok del titolare',step()==='swap'&&/ok del titolare/.test(D.querySelector('#wz .opt.on').textContent));
-await click('wznext');ok('ore a settimana',step()==='hours');await click('wzpick','other');
+await click('wznext');ok('cambi di orario (ritmo sonno-veglia)',step()==='rhythm');await click('wznext');ok('ore a settimana',step()==='hours');await click('wzpick','other');
 ok('"scrivo io le ore": campi ore e giorni',!!D.getElementById('wz-hh')&&!!D.getElementById('wz-hd'));D.getElementById('wz-hh').value='38';
 for(let i=0;i<10&&step()!=='sum';i++)await click('wznext');ok('arriva al riepilogo',step()==='sum',ids());
-ok('schermate in tutto (con 2 reparti)',w.eval('wzSteps().length')<=9,w.eval('wzSteps().length')+' '+ids());
+ok('schermate in tutto (con 2 reparti)',w.eval('wzSteps().length')<=10,w.eval('wzSteps().length')+' '+ids());
 w.eval(`const _a0=api;api=async(a,p)=>{if(a==='setup_quick'){window.__sq=p.config;return{ok:true,credentials:[]}}return _a0(a,p)}`);await click('wzinstall');await wait(150);const C=w.eval('JSON.stringify(window.__sq)'),c=JSON.parse(C||'{}');
 ok('configurazione: io direttore e responsabile, privacy decisa alla fine',!c.privacy&&c.direction.director==='me'&&c.departments.every(d=>d.scheduler==='me'),C.slice(0,200));
 ok('ore scritte: 38 su 5 giorni',c.contract.weekly_hours===38&&c.contract.days_per_week===5,JSON.stringify(c.contract));

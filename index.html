@@ -1562,7 +1562,7 @@ function versionsSheet(){
   ${P.variants.map(v=>`<div class="vcard ${v.key===P.key?'on':''}"><h4>${h(v.label)}</h4><p>${h(v.hint)}</p><div class="mets">
    ${cell(v,'uncovered','scoperti',true)}${cell(v,'isolated','giorni isolati',true)}${cell(v,'comfortMisses','riposi mancati',true)}
    ${cell(v,'nightsSpread','diff. notti')}${cell(v,'weekendSpread','diff. weekend')}${cell(v,'holidaySpread','diff. festivi')}
-   ${P.hasCur?cell(v,'changes','celle cambiate'):''}${cell(v,'exceptions','6° di fila',true)}</div>
+   ${P.hasCur?cell(v,'changes','celle cambiate'):''}${cell(v,'exceptions','6° di fila',true)}${v.metrics&&v.metrics.rhythmJumps!=null?cell(v,'rhythmJumps','salti di orario',true):''}</div>
    <div class="row"><button class="ghost sm" data-act="vprev" data-v="${v.key}">Anteprima</button><button class="primary sm" data-act="vapply" data-v="${v.key}">Applica</button></div></div>`).join('')}`,
   `<button class="ghost" data-act="vcancel">Annulla</button>${(D.business&&D.business.plan==='free')?`<a class="ghost freemore" href="https://nicolomilan.github.io/turnario/sito.html#prezzi" target="_blank" rel="noopener" title="Con il piano Gratis hai 3 versioni dei turni al mese per team">Altre versioni con il piano Turni</a>`:`<button class="ghost" data-act="vmore">Calcola altre versioni</button>`}`);
 }
@@ -3182,7 +3182,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v137';
+const APP_V='v139';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5113,7 +5113,7 @@ const shares=mix=>{const t=Object.values(mix||{}).reduce((a,x)=>a+Math.max(0,+x|
 const nm=(dep,c)=>(sdef(dep,c)||{}).name||c;
 const mixTxt=(dep,mix)=>{const S=shares(mix);return S?Object.entries(S).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${h(nm(dep,k))} ${v}%`).join(' · '):''};
 const SINGLE={ok:'un giorno libero da solo va bene',avoid:'meglio non avere un giorno libero da solo',no:'mai un giorno libero da solo'};
-const profTxt=(dep,p)=>{if(!p)return'';const a=[];const m=mixTxt(dep,p.mix);if(m)a.push(m);if(p.off_block)a.push(p.off_block===1?'giorni liberi anche sparsi':`${p.off_block} giorni liberi di fila`);if(p.single_off)a.push(SINGLE[p.single_off]);return a.join(' · ')};
+const profTxt=(dep,p)=>{if(!p)return'';const a=[];const m=mixTxt(dep,p.mix);if(m)a.push(m);if(p.off_block)a.push(p.off_block===1?'giorni liberi anche sparsi':`${p.off_block} giorni liberi di fila`);if(p.single_off)a.push(SINGLE[p.single_off]);if(p.rhythm&&p.rhythm!=='normal')a.push(p.rhythm==='high'?'i cambi di orario gli pesano molto':'i cambi di orario gli pesano poco');return a.join(' · ')};
 const lvl=w=>w<=0?'Per niente':w<=20?'Giusto un po\'':w<=60?'Abbastanza':w<100?'Molto':'Il più possibile';
 // quanto due miscele sono diverse (0 = uguali, 100 = opposte)
 const gap=(a,b)=>{const A=shares(a),B=shares(b);if(!A||!B)return 0;const ks=new Set([...Object.keys(A),...Object.keys(B)]);let d=0;ks.forEach(k=>d+=Math.abs((A[k]||0)-(B[k]||0)));return Math.round(d/2)};
@@ -5122,7 +5122,9 @@ function mixEd(key,dep){const P=PF[key],S=shares(P.mix)||{};
   <div class="row" style="gap:6px;margin-top:4px"><button class="chip" data-act="pfclear" data-v="${key}">Indifferente</button>${shOf(dep).length>1?shOf(dep).map(s=>`<button class="chip" data-act="pfonly" data-v="${key}|${s.code}">Solo ${h(s.name)}</button>`).join(''):''}</div></div>`}
 function restEd(key,who){const P=PF[key];const seg=(f,opts)=>`<div class="pfseg">${opts.map(([v,l])=>`<button class="ghost sm ${String(P[f]??'')===String(v)?'on':''}" data-act="pfset" data-v="${key}|${f}|${v}">${l}</button>`).join('')}</div>`;
   return`<b style="font-size:14px">${who==='me'?'Quanti giorni liberi di fila preferisci?':'Giorni liberi di fila'}</b>${seg('off_block',[['','Indifferente'],[1,'Anche sparsi'],[2,'2 di fila'],[3,'3 di fila'],[4,'4 di fila']])}
-  <b style="font-size:14px;display:block;margin-top:8px">Un giorno libero da solo, tra due giorni di lavoro</b>${seg('single_off',[['','Indifferente'],['ok','Va bene'],['avoid','Meglio di no'],['no','No, mai']])}`}
+  <b style="font-size:14px;display:block;margin-top:8px">Un giorno libero da solo, tra due giorni di lavoro</b>${seg('single_off',[['','Indifferente'],['ok','Va bene'],['avoid','Meglio di no'],['no','No, mai']])}
+  <b style="font-size:14px;display:block;margin-top:8px">${who==='me'?'Quanto ti pesano i cambi di orario (sonno e veglia)?':'Quanto gli pesano i cambi di orario (sonno e veglia)'}</b>${seg('rhythm',[['','Come per tutti'],['low','Poco'],['normal','Normale'],['high','Molto']])}
+  <small class="muted" style="display:block;margin-top:4px">${who==='me'?'Molto: serie dello stesso turno e, se fai tante notti, pomeriggi invece delle mattine.':'Molto: serie dello stesso turno e, con tante notti, pomeriggi invece delle mattine.'}</small>`}
 function refresh(key){if(key==='me')render();else pfModal(key.slice(4),true)}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.pfmix){const[key,c]=t.dataset.pfmix.split('|');const P=PF[key];if(!P)return;P.mix={...(P.mix||{}),[c]:+t.value*10};const S=shares(P.mix)||{};document.querySelectorAll(`[data-pfp^="${key}|"]`).forEach(b=>{const k=b.dataset.pfp.split('|')[1];b.textContent=shares(P.mix)?(S[k]||0)+'%':'—'});clashBox(key)}
   if(t.dataset&&t.dataset.pfw){const[key,f]=t.dataset.pfw.split('|');const P=PF[key];if(!P)return;P[f]=+t.value;const l=document.getElementById('pfl-'+f);if(l)l.textContent=`${t.value}% · ${lvl(+t.value)}`}});
@@ -5138,11 +5140,11 @@ Object.assign(A,{
   pfclear(key){PF[key].mix={};refresh(key)},
   pfonly(v){const[key,c]=v.split('|');PF[key].mix={[c]:100};refresh(key)},
   pfset(v){const[key,f,val]=v.split('|');const P=PF[key];if(f==='mode'){P.ctl.mode=val;return refresh(key)}P[f]=val===''?null:(/^\d+$/.test(val)?+val:val);refresh(key)},
-  async pfsaveme(){const P=PF.me;try{await api('save_my_profile',{mix:P.mix,off_block:P.off_block,single_off:P.single_off});toast('Preferenze salvate');ui.prefs.data=null;delete PF.me;await loadPrefs()}catch(e){toast(e.message)}},
+  async pfsaveme(){const P=PF.me;try{await api('save_my_profile',{mix:P.mix,off_block:P.off_block,single_off:P.single_off,rhythm:P.rhythm});toast('Preferenze salvate');ui.prefs.data=null;delete PF.me;await loadPrefs()}catch(e){toast(e.message)}},
   pfopen(id){delete PF['mgr:'+id];pfModal(id)},
   async pfsave(id){const P=PF['mgr:'+id];try{
     await api('save_pref_control',{member_id:id,enabled:P.ctl.mode==='def'?null:P.ctl.mode==='on',weight:P.ctl.mode==='on'?P.weight:null});
-    await api('save_mgr_profile',{member_id:id,mix:P.mix,off_block:P.off_block,single_off:P.single_off,strength:P.strength});
+    await api('save_mgr_profile',{member_id:id,mix:P.mix,off_block:P.off_block,single_off:P.single_off,rhythm:P.rhythm,strength:P.strength});
     closeModal();toast('Salvato');delete PF['mgr:'+id];await loadPerso()}catch(e){toast(e.message)}},
   async pfteam(v){const P=ui.perso,team=P.dept===LEAD.id?leaders():employees(P.dept).filter(m=>m.id!==D.me.id);const on=v!=='off',w=+((document.getElementById('pf-tw')||{}).value||50);
     const msg=on?`Preferenze attive per tutto il team, al ${w}%. Puoi cambiarle persona per persona.`:'Preferenze spente per tutto il team. Puoi riattivarle persona per persona.';
@@ -5151,7 +5153,7 @@ Object.assign(A,{
     await run(()=>api('save_settings',{rules:{...rules(),empPrefs:ep},shifts:[]}),ep.on?`Preferenze dei dipendenti attive per tutti, al ${ep.weight??50}%`:'Preferenze dei dipendenti spente per tutti')}
 });
 function pfModal(id,keep){const m=mem(id),dep=m.department_id,key='mgr:'+id,emp=empOf(id),mg=mgrOf(id),c=ctlOf(id)||{},d=defOf();
-  if(!PF[key])PF[key]={mix:{...(mg&&mg.mix||{})},off_block:mg?mg.off_block:null,single_off:mg?mg.single_off:null,strength:mg?mg.strength:60,weight:c.weight??d.weight,ctl:{mode:c.enabled==null&&c.weight==null?'def':c.enabled===false?'off':'on'}};
+  if(!PF[key])PF[key]={mix:{...(mg&&mg.mix||{})},off_block:mg?mg.off_block:null,single_off:mg?mg.single_off:null,rhythm:mg?mg.rhythm:null,strength:mg?mg.strength:60,weight:c.weight??d.weight,ctl:{mode:c.enabled==null&&c.weight==null?'def':c.enabled===false?'off':'on'}};
   const P=PF[key],mode=P.ctl.mode;
   modal(`<h3>Preferenze di ${h(m.name)}</h3>
   <div class="pfsec"><b>Cosa chiede ${h(first(id))}</b><p class="muted" style="margin:4px 0 0">${emp&&profTxt(dep,emp)?h(profTxt(dep,emp).replace(/<[^>]+>/g,'')):'Non ha ancora indicato preferenze.'}</p></div>
@@ -5169,7 +5171,7 @@ function pfModal(id,keep){const m=mem(id),dep=m.department_id,key='mgr:'+id,emp=
 // ---- pagina del dipendente
 const _vp=V.prefs;
 V.prefs=()=>{const me=D.me,P=ui.prefs;if(!me.department_id||!P.data)return _vp();
-  if(!PF.me){const p=P.data.profile||{};PF.me={mix:{...(p.mix||{})},off_block:p.off_block||null,single_off:p.single_off||null}}
+  if(!PF.me){const p=P.data.profile||{};PF.me={mix:{...(p.mix||{})},off_block:p.off_block||null,single_off:p.single_off||null,rhythm:p.rhythm||null}}
   const old=_vp(),m=/^<h2>Preferenze<\/h2>(<span class="lock">[\s\S]*?<\/span>)([\s\S]*)$/.exec(old);if(!m)return old;
   const rest=m[2].replace('<h3>Dimmi come preferisci lavorare</h3>','<h3>Altro, con parole tue</h3>').replace('Ne terremo conto quando si fanno i turni del mese, insieme alle esigenze del reparto.','Per tutto il resto: un giorno che preferisci evitare, un turno che non ti va bene, ecc.');
   return`<h2>Preferenze</h2>${m[1]}
@@ -5539,7 +5541,7 @@ const _rg=V.regole;V.regole=()=>{const x=_rg();if(!isMgr()||!T.data||!T.data.ite
 <script>
 /* ===== Piano Gratis: questionario rapido che compila da solo chi si iscrive (le altre risposte prendono i valori consigliati) ===== */
 (function(){
-const KEEP=/^(name|depts|type_|sh_|people|swap|season|hours|accounts|sum)/;
+const KEEP=/^(name|depts|type_|sh_|people|swap|season|rhythm|hours|accounts|sum)/;
 const BIZOF={hotel:'hotel',ristorante:'rist',bar:'bar',negozio:'shop',altro:'other'};
 const quick=()=>!!(ui.wz&&ui.wz.quick);
 const _rd=wzRawDepts;wzRawDepts=function(){const L=_rd();return quick()?L.filter(d=>d.key!=='dir'):L};
@@ -5654,6 +5656,20 @@ const _wr=wzRender;wzRender=function(){_wr.apply(this,arguments);const W=wzState
 const _sv=wzSave;wzSave=function(){_sv.apply(this,arguments);const s=wzSteps()[wzState().i];if(s&&s.type==='flow'&&document.getElementById('wzf-on'))wzA(s.id).flow=flowRead('wzf',s.kind)};
 const _wc=wzConfig;wzConfig=function(){const C=_wc();C.departments=(C.departments||[]).map(d=>{const f=wzA('flow_'+d.key).flow;return f?{...d,flow:f}:d});return C};
 window.flowPeaks=flowPeaks;window.flowWindows=flowWindows;
+})();
+</script>
+<script>
+/* ===== Ritmo sonno-veglia: impostazione dell'attività (Regole e creazione della struttura) ===== */
+(function(){
+const OPTS=[['strict','È una regola','Il turno dopo inizia alla stessa ora o più tardi (mattina → centrale → pomeriggio → notte), mai prima; alla notte solo dal pomeriggio o dopo un riposo; chi fa tante notti riceve pomeriggi, non mattine'],['soft','È una preferenza','Si cerca di rispettarlo, ma se serve a coprire i turni si fa un’eccezione'],['off','Non contarlo','Nessun controllo sui cambi di orario']];
+const _rg=V.regole;V.regole=()=>{const x=_rg();if(!isMgr())return x;const cur=rules().rhythm||'strict';
+  return x+`<div class="card"><h3>Ritmo sonno-veglia</h3><p class="muted" style="margin-top:0;font-size:13px">Cambiare orario ogni giorno stanca: niente pomeriggio e poi mattina, niente mattina e poi notte. Vale per tutti; ognuno può dire nelle sue preferenze quanto gli pesano i cambi.</p>
+  <div class="pfseg">${OPTS.map(([v,l])=>`<button class="ghost sm ${cur===v?'on':''}" data-act="rhyset" data-v="${v}">${l}</button>`).join('')}</div><small class="muted" style="display:block;margin-top:6px">${h((OPTS.find(o=>o[0]===cur)||OPTS[0])[2])}</small></div>`};
+A.rhyset=function(v){run(()=>api('save_settings',{rules:{...rules(),rhythm:v},shifts:[]}),v==='strict'?'Ritmo sonno-veglia: regola':v==='soft'?'Ritmo sonno-veglia: preferenza':'Ritmo sonno-veglia spento')};
+// creazione della struttura: una domanda, anche nel questionario rapido
+const _ws=wzSteps;wzSteps=function(){const S=_ws();if(S.some(s=>s.id==='rhythm'))return S;const i=S.findIndex(s=>s.id===(ui.wz&&ui.wz.quick?'hours':'rest'));
+  S.splice(i<0?S.length-1:i,0,{id:'rhythm',q:'Cambi di orario: quanto contano?',hint:'Per il ritmo sonno-veglia: il turno del giorno dopo inizia alla stessa ora o più tardi, mai prima, e chi fa tante notti riceve pomeriggi invece delle mattine.',type:'single',options:OPTS.map(([v,l,d],k)=>[v,l,d,k===0])});return S};
+const _wc=wzConfig;wzConfig=function(){const C=_wc();C.rules={...(C.rules||{}),rhythm:wzA('rhythm').choice||'strict'};return C};
 })();
 </script>
 </body>
