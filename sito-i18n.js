@@ -162,7 +162,10 @@ var K = [
 "pausa",
 "Con {p} persone restano {n} turni scoperti: li vedi nella riga rossa «Scoperti». Turnario lo dice subito e ti mostra quante persone servono.",
 "Pause: con {p} persone in {n} turni su {t} la pausa resta senza un collega che copra. Con così poco personale non si possono rispettare sempre le pause: Turnario te lo segnala.",
-"Da {a} a {n} persone nella prova."
+"Da {a} a {n} persone nella prova.",
+"+ installazione",
+"una tantum",
+"Installazione 300 € una tantum per tutti i piani, ora scontata a 195 €."
 ];
 
 var L = {};
