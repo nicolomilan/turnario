@@ -1,7 +1,7 @@
 // Prova dei turni (sito e demo): pause, giorni scoperti e pause senza un collega
 const mm = (x) => +x.slice(0, 2) * 60 + +x.slice(3, 5);
-// pausa: 30 minuti di base, 10 minuti per la notte, nessuna per gli spezzati
-export const breakOf = (code, start, end, split) => (split ? 0 : code === 'N' ? 10 : 30);
+// pausa: 30 minuti di base, 10 minuti per la notte; nessuna per gli spezzati e per i turni fino a 6 ore (come nell'app)
+export const breakOf = (code, start, end, split) => { if (split) return 0; if (start && end) { let d = mm(end) - mm(start); if (d <= 0) d += 1440; if (d <= 360) return 0; } return code === 'N' ? 10 : 30; };
 // quante persone servono ogni giorno per turno (fabbisogno base più le eccezioni per giorno della settimana)
 export function needOf(shifts, needs, wd) {
   const o = Object.fromEntries(shifts.map((s) => [s.code, s.need]));

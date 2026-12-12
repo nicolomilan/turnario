@@ -167,7 +167,10 @@ var K = [
 "una tantum",
 "Piani a pagamento: installazione fatta da noi, 300 € una tantum, ora scontata a 195 €. Il piano Gratis lo installi da solo.",
 "Turni di gennaio pubblicati.",
-"Domani hai la Mattina, 07:00–15:30."
+"Domani hai la Mattina, 07:00–15:30.",
+"Centrale",
+"Mancano persone in {n} turni: li vedi nella riga rossa.",
+"In {n} turni la pausa resta senza un collega."
 ];
 
 var L = {};

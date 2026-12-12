@@ -403,6 +403,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (lastResort[e]) s += 25;
             if (hasH(e)) { const hs = emps.filter(hasH), tw = hs.reduce((a, x) => a + w[x], 0), ml = tw ? hs.reduce((a, x) => a + hw[x], 0) / tw : hrOf(sl.code); s += ((hw[e] - w[e] * ml) * (hrOf(sl.code) - ml)) / 16; } // a parità di giorni, chi ha fatto turni corti prende quelli lunghi
             if (prev === sl.code) s -= nights.has(sl.code) ? 9 : 4; // serie di notti più lunghe = meno riposi sprecati
+            else if (nights.has(sl.code)) s += (cnt[e][sl.code] - avg) * 3 * wf; // una nuova serie di notti va a chi ne ha fatte meno
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
             if (rules.noSingleDays !== false && consec[e] === 1) s -= 6 * wc * (F.isolated / 100);
