@@ -363,7 +363,9 @@ H.signup_business = async (_me, p) => {
   // chi si iscrive da solo parte dal piano Gratis (10 persone, 2 reparti da 6, 2 in direzione, con pubblicità della casa)
   const biz = await q(db.from('businesses').insert({ name: bname, kind, plan: 'free' }).select().single()) as any;
   let i = 0;
-  for (const t of TEMPLATES[kind]) {
+  // questionario rapido (piano Gratis): reparti, turni e persone li crea chi si iscrive, rispondendo a poche domande
+  if (p.quick) await q(db.from('businesses').update({ rules: { setup: { pending: true, quick: true } } }).eq('id', biz.id));
+  for (const t of (p.quick ? [] : TEMPLATES[kind])) {
     const dep = await q(db.from('departments').insert({ business_id: biz.id, name: t.name, position: i++ }).select().single()) as any;
     await q(db.from('shift_types').insert(t.shifts.map((s: any, k: number) => ({ ...s, business_id: biz.id, department_id: dep.id, position: k }))));
   }
@@ -4149,13 +4151,28 @@ D.dev_create_hotel = async (u, p) => {
   return { ok: true, business_id: biz.id, shifts };
 };
 // Installazione guidata: dalle risposte del questionario crea struttura, reparti, turni, persone, organigramma e impostazioni
-D.dev_setup_apply = async (u, p) => {
-  await needDev(u);
-  const c = p.config || {}, str = (x: any, n = 80) => String(x ?? '').trim().slice(0, n);
+D.dev_setup_apply = async (u, p) => { await needDev(u); return await applySetup(p.config || {}, null); };
+// questionario rapido del piano Gratis: lo compila chi si è appena iscritto, nella propria attività ancora vuota
+H.setup_quick = async (me, p) => {
+  needManager(me);
+  const biz0 = (await q(db.from('businesses').select('*').eq('id', me.business_id).single()) as any);
+  if (!biz0.rules?.setup?.pending) fail(409, 'L\'attività è già configurata.');
+  if ((await q(db.from('departments').select('id').eq('business_id', me.business_id)) as any[]).length) fail(409, 'L\'attività ha già dei reparti.');
+  const c = p.config || {}, depts = Array.isArray(c.departments) ? c.departments : [], ppl = Array.isArray(c.people) ? c.people : [];
+  if (biz0.plan === 'free') {
+    if (depts.length > FREE.depts) fail(402, `Il piano Gratis ha al massimo ${FREE.depts} reparti.`);
+    if (ppl.length + 1 > FREE.total) fail(402, `Il piano Gratis arriva a ${FREE.total} persone in tutto, tu compreso.`);
+    if (ppl.filter((x: any) => !x.dept).length + 1 > FREE.noDept) fail(402, `Il piano Gratis ha al massimo ${FREE.noDept} persone in direzione, tu compreso.`);
+    for (const d of depts) if (ppl.filter((x: any) => x.dept === d.key).length > FREE.perDept) fail(402, `Il piano Gratis arriva a ${FREE.perDept} persone per reparto: ${String(d.name || '')}.`);
+  }
+  return await applySetup(c, { b: me.business_id, me, biz: biz0 });
+};
+async function applySetup(c: any, into: { b: string; me: Me; biz: any } | null) {
+  const str = (x: any, n = 80) => String(x ?? '').trim().slice(0, n);
   const T = (x: any) => /^\d\d:\d\d$/.test(String(x || '')) ? x : null;
   const num = (x: any, lo: number, hi: number, d: number) => { const v = Number(x); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
   const name = str(c.name); if (!name) fail(400, 'Manca il nome della struttura.');
-  const dup = await q(db.from('businesses').select('id').eq('name', name).gte('created_at', new Date(Date.now() - 120e3).toISOString())) as any[];
+  const dup = into ? [] : await q(db.from('businesses').select('id').eq('name', name).gte('created_at', new Date(Date.now() - 120e3).toISOString())) as any[];
   if (dup.length) fail(409, `"${name}" è stata appena installata: la trovi nella lista dei tuoi hotel.`);
   const depts = (Array.isArray(c.departments) ? c.departments : []).slice(0, 12);
   if (!depts.length) fail(400, 'Serve almeno un reparto.');
@@ -4175,7 +4192,8 @@ D.dev_setup_apply = async (u, p) => {
     customTimes: ['often', 'rare'].includes(r.customTimes) ? r.customTimes : undefined, wantCentrale: r.wantCentrale === true || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };
-  const biz = await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(Number(c.lat)) ? Number(c.lat) : null, lng: Number.isFinite(Number(c.lng)) ? Number(c.lng) : null, address: str(c.address, 200) || null, rules }).select().single()) as any;
+  if (into) { await q(db.from('businesses').update({ name, address: str(c.address, 200) || null, rules: { ...(into.biz.rules || {}), ...rules, setup: { ...rules.setup, by: 'quick', pending: false } } }).eq('id', into.b)); }
+  const biz = into ? { id: into.b } : await q(db.from('businesses').insert({ name, kind: 'hotel', lat: Number.isFinite(Number(c.lat)) ? Number(c.lat) : null, lng: Number.isFinite(Number(c.lng)) ? Number(c.lng) : null, address: str(c.address, 200) || null, rules }).select().single()) as any;
   const b = biz.id, depId: Record<string, string> = {};
   const colors = ['#D97706', '#2563EB', '#4C1D95', '#0F9F6E', '#BE123C', '#0E7490', '#6D28D9', '#B45309'];
   for (const [i, d] of depts.entries()) {
@@ -4201,7 +4219,8 @@ D.dev_setup_apply = async (u, p) => {
     }
   }
   // persone (con o senza account), contratti, organigramma
-  const ppl = (Array.isArray(c.people) ? c.people : []).slice(0, 300), mid: Record<string, string> = {}, creds: any[] = [];
+  const ppl = (Array.isArray(c.people) ? c.people : []).slice(0, 300), mid: Record<string, string> = into ? { me: into.me.id } : {}, creds: any[] = [];
+  if (into) await db.from('contracts').upsert({ member_id: into.me.id, business_id: b, kind: 'full', weekly_hours: num((c.contract || {}).weekly_hours, 1, 48, 40), days_per_week: num((c.contract || {}).days_per_week, 1, 6, 5), leave_days_year: num((c.contract || {}).leave_days_year, 0, 60, 26), rol_hours_year: num((c.contract || {}).rol_hours_year, 0, 300, 104) });
   const cd = c.contract || {};
   for (const x of ppl) {
     const nm = str(x.name, 80); if (!nm) continue;
@@ -4238,11 +4257,11 @@ D.dev_setup_apply = async (u, p) => {
     const adj = se.closed ? [] : depts.flatMap((d: any) => (d.shifts || []).map((sh: any) => ({ department_id: depId[d.key], shift_code: String(sh.code || '').toUpperCase().slice(0, 2), skill: null, delta: Number(se.delta) || 0 }))).filter((a: any) => a.delta);
     await db.from('seasons').insert({ business_id: b, name: str(se.name, 60) || 'Stagione', from_md: se.from_md, to_md: se.to_md, closed: !!se.closed, adjustments: adj });
   }
-  await log(b, `Struttura installata dallo sviluppatore con l'installazione guidata (${depts.length} reparti, ${ppl.length} persone).`);
+  await log(b, into ? `${into.me.name} ha configurato l'attività con il questionario rapido (${depts.length} reparti, ${ppl.length + 1} persone).` : `Struttura installata dallo sviluppatore con l'installazione guidata (${depts.length} reparti, ${ppl.length} persone).`);
   let shifts: any = null;
   if (c.demoShifts) { try { shifts = await fillDemo(b); } catch (e) { shifts = { error: String((e as any)?.message || e).slice(0, 200) }; } }
   return { ok: true, business_id: b, credentials: creds, shifts };
-};
+}
 // Risposte aperte interpretate dall'IA di Claude (si attiva con la chiave ANTHROPIC_API_KEY nelle impostazioni delle funzioni)
 D.dev_setup_ai = async (u, p) => {
   await needDev(u);

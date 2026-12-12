@@ -958,7 +958,7 @@ document.addEventListener('submit',async ev=>{
       const fl=[...((document.getElementById('su-plan')||{}).files||[])];
       if(fl.length>6)throw new Error('Puoi allegare al massimo 6 file del planning.');
       if(fl.some(x=>x.size>20*1024*1024))throw new Error('Un file del planning supera 20 MB.');
-      const r=await api('signup_business',{business_name:f.get('business_name'),kind:f.get('kind'),name:f.get('name'),email:f.get('email'),password:f.get('password')});
+      const r=await api('signup_business',{business_name:f.get('business_name'),kind:f.get('kind'),name:f.get('name'),email:f.get('email'),password:f.get('password'),quick:true});
       if(fl.length&&r&&r.business_id)plan={biz:r.business_id,fl};
     }
     busy(true);
@@ -3182,7 +3182,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v132';
+const APP_V='v133';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5527,6 +5527,38 @@ const _r=render;render=function(){_r.apply(this,arguments);try{check();if(T.data
 // Regole: chi è il referente privacy e se l'accordo è accettato
 const _rg=V.regole;V.regole=()=>{const x=_rg();if(!isMgr()||!T.data||!T.data.items)return x;const d=T.data;
   return x+`<div class="card"><h3>Privacy</h3><p style="margin:0 0 6px">Referente privacy: <b>${h((d.referente||{}).name||'non scelto')}</b></p><p class="muted" style="margin:0 0 8px;font-size:14px">${d.accepted?`Accordo sul trattamento dei dati accettato da ${h(d.accepted.name)} il ${new Date(d.accepted.at).toLocaleDateString('it-IT')}, paragrafo per paragrafo.`:'Accordo sul trattamento dei dati ancora da accettare.'}</p><button class="ghost sm" data-act="termsother">Cambia referente</button></div>`};
+})();
+</script>
+<script>
+/* ===== Piano Gratis: questionario rapido che compila da solo chi si iscrive (le altre risposte prendono i valori consigliati) ===== */
+(function(){
+const KEEP=/^(biz|name|depts|type_|sh_|need_|people|privacy|accounts|sum)/;
+const quick=()=>!!(ui.wz&&ui.wz.quick);
+const _rd=wzRawDepts;wzRawDepts=function(){const L=_rd();return quick()?L.filter(d=>d.key!=='dir'):L};
+const _ws=wzSteps;wzSteps=function(){const S=_ws();if(!quick())return S;
+  return S.filter(s=>KEEP.test(s.id)).map(s=>{
+    if(s.id==='name')return{...s,hint:'Nome e indirizzo: il resto lo chiedo dopo.',fields:s.fields.filter(f=>f[0]!=='rooms')};
+    if(s.id==='depts')return{...s,hint:'Con il piano Gratis al massimo 2 reparti; la direzione non conta come reparto. Se ne avete altri, scrivili in "Altro".',options:s.options.filter(o=>o[0]!=='dir'),def:(s.def||[]).filter(k=>k!=='dir')};
+    if(s.id==='people')return{...s,q:'Chi lavora con te?',hint:'Tu ci sei già. Scrivi una persona per riga: nome, reparto, ruolo, email (facoltativa). Piano Gratis: al massimo 10 persone in tutto, 6 per reparto e 2 in direzione (tu compreso). Per i part time aggiungi "part time 24".',options:s.options.filter(o=>o[0]!=='demo')};
+    if(s.id==='privacy')return{...s,options:[['me','Io','Leggerò e spunterò i paragrafi al primo accesso',1]].concat(s.options.map(o=>[o[0],o[1],o[2],0]))};
+    return s})};
+// "Chi si occupa della privacy?" anche se non hai ancora scritto colleghi
+const _ws2=wzSteps;wzSteps=function(){const S=_ws2();if(quick()&&!S.some(s=>s.id==='privacy')){const i=S.findIndex(s=>s.id==='accounts');S.splice(i<0?S.length-1:i,0,{id:'privacy',q:'Chi si occupa della privacy?',hint:'È la persona che risponde dei dati del personale. Al primo accesso dovrà leggere e spuntare uno per uno i paragrafi dell\'accordo sul trattamento dei dati: non c\'è un pulsante "accetta tutto".',type:'single',options:[['me','Io','',1]]})}return S};
+const _wc=wzConfig;wzConfig=function(){const C=_wc();if(!quick())return C;
+  C.privacy=(wzA('privacy').choice||'me');C.direction={director:'me'};C.departmentsOrg=Object.fromEntries(C.departments.map(d=>['s_'+d.key,'me']));
+  C.people=C.people.map(p=>({...p,manager:false}));return C};
+const _pick=A.wzpick;A.wzpick=function(v){if(quick()){const s=wzSteps()[wzState().i];if(s&&s.id==='depts'){const X=wzA('depts'),cur=(X.multi||s.def||[]).map(String);if(!cur.includes(String(v))&&cur.length+wzRawDepts().filter(d=>d.custom).length>=2)return toast('Con il piano Gratis al massimo 2 reparti')}}return _pick.apply(this,arguments)};
+const _wr=wzRender;wzRender=function(){_wr.apply(this,arguments);if(!quick())return;const el=document.getElementById('wz');if(!el)return;const t=el.querySelector('.top2 span');if(t)t.textContent=t.textContent.replace('Installazione guidata','Configura la tua attività');
+  const ids=new Set(wzSteps().map(s=>s.id));el.querySelectorAll('.sum[data-act=wzgo]').forEach(r=>{if(![...ids].some(id=>id===r.dataset.v||id.startsWith(r.dataset.v))){r.removeAttribute('data-act');r.style.cursor='default';const m=r.querySelector(':scope>small');if(m)m.textContent='consigliato'}})};
+const _wi=A.wzinstall;A.wzinstall=async function(){if(!quick())return _wi.apply(this,arguments);const W=wzState();if(W.installing)return;const C=wzConfig();if(!C.name)return toast('Manca il nome');
+  W.installing=true;const ib=document.querySelector('[data-act=wzinstall]');if(ib){ib.disabled=true;ib.textContent='Configuro…'}const O=C.departmentsOrg;C.departments=C.departments.map(d=>({...d,scheduler:O['s_'+d.key]||null,deputy:null}));
+  try{busy(true);const r=await api('setup_quick',{config:C});busy(false);const el=document.getElementById('wz');if(el)el.remove();ui.wz=null;const cr=(r.credentials||[]).filter(x=>x.password);ui.wzCreds={name:C.name,list:cr};
+    modal(`<h3>Fatto!</h3><p class="muted">${h(C.name)}: ${C.departments.length} reparti, ${C.people.length+1} persone${cr.length?`, ${cr.length} accessi creati`:''}. Le altre regole hanno i valori consigliati: le cambi quando vuoi in Regole.</p><p>Prossimo passo: vai in <b>Turni</b> e crea il primo mese.</p>`,
+     `${cr.length?'<button class="ghost" data-act="wzcreds">Stampa i fogli di accesso</button>':''}<button class="primary" data-act="quickdone">Inizia</button>`)}
+  catch(e){busy(false);W.installing=false;if(ib&&ib.isConnected){ib.disabled=false;ib.textContent='Installa'}toast(e.message)}};
+A.quickdone=function(){closeModal();location.reload()};
+// si apre da solo alla prima entrata di chi si è appena iscritto
+const _r=render;render=function(){_r.apply(this,arguments);try{if(D&&D.me&&ui.view==='app'&&!ui.asMember&&isMgr()&&!D.departments.length&&(rules()||{}).setup&&rules().setup.pending&&!ui.wz&&!ui.quickShown){ui.quickShown=true;wzOpen({name:D.business.name});ui.wz.quick=true;wzRender()}}catch(_){}};
 })();
 </script>
 </body>

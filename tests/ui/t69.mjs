@@ -1,0 +1,24 @@
+// Piano Gratis: questionario rapido compilato da chi si iscrive (poche domande, il resto con i valori consigliati)
+import {boot} from './h.mjs';
+let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x||'');if(!c)bad++};const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const {w,errs,click}=await boot({role:'manager'});const D=w.document,step=()=>w.eval("wzSteps()[ui.wz.i].id"),T=()=>D.getElementById('wz').textContent;
+w.eval(`D.departments=[];D.business.rules={...D.business.rules,setup:{pending:true,quick:true}};ui.quickShown=false;ui.wz=null;render()`);await wait(200);
+ok('si apre da solo per chi si è appena iscritto',!!D.getElementById('wz')&&w.eval('!!(ui.wz&&ui.wz.quick)')&&/Configura la tua attività/.test(T()));
+const ids=()=>w.eval("wzSteps().map(s=>s.id).join(',')");
+ok('poche domande, niente timbrature, PMS, report, stagioni, scambi',!/punch|pms|report|season|swap|expiry|avail|flex|rest|contract|kind|org|who|times|dirwe|prefs|leaveswap/.test(ids()),ids());
+await click('wzpick','bar');await click('wznext');ok('nome senza camere',step()==='name'&&!D.getElementById('wz-rooms'));
+D.getElementById('wz-name').value='Bar Centrale';await click('wznext');
+ok('reparti senza "Direzione"',step()==='depts'&&!/Direzione/.test([...D.querySelectorAll('#wz .opt')].map(x=>x.textContent).join(' ')));
+await click('wzpick','sala');await click('wzpick','cuc');ok('massimo 2 reparti',w.eval("(wzA('depts').multi||[]).length")<=2,w.eval("JSON.stringify(wzA('depts').multi)"));
+for(let i=0;i<20&&step()!=='people';i++)await click('wznext');
+ok('persone: limiti del piano Gratis e niente persone finte',/al massimo 10 persone/.test(T())&&!/persone di prova/i.test(T()));
+D.getElementById('wz-o').value='Luca, Banco e caffetteria, barista\nSara, Banco e caffetteria, barista\nOmar, Sala e tavoli, cameriere';await click('wznext');
+for(let i=0;i<10&&step()!=='privacy';i++)await click('wznext');ok('domanda privacy con "Io"',step()==='privacy'&&/Io/.test(T()));
+for(let i=0;i<10&&step()!=='sum';i++)await click('wznext');ok('arriva al riepilogo',step()==='sum',ids());
+ok('domande in tutto (con 2 reparti)',w.eval('wzSteps().length')<=11,w.eval('wzSteps().length'));
+w.eval(`const _a0=api;api=async(a,p)=>{if(a==='setup_quick'){window.__sq=p.config;return{ok:true,credentials:[]}}return _a0(a,p)}`);await click('wzinstall');await wait(150);const C=w.eval('JSON.stringify(window.__sq)'),c=JSON.parse(C||'{}');
+ok('configurazione: io direttore, referente privacy e responsabile dei reparti',c.privacy==='me'&&c.direction.director==='me'&&c.departments.every(d=>d.scheduler==='me'),C.slice(0,300));
+ok('3 persone, nessuna in direzione',c.people.length===3&&c.people.every(p=>p.dept),JSON.stringify(c.people));
+ok('messaggio finale',/Fatto!/.test(D.getElementById('modal').textContent));
+ok('nessun errore',!errs.length,errs.join(' | '));
+console.log(bad?`QUESTIONARIO RAPIDO: ${bad} PROBLEMI`:'QUESTIONARIO RAPIDO: TUTTO OK');process.exit(bad?1:0);
