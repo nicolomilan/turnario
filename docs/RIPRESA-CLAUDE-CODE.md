@@ -21,7 +21,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 
 ## Com'è fatto il progetto
 - Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
-  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v135).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v136).
 - Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
 - Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
   Si pubblica con uno `index.ts` di una riga:
@@ -130,3 +130,4 @@ Non introdurre servizi a pagamento. Non cambiare il nome.
 - Privacy (v132): timbrature abbinate sul telefono (`attLocalWho`: matricola/payroll_code, email, nome) e al server solo `m` (id) o l'impronta `h`; massimo 2 mesi (`private.attendance_retention`); `att_close_month` salva il riepilogo in `attendance_reports` e cancella le timbrature del mese. Accordo sul trattamento dei dati: `TERMS`/`TERMS_V` in main.ts, `rules.privacy {referente, accepted}`, il referente spunta ogni paragrafo (nessun "accetta tutto"); domanda "Chi si occupa della privacy?" nell'installazione. Se si cambia il testo, aumentare `TERMS_V`: il referente rispunta tutto.
 - Pause (v131): sempre da scegliere (`BREAKS`, `breakCheck`): nessuna solo per spezzati e turni fino a 6 ore.
 - Questionario rapido del Gratis (v133): `signup_business` con `quick` non crea reparti; al primo accesso si apre l'installazione in modalità rapida (filtro `KEEP`), `H.setup_quick` → `applySetup` nell'attività esistente, con i limiti del Gratis.
+- Lavoro del giorno (v136): `occupancy.arrivals/departures`, `departments.flow` (`cleanFlow`, `save_flow`, `flowShifts`); `flowWindows`/`flowPeaks` in logic.js (copia identica nell'app); ore di punta calcolate da check-out, check-in e colazione se non scritte; pulizie = partenze + fermate × 0,5 / camere per persona; turni corti "Partenze"/"Arrivi" di preferenza ai part time. Privacy: blocco dopo 3 giorni (`termsBlocked`, `TERMS_OPEN`).

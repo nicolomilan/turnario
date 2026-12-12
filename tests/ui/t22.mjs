@@ -12,6 +12,7 @@ console.log(q());await next();                       // turni direzione (consigl
 console.log(q());await next();                       // persone direzione
 console.log(q());w.document.getElementById('wz-o').value='7-15, 15-23, 23-7';await next(); // FO altro
 console.log(q(), '| riga FO:', T().match(/Mattina 07:00–15:00/)?'ok':'no');await next();
+console.log(q());await next(); // ricevimento: persone in base ad arrivi e partenze
 console.log(q());await next(); // ruoli sala (consigliato)
 console.log(q());await click('wzsp','11:00|15:00|19:00|23:00');console.log('spezzato', /11:00–15:00 \/ 19:00–23:00/.test(T()));await next();
 console.log(q());await next();

@@ -577,7 +577,7 @@ async function loadAll(){
       sel(sb.from('publications').select('department_id,month').eq('business_id',b)),
       sel(sb.from('cell_locks').select('member_id,day').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('leaves').select('*').eq('business_id',b).lte('date_from',to).gte('date_to',from)),
-      sel(sb.from('occupancy').select('day,rooms').eq('business_id',b).gte('day',from).lte('day',to)),
+      sel(sb.from('occupancy').select('day,rooms,arrivals,departures').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('shift_notes').select('*').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7)).order('created_at',{ascending:false})),
       sel(sb.from('rework_windows').select('*').eq('business_id',b).eq('month',ui.month+'-01').order('created_at',{ascending:false})),
       sel(sb.from('keep_days').select('*').eq('business_id',b).gte('day',from).lte('day',to)),
@@ -586,7 +586,7 @@ async function loadAll(){
       sel(sb.from('seasons').select('*').eq('business_id',b).order('from_md'))]);
     const reqIds=[...new Set(days.map(x=>x.request_id).concat(offers.map(o=>o.request_id)))];
     const requests=reqIds.length?await sel(sb.from('requests').select('*').in('id',reqIds).order('created_at',{ascending:false})):[];
-    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),snotes,rwins,keeps,snaps,acks,seasons,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
+    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),occx:new Map(occ.map(o=>[o.day,o])),snotes,rwins,keeps,snaps,acks,seasons,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
     // (serve per "Vedi come": il server già nasconde le bozze a chi non fa i turni)
     D.assignments=assignments0.filter(a=>{const m=mem(a.member_id);return !m||canEditTeam(m.department_id)||isPublished(m.department_id,a.day.slice(0,7))});
     if(ui.preview&&ui.preview.month!==ui.month)ui.preview=null;
@@ -1792,7 +1792,7 @@ function parseOcc(txt){
     if((m=l.match(/^(\d{4})-(\d{2})-(\d{2})\D+(\d+)/)))ds=`${m[1]}-${m[2]}-${m[3]}`,rooms=+m[4];
     else if((m=l.match(/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?\D+(\d+)/))){let y=m[3]?+m[3]:Y;if(y<100)y+=2000;ds=`${y}-${p2(+m[2])}-${p2(+m[1])}`;rooms=+m[4]}
     else if((m=l.match(/^(\d{1,2})\D+(\d+)/))&&+m[1]>=1&&+m[1]<=31)ds=`${Y}-${p2(M)}-${p2(+m[1])}`,rooms=+m[2];
-    if(ds&&!isNaN(Date.parse(ds)))out.push({day:ds,rooms})}
+    if(ds&&!isNaN(Date.parse(ds))){const o={day:ds,rooms},nums=l.replace(/^[^;\t ]+[;\t ]+/,'').split(/[;\t]+/).map(x=>x.trim());if(nums.length>=3){if(nums[1]!=='')o.arrivals=+nums[1];if(nums[2]!=='')o.departures=+nums[2]}out.push(o)}}
   return out;
 }
 function occRuleRow(r,i,dp){const sh=shiftsOf(dp);return`<div class="row" data-occ="${i}">Se occupazione <select class="o-op"><option value="min" ${r.max==null?'selected':''}>≥</option><option value="max" ${r.max!=null?'selected':''}>≤</option></select>
@@ -1801,7 +1801,7 @@ function occRuleRow(r,i,dp){const sh=shiftsOf(dp);return`<div class="row" data-o
 Object.assign(A,{
   occ(){const dp=dept(ui.dept),R0=(dp.occ_rules&&dp.occ_rules.length?dp.occ_rules:[{min:85,shift_code:(shiftsOf(dp.id)[0]||{}).code,delta:1},{max:40,shift_code:(shiftsOf(dp.id)[0]||{}).code,delta:-1}]);
     const cur=[...Array(daysIn()).keys()].filter(d=>D.occ.has(dateOf(d))).map(d=>`${d+1}\t${D.occ.get(dateOf(d))}`).join('\n');
-    modal(`<h3>Occupazione prevista · ${monthLabel(ui.month)}</h3><p class="muted">Incolla dal gestionale (PMS) il report di previsione una riga per giorno con data e camere occupate: "12/12/2026;140", "2026-12-12 140" o "12 140". Il personale si adatta da solo, come con gli eventi.</p>
+    modal(`<h3>Occupazione prevista · ${monthLabel(ui.month)}</h3><p class="muted">Incolla dal gestionale (PMS) il report di previsione, una riga per giorno: giorno, camere occupate e, se li hai, arrivi e partenze ("12;140;35;28"). Con arrivi e partenze il personale segue anche il lavoro del giorno. Il personale si adatta da solo, come con gli eventi.</p>
     <label class="f">Camere totali della struttura<input type="number" id="oc-tot" min="0" max="5000" value="${rules().totalRooms||''}" placeholder="Es. 160"></label>
     <label class="f">Camere occupate per giorno<textarea id="oc-txt" rows="6" placeholder="1;120&#10;2;135&#10;...">${h(cur)}</textarea></label>
     <h4 style="margin:14px 0 4px">Regole per ${h(dp.name)}</h4><div class="occrules" id="oc-rules">${R0.map((r,i)=>occRuleRow(r,i,dp.id)).join('')}</div>
@@ -3001,20 +3001,20 @@ Object.assign(A,{
 /* --- import da OPERA (Forecast in CSV o Excel) --- */
 const MON={jan:1,gen:1,feb:2,mar:3,apr:4,may:5,mag:5,jun:6,giu:6,jul:7,lug:7,aug:8,ago:8,sep:9,set:9,oct:10,ott:10,nov:11,dec:12,dic:12};
 function operaDate(v){if(v==null||v==='')return null;if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}
-  const s=String(v).trim();let m;
+  const s=String(v).trim().replace(/^[A-Za-zÀ-ú]{2,4}\.?,?\s+(?=\d)/,'');let m;
   if((m=s.match(/^(\d{4})-(\d\d)-(\d\d)/)))return`${m[1]}-${m[2]}-${m[3]}`;
   if((m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/))){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${pad(+m[2])}-${pad(+m[1])}`}
   if((m=s.match(/^(\d{1,2})[\s\-]([A-Za-z]{3})[a-z]*[\s\-](\d{2,4})/))){const mo=MON[m[2].toLowerCase()];if(!mo)return null;const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${pad(mo)}-${pad(+m[1])}`}
   return null}
-function operaParse(rows,total){let hi=-1,dc=-1,rc=-1,pc=-1;
+function operaParse(rows,total){let hi=-1,dc=-1,rc=-1,pc=-1,ac=-1,xc=-1;
   for(let i=0;i<Math.min(rows.length,30)&&hi<0;i++){const r=rows[i].map(x=>String(x??'').toLowerCase());
     const d=r.findIndex(x=>/(^|\b)(date|data|giorno|business date|day)\b/.test(x)),o=r.findIndex(x=>/(occ(upied)?\.? ?rooms?|rooms? sold|room ?nights|camere (occ|vend)|occupate|^occ$|rms ?sold|sold)/.test(x)&&!/%|pct|perc/.test(x)),p=r.findIndex(x=>/(occ.*(%|pct|perc)|%\s*occ|occupancy)/.test(x));
-    if(d>=0&&(o>=0||p>=0)){hi=i;dc=d;rc=o;pc=p}}
+    if(d>=0&&(o>=0||p>=0)){hi=i;dc=d;rc=o;pc=p;ac=r.findIndex(x=>/^(arrivi|arrivals?|arr\.?)$/.test(x.trim()));xc=r.findIndex(x=>/^(partenze|departures?|dep\.?)$/.test(x.trim()))}}
   const out=[];
   const num=v=>{if(typeof v==='number')return v;const s=String(v??'').replace(/[^\d,.\-]/g,'');if(!s)return NaN;return Number(s.includes(',')&&!s.includes('.')?s.replace(',','.'):s.replace(/,/g,''))};
   for(let i=hi+1;i<rows.length;i++){const r=rows[i];if(hi<0){const d0=operaDate(r[0]),n0=num(r[1]);if(d0&&isFinite(n0))out.push({day:d0,rooms:Math.round(n0)});continue}
     const d=operaDate(r[dc]);if(!d)continue;let n=rc>=0?num(r[rc]):NaN;if(!isFinite(n)&&pc>=0&&total){const pv=num(r[pc]);if(isFinite(pv))n=pv<=1?pv*total:pv*total/100}
-    if(isFinite(n))out.push({day:d,rooms:Math.max(0,Math.round(n))})}
+    if(isFinite(n)){const o={day:d,rooms:Math.max(0,Math.round(n))};if(ac>=0&&isFinite(num(r[ac])))o.arrivals=Math.round(num(r[ac]));if(xc>=0&&isFinite(num(r[xc])))o.departures=Math.round(num(r[xc]));out.push(o)}}
   return{rows:out,found:hi>=0?{date:rows[hi][dc],rooms:rc>=0?rows[hi][rc]:null,pct:pc>=0?rows[hi][pc]:null}:null}}
 const _occCI=A.occ;
 A.occ=function(){_occCI.apply(this,arguments);const ta=document.getElementById('oc-txt');if(!ta)return;const el=document.createElement('div');
@@ -3023,7 +3023,7 @@ A.occ=function(){_occCI.apply(this,arguments);const ta=document.getElementById('
     try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
       const tot=+document.getElementById('oc-tot').value||rules().totalRooms||0;const R=operaParse(rows,tot);if(!R.rows.length){st.textContent='Non trovo le colonne con data e camere occupate: controlla il file o incolla i dati a mano.';return}
       const inM=R.rows.filter(r=>r.day.startsWith(ui.month)),other=R.rows.filter(r=>!r.day.startsWith(ui.month));
-      ta.value=inM.map(r=>`${+r.day.slice(8)};${r.rooms}`).join('\n');
+      ta.value=inM.map(r=>`${+r.day.slice(8)};${r.rooms}${r.arrivals!=null||r.departures!=null?`;${r.arrivals??''};${r.departures??''}`:''}`).join('\n');
       if(other.length){await api('save_occupancy',{rows:other});}
       st.innerHTML=`Letti <b>${R.rows.length}</b> giorni${R.found?` (colonne "${h(String(R.found.date))}" e "${h(String(R.found.rooms??R.found.pct))}")`:''}: ${inM.length} di ${monthLabel(ui.month)} qui sotto${other.length?`, ${other.length} degli altri mesi già salvati`:''}. Premi Salva.`}catch(err){st.textContent='Errore: '+err.message}}};
 /* --- export per il consulente del lavoro --- */
@@ -3182,7 +3182,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v135';
+const APP_V='v136';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5576,6 +5576,84 @@ const _wi=A.wzinstall;A.wzinstall=async function(){if(!quick())return _wi.apply(
 A.quickdone=function(){closeModal();location.reload()};
 // si apre da solo alla prima entrata di chi si è appena iscritto
 const _r=render;render=function(){_r.apply(this,arguments);try{if(D&&D.me&&ui.view==='app'&&!ui.asMember&&isMgr()&&!D.departments.length&&(rules()||{}).setup&&rules().setup.pending&&!ui.wz&&!ui.quickShown){ui.quickShown=true;wzOpen({name:D.business.name});ui.wz.quick=true;ui.wz.ans.biz={choice:BIZOF[D.business.kind]||'hotel'};wzRender()}}catch(_){}};
+})();
+</script>
+<script>
+/* ===== Personale in base al lavoro del giorno: arrivi e partenze (ricevimento), camere da pulire (pulizie) ===== */
+(function(){
+/* stessa logica del server (supabase/functions/api/logic.js) */
+// Personale in base al lavoro del giorno (arrivi, partenze, camere da pulire).
+// Fasce di punta: se non le scrive l'hotel le calcoliamo noi da check-out, check-in e orario della colazione:
+// gli ospiti prima fanno colazione e poi lasciano la camera, quindi le partenze si concentrano tra la fine
+// del picco della colazione e l'ora del check-out; gli arrivi nelle ore dopo il check-in.
+const fm = (x) => +String(x).slice(0, 2) * 60 + +String(x).slice(3, 5), fh = (m) => { m = ((Math.round(m / 15) * 15) % 1440 + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const FLOW_DEF = { kind: 'front', checkout: '11:00', checkin: '15:00', bkFrom: '07:00', bkTo: '10:30', perOut: 35, perIn: 25, hkFrom: '09:00', hkTo: '13:00', perRoom: 14, stay: 0.5, partShifts: false };
+function flowWindows(f0) {
+  const f = { ...FLOW_DEF, ...(f0 || {}) }, co = fm(f.checkout), ci = fm(f.checkin), b0 = fm(f.bkFrom), b1 = fm(f.bkTo);
+  const autoOut = { from: fh(Math.max(b0 + 90, co - 180, b0)), to: fh(Math.max(co, b0 + 120)) };
+  const autoIn = { from: fh(ci), to: fh(ci + 240) };
+  const out = f.outFrom && f.outTo ? { from: f.outFrom, to: f.outTo, auto: false } : { ...autoOut, auto: true };
+  const inn = f.inFrom && f.inTo ? { from: f.inFrom, to: f.inTo, auto: false } : { ...autoIn, auto: true };
+  const why = {
+    out: `Colazione ${f.bkFrom}–${f.bkTo}: nella prima ora e mezza quasi nessuno lascia la camera; le partenze si concentrano poi fino al check-out delle ${f.checkout}.`,
+    in: `Gli arrivi si concentrano nelle 4 ore dopo il check-in delle ${f.checkin}.`,
+  };
+  return { out, in: inn, hk: { from: f.hkFrom, to: f.hkTo }, why, f };
+}
+// fasce di punta del giorno con le persone che servono (si sommano ai picchi fissi del reparto)
+function flowPeaks(f0, o) {
+  if (!f0 || !f0.on || !o) return [];
+  const W = flowWindows(f0), f = W.f, out = [];
+  if (f.kind === 'hk') {
+    const stay = Math.max(0, (+o.rooms || 0) - (+o.arrivals || 0)), load = (+o.departures || 0) + f.stay * stay;
+    if (load > 0) out.push({ time_from: W.hk.from, time_to: W.hk.to, min_people: Math.max(1, Math.ceil(load / Math.max(1, f.perRoom))), why: 'camere' });
+    return out;
+  }
+  if (+o.departures > 0) out.push({ time_from: W.out.from, time_to: W.out.to, min_people: Math.max(1, Math.ceil(+o.departures / Math.max(1, f.perOut))), why: 'partenze' });
+  if (+o.arrivals > 0) out.push({ time_from: W.in.from, time_to: W.in.to, min_people: Math.max(1, Math.ceil(+o.arrivals / Math.max(1, f.perIn))), why: 'arrivi' });
+  return out;
+}
+
+const st=document.createElement('style');st.textContent=`.flw .two{gap:8px}.flw .why{font-size:13px;color:var(--muted);margin:4px 0 8px}.flw .win{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.flw .win b{min-width:120px}.flw .chipon{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--ok-soft);color:var(--ok)}`;document.head.appendChild(st);
+const t=(id,v)=>`<input type="time" id="${id}" value="${h(v||'')}" step="900">`,n=(id,v,mi,ma)=>`<input type="number" id="${id}" value="${h(v)}" min="${mi}" max="${ma}">`;
+// editor condiviso (Regole e installazione): px = prefisso degli id
+window.flowForm=function(px,f0,kind){const f={...FLOW_DEF,kind:kind||'front',...(f0||{})},W=flowWindows(f),man=!!(f.outFrom||f.inFrom);
+  if(f.kind==='hk')return`<div class="flw" data-px="${px}"><label class="crrow"><input type="checkbox" id="${px}-on" ${f.on?'checked':''}> Persone in base alle camere da pulire</label>
+   <p class="why">Ogni giorno conto le camere da rifare: le partenze per intero, le fermate a metà. Mi servono arrivi, partenze e camere occupate dal gestionale (Occupazione).</p>
+   <div class="two"><label class="f">Camere per persona<input type="number" id="${px}-pr" value="${f.perRoom}" min="4" max="40"></label><label class="f">Una fermata vale<select id="${px}-st">${[[0.3,'un terzo di camera'],[0.5,'mezza camera'],[0.7,'quasi una camera']].map(([v,l])=>`<option value="${v}" ${+f.stay===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+   <div class="two"><label class="f">Pulizie dalle${t(px+'-hf',f.hkFrom)}</label><label class="f">alle${t(px+'-ht',f.hkTo)}</label></div></div>`;
+  return`<div class="flw" data-px="${px}"><label class="crrow"><input type="checkbox" id="${px}-on" ${f.on?'checked':''}> Persone in base ad arrivi e partenze</label>
+   <p class="why">Più persone la mattina quando partono in tanti, il pomeriggio quando arrivano in tanti. Mi servono arrivi e partenze dal gestionale (Occupazione).</p>
+   <div class="two"><label class="f">Check-out entro le${t(px+'-co',f.checkout)}</label><label class="f">Check-in dalle${t(px+'-ci',f.checkin)}</label></div>
+   <div class="two"><label class="f">Colazione dalle${t(px+'-bf',f.bkFrom)}</label><label class="f">alle${t(px+'-bt',f.bkTo)}</label></div>
+   <div class="win"><b>Ore di punta</b><label class="crrow" style="margin:0"><input type="checkbox" id="${px}-man" ${man?'checked':''}> Le scrivo io</label>${man?'':'<span class="chipon">le calcoliamo noi</span>'}</div>
+   <div class="two"><label class="f">Partenze dalle${t(px+'-of',W.out.from)}</label><label class="f">alle${t(px+'-ot',W.out.to)}</label></div>
+   <div class="two"><label class="f">Arrivi dalle${t(px+'-if',W.in.from)}</label><label class="f">alle${t(px+'-it',W.in.to)}</label></div>
+   ${man?'':`<p class="why">${h(W.why.out)} ${h(W.why.in)}</p>`}
+   <div class="two"><label class="f">Partenze per persona nella punta<input type="number" id="${px}-po" value="${f.perOut}" min="5" max="200"></label><label class="f">Arrivi per persona nella punta<input type="number" id="${px}-pi" value="${f.perIn}" min="5" max="200"></label></div>
+   <label class="crrow"><input type="checkbox" id="${px}-pt" ${f.partShifts?'checked':''}> Turni corti per le punte ("Partenze" e "Arrivi"), di preferenza ai part time</label></div>`};
+window.flowRead=function(px,kind){const g=id=>{const e=document.getElementById(px+'-'+id);return e?(e.type==='checkbox'?e.checked:e.value):undefined};
+  if(kind==='hk')return{on:!!g('on'),kind:'hk',perRoom:+g('pr')||14,stay:+g('st')||0.5,hkFrom:g('hf'),hkTo:g('ht')};
+  const man=!!g('man');return{on:!!g('on'),kind:'front',checkout:g('co'),checkin:g('ci'),bkFrom:g('bf'),bkTo:g('bt'),outFrom:man?g('of'):null,outTo:man?g('ot'):null,inFrom:man?g('if'):null,inTo:man?g('it'):null,perOut:+g('po')||35,perIn:+g('pi')||25,partShifts:!!g('pt')}};
+const kindOf=dep=>/pulizi|piani|housekeep|camere/i.test(dep.name)?'hk':'front';
+// le ore di punta "calcolate da noi" si aggiornano mentre cambi check-out, check-in o colazione
+document.addEventListener('input',e=>{const box=e.target.closest&&e.target.closest('.flw');if(!box||box.querySelector('[id$="-man"]')?.checked)return;const px=box.dataset.px,f=flowRead(px,'front');if(f.kind!=='front')return;const W=flowWindows(f),s=(k,v)=>{const x=document.getElementById(px+'-'+k);if(x&&x!==e.target)x.value=v};s('of',W.out.from);s('ot',W.out.to);s('if',W.in.from);s('it',W.in.to);const w=box.querySelectorAll('.why')[1];if(w)w.textContent=W.why.out+' '+W.why.in});
+document.addEventListener('change',e=>{const box=e.target.closest&&e.target.closest('.flw');if(!box||!/-man$/.test(e.target.id))return;const px=box.dataset.px,f=flowRead(px,'front');f.outFrom=f.outTo=f.inFrom=f.inTo=null;if(e.target.checked){const W=flowWindows(f);Object.assign(f,{outFrom:W.out.from,outTo:W.out.to,inFrom:W.in.from,inTo:W.in.to})}box.outerHTML=flowForm(px,f,'front')});
+// copertura in griglia: anche il lavoro del giorno
+const _bs=baseSlots;baseSlots=function(depId,d){const out=_bs(depId,d),dp=dept(depId);if(!dp||!dp.flow||!dp.flow.on||!D.occx)return out;const P=flowPeaks(dp.flow,D.occx.get(dateOf(d)));if(!P.length)return out;
+  const sh=shiftsOf(depId).filter(s=>!s.is_course);for(const p of P){const cov=sh.filter(s=>window.peakCovers(s,p.time_from,p.time_to));if(!cov.length)continue;const have=out.filter(x=>cov.some(s=>s.code===x.code)).reduce((a,x)=>a+x.need,0),miss=p.min_people-have;if(miss<=0)continue;
+    const net=s=>{const m=x=>+x.slice(0,2)*60+ +x.slice(3,5);let a=m(s.end_time)-m(s.start_time);if(a<=0)a+=1440;return a};const best=cov.slice().sort((a,b)=>net(a)-net(b))[0],sl=out.find(x=>x.code===best.code&&!x.skill);if(sl)sl.need+=miss;else out.push({code:best.code,skill:null,need:miss})}return out};
+// Regole: una scheda per reparto
+const _rg=V.regole;V.regole=()=>{const x=_rg();const T=editableTeams().filter(d=>shiftsOf(d.id).length);if(!T.length)return x;
+  return x+T.map(d=>`<div class="card"><h3>Personale in base al lavoro · ${h(d.name)}</h3>${flowForm('fl'+d.id.slice(0,8),d.flow||{},(d.flow&&d.flow.kind)||kindOf(d))}<div class="row" style="margin-top:8px"><button class="ghost sm" data-act="flowsave" data-v="${d.id}">Salva</button></div></div>`).join('')};
+A.flowsave=async function(v){const d=dept(v),k=(d.flow&&d.flow.kind)||kindOf(d),f=flowRead('fl'+v.slice(0,8),k);try{const r=await api('save_flow',{department_id:v,flow:f});d.flow=r.flow;toast(f.on?'Salvato: vale dalla prossima creazione dei turni':'Spento');render()}catch(e){toast(e.message)}};
+// installazione a pagamento: ricevimento e pulizie dell'hotel
+const _ws=wzSteps;wzSteps=function(){const S=_ws();if(ui.wz&&ui.wz.quick)return S;const dp=wzDepts().filter(d=>d.type==='fo'||d.type==='piani');
+  dp.forEach(d=>{const i=S.findIndex(s=>s.id==='need_'+d.key);if(i<0||S.some(s=>s.id==='flow_'+d.key))return;S.splice(i+1,0,{id:'flow_'+d.key,q:`${d.name}: persone in base al lavoro del giorno?`,hint:d.type==='fo'?'Con arrivi e partenze dal gestionale metto più persone nelle ore di punta. Se non scrivi le ore di punta le calcoliamo noi da check-out, check-in e colazione.':'Con arrivi, partenze e camere occupate dal gestionale calcolo le camere da pulire e quante persone servono.',type:'flow',dept:d.key,kind:d.type==='fo'?'front':'hk'})});return S};
+const _wr=wzRender;wzRender=function(){_wr.apply(this,arguments);const W=wzState(),s=wzSteps()[W.i];if(!s||s.type!=='flow')return;const el=document.querySelector('#wz .in');if(!el)return;const p=el.querySelector('p.hint');if(p)p.insertAdjacentHTML('afterend',flowForm('wzf',{on:true,...(wzA(s.id).flow||{})},s.kind))};
+const _sv=wzSave;wzSave=function(){_sv.apply(this,arguments);const s=wzSteps()[wzState().i];if(s&&s.type==='flow'&&document.getElementById('wzf-on'))wzA(s.id).flow=flowRead('wzf',s.kind)};
+const _wc=wzConfig;wzConfig=function(){const C=_wc();C.departments=(C.departments||[]).map(d=>{const f=wzA('flow_'+d.key).flow;return f?{...d,flow:f}:d});return C};
+window.flowPeaks=flowPeaks;window.flowWindows=flowWindows;
 })();
 </script>
 </body>

@@ -1,6 +1,6 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, mixShares, restRuns, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
+import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, mixShares, restRuns, flowPeaks, flowWindows, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -709,7 +709,7 @@ H.generate = async (me, p) => {
   const pre = await ctxDays(b, addDays(first0, -CTX_DAYS), addDays(first0, -1), members.map((m: any) => m.id));
   const history = await historyFor(b, month, members, shifts);
   // occupazione prevista (dal PMS): sopra/sotto una soglia aggiunge o toglie persone
-  const occRows = await q(db.from('occupancy').select('day,rooms').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[];
+  const occRows = await q(db.from('occupancy').select('day,rooms,arrivals,departures').eq('business_id', b).gte('day', first0).lte('day', last0)) as any[];
   const occ = new Map(occRows.map((r: any) => [r.day, r.rooms])), totalRooms = Number(biz.rules?.totalRooms) || 0;
   // stagioni (si ripetono ogni anno): chiusura o personale in più/in meno
   const seasons = await q(db.from('seasons').select('*').eq('business_id', b)) as any[];
@@ -748,6 +748,11 @@ H.generate = async (me, p) => {
         const list = (memberRules[pt.member_id] ||= []);
         if (pt.status === 'ok') { const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === d); if (ex) ex.codes = ex.codes.filter((x: string) => okc.includes(x)); else list.push({ kind: 'day_codes', day: d, codes: okc }); }
         else { const bad = all.filter((c: string) => !okc.includes(c)); if (bad.length) list.push({ kind: 'avoid_codes', day: d, codes: bad, weight: 2 }); } } }
+    // lavoro del giorno: arrivi, partenze, camere da pulire (se il reparto lo usa)
+    const occBy = new Map(occRows.map((r: any) => [r.day, r])), flowDay = (d: number) => flowPeaks(dp.flow, occBy.get(dateOf(month, d)));
+    // turni corti delle punte: li prendono di preferenza i part time, chi è a tempo pieno li fa solo se serve
+    if (dp.flow && dp.flow.on && dp.flow.partShifts) { const short = sh.filter((x: any) => !x.is_course && netMinutes(x) <= 300).map((x: any) => x.code);
+      if (short.length) for (const id of ids) { const c: any = ctBy.get(id), list = (memberRules[id] ||= []); for (const code of short) list.push({ kind: c && c.kind === 'part' ? 'prefer_shift' : 'avoid_shift', shift_code: code, weight: c && c.kind === 'part' ? 2 : 1 }); } }
     const dayAdjust = (d: number) => { const day = dateOf(month, d);
       const ev = evRows.filter((e: any) => e.date_from <= day && e.date_to >= day).flatMap((e: any) => (e.adjustments || []).filter((a: any) => a.department_id === dp.id));
       const ss = seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ department_id: dp.id, shift_code: s.code, skill: null, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === dp.id));
@@ -789,9 +794,9 @@ H.generate = async (me, p) => {
       for (let d = fromIdx; d < n; d++) { const day = dateOf(month, d), cur0 = current && current[id] ? current[id][d] : 'R';
         if (c.offer_only && !avail.some((a: any) => a.member_id === id && a.kind === 'yes' && a.day === day) && (!cur0 || cur0 === 'R')) lim(d, []);
         if (c.notice_days && day < addDays(today0, Number(c.notice_days))) lim(d, cur0 && cur0 !== 'R' ? [cur0] : []); } }
-    if (p.precheck) { const pc = precheck({ shifts: sh.filter((x: any) => !x.is_course), memberIds: ids, n, needs, memberRules, dow, dayAdjust, fixed, peaks: peakRows.filter((x: any) => x.department_id === dp.id), holidays, rules: biz.rules, targetAdj, caps, from: fromIdx });
+    if (p.precheck) { const pc = precheck({ shifts: sh.filter((x: any) => !x.is_course), memberIds: ids, n, needs, memberRules, dow, dayAdjust, fixed, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay, holidays, rules: biz.rules, targetAdj, caps, from: fromIdx });
       prechecks.push({ department_id: dp.id, name: dp.name, ...pc, days: pc.days.map((x: any) => ({ ...x, day: dateOf(month, x.d) })) }); continue; }
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id) }, p.simulate ? 12 : 30);
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay }, p.simulate ? 12 : 30);
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
       const m = planMetrics(v.result, ids, sh, dow, holidays, history);
@@ -3329,11 +3334,33 @@ H.save_occupancy = async (me, p) => {
     await q(db.from('businesses').update({ rules: { ...biz.rules, totalRooms: t } }).eq('id', me.business_id));
   }
   const rows = (Array.isArray(p.rows) ? p.rows : []).slice(0, 400).filter((r: any) => isDate(r.day) && Number.isFinite(Number(r.rooms)))
-    .map((r: any) => ({ business_id: me.business_id, day: r.day, rooms: Math.max(0, Math.min(5000, Math.round(Number(r.rooms)))) }));
+    .map((r: any) => { const o: any = { business_id: me.business_id, day: r.day, rooms: Math.max(0, Math.min(5000, Math.round(Number(r.rooms)))) };
+      for (const k of ['arrivals', 'departures']) if (r[k] !== undefined && r[k] !== null && r[k] !== '' && Number.isFinite(Number(r[k]))) o[k] = Math.max(0, Math.min(5000, Math.round(Number(r[k])))); return o; });
   if (rows.length) await q(db.from('occupancy').upsert(rows));
   const del = (Array.isArray(p.clear) ? p.clear : []).filter(isDate);
   if (del.length) await q(db.from('occupancy').delete().eq('business_id', me.business_id).in('day', del));
   return { ok: true, saved: rows.length };
+};
+// personale in base al lavoro del giorno: arrivi e partenze (ricevimento) o camere da pulire (pulizie)
+function cleanFlow(f: any) {
+  const T = (x: any) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x || '')) ? String(x) : null, n = (x: any, lo: number, hi: number, d: number) => { const v = Number(x); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  if (!f || !f.on) return f && f.on === false ? { on: false } : null;
+  return { on: true, kind: f.kind === 'hk' ? 'hk' : 'front', checkout: T(f.checkout) || '11:00', checkin: T(f.checkin) || '15:00', bkFrom: T(f.bkFrom) || '07:00', bkTo: T(f.bkTo) || '10:30',
+    outFrom: T(f.outFrom), outTo: T(f.outTo), inFrom: T(f.inFrom), inTo: T(f.inTo), hkFrom: T(f.hkFrom) || '09:00', hkTo: T(f.hkTo) || '13:00',
+    perOut: n(f.perOut, 5, 200, 35), perIn: n(f.perIn, 5, 200, 25), perRoom: n(f.perRoom, 4, 40, 14), stay: n(f.stay, 0, 1, 0.5), partShifts: !!f.partShifts };
+}
+// turni corti per le punte (per i part time): si creano una volta, con fabbisogno base 0
+async function flowShifts(b: string, depId: string, f: any) {
+  if (!f || !f.on || f.kind === 'hk' || !f.partShifts) return;
+  const W = flowWindows(f), have = await q(db.from('shift_types').select('code,name').eq('department_id', depId)) as any[];
+  const add = async (code: string, name: string, a: string, z: string, color: string) => { if (have.some((x: any) => x.name === name)) return; let c = code; for (let i = 2; have.some((x: any) => x.code === c); i++) c = code[0] + i;
+    await q(db.from('shift_types').insert({ business_id: b, department_id: depId, code: c, name, start_time: a, end_time: z, need: 0, break_min: 0, color, position: 50 })); have.push({ code: c, name }); };
+  await add('PA', 'Partenze', W.out.from, W.out.to, '#0E7490'); await add('AR', 'Arrivi', W.in.from, W.in.to, '#B45309');
+}
+H.save_flow = async (me, p) => {
+  const dp = await needTeamEditor(me, p.department_id); const f = cleanFlow(p.flow);
+  await q(db.from('departments').update({ flow: f }).eq('id', dp.id)); await flowShifts(me.business_id, dp.id, f);
+  return { ok: true, flow: f, windows: f && f.on ? flowWindows(f) : null };
 };
 H.save_occ_rules = async (me, p) => {
   const dp = await needTeamEditor(me, p.department_id);
@@ -4229,6 +4256,8 @@ async function applySetup(c: any, into: { b: string; me: Me; biz: any } | null) 
       }
     }
   }
+  // personale in base ad arrivi, partenze e camere da pulire (installazione a pagamento)
+  for (const d of depts) { const f = cleanFlow(d.flow); if (f && f.on && depId[d.key]) { await q(db.from('departments').update({ flow: f }).eq('id', depId[d.key])); await flowShifts(b, depId[d.key], f); } }
   // persone (con o senza account), contratti, organigramma
   const ppl = (Array.isArray(c.people) ? c.people : []).slice(0, 300), mid: Record<string, string> = into ? { me: into.me.id } : {}, creds: any[] = [];
   if (into) await db.from('contracts').upsert({ member_id: into.me.id, business_id: b, kind: 'full', weekly_hours: num((c.contract || {}).weekly_hours, 1, 48, 40), days_per_week: num((c.contract || {}).days_per_week, 1, 6, 5), leave_days_year: num((c.contract || {}).leave_days_year, 0, 60, 26), rol_hours_year: num((c.contract || {}).rol_hours_year, 0, 300, 104) });

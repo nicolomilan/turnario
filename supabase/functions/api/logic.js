@@ -289,7 +289,7 @@ export function comfortSplit(seq, rules, dow, pre = []) {
 // fixed: { id: { giorno: {code, skill} } } celle che non si toccano (bloccate, già passate, altre persone)
 // history: { id: {nights, weekends, holidays} } lavorati negli ultimi 12 mesi → equità nel tempo
 // holidays: giorni festivi del mese; current: turni attuali (per "meno cambi"); weights: {fair, comfort, stable}
-export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {}, hoursT = {}, peaks = [] }) {
+export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {}, hoursT = {}, peaks = [], dayPeaks = () => [] }) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const hol = new Set(holidays);
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
@@ -367,7 +367,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   for (let d = P; d < P + n; d++) {
     const md = d - P, used = new Set();
     const spc = hol.has(md) ? 7 : hol.has(md + 1) ? 8 : null;
-    const slots = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(md), spc), peaks, dow(md), spc), dayAdjust(md)).map((x) => ({ ...x })).sort((a, b) => rarity(a.skill) - rarity(b.skill) || start[b.code] - start[a.code]);
+    const slots = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(md), spc), peaks.concat(dayPeaks(md)), dow(md), spc), dayAdjust(md)).map((x) => ({ ...x })).sort((a, b) => rarity(a.skill) - rarity(b.skill) || start[b.code] - start[a.code]);
     // celle fisse: occupano il loro posto e tolgono la persona dai candidati
     for (const e of emps) {
       const f = fx(e, md); if (!f) continue;
@@ -767,7 +767,7 @@ export function bugAutoFix(b, { version = '', collaudoGreenAt = null, now = Date
 
 // Controllo prima del calcolo: giorni in cui le persone disponibili non bastano, turni che nessuno può fare,
 // picchi che nessun turno copre e monte giorni del mese contro il fabbisogno. Non genera niente: avvisa.
-export function precheck({ shifts, memberIds, n, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, peaks = [], holidays = [], rules = {}, targetAdj = {}, caps = {}, from = 0 }) {
+export function precheck({ shifts, memberIds, n, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, peaks = [], dayPeaks = () => [], holidays = [], rules = {}, targetAdj = {}, caps = {}, from = 0 }) {
   const hol = new Set(holidays), days = [], T0 = targetDays(n, rules);
   const canDo = (e, code, d) => {
     const f = fixed[e] && fixed[e][d]; if (f) return f.code === code;
@@ -781,7 +781,7 @@ export function precheck({ shifts, memberIds, n, needs = [], memberRules = {}, d
   let needTot = 0;
   for (let d = from; d < n; d++) {
     const spc = hol.has(d) ? 7 : hol.has(d + 1) ? 8 : null;
-    const sl = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(d), spc), peaks, dow(d), spc), dayAdjust(d));
+    const sl = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(d), spc), peaks.concat(dayPeaks(d)), dow(d), spc), dayAdjust(d));
     const need = sl.reduce((a, x) => a + x.need, 0); needTot += need; if (!need) continue;
     const avail = memberIds.filter((e) => shifts.some((s) => canDo(e, s.code, d))).length;
     const codes = [...new Set(sl.map((x) => x.code))].map((c) => ({ code: c, need: sl.filter((x) => x.code === c).reduce((a, x) => a + x.need, 0), can: memberIds.filter((e) => canDo(e, c, d)).length })).filter((x) => x.can < x.need);
@@ -790,4 +790,36 @@ export function precheck({ shifts, memberIds, n, needs = [], memberRules = {}, d
   const monte = memberIds.reduce((a, e) => a + (caps[e] != null ? caps[e] : Math.max(0, T0 - (targetAdj[e] || 0))), 0) * (n - from) / n;
   const peaksOff = peaks.filter((p) => !shifts.some((s) => shiftCovers(s, p.time_from, p.time_to)));
   return { days, peaksOff, need: needTot, monte: Math.round(monte) };
+}
+
+// Personale in base al lavoro del giorno (arrivi, partenze, camere da pulire).
+// Fasce di punta: se non le scrive l'hotel le calcoliamo noi da check-out, check-in e orario della colazione:
+// gli ospiti prima fanno colazione e poi lasciano la camera, quindi le partenze si concentrano tra la fine
+// del picco della colazione e l'ora del check-out; gli arrivi nelle ore dopo il check-in.
+const fm = (x) => +String(x).slice(0, 2) * 60 + +String(x).slice(3, 5), fh = (m) => { m = ((Math.round(m / 15) * 15) % 1440 + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+export const FLOW_DEF = { kind: 'front', checkout: '11:00', checkin: '15:00', bkFrom: '07:00', bkTo: '10:30', perOut: 35, perIn: 25, hkFrom: '09:00', hkTo: '13:00', perRoom: 14, stay: 0.5, partShifts: false };
+export function flowWindows(f0) {
+  const f = { ...FLOW_DEF, ...(f0 || {}) }, co = fm(f.checkout), ci = fm(f.checkin), b0 = fm(f.bkFrom), b1 = fm(f.bkTo);
+  const autoOut = { from: fh(Math.max(b0 + 90, co - 180, b0)), to: fh(Math.max(co, b0 + 120)) };
+  const autoIn = { from: fh(ci), to: fh(ci + 240) };
+  const out = f.outFrom && f.outTo ? { from: f.outFrom, to: f.outTo, auto: false } : { ...autoOut, auto: true };
+  const inn = f.inFrom && f.inTo ? { from: f.inFrom, to: f.inTo, auto: false } : { ...autoIn, auto: true };
+  const why = {
+    out: `Colazione ${f.bkFrom}–${f.bkTo}: nella prima ora e mezza quasi nessuno lascia la camera; le partenze si concentrano poi fino al check-out delle ${f.checkout}.`,
+    in: `Gli arrivi si concentrano nelle 4 ore dopo il check-in delle ${f.checkin}.`,
+  };
+  return { out, in: inn, hk: { from: f.hkFrom, to: f.hkTo }, why, f };
+}
+// fasce di punta del giorno con le persone che servono (si sommano ai picchi fissi del reparto)
+export function flowPeaks(f0, o) {
+  if (!f0 || !f0.on || !o) return [];
+  const W = flowWindows(f0), f = W.f, out = [];
+  if (f.kind === 'hk') {
+    const stay = Math.max(0, (+o.rooms || 0) - (+o.arrivals || 0)), load = (+o.departures || 0) + f.stay * stay;
+    if (load > 0) out.push({ time_from: W.hk.from, time_to: W.hk.to, min_people: Math.max(1, Math.ceil(load / Math.max(1, f.perRoom))), why: 'camere' });
+    return out;
+  }
+  if (+o.departures > 0) out.push({ time_from: W.out.from, time_to: W.out.to, min_people: Math.max(1, Math.ceil(+o.departures / Math.max(1, f.perOut))), why: 'partenze' });
+  if (+o.arrivals > 0) out.push({ time_from: W.in.from, time_to: W.in.to, min_people: Math.max(1, Math.ceil(+o.arrivals / Math.max(1, f.perIn))), why: 'arrivi' });
+  return out;
 }
