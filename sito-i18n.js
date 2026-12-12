@@ -151,7 +151,18 @@ var K = [
 "Ristorante · cucina",
 "Camerieri: più persone a cena il venerdì e il sabato, e a pranzo la domenica.",
 "Cuochi: preparazione al mattino, più persone a cena il venerdì e il sabato, e a pranzo nel weekend.",
-"Preparazione"
+"Preparazione",
+"Turni automatici: 3 versioni al mese per reparto",
+"Fino a 10 persone: 2 reparti da 6 e 2 in direzione",
+"Chat aziendale e report per la direzione",
+"Portale lavoro per trovare personale",
+"Non incluso: ",
+"Scoperti",
+"Manca",
+"pausa",
+"Con {p} persone restano {n} turni scoperti: li vedi nella riga rossa «Scoperti». Turnario lo dice subito e ti mostra quante persone servono.",
+"Pause: con {p} persone in {n} turni su {t} la pausa resta senza un collega che copra. Con così poco personale non si possono rispettare sempre le pause: Turnario te lo segnala.",
+"Da {a} a {n} persone nella prova."
 ];
 
 var L = {};

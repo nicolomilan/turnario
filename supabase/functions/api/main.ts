@@ -1063,6 +1063,13 @@ H.set_cell = async (me, p) => {
   return { ok: true };
 };
 
+// pausa: 0 solo per spezzati e turni fino a 6 ore; altrimenti da 10 minuti a 2 ore
+function breakCheck(sh: any) {
+  const b = Math.round(Number(sh.break_min) || 0), m = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), one = (a: string, z: string) => { let d = m(z) - m(a); if (d <= 0) d += 1440; return d; };
+  const split = !!(sh.start2 && sh.end2), len = one(sh.start_time, sh.end_time) + (split ? one(sh.start2, sh.end2) : 0);
+  if (b === 0) { if (!split && len > 360) fail(400, `Turno "${String(sh.name || sh.code || '').trim()}": oltre le 6 ore serve una pausa (da 10 minuti a 2 ore).`); return 0; }
+  return Math.min(120, Math.max(10, b));
+}
 H.save_settings = async (me, p) => {
   needManager(me);
   const r = p.rules || {};
@@ -1095,7 +1102,7 @@ H.save_settings = async (me, p) => {
     const sp = t.test(s.start2 || '') && t.test(s.end2 || '');
     // spezzato: pausa minima tra le due parti (se impostata)
     const minP = Number(r.splitMinPause ?? 0); if (sp && minP > 0) { let gap = tmin(s.start2) - tmin(s.end_time); if (gap < 0) gap += 1440; if (gap < minP) fail(400, `Spezzato "${String(s.name || '').trim()}": tra le due parti servono almeno ${Math.floor(minP / 60)} ore${minP % 60 ? ' e ' + (minP % 60) + ' minuti' : ''} di pausa.`); }
-    await q(db.from('shift_types').update({ name: String(s.name).trim() || 'Turno', start_time: s.start_time, end_time: s.end_time, start2: sp ? s.start2 : null, end2: sp ? s.end2 : null, need: int(s.need, 0, 50, 1), ...(s.break_min != null ? { break_min: int(s.break_min, 0, 180, 0) } : {}) }).eq('id', s.id).eq('business_id', me.business_id));
+    await q(db.from('shift_types').update({ name: String(s.name).trim() || 'Turno', start_time: s.start_time, end_time: s.end_time, start2: sp ? s.start2 : null, end2: sp ? s.end2 : null, need: int(s.need, 0, 50, 1), ...(s.break_min != null ? { break_min: breakCheck({ ...s, start2: sp ? s.start2 : null, end2: sp ? s.end2 : null }) } : {}) }).eq('id', s.id).eq('business_id', me.business_id));
   }
   await log(me.business_id, `${me.name} ha aggiornato le regole.`);
   return { ok: true };
@@ -1473,7 +1480,7 @@ H.add_shift = async (me, p) => {
   if (!/^[A-Z]{1,2}$/.test(code) || code === 'R') fail(400, 'Sigla: 1-2 lettere, diversa da R.');
   if (!/^\d\d:\d\d$/.test(p.start_time) || !/^\d\d:\d\d$/.test(p.end_time)) fail(400, 'Orari non validi.');
   const colors = ['#D97706', '#2563EB', '#4C1D95', '#0F9F6E', '#BE123C', '#0E7490', '#A21CAF'];
-  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, break_min: Math.max(0, Math.min(180, Math.round(Number(p.break_min) || 0))), name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
+  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, break_min: breakCheck({ ...p, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null }), name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
   if (error) fail(400, /duplicate/.test(error.message) ? 'Sigla già usata in questo reparto.' : error.message);
   return { ok: true };
 };

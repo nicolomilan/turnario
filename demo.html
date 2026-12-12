@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Prova Turnario con i tuoi nomi</title>
-<meta name="description" content="Prova gratis il generatore di turni di Turnario: scegli il reparto, scrivi fino a quattro nomi e ottieni tre versioni dei turni del mese. Nessuna registrazione.">
+<meta name="description" content="Prova gratis il generatore di turni di Turnario: scegli il reparto, scrivi almeno cinque nomi e ottieni tre versioni dei turni del mese. Nessuna registrazione.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light dark">
@@ -168,6 +168,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .endrow{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:40px}
 
 .seg[hidden]{display:none!important}.seg.sub{margin-top:10px}.seg.sub button{min-height:34px;font-size:14px;padding:0 14px}
+.missrow th{color:#d70015}.missrow td{text-align:center;padding:4px 0}.miss{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#d70015;color:#fff;font-size:11px;font-weight:700}#msg .memo{display:block;margin-top:8px;color:var(--muted,#6e6e73)}
 </style>
 </head>
 <body>
@@ -192,7 +193,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       <form class="setup" id="f" novalidate>
         <div><span class="lbl" id="l-dep">Reparto</span><div class="seg" role="group" aria-labelledby="l-dep" id="dep"></div><div class="seg sub" role="group" aria-label="Ristorante" id="sub" hidden></div></div>
         <div><span class="lbl" id="l-mon">Mese</span><div class="seg" role="group" aria-labelledby="l-mon" id="mon"></div></div>
-        <div><span class="lbl">Persone</span><div class="people" id="names"></div><p class="cap" id="cap">Fino a quattro persone nella prova.</p></div>
+        <div><span class="lbl">Persone</span><div class="people" id="names"></div><p class="cap" id="cap">Da 5 a 6 persone nella prova.</p></div>
         <button class="btn btn-blue" type="submit" id="go"><svg class="spin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/><path d="M16.5 3.5v3.2h-3.2"/></svg><span>Genera i turni</span></button>
         <p class="rules">Regole della prova: 11 ore di riposo tra due turni, al massimo 5 giorni di fila, 2 giorni liberi dopo le notti, un weekend libero al mese. Nell'app le scegli tu, insieme alle preferenze di ognuno.</p>
       </form>
@@ -228,7 +229,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=22"></script>
+<script src="sito-i18n.js?v=23"></script>
 <script>
 translatePage();
 (function(){var b=document.getElementById('langbtn'),m=document.getElementById('langmenu'),M=window.LANG_MENU,cur=window.LANG_CODE;
@@ -249,9 +250,10 @@ b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'da
 </script>
 <script type="module">
 import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
-let MAX = 4;
+import { breakOf, gapsOf, breakGaps } from './prova.js?v=1';
+let MAX = 6; const MIN = 5;
 const PRESETS = {
-  fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:30', 1, '#5B3FD1']] },
+  fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', people: 5, shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']] },
   hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', people: 5, note: 'Nel weekend una persona in più per le camere delle partenze.', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['PA', 'Partenze', '10:00', '15:00', 0, '#0E7490'], ['C', 'Couverture (pomeriggio)', '17:00', '21:00', 1, '#B45309']],
     needs: [['PA', 6, 1], ['PA', 0, 1]] },
   rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala', people: 12, note: 'Camerieri: più persone a cena il venerdì e il sabato, e a pranzo la domenica.', shifts: [['PR', 'Pranzo', '11:00', '15:30', 3, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 4, '#A21CAF']],
@@ -267,7 +269,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const X = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg>';
 const PLUS = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg>';
-let dep = 'fo', names = ['Anna', 'Luca', 'Sara', 'Youssef'], last = null, tab = 0;
+let dep = 'fo', names = ['Anna', 'Luca', 'Sara', 'Youssef', 'Giulia'], last = null, tab = 0;
 const now = new Date(), months = [0, 1, 2].map((k) => { const d = new Date(now.getFullYear(), now.getMonth() + k, 1); return { v: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, l: d.toLocaleDateString(LOC, { month: 'long' }) }; });
 let mon = months[1].v;
 
@@ -280,9 +282,9 @@ function segment(el, items, cur, on) {
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); move(); on(b.dataset.k); });
 }
 const ALLN = ['Anna', 'Luca', 'Sara', 'Youssef', 'Giulia', 'Marco', 'Elena', 'Carmen', 'Davide', 'Chiara', 'Paolo', 'Omar'];
-function setDep(k) { dep = k; const p = PRESETS[k]; MAX = Math.max(4, p.people || 4); const want = p.people || 4;
+function setDep(k) { dep = k; const p = PRESETS[k]; MAX = Math.max(MIN + 1, p.people || MIN); const want = Math.max(MIN, p.people || MIN);
   while (names.length < want) names.push(ALLN.find((x) => !names.includes(x)) || ''); if (names.length > MAX) names = names.slice(0, MAX);
-  $('#cap').textContent = MAX > 4 ? T('Fino a {n} persone nella prova.', { n: MAX }) : T('Fino a quattro persone nella prova.'); paintNames(); }
+  $('#cap').textContent = T('Da {a} a {n} persone nella prova.', { a: MIN, n: MAX }); paintNames(); }
 let rsub = 'rist';
 const sub = $('#sub'), paintSub = () => { const g = PRESETS[dep].group; sub.hidden = !g; if (!g) return; sub.innerHTML = Object.entries(PRESETS).filter(([, p]) => p.group === g).map(([k, p]) => `<button type="button" data-k="${k}" aria-pressed="${k === dep}">${esc(T(p.sub))}</button>`).join(''); };
 segment($('#dep'), Object.entries(PRESETS).filter(([, p]) => p.tab).map(([k, p]) => [k, T(p.tab)]), dep, (k) => { setDep(k === 'rist' ? rsub : k); paintSub(); if (last) gen(); });
@@ -291,12 +293,12 @@ sub.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); i
 segment($('#mon'), months.map((m) => [m.v, m.l]), mon, (k) => { mon = k; if (last) gen(); });
 
 function paintNames() {
-  $('#names').innerHTML = names.map((n, i) => `<span class="person"><input aria-label="${esc(T('Persona'))} ${i + 1}" value="${esc(n)}" data-i="${i}" maxlength="20" autocomplete="off" spellcheck="false" placeholder="${esc(T('Nome'))}"><button type="button" data-del="${i}" aria-label="${esc(T('Togli'))} ${esc(n || T('Persona'))}" ${names.length <= 1 ? 'hidden' : ''}>${X}</button></span>`).join('')
+  $('#names').innerHTML = names.map((n, i) => `<span class="person"><input aria-label="${esc(T('Persona'))} ${i + 1}" value="${esc(n)}" data-i="${i}" maxlength="20" autocomplete="off" spellcheck="false" placeholder="${esc(T('Nome'))}"><button type="button" data-del="${i}" aria-label="${esc(T('Togli'))} ${esc(n || T('Persona'))}" ${names.length <= MIN ? 'hidden' : ''}>${X}</button></span>`).join('')
     + (names.length < MAX ? `<button type="button" class="addp" id="add">${PLUS}${esc(T('Aggiungi'))}</button>` : '');
 }
 $('#names').addEventListener('input', (e) => { const i = e.target.dataset.i; if (i != null) names[+i] = e.target.value; });
 $('#names').addEventListener('click', (e) => {
-  const d = e.target.closest('[data-del]'); if (d && names.length > 1) { names.splice(+d.dataset.del, 1); paintNames(); return; }
+  const d = e.target.closest('[data-del]'); if (d && names.length > MIN) { names.splice(+d.dataset.del, 1); paintNames(); return; }
   if (e.target.closest('#add') && names.length < MAX) { names.push(''); paintNames(); const ins = $('#names').querySelectorAll('input'); ins[ins.length - 1].focus(); }
 });
 paintNames();
@@ -311,10 +313,13 @@ function paint(anim) {
   const days = [...Array(n).keys()]; let k = 0;
   $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''}">${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(labels[i])}</th>${r.seq[e].map((c) => c === 'R' ? '<td class="r"><span>·</span></td>' : `<td class="c" title="${esc(labels[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}"><span style="--d:${k++};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill', 'idle'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
-  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.note ? `<span>${esc(T(p.note))}</span>` : '');
+  const gaps = gapsOf(r.seq, ids, shifts, p.needs, n, dow), bg = breakGaps(r.seq, ids, shifts, n);
+  if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td></tr>`);
+  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.note ? `<span>${esc(T(p.note))}</span>` : '');
   $('#msg').innerHTML = met.uncovered
-    ? `<span class="warn">${esc(T('Con {p} persone restano {n} turni scoperti: Turnario lo dice subito e ti mostra quante persone servono.', { p: ids.length, n: met.uncovered }))}</span>`
+    ? `<span class="warn">${esc(T('Con {p} persone restano {n} turni scoperti: li vedi nella riga rossa «Scoperti». Turnario lo dice subito e ti mostra quante persone servono.', { p: ids.length, n: met.uncovered }))}</span>`
     : (shifts.some((s) => s.end_time < s.start_time) ? esc(T('Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}.', { n: met.nightsSpread })) : esc(T('Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}.', { n: met.weekendSpread })));
+  if (bg.miss) $('#msg').insertAdjacentHTML('beforeend', `<span class="memo">${esc(T('Pause: con {p} persone in {n} turni su {t} la pausa resta senza un collega che copra. Con così poco personale non si possono rispettare sempre le pause: Turnario te lo segnala.', { p: ids.length, n: bg.miss, t: bg.tot }))}</span>`);
 }
 
 function gen() {
@@ -324,7 +329,7 @@ function gen() {
       const labels = names.map((x, i) => x.trim() || `${T('Persona')} ${i + 1}`).slice(0, MAX);
       const p = PRESETS[dep], [y, m] = mon.split('-').map(Number), n = new Date(y, m, 0).getDate();
       const dow = (d) => new Date(y, m - 1, d + 1).getDay();
-      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: 30 }));
+      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: breakOf(code) }));
       const ids = labels.map((_, i) => 'p' + i);
       const needs = (p.needs || []).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
       const rules = { maxConsec: 5, maxConsecEx: 6, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true };

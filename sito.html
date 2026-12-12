@@ -269,6 +269,8 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .pinok .pin{height:330vh;position:relative}
 .pinok .pin-in{position:sticky;top:52px;height:calc(100vh - 52px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(40px,6vw,96px);align-items:center}
 .pinok #come{padding-bottom:0}
+.pinok #pin .steps>div{cursor:pointer}.pinok #pin .steps>div:focus-visible{outline:2px solid var(--blue);outline-offset:6px;border-radius:12px}
+.pinok.pinfree .pin{height:auto}.pinok.pinfree .pin-in{position:relative;top:0;height:auto;padding:24px 0 clamp(88px,11vw,140px)}
 .pinok .steps{grid-template-columns:1fr;margin:0;gap:34px}
 .pinok #pin .steps>div.in{transition:opacity .6s var(--ease)}
 .pinok #pin .steps>div.in:not(.on){opacity:.32}
@@ -352,6 +354,8 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 @media (hover:hover){.vplay:hover{transform:scale(1.08)}}
 .vbox.playing .vplay{opacity:0;pointer-events:none;transform:scale(.8)}
 .seg[hidden]{display:none!important}.seg.sub{margin-top:10px}.seg.sub button{min-height:34px;font-size:14px;padding:0 14px}
+.missrow th{color:#d70015}.missrow td{text-align:center;padding:4px 0}.miss{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#d70015;color:#fff;font-size:11px;font-weight:700}#msg .memo{display:block;margin-top:8px;color:var(--muted,#6e6e73)}
+.plan li.no{color:var(--muted,#6e6e73)}.plan li.no svg{color:#d70015}
 </style>
 <script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 </head>
@@ -491,9 +495,14 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
           <h3>Gratis</h3><p class="for">Per iniziare con i turni, senza spendere.</p>
           <p class="price"><span class="num" data-v="0">0 €</span><small>/mese</small></p><p class="per">fino a 10 dipendenti: 2 reparti da 6 e 2 in direzione · con pubblicità</p>
           <ul>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici e app per i dipendenti</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici: 3 versioni al mese per reparto</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie, cambi</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Fino a 10 persone: 2 reparti da 6 e 2 in direzione</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Pubblicità poco invasive</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>3 versioni dei turni al mese per team</li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Occupazione dal gestionale</li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Timbrature e foglio presenze</li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Chat aziendale e report per la direzione</li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale lavoro per trovare personale</li>
           </ul>
           <a class="btn btn-blue" href="./#crea">Crea la tua attività</a>
         </div>
@@ -566,7 +575,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=22"></script>
+<script src="sito-i18n.js?v=23"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
@@ -633,7 +642,7 @@ function frame(){ticking=0;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
  if(!anim)return;
  var h=clamp(y/(vh*.7));if(heroTxt){heroTxt.style.opacity=1-h*.85;heroTxt.style.transform='translateY('+(-h*70)+'px) scale('+(1-h*.06)+')'}
  if(board){var br=board.getBoundingClientRect(),b=clamp((vh-br.top)/(vh*.75));board.style.transform='perspective(1600px) rotateX('+((1-b)*16).toFixed(2)+'deg) scale('+(.93+b*.07).toFixed(4)+')'}
- if(pin&&d.classList.contains('pinok')){var pr=pin.getBoundingClientRect(),P=clamp(-pr.top/(pr.height-vh+52)),x=P*3,i=Math.min(2,Math.floor(x));
+ if(pin&&d.classList.contains('pinok')&&!d.classList.contains('pinfree')){var pr=pin.getBoundingClientRect(),P=clamp(-pr.top/(pr.height-vh+52)),x=P*3,i=Math.min(2,Math.floor(x));
    steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--sp',clamp(x-k).toFixed(3))});
    scs.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--p',clamp((x-k)*1.15).toFixed(3))})}
  if(dark){var dr=dark.getBoundingClientRect();dark.style.setProperty('--g',clamp((vh-dr.top)/(vh*.9))*clamp(dr.bottom/(vh*.8)))}
@@ -641,6 +650,13 @@ function frame(){ticking=0;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
 }
 function req(){if(!ticking){ticking=1;requestAnimationFrame(frame)}}
 addEventListener('scroll',req,{passive:true});addEventListener('resize',req);req();setTimeout(req,600);
+/* i tre passi: un clic porta al passo; arrivati in fondo alla pagina la sezione non trattiene più lo scorrimento */
+function showStep(i){steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--sp',k<i?1:k===i?1:0)});scs.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--p',k===i?1:0)})}
+steps.forEach(function(s,k){s.setAttribute('tabindex','0');s.setAttribute('role','button');
+  var go=function(){if(!pin||!d.classList.contains('pinok'))return;if(d.classList.contains('pinfree')){showStep(k);return}
+    var top=pin.getBoundingClientRect().top+scrollY,len=pin.offsetHeight-innerHeight+52;scrollTo({top:top+len*((k+.55)/3),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+  s.addEventListener('click',go);s.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
+if(pin&&d.classList.contains('pinok'))addEventListener('scroll',function(){if(d.classList.contains('pinfree'))return;if(scrollY+innerHeight>=d.scrollHeight-40){var y0=scrollY,b0=pin.getBoundingClientRect().bottom,h0=pin.offsetHeight;d.classList.add('pinfree');var dh=h0-pin.offsetHeight;if(b0<0)scrollTo({top:y0-dh,behavior:'instant'});showStep(2)}},{passive:true});
 if(!anim)return;
 /* pulsanti "magnetici" e luce sulle tessere (solo mouse) */
 if(matchMedia('(hover:hover) and (pointer:fine)').matches){
@@ -685,8 +701,9 @@ v.addEventListener('play',function(){box.classList.add('playing')});v.addEventLi
 </script>
 <script type="module">
 import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
+import { breakOf, gapsOf, breakGaps } from './prova.js?v=1';
 const PRESETS = {
-  fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:30', 1, '#5B3FD1']] },
+  fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', people: 5, shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']] },
   hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', people: 5, note: 'Nel weekend una persona in più per le camere delle partenze.', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['PA', 'Partenze', '10:00', '15:00', 0, '#0E7490'], ['C', 'Couverture (pomeriggio)', '17:00', '21:00', 1, '#B45309']],
     needs: [['PA', 6, 1], ['PA', 0, 1]] },
   rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala', people: 12, note: 'Camerieri: più persone a cena il venerdì e il sabato, e a pranzo la domenica.', shifts: [['PR', 'Pranzo', '11:00', '15:30', 3, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 4, '#A21CAF']],
@@ -729,10 +746,13 @@ function paint(anim) {
   let k = 0;
   $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''}">${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${NAMES[i]}</th>${r.seq[e].map((c) => c === 'R' ? '<td class="r"><span>·</span></td>' : `<td class="c" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}"><span style="--d:${k++};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
-  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.note ? `<span>${esc(T(p.note))}</span>` : '');
+  const gaps = gapsOf(r.seq, ids, shifts, p.needs, n, dow), bg = breakGaps(r.seq, ids, shifts, n);
+  if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td></tr>`);
+  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.note ? `<span>${esc(T(p.note))}</span>` : '');
   $('#msg').innerHTML = met.uncovered
-    ? `<span class="warn">${esc(T('Con {p} persone restano {n} turni scoperti: Turnario lo dice subito e ti mostra quante persone servono.', { p: ids.length, n: met.uncovered }))}</span>`
+    ? `<span class="warn">${esc(T('Con {p} persone restano {n} turni scoperti: li vedi nella riga rossa «Scoperti». Turnario lo dice subito e ti mostra quante persone servono.', { p: ids.length, n: met.uncovered }))}</span>`
     : (shifts.some((s) => s.end_time < s.start_time) ? esc(T('Tutti i turni coperti, riposi rispettati. Differenza di notti tra le persone: {n}. Nomi di prova.', { n: met.nightsSpread })) : esc(T('Tutti i turni coperti, riposi rispettati. Differenza di weekend lavorati tra le persone: {n}. Nomi di prova.', { n: met.weekendSpread })));
+  if (bg.miss) $('#msg').insertAdjacentHTML('beforeend', `<span class="memo">${esc(T('Pause: con {p} persone in {n} turni su {t} la pausa resta senza un collega che copra. Con così poco personale non si possono rispettare sempre le pause: Turnario te lo segnala.', { p: ids.length, n: bg.miss, t: bg.tot }))}</span>`);
 }
 
 function gen(anim) {
@@ -741,7 +761,7 @@ function gen(anim) {
     try {
       const p = PRESETS[dep]; NAMES = namesOf(p); const y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
       const dow = (d) => new Date(y, m - 1, d + 1).getDay();
-      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: 30 }));
+      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: breakOf(code) }));
       const ids = NAMES.map((_, i) => 'p' + i);
       const needs = (p.needs || []).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
       const rules = { maxConsec: 5, maxConsecEx: 6, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true };
