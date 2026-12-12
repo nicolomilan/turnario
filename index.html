@@ -671,7 +671,7 @@ function vSignup(){
   return`<div class="auth"><div class="hero">${LOGO.replace('width="28" height="28"','width="72" height="72"')}<h1>Turnario</h1><p>Crea la tua attività. Partirai con reparti e turni già pronti, che puoi modificare.</p></div>
   <form class="card" id="f-signup">${ui.err?`<div class="err">${h(ui.err)}</div>`:''}
   <label class="f">Nome dell'attività<input name="business_name" placeholder="Es. Hotel Bellavista" required></label>
-  <label class="f">Tipo<select name="kind"><option value="hotel">Hotel con ristorante</option><option value="ristorante">Ristorante</option></select></label>
+  <label class="f">Che attività è<select name="kind"><option value="hotel">Hotel o struttura ricettiva</option><option value="ristorante">Ristorante o pizzeria</option><option value="bar">Bar o caffetteria</option><option value="negozio">Negozio</option><option value="altro">Altra attività a turni</option></select></label>
   <label class="f">Il tuo nome<input name="name" placeholder="Es. Giorgio" autocomplete="given-name" required></label>
   <label class="f">Email<input type="email" name="email" autocomplete="username" required></label>
   <label class="f">Password (almeno 8 caratteri)<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
@@ -2416,7 +2416,7 @@ function wzSteps(){const S=[];const dp=wzDepts();
   S.push({id:'rest',q:'Quali regole di riposo vuoi rispettare?',hint:'Quelle consigliate sono già selezionate (CCNL e buona pratica).',type:'multi',options:[['rest11','Almeno 11 ore tra due turni','',1],['night2','2 giorni liberi dopo le notti','',1],['max5','Massimo 5 giorni di fila (6 solo se serve)','',1],['nosingle','Niente giorni di lavoro isolati','',1],['wk','Almeno un weekend libero al mese','',1],['blk','Almeno 3 giorni di riposo di fila al mese','',1]],def:['rest11','night2','max5','nosingle','wk','blk'],otherPh:'Es. massimo 4 notti di fila'});
   S.push({id:'flex',q:'Quando mancano persone, quanto essere rigidi con queste regole?',hint:'Puoi cambiarlo quando vuoi in Regole › Regole flessibili, regola per regola, con la percentuale.',type:'single',options:[['strict','Sempre rispettate','Se non bastano le persone, il turno resta scoperto e ti avviso',1],['clop','Consenti la chiusura-apertura quando serve','Es. sera fino alle 23 e mattina dopo alle 7 (minimo 8 ore di riposo)'],['soft','Flessibili quando serve a coprire i turni','Chiusura-apertura, qualche giorno di fila in più, riposi dopo le notti più corti'],['later','Lo decido dopo','']]});
   if(wzPeopleList().length)S.push({id:'dirwe',q:'E la direzione nel weekend?',hint:'Diventano regole del generatore.',type:'single',options:[['a','Direttore mai nel weekend, vice al massimo 1 al mese','',1],['b','Direttore mai nel weekend',''],['c','Nessuna regola particolare','']],extra:'dirwe'});
-  S.push({id:'swap',q:'Come funzionano i cambi turno tra colleghi?',hint:'Turnario propone i cambi ai colleghi compatibili.',type:'single',options:[['auto','Vince il primo collega che accetta','Il cambio si applica subito',1],['ok','Serve sempre l\'ok del responsabile','Più controllo, un passaggio in più']]});
+  S.push({id:'swap',q:'Come funzionano i cambi turno tra colleghi?',hint:'Turnario propone i cambi ai colleghi compatibili.',type:'single',options:[['ok','Serve sempre l\'ok del titolare o del responsabile','Il collega accetta, poi decide chi fa i turni',1],['auto','Vince il primo collega che accetta','Il cambio si applica subito, senza passare da te']]});
   S.push({id:'leaveswap',q:'Si può chiedere un cambio anche a un collega in ferie?',hint:'Esempio: Luigi chiede a Mario, che è in ferie ma è a casa. Prima di inviare compare "Guarda che Mario è in ferie: vuoi continuare?". Se Mario accetta, rientra solo per quel giorno e il responsabile è avvisato.',type:'single',options:[['yes','Sì, con un avviso prima di inviare','Decide sempre il collega',1],['no','No, chi è in ferie non si disturba','La richiesta non si può mandare']]});
   S.push({id:'prefs',q:'Le preferenze dei dipendenti contano nei turni?',hint:'Ognuno può indicare quanto vorrebbe fare di ogni turno (es. 60% mattine) e come preferisce i giorni liberi. Le tue indicazioni vincono sempre; potrai cambiare tutto persona per persona.',type:'single',options:[['50','Sì, abbastanza','Ne tengo conto al 50%',1],['20','Sì, ma giusto un po\'','Al 20%: prima l\'equità'],['80','Sì, molto','All\'80%'],['off','No','I turni si fanno senza preferenze']]});
   S.push({id:'expiry',q:'Quanto tempo hanno i colleghi per rispondere?',hint:'Poi la richiesta passa al responsabile con le opzioni migliori.',type:'single',options:[['auto','In base a quanto manca al turno','Entro 2 giorni: 4 ore · entro una settimana: 12 ore · entro due settimane: 48 ore · entro un mese: 3 giorni · oltre: 5 giorni',1],['6','6 ore',''],['12','12 ore',''],['24','24 ore',''],['48','48 ore',''],['72','3 giorni','']]});
@@ -3182,7 +3182,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v133';
+const APP_V='v134';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5511,7 +5511,7 @@ function check(){if(T.busy||!D||!D.me||ui.view!=='app'||ui.asMember)return;if(T.
 function show(){const d=T.data;let el=document.getElementById('terms');if(!el){el=document.createElement('div');el.id='terms';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','terms-t');document.body.appendChild(el)}
   const n=d.items.filter(i=>T.ticks[i.id]).length;
   el.innerHTML=`<div class="in"><small class="muted">Turnario · versione ${h(d.version)}</small><h2 id="terms-t">Accordo sul trattamento dei dati</h2>
-   <p class="muted">Sei il referente privacy di ${h(D.business.name)}. Leggi ogni paragrafo e spuntalo: serve una spunta per ognuno, non c'è un "accetta tutto".</p>
+   <p class="muted">${d.referente?`Sei il referente privacy di ${h(D.business.name)}.`:`Ultimo passo: chi si occupa della privacy di ${h(D.business.name)}? Se sei tu, leggi ogni paragrafo e spuntalo; altrimenti indica la persona qui sotto.`} Serve una spunta per ogni paragrafo, non c'è un "accetta tutto".</p>
    ${d.items.map(i=>`<div class="tp ${T.ticks[i.id]?'ok':''}"><h4>${h(i.title)}</h4><p>${h(i.text)}</p><label><input type="checkbox" data-term="${i.id}" ${T.ticks[i.id]?'checked':''}> Ho letto e accetto</label></div>`).join('')}
    <p class="muted" style="font-size:13px">Il testo completo per i dipendenti è nell'<a href="privacy.html" target="_blank" rel="noopener">informativa privacy</a>. ${isMgr()?'<button class="link" data-act="termsother">Non sono io: indica chi se ne occupa</button>':''}</p></div>
    <div class="bar"><div class="in2"><span class="cnt">${n} di ${d.items.length} paragrafi spuntati</span><button class="primary" data-act="termsok" ${n<d.items.length?'disabled':''}>Conferma</button></div></div>`}
@@ -5532,7 +5532,8 @@ const _rg=V.regole;V.regole=()=>{const x=_rg();if(!isMgr()||!T.data||!T.data.ite
 <script>
 /* ===== Piano Gratis: questionario rapido che compila da solo chi si iscrive (le altre risposte prendono i valori consigliati) ===== */
 (function(){
-const KEEP=/^(biz|name|depts|type_|sh_|need_|people|privacy|accounts|sum)/;
+const KEEP=/^(name|depts|type_|sh_|people|swap|season|hours|accounts|sum)/;
+const BIZOF={hotel:'hotel',ristorante:'rist',bar:'bar',negozio:'shop',altro:'other'};
 const quick=()=>!!(ui.wz&&ui.wz.quick);
 const _rd=wzRawDepts;wzRawDepts=function(){const L=_rd();return quick()?L.filter(d=>d.key!=='dir'):L};
 const _ws=wzSteps;wzSteps=function(){const S=_ws();if(!quick())return S;
@@ -5542,13 +5543,22 @@ const _ws=wzSteps;wzSteps=function(){const S=_ws();if(!quick())return S;
     if(s.id==='people')return{...s,q:'Chi lavora con te?',hint:'Tu ci sei già. Scrivi una persona per riga: nome, reparto, ruolo, email (facoltativa). Piano Gratis: al massimo 10 persone in tutto, 6 per reparto e 2 in direzione (tu compreso). Per i part time aggiungi "part time 24".',options:s.options.filter(o=>o[0]!=='demo')};
     if(s.id==='privacy')return{...s,options:[['me','Io','Leggerò e spunterò i paragrafi al primo accesso',1]].concat(s.options.map(o=>[o[0],o[1],o[2],0]))};
     return s})};
-// "Chi si occupa della privacy?" anche se non hai ancora scritto colleghi
-const _ws2=wzSteps;wzSteps=function(){const S=_ws2();if(quick()&&!S.some(s=>s.id==='privacy')){const i=S.findIndex(s=>s.id==='accounts');S.splice(i<0?S.length-1:i,0,{id:'privacy',q:'Chi si occupa della privacy?',hint:'È la persona che risponde dei dati del personale. Al primo accesso dovrà leggere e spuntare uno per uno i paragrafi dell\'accordo sul trattamento dei dati: non c\'è un pulsante "accetta tutto".',type:'single',options:[['me','Io','',1]]})}return S};
+// ore a settimana (al posto della domanda sul contratto) e stagionalità solo per gli hotel
+const _ws2=wzSteps;wzSteps=function(){let S=_ws2();if(!quick())return S;if(!wzHotel())S=S.filter(x=>x.id!=='season');
+  if(!S.some(x=>x.id==='hours')){const i=S.findIndex(x=>x.id==='accounts');S.splice(i<0?S.length-1:i,0,{id:'hours',q:'Quante ore lavorano a settimana?',hint:'Mi serve per il monte ore di ognuno. Chi ha un orario diverso (per esempio un part time) lo scrivi accanto al nome nell\'elenco delle persone.',type:'single',extra:'hours',
+    options:[['40x5','40 ore su 5 giorni','Quasi tutti a tempo pieno',1],['40x6','40 ore su 6 giorni',''],['other','Scrivo io le ore','']]})}return S};
 const _wc=wzConfig;wzConfig=function(){const C=_wc();if(!quick())return C;
-  C.privacy=(wzA('privacy').choice||'me');C.direction={director:'me'};C.departmentsOrg=Object.fromEntries(C.departments.map(d=>['s_'+d.key,'me']));
+  delete C.privacy;C.direction={director:'me'};const H=wzA('hours'),hc=H.choice||'40x5';C.contract={...(C.contract||{}),weekly_hours:hc==='other'?(+H.h||40):40,days_per_week:hc==='40x6'?6:hc==='other'?(+H.d||5):5};C.departmentsOrg=Object.fromEntries(C.departments.map(d=>['s_'+d.key,'me']));
   C.people=C.people.map(p=>({...p,manager:false}));return C};
 const _pick=A.wzpick;A.wzpick=function(v){if(quick()){const s=wzSteps()[wzState().i];if(s&&s.id==='depts'){const X=wzA('depts'),cur=(X.multi||s.def||[]).map(String);if(!cur.includes(String(v))&&cur.length+wzRawDepts().filter(d=>d.custom).length>=2)return toast('Con il piano Gratis al massimo 2 reparti')}}return _pick.apply(this,arguments)};
-const _wr=wzRender;wzRender=function(){_wr.apply(this,arguments);if(!quick())return;const el=document.getElementById('wz');if(!el)return;const t=el.querySelector('.top2 span');if(t)t.textContent=t.textContent.replace('Installazione guidata','Configura la tua attività');
+const needRows=key=>{const d=wzDepts().find(x=>x.key===key);if(!d||!d.shifts.length)return'';return`<div class="wzsec"><b>Quante persone servono</b><div class="grid2"><span></span><small>Feriali</small><small>Weekend</small></div>${d.shifts.map((x,i)=>`<div class="grid2"><b>${h(x.name)} <small class="muted">${shTimes(x)}</small></b><input type="number" inputmode="numeric" min="0" max="50" id="wz-n${i}" value="${x.need}"><input type="number" inputmode="numeric" min="0" max="50" id="wz-w${i}" value="${x.needWeekend??x.need}"></div>`).join('')}</div>`};
+const _wsv=wzSave;wzSave=function(){_wsv.apply(this,arguments);if(!quick())return;const s=wzSteps()[wzState().i],g=id=>{const e=document.getElementById(id);return e?e.value:undefined};
+  if(s&&s.type==='shifts'&&g('wz-n0')!==undefined){const F={};let i=0;while(g('wz-n'+i)!==undefined){F['n'+i]=g('wz-n'+i);F['w'+i]=g('wz-w'+i);i++}wzA('need_'+s.dept).form=F}
+  if(s&&s.extra==='hours'){if(g('wz-hh')!==undefined)wzA('hours').h=g('wz-hh');if(g('wz-hd')!==undefined)wzA('hours').d=g('wz-hd')}};
+['wzpre','wzdur','wzst','wzsp'].forEach(k=>{const f=A[k];A[k]=function(v){const s=wzSteps()[wzState().i];const r=f.apply(this,arguments);if(quick()&&s&&s.dept){wzA('need_'+s.dept).form=null;wzRender()}return r}});
+const _wr=wzRender;wzRender=function(){_wr.apply(this,arguments);if(!quick())return;const el=document.getElementById('wz');if(!el)return;
+  const s=wzSteps()[wzState().i];if(s&&s.type==='shifts'){const pv=el.querySelector('.wzprev');if(pv)pv.insertAdjacentHTML('afterend',needRows(s.dept));const q=el.querySelector('h2');if(q)q.textContent=q.textContent.replace('che orari fate?','orari e persone')}
+  if(s&&s.extra==='hours'&&(wzA('hours').choice==='other')){const o=el.querySelector('.opt.on');const H=wzA('hours');if(o)o.insertAdjacentHTML('afterend',`<div class="two"><label class="f">Ore a settimana<input type="number" id="wz-hh" min="1" max="48" value="${h(H.h||'38')}"></label><label class="f">Giorni a settimana<input type="number" id="wz-hd" min="1" max="6" value="${h(H.d||'5')}"></label></div>`)}const t=el.querySelector('.top2 span');if(t)t.textContent=t.textContent.replace('Installazione guidata','Configura la tua attività');
   const ids=new Set(wzSteps().map(s=>s.id));el.querySelectorAll('.sum[data-act=wzgo]').forEach(r=>{if(![...ids].some(id=>id===r.dataset.v||id.startsWith(r.dataset.v))){r.removeAttribute('data-act');r.style.cursor='default';const m=r.querySelector(':scope>small');if(m)m.textContent='consigliato'}})};
 const _wi=A.wzinstall;A.wzinstall=async function(){if(!quick())return _wi.apply(this,arguments);const W=wzState();if(W.installing)return;const C=wzConfig();if(!C.name)return toast('Manca il nome');
   W.installing=true;const ib=document.querySelector('[data-act=wzinstall]');if(ib){ib.disabled=true;ib.textContent='Configuro…'}const O=C.departmentsOrg;C.departments=C.departments.map(d=>({...d,scheduler:O['s_'+d.key]||null,deputy:null}));
@@ -5558,7 +5568,7 @@ const _wi=A.wzinstall;A.wzinstall=async function(){if(!quick())return _wi.apply(
   catch(e){busy(false);W.installing=false;if(ib&&ib.isConnected){ib.disabled=false;ib.textContent='Installa'}toast(e.message)}};
 A.quickdone=function(){closeModal();location.reload()};
 // si apre da solo alla prima entrata di chi si è appena iscritto
-const _r=render;render=function(){_r.apply(this,arguments);try{if(D&&D.me&&ui.view==='app'&&!ui.asMember&&isMgr()&&!D.departments.length&&(rules()||{}).setup&&rules().setup.pending&&!ui.wz&&!ui.quickShown){ui.quickShown=true;wzOpen({name:D.business.name});ui.wz.quick=true;wzRender()}}catch(_){}};
+const _r=render;render=function(){_r.apply(this,arguments);try{if(D&&D.me&&ui.view==='app'&&!ui.asMember&&isMgr()&&!D.departments.length&&(rules()||{}).setup&&rules().setup.pending&&!ui.wz&&!ui.quickShown){ui.quickShown=true;wzOpen({name:D.business.name});ui.wz.quick=true;ui.wz.ans.biz={choice:BIZOF[D.business.kind]||'hotel'};wzRender()}}catch(_){}};
 })();
 </script>
 </body>

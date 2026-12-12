@@ -355,7 +355,7 @@ H.lead = async (_me, p) => {
 };
 H.signup_business = async (_me, p) => {
   const email = cleanEmail(p.email), name = String(p.name || '').trim(), bname = String(p.business_name || '').trim();
-  const kind = TEMPLATES[p.kind] ? p.kind : 'hotel';
+  const kind = TEMPLATES[p.kind] || ['bar', 'negozio', 'altro'].includes(p.kind) ? p.kind : 'hotel';
   if (!bname || !name) fail(400, 'Inserisci nome dell\'attività e il tuo nome.');
   if (!validEmail(email)) fail(400, 'Email non valida.');
   if (String(p.password || '').length < 8) fail(400, 'La password deve avere almeno 8 caratteri.');
@@ -365,7 +365,7 @@ H.signup_business = async (_me, p) => {
   let i = 0;
   // questionario rapido (piano Gratis): reparti, turni e persone li crea chi si iscrive, rispondendo a poche domande
   if (p.quick) await q(db.from('businesses').update({ rules: { setup: { pending: true, quick: true } } }).eq('id', biz.id));
-  for (const t of (p.quick ? [] : TEMPLATES[kind])) {
+  for (const t of (p.quick ? [] : (TEMPLATES[kind] || TEMPLATES.hotel))) {
     const dep = await q(db.from('departments').insert({ business_id: biz.id, name: t.name, position: i++ }).select().single()) as any;
     await q(db.from('shift_types').insert(t.shifts.map((s: any, k: number) => ({ ...s, business_id: biz.id, department_id: dep.id, position: k }))));
   }
