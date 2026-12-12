@@ -346,6 +346,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const SPL = new Set(shifts.filter((s) => s.start2 && s.end2).map((s) => s.code)); // spezzati
   const OPT = new Set(shifts.filter((s) => s.optional).map((s) => s.code)); // se mancano persone resta scoperto questo, non mattina, pomeriggio o notte
   const RHM = rhythmMode(rules), RW = (e) => rhythmWeight(prefs[e]); // ritmo sonno-veglia
+  const RK = RHM === 'soft' ? Math.max(0.1, (Number(rules.rhythmW) || 50) / 80) : 1; // quanto conta se è una preferenza (poco 20, abbastanza 50, molto 80)
   const has = (e, skill) => !skill || (skills[e] || []).includes(skill);
   const rarity = (skill) => emps.filter((e) => has(e, skill)).length;
   const start = Object.fromEntries(shifts.map((s) => [s.code, toMin(s.start_time)]));
@@ -430,7 +431,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
             let bend = 0; // regole flessibili piegate per questa scelta
             // ritmo sonno-veglia: niente salti all'indietro (es. pomeriggio → mattina) né giorno → notte; solo come ultimissima risorsa
-            if (RHM === 'soft' && prev !== 'R' && rhythmJump(shifts, prev, sl.code)) bend += 8 * RW(e);
+            if (RHM === 'soft' && prev !== 'R' && rhythmJump(shifts, prev, sl.code)) bend += 12 * RW(e) * RK;
             if (prev !== 'R' && !rhythmOk(shifts, prev, sl.code, rules)) { if (F.minRest < 100 && !gapOk(shifts, prev, sl.code, rules) && flexOk('minRest')) bend += 10; /* chiusura-apertura permessa dall'hotel */ else if (ti < tiers.length - 1) continue; else bend += 20; }
             if (prev !== 'R' && !gapOk(shifts, prev, sl.code, rules)) { if (!(gapOk(shifts, prev, sl.code, HRX) && flexOk('minRest'))) continue; bend += 6 + F.minRest * 0.25; }
             if (kN > 0 && !nightRestOk(seq[e], d, sl.code, nights, kN)) { if (!(nightRestOk(seq[e], d, sl.code, nights, kNx) && flexOk('restAfterNight'))) continue; bend += 6 + F.restAfterNight * 0.25; }
@@ -442,10 +443,10 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (prev === sl.code) s -= nights.has(sl.code) ? 9 : 4; // serie di notti più lunghe = meno riposi sprecati
             else if (nights.has(sl.code)) s += (cnt[e][sl.code] - avg) * 3 * wf; // una nuova serie di notti va a chi ne ha fatte meno
             if (RHM !== 'off') {
-              if (prev !== 'R' && prev !== sl.code) s += 5 * wc * RW(e); // meglio serie dello stesso turno che un turno diverso ogni giorno
+              if (prev !== 'R' && prev !== sl.code) s += 5 * wc * RW(e) * RK; // meglio serie dello stesso turno che un turno diverso ogni giorno
               // nel mese: chi fa tante notti riceve pomeriggi, non mattine (sbalzo troppo forte)
               const nOf = (x) => [...nights].reduce((a, c) => a + (cnt[x][c] || 0), 0), nN = nOf(e), nAvg = emps.reduce((a, x) => a + nOf(x), 0) / (emps.length || 1);
-              if (nN && !nights.has(sl.code)) s += (start[sl.code] < 720 ? (nN - nAvg + 1) * 1.5 : -(nN - nAvg + 1) * 0.5) * RW(e) * (RHM === 'soft' ? 0.6 : 1);
+              if (nN && !nights.has(sl.code)) s += (start[sl.code] < 720 ? (nN - nAvg + 1) * 1.5 : -(nN - nAvg + 1) * 0.5) * RW(e) * RK;
             }
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
@@ -570,7 +571,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   // quante volte si è piegata una regola flessibile (rispetto alle regole normali)
   const strict = { ...rules, maxConsec: exCap(rules) };
   let flexUsed = 0; if (FLEX_KEYS.some((k) => F[k] < 100)) emps.forEach((e) => { flexUsed += violations(seq[e], shifts, strict); });
-  const rhy = RHM === 'off' ? 0 : emps.reduce((a, e) => a + rhythmCost(seq[e], shifts).cost * RW(e), 0) * (RHM === 'soft' ? 0.6 : 1);
+  const rhy = RHM === 'off' ? 0 : emps.reduce((a, e) => a + rhythmCost(seq[e], shifts).cost * RW(e), 0) * RK;
   const parts = { unc, exc, soft, iso, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed, rhy };
   return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues, flexUsed };
 }

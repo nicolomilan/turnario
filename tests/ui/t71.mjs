@@ -9,8 +9,8 @@ let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x||'');i
  const run=(x)=>{let j=0,u=0;for(let s=0;s<3;s++){const r=planVariants({shifts:sh,memberIds:ids,n:31,rules:{...rules,...x},dow,seedBase:s*991},10)[0].result,m=planMetrics(r,ids,sh,dow);j+=m.rhythmJumps;u+=m.uncovered}return[j/3,u/3]};
  const [j1,u1]=run({}),[j0]=run({rhythm:'off'});ok(`regola: nessun salto (${j1}) contro ${j0} senza regola, nessun turno scoperto (${u1})`,j1===0&&j0>0&&u1===0)}
 {const {w,errs,click,calls}=await boot({role:'manager'});const D=w.document;
- w.eval("ui.tab='regole';render()");await wait(200);ok('Regole: scheda "Ritmo sonno-veglia"',/Ritmo sonno-veglia/.test(D.getElementById('app').textContent)&&!!D.querySelector('[data-act=rhyset][data-v=soft]'));
- await click('rhyset','soft');ok('salva "preferenza"',(calls.filter(x=>x.action==='save_settings').at(-1)||{}).rules.rhythm==='soft');
+ w.eval("ui.tab='regole';render()");await wait(200);ok('Regole: scheda "Ritmo sonno-veglia"',/Ritmo sonno-veglia/.test(D.getElementById('app').textContent)&&!!D.querySelector('[data-act=rhyset][data-v="80"]')&&/Quanto tenerne conto/.test(D.getElementById('app').textContent));
+ await click('rhyset','20');ok('salva "poco" (preferenza al 20%)',(c=>c.rhythm==='soft'&&c.rhythmW===20)((calls.filter(x=>x.action==='save_settings').at(-1)||{}).rules||{}));
  w.eval("wzOpen({name:'Hotel Prova'})");ok('installazione: domanda sui cambi di orario',/rhythm/.test(w.eval("wzSteps().map(s=>s.id).join(',')")));
  ok('configurazione: di base è una regola',w.eval("wzConfig().rules.rhythm")==='strict');
  w.eval("ui.wz.quick=true");ok('anche nel questionario rapido',/rhythm/.test(w.eval("wzSteps().map(s=>s.id).join(',')")));w.eval("document.getElementById('wz').remove();ui.wz=null");

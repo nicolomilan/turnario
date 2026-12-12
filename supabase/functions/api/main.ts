@@ -1095,6 +1095,7 @@ H.save_settings = async (me, p) => {
   if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
   if (r.hoursTarget != null) (rules as any).hoursTarget = !!r.hoursTarget;
   if (['strict', 'soft', 'off'].includes(r.rhythm)) (rules as any).rhythm = r.rhythm;
+  if (r.rhythmW != null) (rules as any).rhythmW = int(r.rhythmW, 0, 100, 50);
   if (r.splitMaxWeek != null) (rules as any).splitMaxWeek = int(r.splitMaxWeek, 0, 7, 0);
   if (r.splitMinPause != null) (rules as any).splitMinPause = int(r.splitMinPause, 0, 360, 0);
   if (r.maxWeekHours != null) (rules as any).maxWeekHours = int(r.maxWeekHours, 0, 80, 48);
@@ -4227,7 +4228,7 @@ async function applySetup(c: any, into: { b: string; me: Me; biz: any } | null) 
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 2, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
-    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r), rhythm: ['strict', 'soft', 'off'].includes(r.rhythm) ? r.rhythm : 'strict',
+    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r), rhythm: ['strict', 'soft', 'off'].includes(r.rhythm) ? r.rhythm : 'strict', rhythmW: num(r.rhythmW, 0, 100, 50),
     customTimes: ['often', 'rare'].includes(r.customTimes) ? r.customTimes : undefined, wantCentrale: r.wantCentrale === true || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };

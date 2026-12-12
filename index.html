@@ -3182,7 +3182,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v139';
+const APP_V='v140';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5659,17 +5659,23 @@ window.flowPeaks=flowPeaks;window.flowWindows=flowWindows;
 })();
 </script>
 <script>
-/* ===== Ritmo sonno-veglia: impostazione dell'attività (Regole e creazione della struttura) ===== */
+/* ===== Ritmo sonno-veglia: impostazione dell'attività (Regole e creazione della struttura) =====
+   Le 11 ore di riposo vietano già pomeriggio → mattina e notte → giorno; il ritmo aggiunge centrale → mattina,
+   pomeriggio → centrale, mattina → notte e centrale → notte, le serie dello stesso turno e "tante notti → pomeriggi". */
 (function(){
-const OPTS=[['strict','È una regola','Il turno dopo inizia alla stessa ora o più tardi (mattina → centrale → pomeriggio → notte), mai prima; alla notte solo dal pomeriggio o dopo un riposo; chi fa tante notti riceve pomeriggi, non mattine'],['soft','È una preferenza','Si cerca di rispettarlo, ma se serve a coprire i turni si fa un’eccezione'],['off','Non contarlo','Nessun controllo sui cambi di orario']];
-const _rg=V.regole;V.regole=()=>{const x=_rg();if(!isMgr())return x;const cur=rules().rhythm||'strict';
-  return x+`<div class="card"><h3>Ritmo sonno-veglia</h3><p class="muted" style="margin-top:0;font-size:13px">Cambiare orario ogni giorno stanca: niente pomeriggio e poi mattina, niente mattina e poi notte. Vale per tutti; ognuno può dire nelle sue preferenze quanto gli pesano i cambi.</p>
-  <div class="pfseg">${OPTS.map(([v,l])=>`<button class="ghost sm ${cur===v?'on':''}" data-act="rhyset" data-v="${v}">${l}</button>`).join('')}</div><small class="muted" style="display:block;margin-top:6px">${h((OPTS.find(o=>o[0]===cur)||OPTS[0])[2])}</small></div>`};
-A.rhyset=function(v){run(()=>api('save_settings',{rules:{...rules(),rhythm:v},shifts:[]}),v==='strict'?'Ritmo sonno-veglia: regola':v==='soft'?'Ritmo sonno-veglia: preferenza':'Ritmo sonno-veglia spento')};
-// creazione della struttura: una domanda, anche nel questionario rapido
+const LV=[['strict','Sempre','È una regola: si rompe solo se altrimenti un turno resterebbe scoperto'],['80','Molto','Preferenza forte'],['50','Abbastanza','Preferenza'],['20','Poco','Solo a parità di tutto il resto'],['off','Per niente','Nessun controllo sui cambi di orario']];
+const curOf=r=>{r=r||{};const m=r.rhythm===false||r.rhythm==='off'?'off':r.rhythm==='soft'?'soft':'strict';return m==='soft'?String(r.rhythmW??50):m};
+const toRules=v=>v==='strict'||v==='off'?{rhythm:v}:{rhythm:'soft',rhythmW:+v};
+const EXPL='Le 11 ore di riposo vietano già pomeriggio → mattina. Il ritmo sonno-veglia evita anche centrale → mattina, pomeriggio → centrale e mattina → notte, preferisce serie dello stesso turno e dà pomeriggi invece delle mattine a chi fa tante notti.';
+const _rg=V.regole;V.regole=()=>{const x=_rg();if(!isMgr())return x;const cur=curOf(rules());
+  return x+`<div class="card"><h3>Ritmo sonno-veglia</h3><p class="muted" style="margin-top:0;font-size:13px">${EXPL} Ognuno può dire nelle sue preferenze quanto gli pesano i cambi.</p>
+  <b style="font-size:14px">Quanto tenerne conto</b><div class="pfseg">${LV.map(([v,l])=>`<button class="ghost sm ${cur===v?'on':''}" data-act="rhyset" data-v="${v}">${l}</button>`).join('')}</div><small class="muted" style="display:block;margin-top:6px">${h((LV.find(o=>o[0]===cur)||LV[0])[2])}</small></div>`};
+A.rhyset=function(v){run(()=>api('save_settings',{rules:{...rules(),...toRules(v)},shifts:[]}),'Ritmo sonno-veglia: '+(LV.find(o=>o[0]===v)||[,''])[1].toLowerCase())};
+// creazione della struttura (anche nel questionario rapido): quanto tenerne conto
 const _ws=wzSteps;wzSteps=function(){const S=_ws();if(S.some(s=>s.id==='rhythm'))return S;const i=S.findIndex(s=>s.id===(ui.wz&&ui.wz.quick?'hours':'rest'));
-  S.splice(i<0?S.length-1:i,0,{id:'rhythm',q:'Cambi di orario: quanto contano?',hint:'Per il ritmo sonno-veglia: il turno del giorno dopo inizia alla stessa ora o più tardi, mai prima, e chi fa tante notti riceve pomeriggi invece delle mattine.',type:'single',options:OPTS.map(([v,l,d],k)=>[v,l,d,k===0])});return S};
-const _wc=wzConfig;wzConfig=function(){const C=_wc();C.rules={...(C.rules||{}),rhythm:wzA('rhythm').choice||'strict'};return C};
+  S.splice(i<0?S.length-1:i,0,{id:'rhythm',q:'Ritmo sonno-veglia: quanto tenerne conto?',hint:EXPL,type:'single',options:LV.map(([v,l,d],k)=>[v,l,d,k===0])});return S};
+const _wc=wzConfig;wzConfig=function(){const C=_wc();C.rules={...(C.rules||{}),...toRules(wzA('rhythm').choice||'strict')};return C};
+window.rhythmLevel=curOf;
 })();
 </script>
 </body>
