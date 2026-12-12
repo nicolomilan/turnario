@@ -19,7 +19,7 @@ det.open=false;det.dispatchEvent(new w.Event('toggle'));ok('si richiude (reversi
 ok('tasto Prova delle notifiche visibile anche a tendina chiusa',(()=>{const b=w.document.querySelector('#dir-pn [data-act=dirtest]');return !!b&&!b.closest('details')})());
 {const x=w.eval("bugText('[js] TypeError: null\\n'+'navItems@https://nicolomilan.github.io/turnario/:1247:75\\n'.repeat(12))");ok('errore lungo: prime righe in vista, il resto nei dettagli e a capo',/Dettagli tecnici/.test(x)&&/overflow-wrap:anywhere/.test(x)&&(x.match(/navItems/g)||[]).length===12,x.slice(0,200));
  ok('testo breve senza tendina',!/Dettagli/.test(w.eval("bugText('Il tasto non va')")))}
-const q=w.document.getElementById('df-q');q.value='flessib';q.dispatchEvent(new w.Event('input'));ok('ricerca trova Regole flessibili',/Regole flessibili/.test(w.document.getElementById('df-r').textContent));
+const q=w.document.getElementById('df-q');q.value='flessib';q.dispatchEvent(new w.Event('input'));ok('ricerca trova Regole del planning',/Regole del planning/.test(w.document.getElementById('df-r').textContent));
 w.eval("sel=async()=>[{id:'boss',role:'manager'}];A.impset=async(id)=>{window.__imp=id;ui.view='app'}");await click('devgo','flex');await wait(100);
 ok('apre l\'hotel come direzione su quella pagina',w.eval("window.__imp==='boss'&&ui.tab==='flex'"));
 ok('nessun errore',errs.length===0,errs);

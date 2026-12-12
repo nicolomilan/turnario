@@ -50,8 +50,9 @@ export function rhythmOk(shifts, a, b, rules = {}) {
   if (isNight(s2) && !isNight(s1) && t1 < 720) return false;
   return t2 >= t1;
 }
-// Turno notturno = turno che finisce il giorno dopo (es. 23:00–07:00).
-export const isNight = (s) => !!s && toMin(s.end_time) <= toMin(s.start_time);
+// Turno notturno = turno che finisce il giorno dopo, al mattino (es. 23:00–07:00).
+// Un turno serale che chiude poco dopo mezzanotte (es. bar 18:00–00:30) non è una notte.
+export const isNight = (s) => !!s && toMin(s.end_time) <= toMin(s.start_time) && toMin(s.end_time) >= 240;
 export const nightCodes = (shifts) => new Set(shifts.filter(isNight).map((s) => s.code));
 export const restAfterNight = (rules) => (rules.restAfterNight ?? 2);
 // Giorni di fila: `maxConsec` è il limite normale (5); `maxConsecEx` (6) è ammesso solo
@@ -64,10 +65,13 @@ export function flexOf(rules = {}) {
   FLEX_KEYS.forEach((k) => { const v = Number(f[k]); o[k] = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 100; });
   return o;
 }
-// limiti "di emergenza" quando una regola è flessibile
-// limiti di legge che nessuna regola flessibile supera: almeno 8 ore tra due turni, al massimo 8 giorni di fila
-export const minRestFloor = (rules) => Math.min(rules.minRest, Math.max(8, rules.minRestFloor ?? 8));
-export const consecMax = (rules) => Math.min(8, Math.max(exCap(rules), rules.maxConsecMax ?? exCap(rules) + 2));
+// limiti "di emergenza" quando una regola è flessibile: li sceglie la struttura
+// (di base almeno 8 ore tra due turni e al massimo 8 giorni di fila; scendendo fino a 6 ore e salendo fino a 12 giorni)
+export const minRestFloor = (rules) => Math.min(rules.minRest, Math.max(6, rules.minRestFloor ?? 8));
+export const consecMax = (rules) => Math.min(12, Math.max(exCap(rules), rules.maxConsecMax ?? exCap(rules) + 2));
+// personale: 'full' (di base) = ognuno lavora i giorni e le ore del suo contratto e chi ne ha in avanzo rinforza i turni più carichi;
+// 'lean' = all'osso, solo le persone che servono
+export const staffingOf = (rules = {}) => (rules.staffing === 'lean' ? 'lean' : 'full');
 // regole da far rispettare sempre (scambi, modifiche a mano): con le regole flessibili valgono i limiti di emergenza
 export const hardRules = (rules) => {
   const F = flexOf(rules);
@@ -353,6 +357,20 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const nights = nightCodes(shifts), kN = restAfterNight(rules);
   const eventDay = (md) => dayAdjust(md).some((a) => a.delta > 0);
   const known = dow(0) >= 0;
+  const EVD = [...Array(n).keys()].filter(eventDay); // giorni con un evento (es. una fiera): servono quasi tutti
+  const DN = {}; // fabbisogno di ogni giorno per turno, prima di assegnare
+  const FULL = staffingOf(rules) === 'full', rpw0 = rules.restPerWeek ?? 2;
+  // rinforzi: al massimo 2 persone in più per turno (o metà del fabbisogno se è alto); 1 sui facoltativi; mai sugli spezzati
+  // giorni di lavoro che serviranno da domani a fine mese (per non spendere oggi persone che serviranno dopo)
+  const NEED = [...Array(n).keys()].map((md) => { const spc = hol.has(md) ? 7 : hol.has(md + 1) ? 8 : null; return applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(md), spc), peaks.concat(dayPeaks(md)), dow(md), spc), dayAdjust(md)).reduce((a, x) => a + (OPT.has(x.code) ? 0 : x.need), 0); });
+  const NEEDAFTER = NEED.map((_, md) => NEED.slice(md + 1).reduce((a, x) => a + x, 0));
+  const xtra = new Set(); // rinforzi assegnati giorno per giorno ("persona|giorno"): si possono annullare se servono altrove
+  const extraCap = (c, nd) => (SPL.has(c) ? 0 : OPT.has(c) ? 1 : Math.max(2, Math.ceil(nd / 2)));
+  // nella settimana (lunedì-domenica) restano almeno i riposi del contratto
+  // un evento nei prossimi giorni: lavorando oggi la persona arriverebbe all'evento senza più giorni di fila disponibili?
+  const evTight = (e, md, run) => { if (!EVD.length || eventDay(md)) return false; const ev = EVD.find((x) => x > md && x - md <= rules.maxConsec + 1); if (ev == null) return false; let end = ev; while (end + 1 < n && eventDay(end + 1)) end++; return run + 1 + (end - md) > rules.maxConsec || (ev - md <= 2 && run + 1 + (end - md) > rules.maxConsec - 0); };
+  const evWeek = (md) => { if (!EVD.length || eventDay(md)) return false; const k = known ? (dow(md) + 6) % 7 : md % 7; return EVD.some((x) => x >= md - k && x <= md - k + 6); };
+  const weekRoom = (e, md) => { const k = known ? (dow(md) + 6) % 7 : md % 7, a = Math.max(0, md - k), b = Math.min(n - 1, md - k + 6), len = b - a + 1; let wd = 1; for (let j = a; j <= b; j++) if (j !== md && seq[e][j + P] !== 'R') wd++; return wd <= len - (len < 7 ? Math.floor((len * rpw0) / 7) : rpw0); }; // settimana a cavallo del mese: in proporzione
   const PW = priorityWeights(rules); // scala di priorità (null = comportamento di sempre)
   const F = flexOf(rules), HRX = hardRules(rules), kNx = restAfterNight(HRX);
   const flexOk = (k) => F[k] < 100 && R() * 100 >= F[k]; // la regola si può piegare questa volta?
@@ -372,7 +390,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       if (F.weekend < 100 && R() * 100 >= F.weekend) return; // weekend libero non garantito a questa persona
       const [sa, su] = wk[order[(i + off) % order.length]];
       [sa, su].forEach((d) => { if (!fx(e, d) || fx(e, d).code === 'R') prot[e].add(d); });
-      if ((rules.restBlock || 0) >= 3 && !(F.block < 100 && R() * 100 >= F.block)) { const ext = (i % 2 === 0 && sa > 0) || su >= n - 1 ? sa - 1 : su + 1; if (ext >= 0 && ext < n && (!fx(e, ext) || fx(e, ext).code === 'R')) prot[e].add(ext); }
+      if ((rules.restBlock || 0) >= 3 && !(F.block < 100 && R() * 100 >= F.block)) { const ext = (!FULL && i % 2 === 0 && sa > 0) || su >= n - 1 ? sa - 1 : su + 1; /* personale completo: sabato-lunedì, così la settimana non perde un giorno di contratto */ if (ext >= 0 && ext < n && (!fx(e, ext) || fx(e, ext).code === 'R')) prot[e].add(ext); }
     });
   }
   // vincoli rigidi personali
@@ -400,6 +418,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     const md = d - P, used = new Set();
     const spc = hol.has(md) ? 7 : hol.has(md + 1) ? 8 : null;
     const slots = applyAdjust(peakAdjust(shifts, slotsFor(shifts, needs, dow(md), spc), peaks.concat(dayPeaks(md)), dow(md), spc), dayAdjust(md)).map((x) => ({ ...x })).sort((a, b) => (OPT.has(a.code) - OPT.has(b.code)) || rarity(a.skill) - rarity(b.skill) || start[b.code] - start[a.code]); // i turni facoltativi (es. il centrale) per ultimi
+    DN[md] = slots.reduce((o, x) => ((o[x.code] = (o[x.code] || 0) + x.need), o), {});
     // celle fisse: occupano il loro posto e tolgono la persona dai candidati
     for (const e of emps) {
       const f = fx(e, md); if (!f) continue;
@@ -411,7 +430,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     for (const sl of slots) {
       const avg = emps.reduce((a, x) => a + cnt[x][sl.code], 0) / (emps.length || 1);
       for (let k = 0; k < sl.need; k++) {
-        let best = null, bs = Infinity;
+        let best = null, bs = Infinity, bestTi = -1;
         // 1) limite normale  2) un giorno extra sul monte  3) eccezione: 6° giorno di fila solo se serve a coprire
         // 4) ultima risorsa: si usa un riposo protetto piuttosto che lasciare il turno scoperto
         // se il weekend libero conta meno del 6° giorno di fila, prima si usa un riposo protetto e solo dopo il 6° giorno
@@ -449,6 +468,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
               if (nN && !nights.has(sl.code)) s += (start[sl.code] < 720 ? (nN - nAvg + 1) * 1.5 : -(nN - nAvg + 1) * 0.5) * RW(e) * RK;
             }
             if (prev === 'R') s += prev2 !== 'R' ? 3 : -1;
+            // evento in arrivo (es. una fiera): chi lavorandoci arriverebbe oltre il limite di giorni di fila riposa prima
+            if (EVD.length && !eventDay(md)) { const ev = EVD.find((x) => x > md && x - md <= rules.maxConsec); if (ev != null) { let end = ev; while (end + 1 < n && eventDay(end + 1)) end++; if (consec[e] + 1 + (end - md) > rules.maxConsec) s += 15; } }
             // comodità: chi ha appena iniziato una serie la continua (niente giorni isolati)
             if (rules.noSingleDays !== false && consec[e] === 1) s -= 6 * wc * (F.isolated / 100);
             if (PW && consec[e] >= rules.maxConsec) s += PW.sixth / 12; // il 6° giorno di fila pesa secondo la scala
@@ -480,9 +501,46 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             for (const lr of langRules) if (lr.code === sl.code && (langs[e] || []).includes(lr.lang) && emps.filter((x) => seq[x][d] === sl.code && (langs[x] || []).includes(lr.lang)).length < (lr.min || 1)) s -= 12;
             if (s < bs) { bs = s; best = e; }
           }
-          if (best) break;
+          if (best) { bestTi = ti; break; }
+        }
+        // personale completo: se per coprire il turno bisognerebbe piegare una regola (ultima scelta),
+        // si annulla piuttosto il rinforzo di ieri di qualcuno, che così è libero per questo turno
+        if (FULL && (!best || bestTi === tiers.length - 1)) for (const e of emps) {
+          const y = d - 1, c0 = seq[e][y];
+          if (used.has(e) || !xtra.has(e + '|' + y) || !has(e, sl.skill) || lastResort[e]) continue;
+          if (rules.noSingleDays !== false && seq[e][y - 1] !== 'R' && seq[e][y - 2] === 'R') continue; // ieri resterebbe un giorno isolato
+          seq[e][y] = 'R';
+          if ((kN <= 0 || nightRestOk(seq[e], d, sl.code, nights, kN)) && hardOk(e, sl.code, md)) { w[e]--; hw[e] -= hrOf(c0); cnt[e][c0]--; sk[e][md - 1] = null; xtra.delete(e + '|' + y); consec[e] = 0; best = e; break; }
+          seq[e][y] = c0;
         }
         if (best) { seq[best][d] = sl.code; sk[best][md] = sl.skill; used.add(best); w[best]++; hw[best] += hrOf(sl.code); cnt[best][sl.code]++; if (md in weekIdx) wkw[best].add(weekIdx[md]); } else unc++;
+      }
+    }
+    // personale completo: chi è indietro con i giorni del contratto lavora anche oggi come rinforzo,
+    // continuando la sua serie (stesso turno se possibile) o iniziandone una nuova dopo almeno due riposi
+    if (FULL) {
+      const on = (c) => emps.reduce((a, x) => a + (seq[x][d] === c ? 1 : 0), 0);
+      let slack = emps.reduce((a, e) => a + Math.max(0, (caps[e] != null ? caps[e] : TT[e]) - w[e]), 0) - NEEDAFTER[md];
+      const order = slack <= NEEDAFTER[md] * 0.12 ? [] : emps.filter((e) => !used.has(e) && !lastResort[e] && !fx(e, md) && !prot[e].has(md)).map((e) => [e, (TT[e] * (md + 1)) / n - w[e]]).sort((a, b) => b[1] - a[1] || R() - 0.5);
+      for (const [e, behind] of order) {
+        const prev = seq[e][d - 1], prev2 = seq[e][d - 2], cap = caps[e] != null ? caps[e] : TT[e];
+        if (w[e] >= cap || consec[e] >= rules.maxConsec) continue;
+        if (prev !== 'R' ? consec[e] > 1 && behind < -0.4 : (prev2 !== 'R' || behind < 1.2)) continue; // un giorno da solo no: chi ha appena iniziato continua
+        if (!weekRoom(e, md) || evWeek(md) || evTight(e, md, consec[e])) continue; // prima di un evento i rinforzi aspettano: servono tutti all'evento
+        let pick = null;
+        for (const sh of shifts) {
+          const c = sh.code, nd = (DN[md] || {})[c] || 0; if (!nd || nights.has(c)) continue;
+          const o = on(c); if (o >= nd + extraCap(c, nd)) continue;
+          if (hasH(e) && hw[e] + hrOf(c) > hoursT[e] + 1) continue;
+          if (prev !== 'R' && (!gapOk(shifts, prev, c, rules) || !rhythmOk(shifts, prev, c, rules) || (RHM !== 'off' && rhythmJump(shifts, prev, c)))) continue;
+          if (kN > 0 && !nightRestOk(seq[e], d, c, nights, kN)) continue;
+          if (!hardOk(e, c, md)) continue;
+          let sc = (o < nd ? -14 : (o - nd) * 5) - nd * 0.8 - (eventDay(md) ? 10 : 0) + (prev === c ? -6 : 0) + (cnt[e][c] - emps.reduce((a, x) => a + cnt[x][c], 0) / emps.length) + softCost(c, md, memberRules[e], dow) + (prefs[e] ? prefCost(prefs[e], c, cnt[e], w[e], seq[e], d) : 0) + R() * 0.5;
+          if (!pick || sc < pick.sc) pick = { c, sc };
+        }
+        if (!pick) continue;
+        if (--slack <= NEEDAFTER[md] * 0.12) break; // margine finito: il resto del mese ha la precedenza
+        seq[e][d] = pick.c; sk[e][md] = null; used.add(e); xtra.add(e + '|' + d); w[e]++; hw[e] += hrOf(pick.c); cnt[e][pick.c]++; if (md in weekIdx) wkw[e].add(weekIdx[md]);
       }
     }
     emps.forEach((e) => (consec[e] = seq[e][d] === 'R' ? 0 : consec[e] + 1));
@@ -531,6 +589,81 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       }
     }
   }
+  // --- personale completo: chi ha ancora giorni (o ore) di contratto rinforza i turni più carichi.
+  // Nessuna regola si piega per un rinforzo: niente giorni di fila oltre il limite, 11 ore, ritmo, riposi dopo le notti,
+  // riposi della settimana, weekend protetti; niente giorni isolati e, se si può, niente riposi isolati.
+  if (staffingOf(rules) === 'full') {
+    const rpw = rules.restPerWeek ?? 2, onShift = (d, c) => emps.reduce((a, x) => a + (seq[x][d] === c ? 1 : 0), 0);
+    const runAt = (e, d) => { let a = d, b = d; while (a - 1 >= 0 && seq[e][a - 1] !== 'R') a--; while (b + 1 < P + n && seq[e][b + 1] !== 'R') b++; return [a, b]; };
+    const weekOk = (e, md) => { const k = known ? (dow(md) + 6) % 7 : md % 7, a = Math.max(0, md - k), b = Math.min(n - 1, md - k + 6), len = b - a + 1; let wd = 0; for (let j = a; j <= b; j++) if (seq[e][j + P] !== 'R') wd++; return wd <= len - (len < 7 ? Math.floor((len * rpw) / 7) : rpw); };
+    const fits = (e, d, c, single = false) => {
+      const prev = seq[e][d - 1], next = d + 1 < P + n ? seq[e][d + 1] : 'R';
+      for (const [x, y] of [[prev, c], [c, next]]) { if (x === 'R' || y === 'R') continue; if (!gapOk(shifts, x, y, rules) || !rhythmOk(shifts, x, y, rules) || (RHM !== 'off' && rhythmJump(shifts, x, y))) return false; }
+      seq[e][d] = c; const [a, b] = runAt(e, d);
+      let ok = b - a + 1 <= rules.maxConsec && (single || rules.noSingleDays === false || b > a) && weekOk(e, d - P);
+      for (let j = d; ok && kN > 0 && j <= Math.min(P + n - 1, d + kN + 1); j++) if (seq[e][j] !== 'R' && !nightRestOk(seq[e], j, seq[e][j], nights, kN)) ok = false;
+      seq[e][d] = 'R'; return ok;
+    };
+    const avgC = (c) => emps.reduce((a, x) => a + cnt[x][c], 0) / (emps.length || 1);
+    const cand = (e, d, single = false) => { // il turno migliore da aggiungere a e nel giorno d (null se nessuno va bene)
+      const md = d - P; if (seq[e][d] !== 'R' || fx(e, md) || prot[e].has(md) || !DN[md]) return null;
+      let best = null;
+      for (const sh of shifts) {
+        const c = sh.code, nd = DN[md][c] || 0; if (!nd || nights.has(c)) continue; // le notti restano quelle che servono
+        const on = onShift(d, c); if (on >= nd + extraCap(c, nd)) continue;
+        if (hasH(e) && hw[e] + hrOf(c) > hoursT[e] + 1) continue;
+        if (!hardOk(e, c, md) || !fits(e, d, c, single)) continue;
+        const prev = seq[e][d - 1], next = d + 1 < P + n ? seq[e][d + 1] : 'R';
+        let s = (on < nd ? -14 : (on - nd) * 5) - nd * 0.8 - (eventDay(md) ? 10 : 0) - (isWE(md) ? 1.5 : 0);
+        if (prev === c || next === c) s -= 2;
+        if (d - 2 >= 0 && prev === 'R' && seq[e][d - 2] !== 'R') s += 6; // lascerebbe un riposo da solo
+        if (d + 2 < P + n && next === 'R' && seq[e][d + 2] !== 'R') s += 6;
+        s += (cnt[e][c] - avgC(c)) + softCost(c, md, memberRules[e], dow) + (prefs[e] ? prefCost(prefs[e], c, cnt[e], w[e], seq[e], d) : 0) + R() * 0.5;
+        if (!best || s < best.s) best = { d, c, s };
+      }
+      return best;
+    };
+    const put = (e, d, c) => { const md = d - P; seq[e][d] = c; sk[e][md] = null; w[e]++; hw[e] += hrOf(c); cnt[e][c]++; if (md in weekIdx) wkw[e].add(weekIdx[md]); };
+    const room = (e) => !lastResort[e] && w[e] < (caps[e] != null ? caps[e] : TT[e]);
+    for (let round = 0; round < n; round++) {
+      let any = false;
+      for (const e of emps.filter(room).sort((a, b) => w[a] - TT[a] - (w[b] - TT[b]) || R() - 0.5)) {
+        let best = null;
+        for (let d = P; d < P + n; d++) { const c = cand(e, d); if (c && (!best || c.s < best.s)) best = c; }
+        if (best) { put(e, best.d, best.c); any = true; continue; }
+        // nessun giorno da attaccare a una serie: una nuova serie di due giorni
+        if (rules.noSingleDays === false || w[e] + 2 > (caps[e] != null ? caps[e] : TT[e])) continue;
+        let pair = null;
+        for (let d = P; d < P + n - 1; d++) {
+          const a = cand(e, d, true); if (!a) continue;
+          seq[e][d] = a.c; const b = cand(e, d + 1); seq[e][d] = 'R';
+          if (b && (!pair || a.s + b.s < pair.s)) pair = { a, b, s: a.s + b.s };
+        }
+        if (pair) { put(e, pair.a.d, pair.a.c); put(e, pair.b.d, pair.b.c); any = true; }
+      }
+      if (!any) break;
+    }
+    // equilibrio finale: un turno passa da chi ha più giorni (rispetto al contratto) a chi ne ha meno, se per entrambi resta tutto regolare
+    const gap = (e) => w[e] - (caps[e] != null ? caps[e] : TT[e]);
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const B of emps.filter((e) => !lastResort[e] && gap(e) <= -1).sort((a, b) => gap(a) - gap(b))) {
+        for (let d = P; d < P + n && gap(B) <= -1; d++) {
+          const md = d - P; if (seq[B][d] !== 'R' || fx(B, md) || prot[B].has(md)) continue;
+          for (const A of emps) {
+            const c = seq[A][d]; if (A === B || c === 'R' || fx(A, md) || gap(A) - gap(B) < 2 || !has(B, sk[A][md])) continue;
+            const l = seq[A][d - 1] !== 'R', r = d + 1 < P + n && seq[A][d + 1] !== 'R';
+            if (rules.noSingleDays !== false && ((l && !r && d - 2 >= 0 && seq[A][d - 2] === 'R') || (r && !l && d + 2 < P + n && seq[A][d + 2] === 'R'))) continue; // ad A resterebbe un giorno isolato
+            if (hasH(B) && hw[B] + hrOf(c) > hoursT[B] + 1) continue;
+            if (!hardOk(B, c, md) || !fits(B, d, c)) continue;
+            seq[A][d] = 'R'; w[A]--; hw[A] -= hrOf(c); cnt[A][c]--; const s0 = sk[A][md]; sk[A][md] = null;
+            put(B, d, c); sk[B][md] = s0; moved = true; break;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+  }
   let exc = 0, soft = 0, iso = 0, comfort = 0, cWe = 0, cBl = 0;
   emps.forEach((e) => {
     exc += softFlags(seq[e], rules).slice(P).filter(Boolean).length;
@@ -553,7 +686,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   emps.forEach((e) => {
     base += (w[e] - TT[e]) ** 2 * 5;
 
-    for (let d = 1; d < n - 1; d++) if (seq[e][d] === 'R' && seq[e][d - 1] !== 'R' && seq[e][d + 1] !== 'R') base += 2;
+    for (let d = 1; d < n - 1; d++) if (seq[e][d] === 'R' && seq[e][d - 1] !== 'R' && seq[e][d + 1] !== 'R') base += FULL ? 8 : 2;
   });
   // monte ore: le ore lavorate restano proporzionali al contratto di ognuno
   { const hs = emps.filter(hasH); if (hs.length > 1) { const r = hs.map((e) => seq[e].reduce((a, c) => a + hrOf(c), 0) / hoursT[e]), m = r.reduce((a, x) => a + x, 0) / r.length; hs.forEach((e, i) => { base += ((r[i] - m) * hoursT[e] / 8) ** 2 * 3; }); } }

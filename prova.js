@@ -9,10 +9,12 @@ export function needOf(shifts, needs, wd) {
   return o;
 }
 // giorno per giorno: quali turni restano senza persone (il centrale, facoltativo, può saltare)
-export function gapsOf(seq, ids, shifts, needs, n, dow) {
+// plus(d): persone in più quel giorno per turno (es. la fiera), { M: 1, P: 1 }
+export function gapsOf(seq, ids, shifts, needs, n, dow, plus = () => ({})) {
   const out = [];
   for (let d = 0; d < n; d++) {
     const want = needOf(shifts, needs, dow(d)), miss = [];
+    for (const [c, k] of Object.entries(plus(d) || {})) want[c] = (want[c] || 0) + k;
     for (const s of shifts) { if (s.optional) continue; const have = ids.filter((e) => seq[e][d] === s.code).length, k = (want[s.code] || 0) - have; if (k > 0) miss.push({ code: s.code, name: s.name, k }); }
     out.push(miss);
   }

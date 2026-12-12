@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg?v=94">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=94">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=94">
-<link rel="modulepreload" href="supabase/functions/api/logic.js">
+<link rel="modulepreload" href="supabase/functions/api/logic.js?v=2">
 <style>
 :root{
   --bg:#fff;--tile:#f5f5f7;--tile2:#fff;--ink:#1d1d1f;--ink2:#424245;--ink3:#6e6e73;--line:#d2d2d7;--line2:#e8e8ed;
@@ -100,6 +100,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:1000px;fo
 .g thead th.we b,.g thead th.we{color:var(--link)}
 .g .who{width:84px;text-align:left;padding-left:16px;font-weight:600;font-size:14px;position:sticky;left:0;background:var(--tile2);z-index:1}
 .g .tot{width:52px;color:var(--ink3);font-weight:600}
+.g thead th.ev{color:#B45309}.g td.ev{background:rgba(217,119,6,.07)}.evdot{background:rgba(217,119,6,.35)!important}
 .g tbody tr+tr td{border-top:1px solid var(--line2)}
 .g td.c span{display:grid;place-items:center;margin:0 auto;width:calc(100% - 6px);max-width:30px;height:28px;border-radius:8px;font-weight:700;font-size:13px}
 .g td.r span{color:var(--line);font-weight:400}
@@ -578,7 +579,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=26"></script>
+<script src="sito-i18n.js?v=27"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
@@ -710,20 +711,22 @@ b.addEventListener('click',function(){box.classList.add('playing');v.controls=tr
 v.addEventListener('play',function(){box.classList.add('playing')});v.addEventListener('ended',function(){box.classList.remove('playing')});})();
 </script>
 <script type="module">
-import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
-import { breakOf, gapsOf, breakGaps } from './prova.js?v=3';
+import { planVariants, planMetrics, netMinutes, rhythmCost } from './supabase/functions/api/logic.js?v=2';
+import { breakOf, gapsOf, breakGaps } from './prova.js?v=4';
 const PRESETS = {
-  fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', people: 7, shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['C', 'Centrale', '10:30', '19:30', 1, '#0F9F6E'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']] },
+  fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', people: 7, shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['C', 'Centrale', '10:30', '19:30', 1, '#0F9F6E'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']], fair: { M: 1, P: 1 } },
   hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', people: 5, note: 'Nel weekend una persona in più per le camere delle partenze.', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['PA', 'Partenze', '10:00', '15:00', 0, '#0E7490'], ['C', 'Couverture (pomeriggio)', '17:00', '21:00', 1, '#B45309']],
-    needs: [['PA', 6, 1], ['PA', 0, 1]] },
-  rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala', people: 12, note: 'Camerieri: più persone a cena il venerdì e il sabato, e a pranzo la domenica.', shifts: [['PR', 'Pranzo', '11:00', '15:30', 3, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 4, '#A21CAF']],
-    needs: [['PR', 6, 4], ['PR', 0, 6], ['CE', 5, 6], ['CE', 6, 7], ['CE', 0, 5]] },
-  cuc: { group: 'rist', sub: 'Cucina', name: 'Ristorante · cucina', people: 11, note: 'Cuochi: preparazione al mattino, più persone a cena il venerdì e il sabato, e a pranzo nel weekend.', shifts: [['PP', 'Preparazione', '07:30', '13:30', 1, '#0F9F6E'], ['PR', 'Pranzo', '10:00', '15:00', 2, '#D1365A'], ['CE', 'Cena', '17:00', '23:30', 4, '#A21CAF']],
-    needs: [['PR', 6, 3], ['PR', 0, 3], ['CE', 5, 5], ['CE', 6, 5]] },
+    needs: [['PA', 6, 1], ['PA', 0, 1]], fair: { M: 2, PA: 1, C: 1 } },
+  rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala (60 tavoli)', shifts: [['PR', 'Pranzo', '11:00', '15:30', 6, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 8, '#A21CAF'], ['CH', 'Cena e chiusura sala', '18:30', '00:30', 2, '#6D28D9'], ['SP', 'Spezzato', '11:00', '15:00', 0, '#0E7490', '19:00', '23:00']],
+    needs: [['PR', 6, 9], ['PR', 0, 9], ['CE', 5, 7], ['CE', 6, 7], ['SP', 5, 1], ['SP', 6, 1], ['SP', 0, 1]], fair: { PR: 2, CE: 2 } },
+  cuc: { group: 'rist', sub: 'Cucina', name: 'Ristorante · cucina', shifts: [['PP', 'Preparazione', '07:30', '13:30', 1, '#0F9F6E'], ['PR', 'Pranzo', '10:00', '15:00', 3, '#D1365A'], ['CE', 'Cena', '17:00', '23:00', 4, '#A21CAF'], ['SC', 'Spezzato', '10:00', '14:00', 0, '#0E7490', '18:00', '22:00']],
+    needs: [['PR', 6, 4], ['PR', 0, 4], ['CE', 5, 5], ['CE', 6, 5], ['SC', 6, 1], ['SC', 0, 1]], fair: { PR: 1, CE: 1 } },
+  rbar: { group: 'rist', sub: 'Bar', name: 'Ristorante · bar', shifts: [['BP', 'Bar pranzo', '10:30', '16:00', 1, '#D97706'], ['BS', 'Bar sera', '18:00', '00:30', 2, '#2563EB'], ['SB', 'Spezzato', '11:30', '15:00', 0, '#0E7490', '19:00', '23:30']],
+    needs: [['BP', 6, 2], ['BP', 0, 2], ['BS', 5, 3], ['BS', 6, 3], ['SB', 6, 1]], fair: { BS: 1 } },
   bar: { tab: 'Caffetteria', name: 'Caffetteria e aperitivi', people: 11, note: 'Più persone alle colazioni (8–10) e all’aperitivo; la domenica il picco più alto, il sabato un po’ meno.', shifts: [['A', 'Apertura', '06:30', '14:30', 2, '#D97706'], ['CO', 'Colazioni', '07:30', '11:30', 1, '#C2410C'], ['P', 'Pomeriggio', '14:00', '21:30', 2, '#2563EB'], ['AP', 'Aperitivo', '17:30', '21:30', 1, '#A21CAF']],
-    needs: [['CO', 0, 3], ['AP', 0, 2], ['CO', 6, 2], ['AP', 6, 2], ['AP', 5, 2]] },
+    needs: [['CO', 0, 3], ['AP', 0, 2], ['CO', 6, 2], ['AP', 6, 2], ['AP', 5, 2]], fair: { A: 1, CO: 1, P: 1, AP: 1 } },
 };
-const ALLN = ['Anna', 'Luca', 'Sara', 'Youssef', 'Giulia', 'Marco', 'Elena', 'Carmen', 'Davide', 'Chiara', 'Paolo', 'Omar'], namesOf = (p) => ALLN.slice(0, p.people || 4);
+const ALLN = ['Anna', 'Luca', 'Sara', 'Youssef', 'Giulia', 'Marco', 'Elena', 'Carmen', 'Davide', 'Chiara', 'Paolo', 'Omar', 'Irene', 'Matteo', 'Fatima', 'Pietro', 'Sofia', 'Andrea', 'Nadia', 'Simone', 'Ilaria', 'Karim', 'Lucia', 'Tommaso', 'Martina', 'Riccardo', 'Alessia', 'Ahmed', 'Valentina', 'Giorgio', 'Bianca', 'Stefano', 'Noemi', 'Filippo', 'Rosa', 'Edoardo'], namesOf = (k) => ALLN.slice(0, k);
 let NAMES = ALLN.slice(0, 4);
 const T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
 const WD = (() => { const f = new Intl.DateTimeFormat(LOC, { weekday: 'short' }); return [...Array(7).keys()].map((k) => f.format(new Date(2024, 0, 7 + k)).replace('.', '')); })();
@@ -747,18 +750,19 @@ $('#go').addEventListener('click', () => gen(true));
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = +t.dataset.tab; paint(true); } });
 
 function paint(anim) {
-  const { V, ids, n, dow, shifts, p } = last, v = V[tab], r = v.result, col = Object.fromEntries(shifts.map((s) => [s.code, s.color]));
+  const { V, ids, n, dow, shifts, p, fair } = last, v = V[tab], r = v.result, col = Object.fromEntries(shifts.map((s) => [s.code, s.color]));
   const byc = Object.fromEntries(shifts.map((s) => [s.code, s])), met = planMetrics(r, ids, shifts, dow), we = (d) => [0, 6].includes(dow(d));
   $('#ttl').textContent = `${T(p.name)} · ${monthLabel}`;
   $('#hint').textContent = T(v.hint);
   $('#tabs').innerHTML = V.map((x, i) => `<button type="button" role="tab" aria-selected="${i === tab}" data-tab="${i}">${esc(T(x.label))}</button>`).join('');
   const days = [...Array(n).keys()];
-  let k = 0;
-  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''}">${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${NAMES[i]}</th>${r.seq[e].map((c) => c === 'R' ? '<td class="r"><span>·</span></td>' : `<td class="c" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}"><span style="--d:${k++};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td></tr>`).join('')}</tbody>`;
+  let k = 0; const f = Math.min(1, 160 / Math.max(1, ids.reduce((a, e) => a + r.seq[e].filter((c) => c !== 'R').length, 0))); // animazione: al massimo un secondo e mezzo
+  const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), wk = (e) => Math.round((r.seq[e].reduce((a, c) => a + (HR[c] || 0), 0) * 7) / n);
+  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''} ${fair.includes(d) ? 'ev' : ''}"${fair.includes(d) ? ` title="${esc(T('Fiera'))}"` : ''}>${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th><th class="tot" scope="col">${esc(T('Ore/sett.'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${NAMES[i]}</th>${r.seq[e].map((c, d) => c === 'R' ? `<td class="r${fair.includes(d) ? ' ev' : ''}"><span>·</span></td>` : `<td class="c${fair.includes(d) ? ' ev' : ''}" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}${byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : ''}"><span style="--d:${Math.round(k++ * f)};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td><td class="tot">${wk(e)}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
-  const gaps = gapsOf(r.seq, ids, shifts, p.needs, n, dow), bg = breakGaps(r.seq, ids, shifts, n);
-  if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td></tr>`);
-  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>`;
+  const gaps = gapsOf(r.seq, ids, shifts, p.needs, n, dow, (d) => (fair.includes(d) ? p.fair : null)), bg = breakGaps(r.seq, ids, shifts, n);
+  if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td><td class="tot"></td></tr>`);
+  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (fair.length ? `<span><i class="evdot"></i>${esc(T('Fiera dal {a} al {b}: lavorano quasi tutti', { a: fair[0] + 1, b: fair[fair.length - 1] + 1 }))}</span>` : '');
   const warn = [];
   const miss = gaps.reduce((a, x) => a + x.reduce((b, g) => b + g.k, 0), 0);
   if (miss) warn.push(T('Mancano persone in {n} turni: li vedi nella riga rossa.', { n: miss }));
@@ -766,22 +770,53 @@ function paint(anim) {
   $('#msg').innerHTML = warn.map((x) => `<span class="warn">${esc(x)}</span>`).join(' ');
 }
 
+// fiera: da giovedì a domenica, a metà mese; il personale e le ore si adattano al mese (non il contrario)
+const fairOf = (n, dow) => { let d = 9; while (d < n && dow(d) !== 4) d++; return [d, d + 1, d + 2, d + 3].filter((x) => x < n); };
+const RULES = { maxConsec: 5, maxConsecEx: 5, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true, staffing: 'full' };
+const STAFF = {}; // persone giuste per reparto e mese, calcolate una volta
+function quality(r, ids, shifts, gaps, n) {
+  const opt = r.uncovered - gaps; let iso = 0, six = 0, jumps = 0;
+  for (const e of ids) { const q = r.seq[e]; let run = 0; q.forEach((c, d) => { run = c === 'R' ? 0 : run + 1; if (run > 5) six++; if (c !== 'R' && d > 0 && d < n - 1 && q[d - 1] === 'R' && q[d + 1] === 'R') iso++; }); jumps += rhythmCost(q, shifts).jumps; }
+  const T0 = n - Math.round((n * RULES.restPerWeek) / 7), dev = ids.reduce((a, e) => a + Math.abs(r.seq[e].filter((c) => c !== 'R').length - T0), 0);
+  return { hard: gaps + iso + six, soft: jumps * 4 + opt * 2, dev, six, jumps, opt, iso };
+}
 function gen(anim) {
   const b = $('#go'), bl = b.querySelector('span'); b.disabled = true; bl.textContent = T('Preparo i turni…');
   setTimeout(() => {
     try {
-      const p = PRESETS[dep]; NAMES = namesOf(p); const y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
-      const dow = (d) => new Date(y, m - 1, d + 1).getDay();
-      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, need, color, position: i, break_min: breakOf(code, start_time, end_time), optional: name === 'Centrale' }));
-      const ids = NAMES.map((_, i) => 'p' + i);
+      const p = PRESETS[dep]; const y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
+      const dow = (d) => new Date(y, m - 1, d + 1).getDay(), fair = fairOf(n, dow);
+      const shifts = p.shifts.map(([code, name, start_time, end_time, need, color, start2, end2], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, start2: start2 || null, end2: end2 || null, need, color, position: i, break_min: breakOf(code, start_time, end_time, !!start2), optional: name === 'Centrale' }));
       const needs = (p.needs || []).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
-      const rules = { maxConsec: 5, maxConsecEx: 5, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true };
+      const allNeeds = needs.length ? [...shifts.map((x) => ({ shift_code: x.code, skill: null, weekday: null, need: x.need })), ...needs] : [];
+      const dayAdjust = (d) => (fair.includes(d) ? Object.entries(p.fair || {}).map(([shift_code, delta]) => ({ shift_code, skill: null, delta })) : []);
+      const opts = (k) => ({ shifts, memberIds: [...Array(k).keys()].map((i) => 'p' + i), n, rules: RULES, dow, dayAdjust, needs: allNeeds });
+      const gapsN = (r, ids) => gapsOf(r.seq, ids, shifts, p.needs, n, dow, (d) => (fair.includes(d) ? p.fair : null)).reduce((a, x) => a + x.reduce((c, g) => c + g.k, 0), 0);
+      // quante persone servono: giorni di lavoro del mese diviso i giorni del contratto (2 riposi a settimana), poi si prova finché il piano è pulito
+      const key = dep + n + '-' + m;
+      if (!STAFF[key]) {
+        const T0 = n - Math.round((n * RULES.restPerWeek) / 7);
+        let demand = 0; for (let d = 0; d < n; d++) { const o = Object.fromEntries(shifts.map((s) => [s.code, s.need])); for (const x of needs) if (x.weekday === dow(d)) o[x.shift_code] = x.need; for (const [c, k] of Object.entries(fair.includes(d) ? p.fair || {} : {})) o[c] = (o[c] || 0) + k; demand += Object.values(o).reduce((a, x) => a + x, 0); }
+        // il numero giusto: nessun turno scoperto, nessun 6° giorno di fila, centrale coperto, nessun salto di orario,
+        // giorni di lavoro il più vicino possibile al contratto e poche persone in più del necessario
+        const k0 = Math.max(5, Math.ceil(demand / T0)); let best = null, worse = 0;
+        for (let k = k0; k <= Math.min(ALLN.length, k0 + 7) && worse < 2; k++) {
+          const o = opts(k); let c = (k - k0) * 2;
+          for (const sb of [0, 997]) { const r = planVariants({ ...o, seedBase: sb }, 4)[0].result, g = gapsN(r, o.memberIds), q = quality(r, o.memberIds, shifts, g, n); c += ((g + q.six) * 1000 + q.jumps * 12 + q.opt * 6 + q.iso + q.dev) / 2; }
+          if (!best || c < best.c) { best = { k, c }; worse = 0; } else if (best.c < 1000) worse++;
+        }
+        STAFF[key] = best.k;
+      }
+      NAMES = namesOf(STAFF[key]);
+      const o = opts(NAMES.length), ids = o.memberIds;
       const seeds = anim === true ? [Math.floor(Math.random() * 9e3), Math.floor(Math.random() * 9e3) + 9e3] : [0, 997];
-      const runs = seeds.map((s) => planVariants({ shifts, memberIds: ids, n, rules, dow, needs: needs.length ? [...shifts.map((x) => ({ shift_code: x.code, skill: null, weekday: null, need: x.need })), ...needs] : [], seedBase: s }, 14));
-      const cost = (key, r) => { const q = planMetrics(r, ids, shifts, dow); const six = ids.filter((e) => { let c = 0, m = 0; for (const x of r.seq[e]) { c = x === 'R' ? 0 : c + 1; m = Math.max(m, c); } return m > 5; }).length; return six * 10 + q.uncovered * 8 + (key === 'comfort' ? (r.comfortMisses + r.isolated) * 3 + q.nightsSpread + q.weekendSpread : key === 'fair' ? (q.nightsSpread + q.weekendSpread) * 4 + r.isolated : (q.nightsSpread + q.weekendSpread) * 2 + r.isolated + r.comfortMisses); };
+      const TR = ids.length > 15 ? 5 : 10, runs = seeds.map((s) => planVariants({ ...o, seedBase: s }, TR));
+      // se resta un turno scoperto o un giorno isolato si prova ancora (al massimo 4 volte): sul sito il piano deve essere pulito
+      for (let t = 0; t < 6 && !runs.some((R) => quality(R[0].result, ids, shifts, gapsN(R[0].result, ids), n).hard === 0); t++) runs.push(planVariants({ ...o, seedBase: 31337 + t * 4241 + (anim === true ? Math.floor(Math.random() * 9e3) : 0) }, TR));
+      const cost = (key, r) => { const q = planMetrics(r, ids, shifts, dow), Q = quality(r, ids, shifts, gapsN(r, ids), n); return Q.hard * 100 + Q.soft * 3 + Q.dev * 2 + (key === 'comfort' ? (r.comfortMisses + r.isolated) * 3 + q.nightsSpread + q.weekendSpread : key === 'fair' ? (q.nightsSpread + q.weekendSpread) * 4 + r.isolated : (q.nightsSpread + q.weekendSpread) * 2 + r.isolated + r.comfortMisses); };
       const V = runs[0].map((v, i) => ({ ...v, result: runs.map((R) => R[i].result).sort((a, c) => cost(v.key, a) - cost(v.key, c))[0] }));
-      last = { V, ids, n, dow, shifts, p }; tab = 0; paint(true);
-    } catch (err) { $('#msg').textContent = T('Non sono riuscito a preparare i turni di prova. Ricarica la pagina o apri la demo.'); }
+      last = { V, ids, n, dow, shifts, p, fair }; tab = 0; paint(true);
+    } catch (err) { console.error(err); $('#msg').textContent = T('Non sono riuscito a preparare i turni di prova. Ricarica la pagina o apri la demo.'); }
     finally { setTimeout(() => { b.disabled = false; bl.textContent = T('Genera di nuovo'); }, 350); }
   }, 40);
 }

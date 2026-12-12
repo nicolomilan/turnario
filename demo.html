@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg?v=94">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=94">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=94">
-<link rel="modulepreload" href="supabase/functions/api/logic.js">
+<link rel="modulepreload" href="supabase/functions/api/logic.js?v=2">
 <script>(function(d){var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 <style>
 
@@ -229,7 +229,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=26"></script>
+<script src="sito-i18n.js?v=27"></script>
 <script>
 translatePage();
 (function(){var b=document.getElementById('langbtn'),m=document.getElementById('langmenu'),M=window.LANG_MENU,cur=window.LANG_CODE;
@@ -249,8 +249,8 @@ set(d.dataset.theme==='dark'?'dark':'light');
 b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{localStorage.setItem('turnario-tema',t)}catch(e){}})})();
 </script>
 <script type="module">
-import { planVariants, planMetrics } from './supabase/functions/api/logic.js';
-import { breakOf, gapsOf, breakGaps } from './prova.js?v=3';
+import { planVariants, planMetrics } from './supabase/functions/api/logic.js?v=2';
+import { breakOf, gapsOf, breakGaps } from './prova.js?v=4';
 let MAX = 7; const MIN = 5;
 const PRESETS = {
   fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', people: 7, shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['C', 'Centrale', '10:30', '19:30', 1, '#0F9F6E'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']] },

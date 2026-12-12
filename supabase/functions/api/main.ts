@@ -1096,6 +1096,7 @@ H.save_settings = async (me, p) => {
   if (r.hoursTarget != null) (rules as any).hoursTarget = !!r.hoursTarget;
   if (['strict', 'soft', 'off'].includes(r.rhythm)) (rules as any).rhythm = r.rhythm;
   if (r.rhythmW != null) (rules as any).rhythmW = int(r.rhythmW, 0, 100, 50);
+  if (['full', 'lean'].includes(r.staffing)) (rules as any).staffing = r.staffing;
   if (r.splitMaxWeek != null) (rules as any).splitMaxWeek = int(r.splitMaxWeek, 0, 7, 0);
   if (r.splitMinPause != null) (rules as any).splitMinPause = int(r.splitMinPause, 0, 360, 0);
   if (r.maxWeekHours != null) (rules as any).maxWeekHours = int(r.maxWeekHours, 0, 80, 48);
@@ -1125,10 +1126,10 @@ H.save_flex = async (me, p) => {
   KEYS.forEach((k) => { const v = Math.round(Number(f[k])); if (Number.isFinite(v)) flex[k] = Math.max(0, Math.min(100, v)); });
   const old = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
   const int = (v: any, lo: number, hi: number, d: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-  const next = { ...old, flex, minRestFloor: int(p.minRestFloor ?? old.minRestFloor, 8, old.minRest ?? 11, 8), maxConsecMax: int(p.maxConsecMax ?? old.maxConsecMax, 6, 8, 8), restAfterNightMin: int(p.restAfterNightMin ?? old.restAfterNightMin, 0, 3, 1) };
+  const next = { ...old, flex, minRestFloor: int(p.minRestFloor ?? old.minRestFloor, 6, old.minRest ?? 11, 8), maxConsecMax: int(p.maxConsecMax ?? old.maxConsecMax, 6, 12, 8), restAfterNightMin: int(p.restAfterNightMin ?? old.restAfterNightMin, 0, 3, 1), ...(['full', 'lean'].includes(p.staffing) ? { staffing: p.staffing } : {}) };
   await q(db.from('businesses').update({ rules: next }).eq('id', me.business_id));
-  await log(me.business_id, `${me.name} ha cambiato le regole flessibili.`);
-  return { ok: true, message: 'Regole flessibili salvate: valgono dalla prossima generazione dei turni.' };
+  await log(me.business_id, `${me.name} ha cambiato le regole del planning.`);
+  return { ok: true, message: 'Regole del planning salvate: valgono dalla prossima generazione dei turni.' };
 };
 /* ===================== Registro provvedimenti (solo direzione) ===================== */
 // vedi docs/PROVVEDIMENTI.md. Niente si cancella: ogni movimento (creazione, modifica campo per campo, prova, notifica, risposta, esito, annullamento)
@@ -4221,7 +4222,7 @@ async function applySetup(c: any, into: { b: string; me: Me; biz: any } | null) 
     minRest: num(r.minRest, 0, 24, 11), maxConsec: num(r.maxConsec, 1, 14, 5), maxConsecEx: num(r.maxConsecEx, 1, 14, 6), restPerWeek: 2, restAfterNight: num(r.restAfterNight, 0, 4, 2),
     restBlock: r.restBlock === false ? 0 : 3, freeWeekends: r.freeWeekends === false ? 0 : 1, noSingleDays: r.noSingleDays !== false,
     flex: Object.fromEntries(['minRest', 'maxConsec', 'restAfterNight', 'weekend', 'block', 'isolated'].filter((k) => r.flex && Number.isFinite(Number(r.flex[k]))).map((k) => [k, num(r.flex[k], 0, 100, 100)])),
-    minRestFloor: num(r.minRestFloor, 8, 11, 8), maxConsecMax: num(r.maxConsecMax, 6, 8, 8), restAfterNightMin: num(r.restAfterNightMin, 0, 3, 1),
+    minRestFloor: num(r.minRestFloor, 6, 11, 8), maxConsecMax: num(r.maxConsecMax, 6, 12, 8), staffing: r.staffing === 'lean' ? 'lean' : 'full', restAfterNightMin: num(r.restAfterNightMin, 0, 3, 1),
     managerApproval: !!r.managerApproval, offerExpiryH: num(r.offerExpiryH, 1, 168, 12), offerExpiryMode: r.offerExpiryMode === 'auto' ? 'auto' : 'fixed', directionEvents: !!(c.direction || {}).events, sendTo: 3, dirNoLimit: c.dirNoLimit !== false,
     availabilityDeadline: num(r.availabilityDeadline, 1, 28, 20), availabilityMaxNo: num(r.availabilityMaxNo, 0, 15, 4), availabilityOverflow: r.availabilityOverflow === 'leave' ? 'leave' : 'block',
     availabilityLate: ['no', 'pref', 'approve'].includes(r.availabilityLate) ? r.availabilityLate : 'pref', publishBy: num(r.publishBy, 1, 28, 25), draftShare: r.draftShare === 'auto' ? 'auto' : 'manual', availabilityWeekly: { full: 3, partV: 4, partO: 3 }, totalRooms: num(c.totalRooms, 0, 5000, 0),

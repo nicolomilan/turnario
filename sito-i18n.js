@@ -170,7 +170,10 @@ var K = [
 "Domani hai la Mattina, 07:00–15:30.",
 "Centrale",
 "Mancano persone in {n} turni: li vedi nella riga rossa.",
-"In {n} turni la pausa resta senza un collega."
+"In {n} turni la pausa resta senza un collega.",
+"Fiera",
+"Ore/sett.",
+"Fiera dal {a} al {b}: lavorano quasi tutti"
 ];
 
 var L = {};
