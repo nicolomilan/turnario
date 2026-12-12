@@ -360,7 +360,7 @@ H.signup_business = async (_me, p) => {
   if (!validEmail(email)) fail(400, 'Email non valida.');
   if (String(p.password || '').length < 8) fail(400, 'La password deve avere almeno 8 caratteri.');
   const user = await createAuthUser(email, p.password, name);
-  // chi si iscrive da solo parte dal piano Gratis (fino a 6 persone per reparto, con pubblicità della casa)
+  // chi si iscrive da solo parte dal piano Gratis (10 persone, 2 reparti da 6, 2 in direzione, con pubblicità della casa)
   const biz = await q(db.from('businesses').insert({ name: bname, kind, plan: 'free' }).select().single()) as any;
   let i = 0;
   for (const t of TEMPLATES[kind]) {
@@ -494,19 +494,21 @@ async function cleanProfile(m: any, p: any) {
   return { mix: cleanMix(p.mix, codes), off_block: ob >= 1 && ob <= 4 ? ob : null, single_off: ['ok', 'avoid', 'no'].includes(p.single_off) ? p.single_off : null };
 }
 
-const FREE_MAX = 6;
-// piano Gratis: al massimo 6 persone attive per reparto (la direzione senza reparto non conta)
-async function planRoom(b: string, deptId: string | null, adding = 1) {
-  if (!deptId) return;
-  const biz = (await q(db.from('businesses').select('plan').eq('id', b)) as any[])[0];
-  if (biz?.plan !== 'free') return;
-  const n = ((await q(db.from('members').select('id').eq('business_id', b).eq('department_id', deptId).eq('active', true)) as any[]) || []).length;
-  if (n + adding > FREE_MAX) { const dn = ((await q(db.from('departments').select('name').eq('id', deptId)) as any[])[0] || {}).name || 'questo reparto';
-    fail(402, `Il piano Gratis arriva a ${FREE_MAX} persone per reparto e ${dn} è al completo: per aggiungerne altre passa al piano Turni (ora con lo sconto del 50%).`); }
+// piano Gratis: massimo 10 persone attive in tutto, 6 per reparto, 2 senza reparto (direzione) e 2 reparti
+const FREE = { total: 10, perDept: 6, noDept: 2, depts: 2 };
+const freePlan = async (b: string) => ((await q(db.from('businesses').select('plan').eq('id', b)) as any[])[0] || {}).plan === 'free';
+const FREE_UP = 'per aggiungerne altre passa al piano Turni (ora con lo sconto del 50%).';
+async function planRoom(b: string, deptId: string | null, adding = 1, moving = false) {
+  if (!(await freePlan(b))) return;
+  const ms = await q(db.from('members').select('id,department_id').eq('business_id', b).eq('active', true)) as any[];
+  if (!moving && ms.length + adding > FREE.total) fail(402, `Il piano Gratis arriva a ${FREE.total} persone in tutto: ${FREE_UP}`);
+  if (!deptId) { if (ms.filter((m: any) => !m.department_id).length + adding > FREE.noDept) fail(402, `Il piano Gratis ha al massimo ${FREE.noDept} persone in direzione (senza reparto): ${FREE_UP}`); return; }
+  if (ms.filter((m: any) => m.department_id === deptId).length + adding > FREE.perDept) { const dn = ((await q(db.from('departments').select('name').eq('id', deptId)) as any[])[0] || {}).name || 'questo reparto';
+    fail(402, `Il piano Gratis arriva a ${FREE.perDept} persone per reparto e ${dn} è al completo: ${FREE_UP}`); }
 }
 H.add_member = async (me, p) => {
   needManager(me);
-  if (!me._dev) await planRoom(me.business_id, p.role === 'manager' ? null : (p.department_id || null));
+  if (!me._dev) await planRoom(me.business_id, p.department_id || null);
   const name = String(p.name || '').trim();
   if (!name) fail(400, 'Inserisci il nome.');
   if (p.department_id && !(await q(db.from('departments').select('id').eq('id', p.department_id).eq('business_id', me.business_id)) as any[]).length) fail(400, 'Team non valido.');
@@ -1461,6 +1463,7 @@ H.save_priority = async (me, p) => {
 H.add_department = async (me, p) => {
   needManager(me);
   const name = String(p.name || '').trim(); if (!name) fail(400, 'Nome reparto mancante.');
+  if (!me._dev && await freePlan(me.business_id) && (await q(db.from('departments').select('id').eq('business_id', me.business_id)) as any[]).length >= FREE.depts) fail(402, `Il piano Gratis ha al massimo ${FREE.depts} reparti: ${FREE_UP}`);
   await q(db.from('departments').insert({ business_id: me.business_id, name, position: 99 }));
   return { ok: true };
 };
@@ -3601,7 +3604,7 @@ H.update_member = async (me, p) => {
   if (p.department_id !== undefined) {
     if (p.department_id && !(await deptRow(me, p.department_id))) fail(400, 'Team non valido.');
     upd.department_id = p.department_id || null;
-    if (upd.department_id && upd.department_id !== m.department_id && m.active && !me._dev) await planRoom(me.business_id, upd.department_id);
+    if ((upd.department_id || null) !== (m.department_id || null) && m.active && !me._dev) await planRoom(me.business_id, upd.department_id, 1, true);
   }
   if (p.role !== undefined && m.id !== me.id) upd.role = p.role === 'manager' ? 'manager' : 'employee';
   await q(db.from('members').update(upd).eq('id', m.id));

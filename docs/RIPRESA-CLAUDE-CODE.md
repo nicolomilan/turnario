@@ -21,7 +21,7 @@ correggi quello che non va e poi miglioralo. Lavora in autonomia: chiedi a Nicol
 
 ## Com'è fatto il progetto
 - Frontend: un solo `index.html` con molti blocchi `<script>` che sovrascrivono funzioni (`navItems`, `render`, `V.*` pagine, `A.*` azioni).
-  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v129).
+  Quando cambi l'app aumenta **insieme** `const APP_V='vNN'` in `index.html` e `turnario-vNN` in `sw.js` (ora v130).
 - Pagina pubblica per chi cerca lavoro: `lavoro.html` (hotel anonimi: "N hotel cercano a [città]").
 - Server: funzione Supabase `api` (`supabase/functions/api/main.ts` + `logic.js`), progetto Supabase `tsqxwhfdkqaychjdggvs`.
   Si pubblica con uno `index.ts` di una riga:
@@ -125,5 +125,5 @@ Non introdurre servizi a pagamento. Non cambiare il nome.
 - Spezzati (v125): `rules.splitMaxWeek`, `rules.splitMinPause`, regola `no_split`, storico `splits`.
 - Picchi e festivi (v126): `dept_peaks`, `peakAdjust`; `shift_needs.weekday` 7 = festivo, 8 = prefestivo.
 - Prestiti (v127): `loans`, `member_teams`.
-- Controllo prima del calcolo (v128): `generate` con `precheck: true` (funzione `precheck` in logic.js). Piano Gratis: 6 persone per reparto (`planRoom`).
+- Controllo prima del calcolo (v128): `generate` con `precheck: true` (funzione `precheck` in logic.js). Piano Gratis (v130): 10 persone, 2 reparti da 6, 2 in direzione (`FREE`, `planRoom`, `add_department`).
 - Preferenze rispettate (v129): `my_pref_report`, scheda in "I miei turni".
