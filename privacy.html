@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="icons/sito-logo.svg?v=2">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/sito-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/sito-apple-touch.png?v=2">
-<script>(function(d){var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
+<script>(function(d){var t=null;try{t=sessionStorage.getItem('turnario-tema-sito')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 <style>
 
 
@@ -233,7 +233,8 @@ m.addEventListener('keydown',function(e){var i=items.indexOf(document.activeElem
 (function(){var d=document.documentElement,b=document.querySelector('.theme'),m=document.querySelector('meta[name=theme-color]');
 function set(t){if(t==='dark')d.dataset.theme='dark';else delete d.dataset.theme;var on=t==='dark';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(window.T||String)(on?'Modalità giorno':'Modalità notte'));b.title=b.getAttribute('aria-label');m.content=on?'#000000':'#ffffff'}
 set(d.dataset.theme==='dark'?'dark':'light');
-b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{localStorage.setItem('turnario-tema',t)}catch(e){}})})();
+b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{sessionStorage.setItem('turnario-tema-sito',t)}catch(e){}});
+var mq=matchMedia('(prefers-color-scheme: dark)'),fm=function(e){try{sessionStorage.removeItem('turnario-tema-sito')}catch(_){}set(e.matches?'dark':'light')};if(mq.addEventListener)mq.addEventListener('change',fm);else if(mq.addListener)mq.addListener(fm)})();
 </script>
 
 </body>

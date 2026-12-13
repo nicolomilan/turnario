@@ -272,6 +272,13 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   .faq details::details-content{height:0;overflow:hidden;transition:height .4s var(--ease),content-visibility .4s allow-discrete}
   .faq details[open]::details-content{height:auto}
 }
+/* telefono: movimenti legati allo scorrimento e al tocco */
+.touch .phones .phone,.touch .duo .phone{animation:none!important;will-change:transform}
+.touch .bento>div.mid::before{opacity:1}
+.touch .bento>div.mid,.touch .plan.mid{transform:translateY(-6px)}
+.touch .btn{position:relative;overflow:hidden;isolation:isolate}
+.rip{position:absolute;z-index:-1;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:currentColor;opacity:.28;pointer-events:none;animation:rip .6s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes rip{to{transform:scale(var(--rs,30));opacity:0}}
 @keyframes pxUp{from{transform:translateY(40px)}to{transform:translateY(-40px)}}
 @keyframes pxDown{from{transform:translateY(-20px)}to{transform:translateY(50px)}}
 @keyframes pxTilt{from{transform:perspective(1200px) rotateX(18deg) scale(.92)}to{transform:none}}
@@ -430,7 +437,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .plan li.no{color:var(--muted,#6e6e73)}.plan li.no svg{color:#d70015}
 .plan .inst{font-size:13px;color:var(--muted,#6e6e73);margin:4px 0 0}.plan .inst s{opacity:.7}.plan .inst b{color:var(--text,#1d1d1f)}
 </style>
-<script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
+<script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=sessionStorage.getItem('turnario-tema-sito')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"></div>
@@ -695,7 +702,8 @@ m.addEventListener('keydown',function(e){var i=items.indexOf(document.activeElem
 function set(t){if(t==='dark')d.dataset.theme='dark';else delete d.dataset.theme;var on=t==='dark';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(window.T||String)(on?'Modalità giorno':'Modalità notte'));b.title=b.getAttribute('aria-label');m.content=on?'#000000':'#ffffff'}
 set(d.dataset.theme==='dark'?'dark':'light');
 var st=document.getElementById('come');addEventListener('scroll',function(){d.classList.toggle('past',st.getBoundingClientRect().top<innerHeight)},{passive:true});
-b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{localStorage.setItem('turnario-tema',t)}catch(e){}})})();
+b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{sessionStorage.setItem('turnario-tema-sito',t)}catch(e){}});
+var mq=matchMedia('(prefers-color-scheme: dark)'),fm=function(e){try{sessionStorage.removeItem('turnario-tema-sito')}catch(_){}set(e.matches?'dark':'light')};if(mq.addEventListener)mq.addEventListener('change',fm);else if(mq.addListener)mq.addListener(fm)})();
 </script>
 <script>
 (function(){var d=document.documentElement;if(!d.classList.contains('anim'))return;
@@ -730,8 +738,8 @@ if(anim&&lit){var f=document.createDocumentFragment();lit.textContent.split(/(\s
 /* tabelline delle tre versioni */
 var COL=['#D97706','#2563EB','#5B3FD1',null];document.querySelectorAll('.mg').forEach(function(g,k){var h='';for(var i=0;i<40;i++){var c=COL[(i*7+k*3+(i>>2))%4];h+='<i style="background:'+(c?c+'33':'var(--line2)')+';'+(c?'box-shadow:inset 0 0 0 1px '+c+'55':'')+'"></i>'}g.innerHTML=h});
 /* calendario che scorre da solo mentre si scende, ma si può anche trascinare a mano */
-var gx=null,gTarget=0,userT=0,chase=0;
-if(gw){['pointerdown','wheel','touchstart'].forEach(function(ev){gw.addEventListener(ev,function(e){if(ev!=='wheel'||Math.abs(e.deltaX)>Math.abs(e.deltaY))userT=Date.now()},{passive:true})});}
+var gx=null,gTarget=0,userT=0,chase=0,gLock=0;
+if(gw){var lockG=function(){if(gLock)return;gLock=1;chase=0;if(board){board.style.transition='transform .6s cubic-bezier(.16,1,.3,1)';board.style.transform='none'}};['pointerdown','touchstart','click'].forEach(function(ev){gw.addEventListener(ev,lockG,{passive:true,capture:true})});gw.addEventListener('wheel',function(e){if(Math.abs(e.deltaX)>Math.abs(e.deltaY))lockG()},{passive:true});['pointerdown','wheel','touchstart'].forEach(function(ev){gw.addEventListener(ev,function(e){if(ev!=='wheel'||Math.abs(e.deltaX)>Math.abs(e.deltaY))userT=Date.now()},{passive:true})});}
 var lastY=scrollY,ticking=0;
 var xs=null,lastT=0,cache={};
 function setV(el,k,v,key){if(cache[key]!==v){cache[key]=v;el.style.setProperty(k,v)}}
@@ -739,11 +747,11 @@ function applyX(x){var i=Math.min(2,Math.floor(x));steps.forEach(function(s,k){s
    scs.forEach(function(s,k){s.classList.toggle('on',k===i);setV(s,'--p',clamp((x-k)*1.15).toFixed(3),'p'+k)})}
 function frame(now){ticking=0;now=now||performance.now();var dt=lastT?Math.min(64,now-lastT):16;lastT=now;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
  var br=anim&&board?board.getBoundingClientRect():null,pr=anim&&pin&&d.classList.contains('pinok')&&!d.classList.contains('pinfree')?pin.getBoundingClientRect():null,dr=anim&&dark?dark.getBoundingClientRect():null,lr=anim&&lit&&lws.length?lit.getBoundingClientRect():null;
- if(gw){var max=gw.scrollWidth-gw.clientWidth;if(max<=120&&gw.scrollLeft&&Date.now()-userT>700)gw.scrollLeft=0;if(max>120){var r=gw.getBoundingClientRect(),p=clamp((vh*.85-r.top)/(vh*.6));gTarget=p*max;
-   if(Date.now()-userT<700){chase=0;gx=gw.scrollLeft}else{if(moved)chase=1;if(chase){if(gx===null)gx=gw.scrollLeft;gx+=(gTarget-gx)*.2;if(Math.abs(gTarget-gx)<.5){gx=gTarget;chase=0}gw.scrollLeft=gx;if(chase)req()}}}}
+ if(gw&&!gLock){var max=gw.scrollWidth-gw.clientWidth;if(max<=120&&gw.scrollLeft&&Date.now()-userT>700)gw.scrollLeft=0;var r=gw.getBoundingClientRect();if(max>120&&r.bottom>0&&r.top<vh){var p=clamp((vh*.85-r.top)/(vh*.6));gTarget=p*max;
+   if(Date.now()-userT<700){chase=0;gx=gw.scrollLeft}else{if(moved)chase=1;if(chase){if(gx===null)gx=gw.scrollLeft;gx+=(gTarget-gx)*.2;if(Math.abs(gTarget-gx)<.5){gx=gTarget;chase=0}if(Math.abs(gw.scrollLeft-gx)>.5)gw.scrollLeft=gx;if(chase)req()}}}}
  if(!anim)return;
  var h=clamp(y/(vh*.7));if(heroTxt){heroTxt.style.opacity=1-h*.85;heroTxt.style.transform='translateY('+(-h*70)+'px) scale('+(1-h*.06)+')'}
- if(br){var b=clamp((vh-br.top)/(vh*.75));board.style.transform='perspective(1600px) rotateX('+((1-b)*16).toFixed(2)+'deg) scale('+(.93+b*.07).toFixed(4)+')'}
+ if(br&&!gLock){var b=clamp((vh-br.top)/(vh*.75));board.style.transform='perspective(1600px) rotateX('+((1-b)*16).toFixed(2)+'deg) scale('+(.93+b*.07).toFixed(4)+')'}
  if(pr){var P=clamp(-pr.top/(pr.height-vh+52)),X=P*3;if(xs===null||Math.abs(X-xs)>1.6)xs=X;else xs+=(X-xs)*(1-Math.exp(-dt/110));if(Math.abs(X-xs)<.002)xs=X;else req();
    applyX(xs);if(P>=.995&&xs>=2.98)unlock()}
  if(dr){dark.style.setProperty('--g',clamp((vh-dr.top)/(vh*.9))*clamp(dr.bottom/(vh*.8)))}
@@ -785,6 +793,25 @@ if(matchMedia('(hover:hover) and (pointer:fine)').matches){
 }
 /* gestionali: raddoppio la fila per lo scorrimento continuo */
 
+})();
+</script>
+<script>
+/* telefono e tablet: i telefoni si muovono e si inclinano scorrendo, le tessere si accendono al centro dello schermo, i pulsanti rispondono al tocco */
+(function(){var d=document.documentElement;if(!d.classList.contains('anim')||matchMedia('(hover:hover) and (pointer:fine)').matches)return;d.classList.add('touch');
+var pair=[].slice.call(document.querySelectorAll('.phones .phone')),solo=document.querySelector('.duo>.phone'),tiles=[].slice.call(document.querySelectorAll('.bento>div,.plan')),tk=0,cl=function(v){return v<-1?-1:v>1?1:v};
+function f(){tk=0;var vh=innerHeight;
+ pair.forEach(function(p,i){var r=p.getBoundingClientRect();if(r.bottom<-80||r.top>vh+80)return;var c=cl((r.top+r.height/2-vh/2)/(vh/2+r.height/2)),s=i?-1:1;
+  p.style.transform='perspective(1000px) translateY('+(c*s*34).toFixed(1)+'px) rotateY('+(c*s*-14).toFixed(2)+'deg) rotateZ('+(c*s*2.5).toFixed(2)+'deg)'});
+ if(solo){var r=solo.getBoundingClientRect();if(r.bottom>-80&&r.top<vh+80){var c=cl((r.top+r.height/2-vh/2)/(vh/2+r.height/2)),k=Math.max(0,c);solo.style.transform='perspective(1000px) rotateX('+(k*22).toFixed(2)+'deg) scale('+(1-k*.1).toFixed(3)+') translateY('+(c*-18).toFixed(1)+'px)'}}
+ tiles.forEach(function(t){var r=t.getBoundingClientRect();if(r.bottom<0||r.top>vh)return t.classList.remove('mid');var c=cl((r.top+r.height/2-vh/2)/(vh/2));t.classList.toggle('mid',Math.abs(c)<.32);
+  if(t.classList.contains('mid')){t.style.setProperty('--mx',(r.width*(.5+c*1.2)).toFixed(0)+'px');t.style.setProperty('--my',(r.height*(.5-c*1.4)).toFixed(0)+'px')}})}
+function q(){if(!tk){tk=1;requestAnimationFrame(f)}}
+addEventListener('scroll',q,{passive:true});addEventListener('resize',q);q();
+/* al tocco il telefono si piega verso il dito, come col mouse sul computer */
+pair.concat(solo?[solo]:[]).forEach(function(p){p.addEventListener('touchstart',function(e){var t=e.touches[0],r=p.getBoundingClientRect(),x=(t.clientX-r.left)/r.width-.5,y=(t.clientY-r.top)/r.height-.5;p.style.transition='rotate .25s';p.style.rotate=(-y).toFixed(3)+' '+x.toFixed(3)+' 0 10deg'},{passive:true});
+ ['touchend','touchcancel'].forEach(function(ev){p.addEventListener(ev,function(){p.style.transition='rotate .8s cubic-bezier(.16,1,.3,1)';p.style.rotate=''})})});
+/* onda sui pulsanti */
+document.addEventListener('pointerdown',function(e){var b=e.target.closest&&e.target.closest('.btn');if(!b)return;var r=b.getBoundingClientRect(),s=document.createElement('span');s.className='rip';s.style.left=(e.clientX-r.left)+'px';s.style.top=(e.clientY-r.top)+'px';s.style.setProperty('--rs',(Math.hypot(r.width,r.height)/6).toFixed(1));b.appendChild(s);setTimeout(function(){s.remove()},700)},{passive:true});
 })();
 </script>
 <script>
