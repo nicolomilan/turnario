@@ -291,11 +291,16 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .g td.c{cursor:pointer;position:relative}
 .g td.c:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:8px}
 .g td.c span{position:relative}.g td.c i.cu,.legend i.cu{position:absolute;top:-3px;left:-3px;width:8px;height:8px;border-radius:3px;background:var(--blue);box-shadow:0 0 0 2px var(--tile2)}
-.legend i.cu{position:static;display:inline-block;margin-right:6px;vertical-align:1px}
+.legend i.cu{position:static;display:inline-block;margin-right:6px;vertical-align:1px;box-shadow:none}
 .cedit{position:absolute;z-index:40;width:min(300px,calc(100vw - 24px));background:var(--tile2);color:var(--ink);border-radius:16px;padding:16px;box-shadow:0 24px 48px -20px rgba(0,0,0,.4),0 0 0 1px var(--line2);font-size:14px;line-height:1.4;text-align:left;animation:ceIn .22s var(--ease) both}
 @keyframes ceIn{from{opacity:0;transform:translateY(-6px) scale(.98)}}
 .cedit h4{margin:0 0 4px;font-size:16px}.cedit p{margin:0 0 12px;color:var(--ink3)}
-.cedit .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cedit label{margin-top:8px}.cedit .adj{display:grid;grid-template-columns:40px 1fr 40px;gap:6px}
+.cedit .adj button{padding:0;min-height:40px;font-size:18px;border-radius:10px}
+.g td.c.mod span{box-shadow:0 0 0 2px var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)!important}
+.g td.c.pop span{animation:cePop .6s var(--ease)}
+@keyframes cePop{40%{transform:scale(1.3)}}
+.tip{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;color:var(--ink3)}.tip svg{width:16px;height:16px;color:var(--blue);flex:none}
 .cedit label{display:grid;gap:4px;font-size:13px;color:var(--ink2)}
 .cedit input{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
 .cedit .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
@@ -319,7 +324,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .anim .words.in .w{opacity:1;transform:none;filter:none}
 .phones,.duo{perspective:1000px}
 .anim .words.rv{opacity:1;translate:none;filter:none}
-@media (prefers-reduced-motion:reduce){.progress,.scan{display:none}#go[disabled] .spin{animation:none}}
+@media (prefers-reduced-motion:reduce){.progress,.scan{display:none}.cedit,.g td.c.pop span{animation:none}#go[disabled] .spin{animation:none}}
 /* ===== livello "premium": scorrimento guidato, luci, bordi vivi ===== */
 @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
 .scene{display:none}
@@ -458,7 +463,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
       <div class="board" id="board" aria-live="polite">
         <div class="bhead"><div><h2 id="ttl">Turni di prova</h2><p id="hint">Quattro persone, un mese intero. Rigenera quante volte vuoi.</p></div><div class="vwrap"><div class="vtabs" role="tablist" aria-label="Versioni" id="tabs"></div><button type="button" class="vinfo" id="vinfo" aria-expanded="false" aria-controls="vpop" aria-label="Che differenza c'è tra le versioni?" title="Che differenza c'è tra le versioni?">?</button>
           <div class="vpop" id="vpop" hidden><p><b>Più comodo</b>: più riposi di fila e serie dello stesso orario, con meno salti tra mattina e sera. Notti e weekend possono essere divisi un po' meno alla pari.</p><p><b>Equilibrato</b>: il miglior compromesso. Notti, weekend e riposi divisi bene, e settimane comode.</p><p><b>Più equo</b>: notti, weekend e festivi divisi nel modo più uguale possibile tra tutti, anche se qualche settimana è meno comoda.</p><p>Tutte e tre rispettano le stesse regole: riposi, contratti e coperture.</p></div></div></div>
-        <div class="gridwrap"><span class="scan" aria-hidden="true"></span><table class="g" id="grid"><thead><tr><th class="who">Persona</th></tr></thead><tbody><tr><td class="who">Preparo i turni…</td></tr></tbody></table></div>
+        <p class="tip"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>Clicca o tocca un turno per cambiare orario o pausa di quel giorno.</p><div class="gridwrap"><span class="scan" aria-hidden="true"></span><table class="g" id="grid"><thead><tr><th class="who">Persona</th></tr></thead><tbody><tr><td class="who">Preparo i turni…</td></tr></tbody></table></div>
         <div class="legend" id="legend"></div>
         <div class="foot"><p id="msg"></p><a class="more" href="#" data-preventivo>Chiedi un preventivo <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2l4 4-4 4"/></svg></a></div>
       </div>
@@ -549,7 +554,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <div class="w2"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
         <div class="w2"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
         <div class="w3"><h3>Registro provvedimenti</h3><p>Errori e mancanze di ogni dipendente, con prove, data e costo per l'azienda. Niente si cancella: ogni correzione resta nello storico, con il prima e il dopo.</p><p class="paid">Nei piani Completo e Senza limiti.</p></div>
-        <div class="w3"><h3>Portale per trovare personale</h3><p>Stagionali, studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.</p><p class="paid">Nei piani Completo e Senza limiti.</p></div>
+        <div class="w3"><h3>Portale per trovare personale</h3><p>Studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.</p><p class="paid">Nei piani Completo e Senza limiti.</p></div>
       </div>
       <p class="more-all">E Turnario fa molto altro: lo scopri provandolo.</p>
     </div>
@@ -575,7 +580,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
             <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Timbrature e foglio presenze</li>
             <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Chat aziendale e report della direzione</li>
             <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
-            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale per trovare personale<small>studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="./#crea">Crea la tua attività</a>
         </div>
@@ -591,7 +596,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Timbrature e foglio presenze</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Chat aziendale e report della direzione</li>
             <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
-            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale per trovare personale<small>studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
@@ -607,7 +612,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Timbrature e foglio presenze</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Chat aziendale e report della direzione</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale per trovare personale<small>studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
@@ -623,7 +628,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Timbrature e foglio presenze</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Chat aziendale e report della direzione</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale per trovare personale<small>studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
@@ -636,12 +641,12 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
     <div class="wrap">
       <h2 class="h2 center">Domande.</h2>
       <div class="faq">
-        <details><summary>Posso creare la mia attività da solo?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì. <a href="./#crea">Registri la tua attività</a> e la creazione guidata ti fa qualche domanda su reparti, orari e persone. Alla fine trovi reparti, turni e regole già pronti, che cambi quando vuoi. Puoi anche allegare il planning che usi oggi.</p></details>
+        <details><summary>Posso provarlo senza registrarmi?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì, ma qui puoi solo giocare: questa pagina non ricorda niente e quando la chiudi riparti da capo. Per usarlo davvero <a href="./#crea">crea la tua attività con l’installazione guidata</a>: rispondi a qualche domanda su reparti, orari e persone e trovi tutto già pronto, da cambiare quando vuoi.</p></details>
         <details><summary>Ogni dipendente deve avere un'email?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>No. Chi ha un'email entra con email e password; chi non ce l'ha entra con un codice personale che gli dà il responsabile.</p></details>
         <details><summary>Dove sono i dati del personale?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Su server in Europa, e sono pochi: di ogni persona servono solo il nome, senza cognome, e l'email. Ognuno vede solo quello che gli serve.</p></details>
         <details><summary>In che lingue è l'app?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Oggi l'app è in italiano e in inglese: ognuno sceglie la sua lingua dal proprio profilo.</p></details>
         <details><summary>Va bene anche per il ristorante?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì: scegli "Ristorante" quando crei l'attività e parti già con sala e cucina.</p></details>
-        <details><summary>Com'è il portale per trovare personale?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Non è un sito di annunci come gli altri: è pensato per chi inizia, cioè stagionali, studenti, apprendisti, alternanza scuola-lavoro e contratti a chiamata. Nessuno manda il curriculum: chi si candida risponde in due minuti alle domande che scegli tu, come in un primo colloquio. La tua struttura resta anonima, si vedono solo la città e il tipo di lavoro, finché non scegli qualcuno: solo allora il candidato scopre chi siete e il voto che vi danno i vostri dipendenti. Le domande sulla vita privata (famiglia, salute, età, religione, origine) sono bloccate, e per chi ha meno di 18 anni serve il consenso di un genitore. È nei piani Completo e Senza limiti.</p></details>
+        <details><summary>Com'è il portale per trovare personale?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Non è un sito di annunci come gli altri: è pensato per chi inizia, cioè studenti, apprendisti, alternanza scuola-lavoro e contratti a chiamata. Nessuno manda il curriculum: chi si candida risponde in due minuti alle domande che scegli tu, come in un primo colloquio. La tua struttura resta anonima, si vedono solo la città e il tipo di lavoro, finché non scegli qualcuno: solo allora il candidato scopre chi siete e il voto che vi danno i vostri dipendenti. Le domande sulla vita privata (famiglia, salute, età, religione, origine) sono bloccate, e per chi ha meno di 18 anni serve il consenso di un genitore. È nei piani Completo e Senza limiti.</p></details>
         <details><summary>Funziona anche per altre attività?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì, per qualsiasi attività a turni: negozi, cliniche, palestre, sicurezza, assistenza. Crei i reparti e gli orari che ti servono.</p></details>
       </div>
     </div>
@@ -665,7 +670,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=31"></script>
+<script src="sito-i18n.js?v=32"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
@@ -856,19 +861,23 @@ $('#go').addEventListener('click', () => gen(true));
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = +t.dataset.tab; closeCE(); paint(true); } });
 let CE = null;
 function closeCE() { if (CE) { CE.remove(); CE = null; } }
+const tm = (v) => { const [h, m] = v.split(':').map(Number); return h * 60 + m; }, ft = (x) => { x = ((x % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 function openCE(td) {
   closeCE(); if (!last) return;
   const i = +td.dataset.e, d = +td.dataset.d, { V, ids, shifts, dow } = last, c = V[tab].result.seq[ids[i]][d], s = shifts.find((x) => x.code === c), key = tab + '|' + i + '|' + d, x = CU[key];
+  const ds = s.start_time, de = s.start2 ? s.end2 : s.end_time, db = s.break_min || 0;
   CE = document.createElement('div'); CE.className = 'cedit'; CE.setAttribute('role', 'dialog'); CE.setAttribute('aria-label', T('Cambia orario'));
-  CE.innerHTML = `<h4>${esc(NAMES[i])} · ${WD[dow(d)]} ${d + 1}</h4><p>${esc(T('Turno'))} ${esc(s.name)} (${s.start_time}–${s.end_time}${s.start2 ? ' + ' + s.start2 + '–' + s.end2 : ''}). ${esc(T('Scegli un orario solo per questo giorno.'))}</p><div class="two"><label>${esc(T('Dalle'))}<input type="time" id="ce-s" value="${x ? x.s : s.start_time}"></label><label>${esc(T('Alle'))}<input type="time" id="ce-e" value="${x ? x.e : (s.start2 ? s.end2 : s.end_time)}"></label></div><div class="row">${x ? `<button type="button" class="del" data-ce="del">${esc(T('Togli'))}</button>` : ''}<button type="button" data-ce="no">${esc(T('Annulla'))}</button><button type="button" class="pri" data-ce="ok">${esc(T('Salva'))}</button></div>`;
+  const fld = (id, lab, v) => `<label>${esc(T(lab))}<span class="adj"><button type="button" data-q="${id}|-15" aria-label="−15′">−</button><input type="time" id="${id}" value="${v}" step="300"><button type="button" data-q="${id}|15" aria-label="+15′">+</button></span></label>`;
+  CE.innerHTML = `<h4>${esc(NAMES[i])} · ${WD[dow(d)]} ${d + 1}</h4><p>${esc(T('Turno'))} ${esc(s.name)} (${s.start_time}–${s.end_time}${s.start2 ? ' + ' + s.start2 + '–' + s.end2 : ''}${db ? ' · ' + esc(T('pausa')) + ' ' + db + '′' : ''}). ${esc(T('Cambia orario o pausa solo per questo giorno.'))}</p>${fld('ce-s', 'Dalle', x ? x.s : ds)}${fld('ce-e', 'Alle', x ? x.e : de)}<label>${esc(T('Pausa (minuti)'))}<span class="adj"><button type="button" data-q="ce-b|-5" aria-label="−5′">−</button><input type="number" id="ce-b" min="0" max="120" step="5" value="${x ? x.b : db}"><button type="button" data-q="ce-b|5" aria-label="+5′">+</button></span></label><div class="row">${x ? `<button type="button" class="del" data-ce="del">${esc(T('Togli'))}</button>` : ''}<button type="button" data-ce="no">${esc(T('Annulla'))}</button><button type="button" class="pri" data-ce="ok">${esc(T('Salva'))}</button></div>`;
   document.body.appendChild(CE);
   const R = td.getBoundingClientRect(), W = CE.offsetWidth, H = CE.offsetHeight, left = Math.max(12, Math.min(innerWidth - W - 12, R.left + R.width / 2 - W / 2)), top = R.bottom + 8 + H > innerHeight && R.top - 8 - H > 0 ? R.top - 8 - H : R.bottom + 8;
   CE.style.left = left + scrollX + 'px'; CE.style.top = top + scrollY + 'px';
   CE.addEventListener('click', (ev) => {
+    const q = ev.target.closest('[data-q]'); if (q) { const [id, m] = q.dataset.q.split('|'), inp = CE.querySelector('#' + id); if (id === 'ce-b') inp.value = Math.max(0, Math.min(120, (+inp.value || 0) + +m)); else if (inp.value) inp.value = ft(tm(inp.value) + +m); return; }
     const b = ev.target.closest('[data-ce]'); if (!b) return; const a = b.dataset.ce;
-    if (a === 'ok') { const st = CE.querySelector('#ce-s').value, en = CE.querySelector('#ce-e').value; if (!st || !en) return; if (st === s.start_time && en === (s.start2 ? s.end2 : s.end_time)) delete CU[key]; else CU[key] = { s: st, e: en }; }
+    if (a === 'ok') { const st = CE.querySelector('#ce-s').value, en = CE.querySelector('#ce-e').value, br = Math.max(0, Math.min(120, Math.round(+CE.querySelector('#ce-b').value || 0))); if (!st || !en) return; if (st === ds && en === de && br === db) delete CU[key]; else CU[key] = { s: st, e: en, b: br }; }
     if (a === 'del') delete CU[key];
-    closeCE(); paint(false); const t = document.querySelector(`#grid td[data-e="${i}"][data-d="${d}"]`); if (t) t.focus({ preventScroll: true });
+    closeCE(); paint(false); const t = document.querySelector(`#grid td[data-e="${i}"][data-d="${d}"]`); if (t) { t.focus({ preventScroll: true }); if (a === 'ok' && CU[key]) { t.classList.add('pop'); setTimeout(() => t.classList.remove('pop'), 700); } }
   });
   CE.querySelector('#ce-s').focus({ preventScroll: true });
 }
@@ -885,14 +894,14 @@ function paint(anim) {
   $('#tabs').innerHTML = V.map((x, i) => `<button type="button" role="tab" aria-selected="${i === tab}" data-tab="${i}">${esc(T(x.label))}</button>`).join('');
   const days = [...Array(n).keys()];
   let k = 0; const f = Math.min(1, 160 / Math.max(1, ids.reduce((a, e) => a + r.seq[e].filter((c) => c !== 'R').length, 0))); // animazione: al massimo un secondo e mezzo
-  const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), cu = (i, d) => CU[tab + '|' + i + '|' + d], cuH = (i, d, c) => { const x = cu(i, d); return x ? netMinutes({ start_time: x.s, end_time: x.e, start2: null, end2: null, break_min: breakOf(c, x.s, x.e, false) }) / 60 : HR[c] || 0; }, wk = (e) => { const i = ids.indexOf(e); return Math.round((r.seq[e].reduce((a, c, d) => a + (c === 'R' ? 0 : cuH(i, d, c)), 0) * 7) / n); };
-  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''} ${fair.includes(d) ? 'ev' : ''}"${fair.includes(d) ? ` title="${esc(T('Fiera'))}"` : ''}>${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th><th class="tot" scope="col">${esc(T('Ore/sett.'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(NAMES[i])}${p.lend && p.lend.i === i ? `<small class="lend">${esc(T(p.lend.from))}</small>` : ''}</th>${r.seq[e].map((c, d) => c === 'R' ? `<td class="r${fair.includes(d) ? ' ev' : ''}"><span>·</span></td>` : `<td class="c${fair.includes(d) ? ' ev' : ''}" tabindex="0" data-e="${i}" data-d="${d}" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${cu(i, d) ? cu(i, d).s + '–' + cu(i, d).e + ' (' + esc(T('orario cambiato')) + ')' : byc[c].start_time + '–' + byc[c].end_time + (byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : '')}"><span style="--d:${Math.round(k++ * f)};background:${col[c]}1f;color:${col[c]}">${esc(c)}${cu(i, d) ? '<i class="cu"></i>' : ''}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td><td class="tot">${wk(e)}</td></tr>`).join('')}</tbody>`;
+  const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), cu = (i, d) => CU[tab + '|' + i + '|' + d], cuH = (i, d, c) => { const x = cu(i, d); return x ? netMinutes({ start_time: x.s, end_time: x.e, start2: null, end2: null, break_min: x.b }) / 60 : HR[c] || 0; }, wk = (e) => { const i = ids.indexOf(e); return Math.round((r.seq[e].reduce((a, c, d) => a + (c === 'R' ? 0 : cuH(i, d, c)), 0) * 7) / n); };
+  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''} ${fair.includes(d) ? 'ev' : ''}"${fair.includes(d) ? ` title="${esc(T('Fiera'))}"` : ''}>${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th><th class="tot" scope="col">${esc(T('Ore/sett.'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(NAMES[i])}${p.lend && p.lend.i === i ? `<small class="lend">${esc(T(p.lend.from))}</small>` : ''}</th>${r.seq[e].map((c, d) => c === 'R' ? `<td class="r${fair.includes(d) ? ' ev' : ''}"><span>·</span></td>` : `<td class="c${fair.includes(d) ? ' ev' : ''}${cu(i, d) ? ' mod' : ''}" tabindex="0" data-e="${i}" data-d="${d}" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${cu(i, d) ? cu(i, d).s + '–' + cu(i, d).e + ' · ' + esc(T('pausa')) + ' ' + cu(i, d).b + '′ (' + esc(T('modificato')) + ')' : byc[c].start_time + '–' + byc[c].end_time + (byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : '')}"><span style="--d:${Math.round(k++ * f)};background:${col[c]}1f;color:${col[c]}">${esc(c)}${cu(i, d) ? '<i class="cu"></i>' : ''}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td><td class="tot">${wk(e)}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
   const gaps = gapsOf(r.seq, ids, shifts, needsOf(p), n, dow, (d) => (fair.includes(d) ? p.fair : null)), bg = breakGaps(r.seq, ids, shifts, n);
   if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td><td class="tot"></td></tr>`);
-  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (fair.length ? `<span><i class="evdot"></i>${esc(T('Fiera dal {a} al {b}: lavorano quasi tutti', { a: fair[0] + 1, b: fair[fair.length - 1] + 1 }))}</span>` : '') + (p.closed ? `<span>${esc(T('Chiuso il lunedì'))}</span>` : '') + `<span><i class="cu"></i>${esc(T('Orario cambiato: clicca un turno per scegliere un orario solo per quel giorno'))}</span>`;
+  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (fair.length ? `<span><i class="evdot"></i>${esc(T('Fiera dal {a} al {b}: lavorano quasi tutti', { a: fair[0] + 1, b: fair[fair.length - 1] + 1 }))}</span>` : '') + (p.closed ? `<span>${esc(T('Chiuso il lunedì'))}</span>` : '') + `<span><i class="cu"></i>${esc(T('Turno con orario o pausa modificati'))}</span>`;
   const warn = [], ncu = Object.keys(CU).filter((x) => x.startsWith(tab + '|')).length;
-  if (ncu) warn.push(ncu === 1 ? T('1 orario cambiato: lo riconosci dal quadratino blu.') : T('{n} orari cambiati: li riconosci dal quadratino blu.', { n: ncu }));
+  if (ncu) warn.push(ncu === 1 ? T('1 turno modificato: lo riconosci dal bordo blu.') : T('{n} turni modificati: li riconosci dal bordo blu.', { n: ncu }));
   const miss = gaps.reduce((a, x) => a + x.reduce((b, g) => b + g.k, 0), 0);
   if (miss) warn.push(T('Mancano persone in {n} turni: li vedi nella riga rossa.', { n: miss }));
   if (bg.miss) warn.push(T('In {n} turni la pausa resta senza un collega.', { n: bg.miss }));
