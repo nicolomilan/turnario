@@ -130,9 +130,9 @@ section{padding:clamp(88px,11vw,140px) 0;scroll-margin-top:52px}
 .phones{display:flex;align-items:flex-start;justify-content:center;gap:clamp(16px,3vw,40px);margin-top:clamp(48px,6vw,72px)}
 .phone{width:min(290px,42vw);position:relative;container-type:inline-size}
 .dev{position:relative;transform-style:preserve-3d}
-.scr{position:relative;overflow:hidden;background:#eef1f6;color:#0b0b0f;isolation:isolate}
-[data-theme=dark] .scr,.phone.dk .scr{background:#05060b;color:#fff}
-.scr img{display:block;width:100%;aspect-ratio:540/919;object-fit:cover;object-position:top}
+.scr{position:relative;overflow:hidden;background:#eff1f6;color:#0b0b0f;isolation:isolate}
+[data-theme=dark] .scr,.phone.dk .scr{background:#06060a;color:#fff}
+.scr img{display:block;width:100%;height:auto}
 .sb{height:12cqw;display:flex;align-items:center;justify-content:space-between;padding:0 7.6cqw 0 9cqw;font:600 4.5cqw/1 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.01em}
 .sb .ic{display:flex;align-items:center;gap:1.7cqw}.sb svg{height:3.4cqw;width:auto;fill:currentColor}
 .sb .bat{width:7cqw;height:3.5cqw;border-radius:1cqw;border:1px solid currentColor;opacity:.9;padding:1px;position:relative}.sb .bat::after{content:"";position:absolute;right:-3px;top:3px;width:1.5px;height:3px;border-radius:1px;background:currentColor}.sb .bat i{display:block;height:100%;width:78%;border-radius:1px;background:currentColor}
@@ -145,19 +145,17 @@ section{padding:clamp(88px,11vw,140px) 0;scroll-margin-top:52px}
 .iph .dev::after{right:-3px;top:30%;width:3px;height:11%}
 .iph .isl{position:absolute;left:50%;top:3cqw;width:31%;height:8.6cqw;margin-left:-15.5%;border-radius:5cqw;background:#000;z-index:3}
 .iph .sb{position:relative;height:14cqw;padding-top:1.4cqw}
-/* Samsung Galaxy: bordi piatti, angoli più stretti, cornice sottilissima, fotocamera a foro, tasti a destra */
-.gal .dev{border-radius:12.4cqw;padding:.9cqw;background:linear-gradient(160deg,#8b8d92,#3b3d41 30%,#202124 62%,#6c6e73);box-shadow:0 40px 80px -40px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.25)}
-.gal .scr{border:1.8cqw solid #030304;border-radius:11.5cqw}
-.gal .dev::before{content:"";position:absolute;right:-3px;top:22%;width:3px;height:13%;border-radius:2px;background:linear-gradient(90deg,#3b3d41,#77797e);box-shadow:0 24cqw 0 -.5px #55575c}
+/* Samsung Galaxy S26 Ultra: squadrato, cornice piatta in titanio, schermo piatto, fotocamera a foro, tasti Android sullo schermo */
+.gal .dev{border-radius:5cqw;padding:1.1cqw;background:linear-gradient(90deg,#55575c,#8d8f94 1.2%,#3a3c40 3%,#2c2e31 50%,#3a3c40 97%,#8d8f94 98.8%,#55575c);box-shadow:0 40px 80px -40px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.4)}
+.gal .scr{border:1.6cqw solid #030304;border-radius:3.9cqw}
+.gal .dev::before{content:"";position:absolute;right:-.8cqw;top:20%;width:.9cqw;height:12%;border-radius:0 1px 1px 0;background:linear-gradient(90deg,#2c2e31,#6d6f74)}
+.gal .dev::after{content:"";position:absolute;right:-.8cqw;top:calc(20% + 19cqw);width:.9cqw;height:7%;border-radius:0 1px 1px 0;background:linear-gradient(90deg,#2c2e31,#6d6f74)}
 .gal .sb{height:10.4cqw;padding:0 6.2cqw;font:500 4.1cqw/1 Roboto,"Segoe UI",-apple-system,sans-serif;position:relative}
 .gal .sb em{font-style:normal;font-size:3.8cqw;margin-left:.6cqw}
-.gal .cam{position:absolute;left:50%;top:3.2cqw;width:3.8cqw;height:3.8cqw;margin-left:-1.9cqw;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2a3550 0 18%,#050507 34%);box-shadow:0 0 0 1.5px #0c0c0e}
-.gal .home{width:26%;margin-left:-13%;height:1cqw;bottom:2cqw;opacity:.7}
-.gal .scr::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 47%,rgba(255,255,255,.06) 53%,transparent 62%);transform:translateX(-120%)}
-.anim .gal.rv .dev{transform:perspective(1400px) rotateY(-32deg) rotateX(8deg) rotateZ(-4deg) translateX(-40px);opacity:0;transition:transform 1.4s cubic-bezier(.16,1,.3,1),opacity .8s}
-.anim .gal.rv.in .dev{transform:none;opacity:1}
-.anim .gal.rv.in .scr::after{animation:sheen 1.6s cubic-bezier(.4,0,.2,1) .7s both}
-@keyframes sheen{to{transform:translateX(120%)}}
+.gal .cam{position:absolute;left:50%;top:3.1cqw;width:4.2cqw;height:4.2cqw;margin-left:-2.1cqw;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2a3550 0 18%,#050507 36%);box-shadow:0 0 0 1.5px #0c0c0e}
+.nav3{height:12cqw;display:flex;align-items:center;justify-content:space-around;padding:0 9cqw;background:#e6e6ee}
+[data-theme=dark] .nav3{background:#0b0a12}
+.nav3 svg{width:5.6cqw;height:5.6cqw;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
 .phones .phone:nth-child(2){margin-top:56px}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:clamp(48px,6vw,72px)}
 .trio h3{font-size:19px;letter-spacing:-.02em;margin-bottom:6px}
@@ -247,7 +245,15 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .anim .rv.in{opacity:1;translate:none;filter:none}
 .anim .hero h1,.anim .hero .sub,.anim .hero .try,.anim .hero .stage{animation:heroIn 1.2s var(--ease) both}
 .anim .hero h1{animation-delay:.05s}.anim .hero .sub{animation-delay:.2s}.anim .hero .try{animation-delay:.32s}.anim .hero .stage{animation:stageIn 1.4s var(--ease) .45s both}
-@keyframes heroIn{from{opacity:0;transform:translateY(28px);filter:blur(10px)}}
+@keyframes heroIn{from{opacity:0;transform:translateY(22px)}}
+.hero .wrap{position:relative}
+.anim .hero h1{animation:none}
+.anim .hero h1.wet{opacity:0}
+.drop{position:absolute;left:0;right:0;margin-inline:auto;top:clamp(-120px,-8vw,-40px);width:min(620px,92vw);aspect-ratio:1;pointer-events:none;z-index:-1}
+.drop i{position:absolute;inset:0;border-radius:50%;border:2px solid color-mix(in srgb,var(--blue) 45%,transparent);background:radial-gradient(closest-side,transparent 70%,color-mix(in srgb,var(--blue) 10%,transparent));opacity:0;transform:scale(.05)}
+.anim .drop i{animation:ripple 2.6s cubic-bezier(.2,.7,.3,1) both}
+.anim .drop i:nth-child(2){animation-delay:.35s}.anim .drop i:nth-child(3){animation-delay:.7s}
+@keyframes ripple{0%{opacity:0;transform:scale(.05)}12%{opacity:.9}100%{opacity:0;transform:scale(1)}}
 @keyframes stageIn{from{opacity:0;transform:translateY(80px) scale(.96)}}
 .anim .pms span{opacity:0;transform:translateY(10px) scale(.9);transition:opacity .5s var(--ease),transform .6s var(--ease);transition-delay:calc(var(--j) * 60ms + .35s)}
 .anim .rv.in .pms span{opacity:1;transform:none}
@@ -304,6 +310,13 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 /* ===== livello "premium": scorrimento guidato, luci, bordi vivi ===== */
 @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
 .scene{display:none}
+.anim .scene{display:block;position:relative;aspect-ratio:5/4;border-radius:28px;background:var(--tile2);box-shadow:0 40px 80px -50px rgba(0,30,80,.45),0 0 0 1px var(--line2);overflow:hidden;margin:0 0 34px;cursor:default}
+.anim:not(.pinok) .pin-in{display:flex;flex-direction:column-reverse}
+.anim:not(.pinok) .scene{aspect-ratio:4/5}
+.anim:not(.pinok) .n1{top:29%}.anim:not(.pinok) .n2{top:47%}.anim:not(.pinok) .n3{top:70%}.anim:not(.pinok) .noti{padding:10px 14px}.anim:not(.pinok) .noti span{font-size:13px;line-height:1.3}
+.anim:not(.pinok) #pin .steps>div{cursor:pointer;transition:opacity .5s var(--ease)}
+.anim.seq:not(.pinok) #pin .steps>div:not(.on){opacity:.4}
+.pinok.pinfree .pin{height:auto}.pinok.pinfree .pin-in{position:relative;top:0;height:auto;padding:24px 0 clamp(88px,11vw,140px)}
 .pinok .pin{height:270vh;position:relative}
 .pinok .pin-in{position:sticky;top:52px;height:calc(100vh - 52px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(40px,6vw,96px);align-items:center}
 .pinok #come{padding-bottom:0}
@@ -313,7 +326,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .pinok #pin .steps>div.in:not(.on){opacity:.32}
 .pinok .steps div::after{width:100%;transform:scaleX(var(--sp,0))!important;transition:none!important}
 .pinok .steps div::before{transform:none!important}
-.pinok .scene{display:block;position:relative;aspect-ratio:5/4;border-radius:32px;background:var(--tile2);box-shadow:0 50px 100px -50px rgba(0,30,80,.45),0 0 0 1px var(--line2);overflow:hidden}
+.pinok .scene{display:block;position:relative;aspect-ratio:5/4;margin:0;border-radius:32px;background:var(--tile2);box-shadow:0 50px 100px -50px rgba(0,30,80,.45),0 0 0 1px var(--line2);overflow:hidden}
 .sc{position:absolute;inset:0;opacity:0;transform:scale(.96);filter:blur(8px);transition:opacity .7s var(--ease),transform .9s var(--ease),filter .7s var(--ease);--p:0}
 .sc.on{opacity:1;transform:none;filter:none}
 .file{position:absolute;left:8%;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;background:var(--tile);font-size:15px;font-weight:600;box-shadow:0 10px 24px -14px rgba(0,0,0,.35);
@@ -416,7 +429,9 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 <main>
   <div class="hero center" id="prova">
     <div class="wrap">
+      <div class="drop" aria-hidden="true"><i></i><i></i><i></i></div>
       <h1 class="big">I turni del mese.<br>Fatti da soli.</h1>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="water" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence id="wt" type="fractalNoise" baseFrequency="0.008 0.03" numOctaves="2" seed="7" result="n"/><feDisplacementMap id="wd" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
       <p class="sub">Per hotel, ristoranti e ogni attività a turni. Riposi e contratti rispettati, e ognuno li trova sul telefono.</p>
       <div class="try">
         <div class="seg" role="group" aria-label="Reparto di prova" id="dep"></div><div class="seg sub" role="group" aria-label="Ristorante" id="sub" hidden></div>
@@ -479,8 +494,8 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <p class="sub" style="margin:18px auto 0;max-width:36ch">Ognuno vede i suoi turni sul telefono e chiede ferie e permessi dall'app.</p>
       </div>
       <div class="phones">
-        <div class="phone gal"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="cam"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><svg viewBox="0 0 12 12"><path d="M12 0v12H0z"/></svg><em>87%</em></span></div><img class="ld-l" src="sito/img/emp-mese-light.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="540" height="919" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/emp-mese-dark.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="540" height="919" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
-        <div class="phone iph"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img class="ld-l" src="sito/img/emp-richiedi-light.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="540" height="919" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/emp-richiedi-dark.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="540" height="919" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
+        <div class="phone gal"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="cam"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><svg viewBox="0 0 12 12"><path d="M12 0v12H0z"/></svg><em>87%</em></span></div><img class="ld-l" src="sito/img/tel-mese-light.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="600" height="1165" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/tel-mese-dark.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="600" height="1165" loading="lazy" decoding="async"><div class="nav3" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 6v12M12 6v12M17 6v12"/></svg><svg viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="4.5"/></svg><svg viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></div></div></div></div>
+        <div class="phone iph"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img class="ld-l" src="sito/img/tel-richiedi-light.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="600" height="1221" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/tel-richiedi-dark.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="600" height="1221" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
       </div>
       <div class="trio four">
         <div><h3>Disponibilità</h3><p>Prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.</p></div>
@@ -503,7 +518,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
           <div><h3>Registro provvedimenti</h3><p>Errori e mancanze di ogni dipendente, con prove, data e costo. Niente si cancella: ogni correzione resta con il prima e il dopo.</p></div>
         </div>
       </div>
-      <div class="phone iph dk"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img src="sito/img/emp-oggi-dark.jpg" alt="La schermata In turno di oggi: Front Office con mattina, pomeriggio e notte." width="540" height="919" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
+      <div class="phone iph dk"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img src="sito/img/tel-oggi-dark.jpg" alt="La schermata In turno di oggi: Front Office con mattina, pomeriggio e notte." width="600" height="1221" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
     </div>
   </section>
 
@@ -635,6 +650,15 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
+<script>
+(function(){var d=document.documentElement;if(!d.classList.contains('anim'))return;var h=document.querySelector('.hero h1'),wd=document.getElementById('wd'),wt=document.getElementById('wt');if(!h||!wd)return;
+h.classList.add('wet');h.style.filter='url(#water)';var t0=null,D=2200;
+function f(t){t0=t0||t;var k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);
+ wd.setAttribute('scale',(90*(1-e)).toFixed(2));wt.setAttribute('baseFrequency',(0.008+0.004*Math.sin(k*6)).toFixed(4)+' '+(0.03-0.012*e).toFixed(4));
+ h.style.opacity=Math.min(1,k*2.2).toFixed(3);h.style.transform='translateY('+((1-e)*14).toFixed(1)+'px)';
+ if(k<1)requestAnimationFrame(f);else{h.style.filter='';h.style.opacity='';h.style.transform='';h.classList.remove('wet')}}
+requestAnimationFrame(function(t){requestAnimationFrame(f)})})();
+</script>
 <script src="sito-i18n.js?v=28"></script>
 <script>
 translatePage();
@@ -702,7 +726,7 @@ function frame(){ticking=0;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
  if(!anim)return;
  var h=clamp(y/(vh*.7));if(heroTxt){heroTxt.style.opacity=1-h*.85;heroTxt.style.transform='translateY('+(-h*70)+'px) scale('+(1-h*.06)+')'}
  if(board){var br=board.getBoundingClientRect(),b=clamp((vh-br.top)/(vh*.75));board.style.transform='perspective(1600px) rotateX('+((1-b)*16).toFixed(2)+'deg) scale('+(.93+b*.07).toFixed(4)+')'}
- if(pin&&d.classList.contains('pinok')){var pr=pin.getBoundingClientRect(),P=clamp(-pr.top/(pr.height-vh+52)),x=P*3,i=Math.min(2,Math.floor(x));
+ if(pin&&d.classList.contains('pinok')&&!d.classList.contains('pinfree')){var pr=pin.getBoundingClientRect(),P=clamp(-pr.top/(pr.height-vh+52)),x=P*3,i=Math.min(2,Math.floor(x));
    steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--sp',clamp(x-k).toFixed(3))});
    scs.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--p',clamp((x-k)*1.15).toFixed(3))})}
  if(dark){var dr=dark.getBoundingClientRect();dark.style.setProperty('--g',clamp((vh-dr.top)/(vh*.9))*clamp(dr.bottom/(vh*.8)))}
@@ -710,11 +734,33 @@ function frame(){ticking=0;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
 }
 function req(){if(!ticking){ticking=1;requestAnimationFrame(frame)}}
 addEventListener('scroll',req,{passive:true});addEventListener('resize',req);req();setTimeout(req,600);
-/* i tre passi: il passo mostrato segue sempre lo scorrimento, in su e in giù; un clic porta al passo */
+/* i tre passi. Computer: la prima volta che scendi la sezione resta ferma e lo scorrimento mostra i tre passi, una volta sola;
+   arrivato all'ultimo si sblocca per sempre (fino a quando ricarichi) e resta su "Controlli e pubblichi".
+   Un clic su un passo ne fa rivedere l'animazione: col mouse la regoli con la rotellina, sul telefono parte da sola fino in fondo. */
+var playT=0,free=false,scrub=null,fine=matchMedia('(hover:hover) and (pointer:fine)').matches,rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function showStep(i,p){steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--sp',k<=i?1:0)});
+  scs.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--p',k===i?p:0)})}
+function play(i,done){showStep(i,0);if(rm){showStep(i,1);if(done)done();return}var t0=performance.now(),id=++playT;
+  (function tick(t){if(id!==playT)return;var q=Math.min(1,(t-t0)/1700);scs[i].style.setProperty('--p',q.toFixed(3));if(q<1)requestAnimationFrame(tick);else if(done)done()})(t0)}
+function unlock(){if(free||!pin)return;free=true;
+  if(d.classList.contains('pinok')){var top=pin.getBoundingClientRect().top+scrollY,h0=pin.offsetHeight,inside=scrollY<top+h0;
+    d.classList.add('pinfree');var h1=pin.offsetHeight;if(inside)scrollTo({top:top-52,behavior:'instant'});else scrollTo({top:scrollY-(h0-h1),behavior:'instant'})}
+  showStep(2,1)}
 steps.forEach(function(s,k){s.setAttribute('tabindex','0');s.setAttribute('role','button');
-  var go=function(){if(!pin||!d.classList.contains('pinok'))return;
-    var top=pin.getBoundingClientRect().top+scrollY,len=pin.offsetHeight-innerHeight+52;scrollTo({top:top+len*((k+.55)/3),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+  var go=function(){if(!pin||!anim)return;
+    if(d.classList.contains('pinok')&&!free){var top=pin.getBoundingClientRect().top+scrollY,len=pin.offsetHeight-innerHeight+52;scrollTo({top:top+len*((k+.55)/3),behavior:rm?'auto':'smooth'});return}
+    if(!free)free=true;playT++;
+    if(fine&&d.classList.contains('pinok')&&!rm){showStep(k,0);scrub={k:k,p:0}}else{scrub=null;d.classList.add('seq');play(k)}};
   s.addEventListener('click',go);s.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
+/* rotellina: dopo il clic su un passo l'animazione va avanti e indietro con la rotellina; alla fine (o all'inizio) la pagina riprende a scorrere */
+addEventListener('wheel',function(e){if(!scrub)return;var r=pin.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80){scrub=null;return}
+  var p=scrub.p+e.deltaY/700;if((p>=1&&e.deltaY>0&&scrub.p>=1)||(p<=0&&e.deltaY<0&&scrub.p<=0)){scrub=null;return}
+  e.preventDefault();scrub.p=clamp(p);scs[scrub.k].style.setProperty('--p',scrub.p.toFixed(3))},{passive:false});
+if(pin&&d.classList.contains('pinok'))addEventListener('scroll',function(){if(free)return;var pr=pin.getBoundingClientRect();if(-pr.top/(pr.height-innerHeight+52)>=.995)unlock()},{passive:true});
+/* telefono: quando la scena entra nello schermo, i tre passi una volta sola, uno dopo l'altro */
+if(pin&&anim&&!d.classList.contains('pinok')){var sceneEl=pin.querySelector('.scene');showStep(0,0);
+  new IntersectionObserver(function(es,o){if(!es[0].isIntersecting)return;o.disconnect();d.classList.add('seq');
+    play(0,function(){setTimeout(function(){if(!free)play(1,function(){setTimeout(function(){if(!free)play(2,function(){free=true})},500)})},500)})},{threshold:.6}).observe(sceneEl)}
 if(!anim)return;
 /* pulsanti "magnetici" e luce sulle tessere (solo mouse) */
 if(matchMedia('(hover:hover) and (pointer:fine)').matches){
