@@ -167,7 +167,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 @media (max-width:860px){.trio{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:520px){.trio{grid-template-columns:1fr}}
 .endrow{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:40px}
 
-.seg[hidden]{display:none!important}.seg.sub{margin-top:10px}.seg.sub button{min-height:34px;font-size:14px;padding:0 14px}
+@media (max-width:560px){#dep{display:grid;grid-template-columns:1fr 1fr;border-radius:22px;width:100%;max-width:420px;overflow:visible}#dep button{padding:0 10px}#dep .thumb{border-radius:19px}}.seg[hidden]{display:none!important}.seg.sub{margin-top:10px}.seg.sub button{min-height:34px;font-size:14px;padding:0 14px}
 .missrow th{color:#d70015}.missrow td{text-align:center;padding:4px 0}.miss{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#d70015;color:#fff;font-size:11px;font-weight:700}#msg .memo{display:block;margin-top:8px;color:var(--muted,#6e6e73)}
 </style>
 </head>
@@ -229,7 +229,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=33"></script>
+<script src="sito-i18n.js?v=34"></script>
 <script>
 translatePage();
 (function(){var b=document.getElementById('langbtn'),m=document.getElementById('langmenu'),M=window.LANG_MENU,cur=window.LANG_CODE;
@@ -276,7 +276,7 @@ let mon = months[1].v;
 function segment(el, items, cur, on) {
   el.innerHTML = items.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === cur}">${esc(l)}</button>`).join('');
   const th = document.createElement('span'); th.className = 'thumb'; th.setAttribute('aria-hidden', 'true'); el.prepend(th);
-  const move = () => { const b = el.querySelector('[aria-pressed=true]'); if (!b) return; th.style.width = b.offsetWidth + 'px'; th.style.transform = `translateX(${b.offsetLeft}px)`; };
+  const move = () => { const b = el.querySelector('[aria-pressed=true]'); if (!b) return; th.style.width = b.offsetWidth + 'px'; th.style.height = b.offsetHeight + 'px'; th.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop - 3}px)`; };
   requestAnimationFrame(() => { th.style.transition = 'none'; move(); el.classList.add('ready'); requestAnimationFrame(() => { th.style.transition = ''; }); });
   addEventListener('resize', move); document.fonts && document.fonts.ready.then(move);
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); move(); on(b.dataset.k); });
