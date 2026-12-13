@@ -207,7 +207,10 @@ var K = [
 ": il miglior compromesso. Notti, weekend e riposi divisi bene, e settimane comode.",
 ": più riposi di fila e serie dello stesso orario, con meno salti tra mattina e sera. Notti e weekend possono essere divisi un po' meno alla pari.",
 ": notti, weekend e festivi divisi nel modo più uguale possibile tra tutti, anche se qualche settimana è meno comoda.",
-"Tutte e tre rispettano le stesse regole: riposi, contratti e coperture."
+"Tutte e tre rispettano le stesse regole: riposi, contratti e coperture.",
+"Errori e mancanze di ogni dipendente, con prove, data e costo per l'azienda. Niente si cancella: ogni correzione resta nello storico, con il prima e il dopo.",
+"Stagionali, studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.",
+"Nei piani Completo e Senza limiti."
 ];
 
 var L = {};
