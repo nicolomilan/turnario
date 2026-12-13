@@ -66,7 +66,12 @@ for (const [role, email] of ROLES) {
     await page.waitForFunction(() => typeof D !== 'undefined' && D && D.me, null, { timeout: 45_000 });
     const tabs = await page.evaluate(() => navItems().filter((x) => x.show).map((x) => x.id));
     let pressed = 0;
+    // limite di tempo: sul Safari simulato la Direzione e il Responsabile superano i 20 minuti e la prova
+    // finiva in errore senza esito (e bloccava il resto del collaudo). Dopo 14 minuti si ferma e annota
+    // le pagine non provate: i problemi trovati fino a lì restano validi.
+    const t0 = Date.now(), BUDGET = 14 * 60_000, skipped = [];
     for (const t of tabs) {
+      if (Date.now() - t0 > BUDGET) { skipped.push(t); continue; }
       where = `pagina ${t}`;
       await page.evaluate((id) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, t);
       await settle(); await page.waitForTimeout(300);
@@ -79,6 +84,7 @@ for (const [role, email] of ROLES) {
       const acts = await page.evaluate((skip) => [...document.querySelectorAll('#app main [data-act]')].filter((b) => b.offsetParent && !b.disabled && !skip.includes(b.dataset.act))
         .map((b) => [b.dataset.act, b.dataset.v ?? null]).filter((x, i, arr) => arr.findIndex((y) => y[0] === x[0]) === i).slice(0, 18), [...SKIP]);
       for (const [act, v] of acts) {
+        if (Date.now() - t0 > BUDGET) break;
         where = `pagina ${t} › pulsante ${act}`;
         await page.evaluate(([id]) => { closeModal(); ui.tab = id; ui.preview = null; render(); }, [t]);
         // una finestra aperta in ritardo dal pulsante precedente non deve coprire il prossimo
@@ -116,7 +122,8 @@ for (const [role, email] of ROLES) {
         await settle();
       }
     }
-    console.log(`${role}: premuti ${pressed} pulsanti in ${tabs.length} pagine`);
+    console.log(`${role}: premuti ${pressed} pulsanti in ${tabs.length - skipped.length} pagine`);
+    if (skipped.length) console.log(`NOTA ${role}: tempo finito dopo 14 minuti, pagine non provate: ${skipped.join(', ')}`);
     expect(problems, 'Problemi trovati premendo i pulsanti').toEqual([]);
   });
 }

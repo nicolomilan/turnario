@@ -51,7 +51,10 @@ for (const [role, email] of ROLES) {
     expect(tabs.length).toBeGreaterThan(3);
     const broken = [];
     for (const t of tabs) {
+      // nel registro resta la pagina in corso: se il Safari simulato si blocca, si sa dove
+      const t0 = Date.now(); console.log(`VOCE ${role} › ${t}`);
       await page.evaluate((id) => { ui.tab = id; ui.preview = null; render(); window.scrollTo(0, 0); }, t);
+      if (Date.now() - t0 > 5000) console.log(`LENTA ${role} › ${t}: ${Math.round((Date.now() - t0) / 1000)} s per disegnare la pagina`);
       await page.waitForTimeout(1200);
       const txt = await page.locator('#app main').innerText().catch(() => '');
       const m = txt.match(BAD);
