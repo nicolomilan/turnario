@@ -22,5 +22,5 @@ o('roles in config',JSON.stringify(w.eval("wzConfig().departments.find(d=>d.key=
 o('wzTimes',JSON.stringify(w.eval("wzTimes('6:45-15:15 pausa 30, 22:45-7:15 pausa 1 ora')")));
 for(let k=0;k<20&&step()!=='expiry';k++)await click('wznext');o('expiry opts',txt().includes('In base a quanto manca al turno'));
 w.eval("ui.wz.i=wzSteps().findIndex(s=>s.id==='sum');wzRender()");o('rules',JSON.stringify(w.eval("wzConfig().rules")));o('dir',JSON.stringify(w.eval("wzConfig().direction")));
-await click('wzquit');o('closed',!W.getElementById('wz'));
+await click('wzclose');await click('wzquit');o('closed',!W.getElementById('wz'));
 o('errs',errs);process.exit(0)
