@@ -437,7 +437,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 .plan li.no{color:var(--muted,#6e6e73)}.plan li.no svg{color:#d70015}
 .plan .inst{font-size:13px;color:var(--muted,#6e6e73);margin:4px 0 0}.plan .inst s{opacity:.7}.plan .inst b{color:var(--text,#1d1d1f)}
 </style>
-<script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=localStorage.getItem('turnario-tema')}catch(e){}if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
+<script>(function(d){d.classList.add('js');if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=sessionStorage.getItem('turnario-tema-sito')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"></div>
@@ -702,7 +702,8 @@ m.addEventListener('keydown',function(e){var i=items.indexOf(document.activeElem
 function set(t){if(t==='dark')d.dataset.theme='dark';else delete d.dataset.theme;var on=t==='dark';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(window.T||String)(on?'Modalità giorno':'Modalità notte'));b.title=b.getAttribute('aria-label');m.content=on?'#000000':'#ffffff'}
 set(d.dataset.theme==='dark'?'dark':'light');
 var st=document.getElementById('come');addEventListener('scroll',function(){d.classList.toggle('past',st.getBoundingClientRect().top<innerHeight)},{passive:true});
-b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{localStorage.setItem('turnario-tema',t)}catch(e){}})})();
+b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{sessionStorage.setItem('turnario-tema-sito',t)}catch(e){}});
+var mq=matchMedia('(prefers-color-scheme: dark)'),fm=function(e){try{sessionStorage.removeItem('turnario-tema-sito')}catch(_){}set(e.matches?'dark':'light')};if(mq.addEventListener)mq.addEventListener('change',fm);else if(mq.addListener)mq.addListener(fm)})();
 </script>
 <script>
 (function(){var d=document.documentElement;if(!d.classList.contains('anim'))return;
