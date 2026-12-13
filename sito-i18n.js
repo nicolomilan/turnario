@@ -228,7 +228,13 @@ var K = [
 "Annulla",
 "Salva",
 "Pausa (minuti)",
-"Clicca o tocca un turno per cambiare orario o pausa di quel giorno."
+"Clicca o tocca un turno per cambiare l’orario o la durata della pausa di quel giorno.",
+"Durata della pausa",
+"La pausa non ha un orario fisso: scegli solo quanto dura.",
+"30 minuti",
+"Altra durata",
+"Posso cambiare l’orario o la pausa di un solo giorno?",
+"Sì. Tocchi il turno di una persona e scegli un orario diverso solo per quel giorno, anche di un quarto d’ora. Anche la pausa si cambia: non ha un orario fisso, scegli solo quanto dura, 30 minuti o un’altra durata. Il turno modificato resta segnato, così si vede subito. Puoi provarlo nei turni in cima a questa pagina."
 ];
 
 var L = {};
