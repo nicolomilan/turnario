@@ -660,7 +660,7 @@ H.generate = async (me, p) => {
     for (const e of evRows as any[]) for (let d = 0; d < n; d++) { const day = dateOf(month, d); if (e.date_from <= day && e.date_to >= day) evDays.push(d); }
     if (evDays.length) for (const list of Object.values(memberRules)) for (const r of list as any[]) if (r.kind === 'unavailable_weekday' || r.kind === 'max_weekends_per_month') r.except = evDays; }
   const dow = (d: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, d + 1)).getUTCDay();
-  const holidays = holidaysOfMonth(month);
+  const holidays = holidaysOfMonth(month, biz.rules?.patron);
   const [y, mo] = month.split('-').map(Number);
   const cur: Record<string, string[]> = {}, curSk: Record<string, (string | null)[]> = {};
   members.forEach((m: any) => { cur[m.id] = Array(n).fill('R'); curSk[m.id] = Array(n).fill(null); });
@@ -1088,6 +1088,8 @@ H.save_settings = async (me, p) => {
   (rules as any).offerExpiryMode = r.offerExpiryMode === 'auto' ? 'auto' : 'fixed'; (rules as any).offerExpiryH = int(r.offerExpiryH, 1, 168, 12);
   if (r.directionEvents != null) (rules as any).directionEvents = !!r.directionEvents;
   if (r.dirNoLimit != null) (rules as any).dirNoLimit = !!r.dirNoLimit;
+  // Santo Patrono del comune: 'MM-GG' (vuoto = nessuno)
+  if (typeof r.patron === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(r.patron)) (rules as any).patron = r.patron;
   if (['approve', 'notify'].includes(r.swapMode)) (rules as any).swapMode = r.swapMode;
   if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
   if (r.leaveSwap != null) (rules as any).leaveSwap = r.leaveSwap !== false && r.leaveSwap !== 'no';
@@ -2042,7 +2044,7 @@ H.director_report = async (me, p) => {
   // 3, 4, 18. organico: necessario contro assegnato, giorno per giorno
   const seasonOn = (day: string) => { const md = day.slice(5); return seasons.filter((x: any) => x.from_md <= x.to_md ? md >= x.from_md && md <= x.to_md : md >= x.from_md || md <= x.to_md); };
   let under = 0, over = 0, uncovered = 0; const underDays: any[] = [], evStats: any[] = [];
-  const holM = new Set(holidaysOfMonth(month)), pkAll = await q(db.from('dept_peaks').select('*').eq('business_id', b)) as any[];
+  const holM = new Set(holidaysOfMonth(month, rules?.patron)), pkAll = await q(db.from('dept_peaks').select('*').eq('business_id', b)) as any[];
   for (const d of depts) {
     const sh = shifts.filter((x: any) => x.department_id === d.id); if (!sh.length) continue;
     const needs = needsRows.filter((x: any) => sh.some((s: any) => s.id === x.shift_type_id)).map((x: any) => ({ ...x, shift_code: sh.find((s: any) => s.id === x.shift_type_id).code }));

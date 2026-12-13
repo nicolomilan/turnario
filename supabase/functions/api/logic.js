@@ -772,16 +772,18 @@ export function easter(y) {
   const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
   return [Math.floor((h + l - 7 * m + 114) / 31), ((h + l - 7 * m + 114) % 31) + 1]; // [mese 1-12, giorno]
 }
-export function italianHolidays(y) {
+// patron: Santo Patrono del comune ('MM-GG', dalle Regole), festivo in più
+export function italianHolidays(y, patron) {
   const out = { '01-01': 'Capodanno', '01-06': 'Epifania', '04-25': 'Liberazione', '05-01': 'Festa dei lavoratori', '06-02': 'Festa della Repubblica', '08-15': 'Ferragosto', '11-01': 'Ognissanti', '12-08': 'Immacolata', '12-25': 'Natale', '12-26': 'Santo Stefano' };
   const [em, ed] = easter(y); const p = (x) => String(x).padStart(2, '0');
   out[`${p(em)}-${p(ed)}`] = 'Pasqua';
   const t = new Date(Date.UTC(y, em - 1, ed + 1)); out[`${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}`] = 'Pasquetta';
+  if (typeof patron === 'string' && /^\d\d-\d\d$/.test(patron) && !out[patron]) out[patron] = 'Santo Patrono';
   return out;
 }
 // indici (0-based) dei festivi in un mese 'YYYY-MM'
-export function holidaysOfMonth(month) {
-  const [y, m] = month.split('-').map(Number), H = italianHolidays(y), pre = String(m).padStart(2, '0') + '-';
+export function holidaysOfMonth(month, patron) {
+  const [y, m] = month.split('-').map(Number), H = italianHolidays(y, patron), pre = String(m).padStart(2, '0') + '-';
   return Object.keys(H).filter((k) => k.startsWith(pre)).map((k) => Number(k.slice(3)) - 1).sort((a, b) => a - b);
 }
 
