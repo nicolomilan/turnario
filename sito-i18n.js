@@ -210,7 +210,9 @@ var K = [
 "Tutte e tre rispettano le stesse regole: riposi, contratti e coperture.",
 "Errori e mancanze di ogni dipendente, con prove, data e costo per l'azienda. Niente si cancella: ogni correzione resta nello storico, con il prima e il dopo.",
 "Stagionali, studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.",
-"Nei piani Completo e Senza limiti."
+"Nei piani Completo e Senza limiti.",
+"di installazione",
+"Tutti i prezzi sono esenti IVA. Nei piani a pagamento l’installazione la facciamo noi; il piano Gratis lo installi da solo."
 ];
 
 var L = {};
