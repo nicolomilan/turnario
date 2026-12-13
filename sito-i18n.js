@@ -212,7 +212,21 @@ var K = [
 "Stagionali, studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.",
 "Nei piani Completo e Senza limiti.",
 "di installazione",
-"Tutti i prezzi sono esenti IVA. Nei piani a pagamento l’installazione la facciamo noi; il piano Gratis lo installi da solo."
+"Tutti i prezzi sono esenti IVA. Nei piani a pagamento l’installazione la facciamo noi; il piano Gratis lo installi da solo.",
+"Posso creare la mia attività da solo?",
+"Registri la tua attività",
+"e la creazione guidata ti fa qualche domanda su reparti, orari e persone. Alla fine trovi reparti, turni e regole già pronti, che cambi quando vuoi. Puoi anche allegare il planning che usi oggi.",
+"orario cambiato",
+"1 orario cambiato: lo riconosci dal quadratino blu.",
+"{n} orari cambiati: li riconosci dal quadratino blu.",
+"Orario cambiato: clicca un turno per scegliere un orario solo per quel giorno",
+"Cambia orario",
+"Turno",
+"Scegli un orario solo per questo giorno.",
+"Dalle",
+"Alle",
+"Annulla",
+"Salva"
 ];
 
 var L = {};
