@@ -98,7 +98,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:1000px;fo
 .g thead th{height:48px;color:var(--ink3);font-weight:500;font-size:11px;line-height:1.25;border-bottom:1px solid var(--line2)}
 .g thead th b{display:block;color:var(--ink);font-size:13px;font-weight:600}
 .g thead th.we b,.g thead th.we{color:var(--link)}
-.g .who{width:84px;text-align:left;padding-left:16px;font-weight:600;font-size:14px;position:sticky;left:0;background:var(--tile2);z-index:1}
+.g .who small.lend{display:block;font-weight:500;font-size:11px;color:var(--ink3);line-height:1.1}.g .who{width:84px;text-align:left;padding-left:16px;font-weight:600;font-size:14px;position:sticky;left:0;background:var(--tile2);z-index:1}
 .g .tot{width:52px;color:var(--ink3);font-weight:600}
 .g thead th.ev{color:#B45309}.g td.ev{background:rgba(217,119,6,.07)}.evdot{background:rgba(217,119,6,.35)!important}
 .g tbody tr+tr td{border-top:1px solid var(--line2)}
@@ -128,8 +128,36 @@ section{padding:clamp(88px,11vw,140px) 0;scroll-margin-top:52px}
 @media (max-width:780px){.steps{grid-template-columns:1fr}}
 
 .phones{display:flex;align-items:flex-start;justify-content:center;gap:clamp(16px,3vw,40px);margin-top:clamp(48px,6vw,72px)}
-.phone{width:min(300px,44vw);border-radius:44px;padding:8px;background:#0b0b0c;box-shadow:0 40px 80px -40px rgba(0,0,0,.45)}
-.phone img{border-radius:36px;aspect-ratio:540/919;object-fit:cover;object-position:top;width:100%}
+.phone{width:min(290px,42vw);position:relative;container-type:inline-size}
+.dev{position:relative;transform-style:preserve-3d}
+.scr{position:relative;overflow:hidden;background:#eef1f6;color:#0b0b0f;isolation:isolate}
+[data-theme=dark] .scr,.phone.dk .scr{background:#05060b;color:#fff}
+.scr img{display:block;width:100%;aspect-ratio:540/919;object-fit:cover;object-position:top}
+.sb{height:12cqw;display:flex;align-items:center;justify-content:space-between;padding:0 7.6cqw 0 9cqw;font:600 4.5cqw/1 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;letter-spacing:.01em}
+.sb .ic{display:flex;align-items:center;gap:1.7cqw}.sb svg{height:3.4cqw;width:auto;fill:currentColor}
+.sb .bat{width:7cqw;height:3.5cqw;border-radius:1cqw;border:1px solid currentColor;opacity:.9;padding:1px;position:relative}.sb .bat::after{content:"";position:absolute;right:-3px;top:3px;width:1.5px;height:3px;border-radius:1px;background:currentColor}.sb .bat i{display:block;height:100%;width:78%;border-radius:1px;background:currentColor}
+.home{position:absolute;left:50%;bottom:2.4cqw;width:34%;height:1.4cqw;margin-left:-17%;border-radius:4px;background:currentColor;opacity:.85;z-index:2}
+/* iPhone: titanio scuro, bordo nero sottile, Dynamic Island, tasti ai lati */
+.iph .dev{border-radius:18.6cqw;padding:1cqw;background:linear-gradient(140deg,#6b6d72,#2a2b2e 22%,#4b4d52 48%,#1d1e21 72%,#5a5c61);box-shadow:0 40px 80px -40px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.12)}
+.iph .scr{border:2.8cqw solid #050506;border-radius:17.6cqw}
+.iph .dev::before,.iph .dev::after{content:"";position:absolute;background:linear-gradient(90deg,#3a3b3f,#55575c);border-radius:2px}
+.iph .dev::before{left:-3px;top:21%;width:3px;height:6%;box-shadow:0 13cqw 0 #45464a,0 24cqw 0 #45464a}
+.iph .dev::after{right:-3px;top:30%;width:3px;height:11%}
+.iph .isl{position:absolute;left:50%;top:3cqw;width:31%;height:8.6cqw;margin-left:-15.5%;border-radius:5cqw;background:#000;z-index:3}
+.iph .sb{position:relative;height:14cqw;padding-top:1.4cqw}
+/* Samsung Galaxy: bordi piatti, angoli più stretti, cornice sottilissima, fotocamera a foro, tasti a destra */
+.gal .dev{border-radius:12.4cqw;padding:.9cqw;background:linear-gradient(160deg,#8b8d92,#3b3d41 30%,#202124 62%,#6c6e73);box-shadow:0 40px 80px -40px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.25)}
+.gal .scr{border:1.8cqw solid #030304;border-radius:11.5cqw}
+.gal .dev::before{content:"";position:absolute;right:-3px;top:22%;width:3px;height:13%;border-radius:2px;background:linear-gradient(90deg,#3b3d41,#77797e);box-shadow:0 24cqw 0 -.5px #55575c}
+.gal .sb{height:10.4cqw;padding:0 6.2cqw;font:500 4.1cqw/1 Roboto,"Segoe UI",-apple-system,sans-serif;position:relative}
+.gal .sb em{font-style:normal;font-size:3.8cqw;margin-left:.6cqw}
+.gal .cam{position:absolute;left:50%;top:3.2cqw;width:3.8cqw;height:3.8cqw;margin-left:-1.9cqw;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2a3550 0 18%,#050507 34%);box-shadow:0 0 0 1.5px #0c0c0e}
+.gal .home{width:26%;margin-left:-13%;height:1cqw;bottom:2cqw;opacity:.7}
+.gal .scr::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 47%,rgba(255,255,255,.06) 53%,transparent 62%);transform:translateX(-120%)}
+.anim .gal.rv .dev{transform:perspective(1400px) rotateY(-32deg) rotateX(8deg) rotateZ(-4deg) translateX(-40px);opacity:0;transition:transform 1.4s cubic-bezier(.16,1,.3,1),opacity .8s}
+.anim .gal.rv.in .dev{transform:none;opacity:1}
+.anim .gal.rv.in .scr::after{animation:sheen 1.6s cubic-bezier(.4,0,.2,1) .7s both}
+@keyframes sheen{to{transform:translateX(120%)}}
 .phones .phone:nth-child(2){margin-top:56px}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:clamp(48px,6vw,72px)}
 .trio h3{font-size:19px;letter-spacing:-.02em;margin-bottom:6px}
@@ -139,7 +167,7 @@ section{padding:clamp(88px,11vw,140px) 0;scroll-margin-top:52px}
 
 .dark{background:var(--night);color:var(--nightInk)}
 .dark .sub,.dark .trio p{color:var(--nightInk2)}
-.dark .phone{background:#2c2c2e;box-shadow:0 40px 80px -30px rgba(0,0,0,.9)}
+.dark .iph .dev{box-shadow:0 40px 90px -30px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.06)}
 .duo{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(32px,6vw,96px);align-items:center}
 .duo .sub{margin-top:18px}
 .duo .phone{margin-inline:auto}
@@ -175,10 +203,19 @@ section{padding:clamp(88px,11vw,140px) 0;scroll-margin-top:52px}
 .promo .dot{width:8px;height:8px;border-radius:50%;background:#D62D20;flex:none;box-shadow:0 0 0 0 rgba(214,45,32,.5)}
 .anim .promo .dot{animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 10px rgba(214,45,32,0)}100%{box-shadow:0 0 0 0 rgba(214,45,32,0)}}
+.vwrap{position:relative;display:flex;align-items:center;gap:8px}
+.vinfo{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--tile);color:var(--ink3);font:600 13px/1 inherit;cursor:pointer;display:grid;place-items:center;position:relative}
+.vinfo::after{content:"";position:absolute;inset:-9px}
+.vinfo:hover,.vinfo[aria-expanded=true]{color:var(--ink);border-color:var(--ink3)}
+.vinfo:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.vpop{position:absolute;right:0;top:calc(100% + 10px);z-index:5;width:min(360px,86vw);background:var(--tile);border-radius:16px;padding:16px 18px;box-shadow:0 24px 48px -20px rgba(0,0,0,.35),0 0 0 1px var(--line2);font-size:14px;line-height:1.45;text-align:left}
+.vpop p{margin:0 0 8px;color:var(--ink2)}.vpop p:last-child{margin:0;color:var(--ink3)}.vpop b{color:var(--ink)}
 .plan ul{list-style:none;padding:0;margin:26px 0 30px;flex:1}
 .plan li{padding:12px 0 12px 30px;border-top:1px solid var(--line2);position:relative}
 .plan li svg{position:absolute;left:0;top:15px;width:18px;height:18px;color:var(--link)}
+.plan li small{display:block;font-size:13px;color:var(--ink3);margin-top:2px}
 .plan .btn{align-self:flex-start}
+@supports (grid-template-rows:subgrid){@media (min-width:721px){.plan{display:grid;grid-template-rows:subgrid;grid-row:span 11;row-gap:0}.plan ul{display:contents}.plan .ph{padding-bottom:26px}.plan li:last-child{border-bottom:1px solid var(--line2)}.plan .btn{margin-top:30px;align-self:end;justify-self:start}}}
 .fine{color:var(--ink3);font-size:15px;margin-top:22px}
 @media (max-width:1100px){.plans{grid-template-columns:repeat(2,minmax(0,1fr));max-width:900px}}@media (max-width:720px){.plans{grid-template-columns:1fr}}
 
@@ -267,11 +304,10 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 /* ===== livello "premium": scorrimento guidato, luci, bordi vivi ===== */
 @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
 .scene{display:none}
-.pinok .pin{height:330vh;position:relative}
+.pinok .pin{height:270vh;position:relative}
 .pinok .pin-in{position:sticky;top:52px;height:calc(100vh - 52px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(40px,6vw,96px);align-items:center}
 .pinok #come{padding-bottom:0}
 .pinok #pin .steps>div{cursor:pointer}.pinok #pin .steps>div:focus-visible{outline:2px solid var(--blue);outline-offset:6px;border-radius:12px}
-.pinok.pinfree .pin{height:auto}.pinok.pinfree .pin-in{position:relative;top:0;height:auto;padding:24px 0 clamp(88px,11vw,140px)}
 .pinok .steps{grid-template-columns:1fr;margin:0;gap:34px}
 .pinok #pin .steps>div.in{transition:opacity .6s var(--ease)}
 .pinok #pin .steps>div.in:not(.on){opacity:.32}
@@ -392,7 +428,8 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
     </div>
     <div class="stage wrap">
       <div class="board" id="board" aria-live="polite">
-        <div class="bhead"><div><h2 id="ttl">Turni di prova</h2><p id="hint">Quattro persone, un mese intero. Rigenera quante volte vuoi.</p></div><div class="vtabs" role="tablist" aria-label="Versioni" id="tabs"></div></div>
+        <div class="bhead"><div><h2 id="ttl">Turni di prova</h2><p id="hint">Quattro persone, un mese intero. Rigenera quante volte vuoi.</p></div><div class="vwrap"><div class="vtabs" role="tablist" aria-label="Versioni" id="tabs"></div><button type="button" class="vinfo" id="vinfo" aria-expanded="false" aria-controls="vpop" aria-label="Che differenza c'è tra le versioni?" title="Che differenza c'è tra le versioni?">?</button>
+          <div class="vpop" id="vpop" hidden><p><b>Equilibrato</b>: il miglior compromesso. Notti, weekend e riposi divisi bene, e settimane comode.</p><p><b>Più comodo</b>: più riposi di fila e serie dello stesso orario, con meno salti tra mattina e sera. Notti e weekend possono essere divisi un po' meno alla pari.</p><p><b>Più equo</b>: notti, weekend e festivi divisi nel modo più uguale possibile tra tutti, anche se qualche settimana è meno comoda.</p><p>Tutte e tre rispettano le stesse regole: riposi, contratti e coperture.</p></div></div></div>
         <div class="gridwrap"><span class="scan" aria-hidden="true"></span><table class="g" id="grid"><thead><tr><th class="who">Persona</th></tr></thead><tbody><tr><td class="who">Preparo i turni…</td></tr></tbody></table></div>
         <div class="legend" id="legend"></div>
         <div class="foot"><p id="msg"></p><a class="more" href="#" data-preventivo>Chiedi un preventivo <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2l4 4-4 4"/></svg></a></div>
@@ -442,8 +479,8 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <p class="sub" style="margin:18px auto 0;max-width:36ch">Ognuno vede i suoi turni sul telefono e chiede ferie e permessi dall'app.</p>
       </div>
       <div class="phones">
-        <div class="phone"><img class="ld-l" src="sito/img/emp-mese-light.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="540" height="919" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/emp-mese-dark.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="540" height="919" loading="lazy" decoding="async"></div>
-        <div class="phone"><img class="ld-l" src="sito/img/emp-richiedi-light.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="540" height="919" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/emp-richiedi-dark.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="540" height="919" loading="lazy" decoding="async"></div>
+        <div class="phone gal"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="cam"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><svg viewBox="0 0 12 12"><path d="M12 0v12H0z"/></svg><em>87%</em></span></div><img class="ld-l" src="sito/img/emp-mese-light.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="540" height="919" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/emp-mese-dark.jpg" alt="La schermata I miei turni di dicembre, con un avviso della direzione e i corsi." width="540" height="919" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
+        <div class="phone iph"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img class="ld-l" src="sito/img/emp-richiedi-light.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="540" height="919" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/emp-richiedi-dark.jpg" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="540" height="919" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
       </div>
       <div class="trio four">
         <div><h3>Disponibilità</h3><p>Prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.</p></div>
@@ -463,9 +500,10 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
           <div><h3>Oggi in struttura</h3><p>Chi è in turno adesso, reparto per reparto.</p></div>
           <div><h3>Ogni modifica registrata</h3><p>Chi ha cambiato cosa e quando, e si può annullare.</p></div>
           <div><h3>Chat aziendale</h3><p>Messaggi di reparto senza usare il numero personale.</p></div>
+          <div><h3>Registro provvedimenti</h3><p>Errori e mancanze di ogni dipendente, con prove, data e costo. Niente si cancella: ogni correzione resta con il prima e il dopo.</p></div>
         </div>
       </div>
-      <div class="phone"><img src="sito/img/emp-oggi-dark.jpg" alt="La schermata In turno di oggi: Front Office con mattina, pomeriggio e notte." width="540" height="919" loading="lazy" decoding="async"></div>
+      <div class="phone iph dk"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img src="sito/img/emp-oggi-dark.jpg" alt="La schermata In turno di oggi: Front Office con mattina, pomeriggio e notte." width="540" height="919" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
     </div>
   </section>
 
@@ -478,7 +516,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <div class="w3"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina: orari e contratti diversi, full time, part time, a chiamata.</p></div>
         <div class="w3"><h3>Timbrature a confronto</h3><p>Il file del sistema che usi già (Zucchetti, Fluida, Solari…) confrontato con i turni: ritardi e timbrature mancanti.</p></div>
         <div class="w3"><h3>Orari su misura</h3><p>Un orario diverso solo per un giorno, o un turno centrale da decidere il giorno prima: tutto in una casella.</p></div>
-        <div class="w3"><h3>Lingue richieste per turno</h3><p>Per esempio almeno una persona che parla inglese la sera: Turnario ne tiene conto in ogni turno.</p></div>
+        <div class="w3"><h3>Lingue richieste per turno</h3><p>Per esempio almeno una persona che parla tedesco la sera: Turnario ne tiene conto in ogni turno.</p></div>
         <div class="w2"><h3>Su misura per ogni collega</h3><p>Marco chiede il 60% di mattine, Francesco solo notti. Tu decidi quanto tenerne conto, persona per persona: le tue indicazioni vengono sempre prima.</p></div>
         <div class="w2"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
         <div class="w2"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
@@ -491,54 +529,71 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
     <div class="wrap">
       <div class="center">
         <h2 class="h2">Un piano per ogni struttura.</h2>
-        <p class="sub" style="margin:18px auto 0;max-width:34ch">Un canone al mese per struttura. Gratis fino a 10 dipendenti.</p>
+        <p class="sub" style="margin:18px auto 0;max-width:40ch">Un canone al mese per struttura. Per le piccole attività c'è il piano Gratis: fino a 10 dipendenti in 2 reparti.</p>
       </div>
       <p class="promo"><span class="dot" aria-hidden="true"></span>Sconto del 50% su tutti i piani a pagamento, disponibile ora.</p>
       <div class="plans">
         <div class="plan">
-          <h3>Gratis</h3><p class="for">Per iniziare con i turni, senza spendere.</p>
-          <p class="price"><span class="num" data-v="0">0 €</span><small>/mese</small></p><p class="per">fino a 10 dipendenti: 2 reparti da 6 e 2 in direzione · con pubblicità</p>
+          <div class="ph"><h3>Gratis</h3><p class="for">Per le piccole attività: i turni senza spendere.</p>
+          <p class="price"><span class="num" data-v="0">0 €</span><small>/mese</small></p><p class="per">fino a 10 dipendenti · con pubblicità</p></div>
           <ul>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici: 3 versioni al mese per reparto</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie, cambi</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Fino a 10 persone: 2 reparti da 6 e 2 in direzione</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Pubblicità poco invasive</li>
-            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Occupazione dal gestionale</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie e cambi</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Fino a 10 dipendenti in 2 reparti, massimo 6 per reparto</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Con pubblicità poco invasive</li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Personale calcolato dall'occupazione dell'hotel</li>
             <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Timbrature e foglio presenze</li>
-            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Chat aziendale e report per la direzione</li>
-            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale lavoro per trovare personale</li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Chat aziendale e report della direzione</li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="./#crea">Crea la tua attività</a>
         </div>
         <div class="plan">
-          <h3>Turni</h3><p class="for">Tutto per fare e gestire i turni.</p>
-          <p class="was"><s><span class="num" data-v="109">109 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="54.5">54,50 €</span><small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p><p class="inst">+ installazione <s>300 €</s> <b>195 €</b> una tantum</p>
+          <div class="ph"><h3>Turni</h3><p class="for">Tutto per fare e gestire i turni e il personale.</p>
+          <p class="was"><s><span class="num" data-v="109">109 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="54.5">54,50 €</span><small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p><p class="inst">+ installazione <s>300 €</s> <b>195 €</b> una tantum</p></div>
           <ul>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici, tutte le versioni che vuoi</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie, cambi</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Occupazione dal gestionale</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici: tutte le versioni che vuoi</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie e cambi</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Fino a 15 dipendenti</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Senza pubblicità</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Personale calcolato dall'occupazione dell'hotel</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Timbrature e foglio presenze</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Chat aziendale e report</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Chat aziendale e report della direzione</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
+            <li class="no"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l8 8M13 5l-8 8"/></svg><span class="sr">Non incluso: </span>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
         <div class="plan pro">
-          <h3>Completo</h3><p class="for">Turni, più il portale per trovare personale.</p>
-          <p class="was"><s><span class="num" data-v="169">169 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="84.5">84,50 €</span><small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p><p class="inst">+ installazione <s>300 €</s> <b>195 €</b> una tantum</p>
+          <div class="ph"><h3>Completo</h3><p class="for">Il piano Turni, più il portale per trovare personale.</p>
+          <p class="was"><s><span class="num" data-v="169">169 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="84.5">84,50 €</span><small>/mese</small></p><p class="per">per struttura · fino a 15 dipendenti</p><p class="inst">+ installazione <s>300 €</s> <b>195 €</b> una tantum</p></div>
           <ul>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Tutto quello del piano Turni</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale lavoro per stagionali, studenti e apprendisti</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Candidati senza curriculum: rispondono a poche domande</li>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>L'hotel resta anonimo finché non sceglie</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici: tutte le versioni che vuoi</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie e cambi</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Fino a 15 dipendenti</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Senza pubblicità</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Personale calcolato dall'occupazione dell'hotel</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Timbrature e foglio presenze</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Chat aziendale e report della direzione</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
         <div class="plan">
-          <h3>Senza limiti</h3><p class="for">Tutto il Completo, per strutture grandi.</p>
-          <p class="was"><s><span class="num" data-v="199">199 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="99.5">99,50 €</span><small>/mese</small></p><p class="per">per struttura · dipendenti senza limiti</p><p class="inst">+ installazione <s>300 €</s> <b>195 €</b> una tantum</p>
+          <div class="ph"><h3>Senza limiti</h3><p class="for">Il piano Completo, per le strutture grandi.</p>
+          <p class="was"><s><span class="num" data-v="199">199 €</span></s><b class="off">−50%</b></p><p class="price"><span class="num" data-v="99.5">99,50 €</span><small>/mese</small></p><p class="per">per struttura · dipendenti senza limiti</p><p class="inst">+ installazione <s>300 €</s> <b>195 €</b> una tantum</p></div>
           <ul>
-            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Tutto quello del piano Completo</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Turni automatici: tutte le versioni che vuoi</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>App per i dipendenti: turni, ferie e cambi</li>
             <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Dipendenti senza limiti</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Senza pubblicità</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Personale calcolato dall'occupazione dell'hotel</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Timbrature e foglio presenze</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Chat aziendale e report della direzione</li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Registro provvedimenti<small>errori e mancanze con le prove, in uno storico che non si cancella</small></li>
+            <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>Portale per trovare personale<small>stagionali, studenti e apprendisti, senza curriculum</small></li>
           </ul>
           <a class="btn btn-blue" href="#" data-preventivo>Chiedi un preventivo</a>
         </div>
@@ -556,6 +611,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
         <details><summary>Dove sono i dati del personale?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Su server in Europa, e sono pochi: di ogni persona servono solo il nome, senza cognome, e l'email. Ognuno vede solo quello che gli serve.</p></details>
         <details><summary>In che lingue è l'app?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Oggi l'app è in italiano e in inglese: ognuno sceglie la sua lingua dal proprio profilo.</p></details>
         <details><summary>Va bene anche per il ristorante?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì: scegli "Ristorante" quando crei l'attività e parti già con sala e cucina.</p></details>
+        <details><summary>Com'è il portale per trovare personale?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Non è un sito di annunci come gli altri: è pensato per chi inizia, cioè stagionali, studenti, apprendisti, alternanza scuola-lavoro e contratti a chiamata. Nessuno manda il curriculum: chi si candida risponde in due minuti alle domande che scegli tu, come in un primo colloquio. La tua struttura resta anonima, si vedono solo la città e il tipo di lavoro, finché non scegli qualcuno: solo allora il candidato scopre chi siete e il voto che vi danno i vostri dipendenti. Le domande sulla vita privata (famiglia, salute, età, religione, origine) sono bloccate, e per chi ha meno di 18 anni serve il consenso di un genitore. È nei piani Completo e Senza limiti.</p></details>
         <details><summary>Funziona anche per altre attività?<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></summary><p>Sì, per qualsiasi attività a turni: negozi, cliniche, palestre, sicurezza, assistenza. Crei i reparti e gli orari che ti servono.</p></details>
       </div>
     </div>
@@ -579,7 +635,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
   </div>
 </footer>
 
-<script src="sito-i18n.js?v=27"></script>
+<script src="sito-i18n.js?v=28"></script>
 <script>
 translatePage();
 window.fmtEur=function(v){return new Intl.NumberFormat(window.LANG_LOCALE||'it-IT',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v)+' €'};
@@ -646,7 +702,7 @@ function frame(){ticking=0;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
  if(!anim)return;
  var h=clamp(y/(vh*.7));if(heroTxt){heroTxt.style.opacity=1-h*.85;heroTxt.style.transform='translateY('+(-h*70)+'px) scale('+(1-h*.06)+')'}
  if(board){var br=board.getBoundingClientRect(),b=clamp((vh-br.top)/(vh*.75));board.style.transform='perspective(1600px) rotateX('+((1-b)*16).toFixed(2)+'deg) scale('+(.93+b*.07).toFixed(4)+')'}
- if(pin&&d.classList.contains('pinok')&&!d.classList.contains('pinfree')){var pr=pin.getBoundingClientRect(),P=clamp(-pr.top/(pr.height-vh+52)),x=P*3,i=Math.min(2,Math.floor(x));
+ if(pin&&d.classList.contains('pinok')){var pr=pin.getBoundingClientRect(),P=clamp(-pr.top/(pr.height-vh+52)),x=P*3,i=Math.min(2,Math.floor(x));
    steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--sp',clamp(x-k).toFixed(3))});
    scs.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--p',clamp((x-k)*1.15).toFixed(3))})}
  if(dark){var dr=dark.getBoundingClientRect();dark.style.setProperty('--g',clamp((vh-dr.top)/(vh*.9))*clamp(dr.bottom/(vh*.8)))}
@@ -654,20 +710,11 @@ function frame(){ticking=0;var vh=innerHeight,y=scrollY,moved=y!==lastY;lastY=y;
 }
 function req(){if(!ticking){ticking=1;requestAnimationFrame(frame)}}
 addEventListener('scroll',req,{passive:true});addEventListener('resize',req);req();setTimeout(req,600);
-/* i tre passi: un clic porta al passo. Visto l'ultimo, la sezione si "sblocca" fino a quando non ricarichi:
-   non trattiene più lo scorrimento, resta sull'ultimo passo e, passando sopra un passo, ne rivedi solo l'animazione */
-var playT=0;
-function showStep(i,play){steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.style.setProperty('--sp',k<=i?1:0)});
-  scs.forEach(function(s,k){s.classList.toggle('on',k===i);if(k!==i)s.style.setProperty('--p',0)});var sc=scs[i];if(!sc)return;
-  if(!play||matchMedia('(prefers-reduced-motion: reduce)').matches){sc.style.setProperty('--p',1);return}
-  var t0=performance.now(),id=++playT;(function tick(t){if(id!==playT)return;var q=Math.min(1,(t-t0)/1600);sc.style.setProperty('--p',q.toFixed(3));if(q<1)requestAnimationFrame(tick)})(t0)}
-function unlock(){if(d.classList.contains('pinfree'))return;d.classList.add('pinfree');var top=pin.getBoundingClientRect().top+scrollY;scrollTo({top:top-52,behavior:'instant'});showStep(2,false)}
+/* i tre passi: il passo mostrato segue sempre lo scorrimento, in su e in giù; un clic porta al passo */
 steps.forEach(function(s,k){s.setAttribute('tabindex','0');s.setAttribute('role','button');
-  var go=function(){if(!pin||!d.classList.contains('pinok'))return;if(d.classList.contains('pinfree')){showStep(k,true);return}
+  var go=function(){if(!pin||!d.classList.contains('pinok'))return;
     var top=pin.getBoundingClientRect().top+scrollY,len=pin.offsetHeight-innerHeight+52;scrollTo({top:top+len*((k+.55)/3),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
-  s.addEventListener('click',go);s.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});
-  s.addEventListener('mouseenter',function(){if(d.classList.contains('pinfree')&&!s.classList.contains('on'))showStep(k,true)})});
-if(pin&&d.classList.contains('pinok'))addEventListener('scroll',function(){if(d.classList.contains('pinfree'))return;var pr=pin.getBoundingClientRect();if(-pr.top/(pr.height-innerHeight+52)>=.995||scrollY+innerHeight>=d.scrollHeight-40)unlock()},{passive:true});
+  s.addEventListener('click',go);s.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
 if(!anim)return;
 /* pulsanti "magnetici" e luce sulle tessere (solo mouse) */
 if(matchMedia('(hover:hover) and (pointer:fine)').matches){
@@ -715,16 +762,16 @@ import { planVariants, planMetrics, netMinutes, rhythmCost } from './supabase/fu
 import { breakOf, gapsOf, breakGaps } from './prova.js?v=4';
 const PRESETS = {
   fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', people: 7, shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['C', 'Centrale', '10:30', '19:30', 1, '#0F9F6E'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']], fair: { M: 1, P: 1 } },
-  hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', people: 5, note: 'Nel weekend una persona in più per le camere delle partenze.', shifts: [['M', 'Mattina', '08:00', '14:30', 2, '#0F9F6E'], ['PA', 'Partenze', '10:00', '15:00', 0, '#0E7490'], ['C', 'Couverture (pomeriggio)', '17:00', '21:00', 1, '#B45309']],
-    needs: [['PA', 6, 1], ['PA', 0, 1]], fair: { M: 2, PA: 1, C: 1 } },
-  rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala (60 tavoli)', shifts: [['PR', 'Pranzo', '11:00', '15:30', 6, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 8, '#A21CAF'], ['CH', 'Cena e chiusura sala', '18:30', '00:30', 2, '#6D28D9'], ['SP', 'Spezzato', '11:00', '15:00', 0, '#0E7490', '19:00', '23:00']],
-    needs: [['PR', 6, 9], ['PR', 0, 9], ['CE', 5, 7], ['CE', 6, 7], ['SP', 5, 1], ['SP', 6, 1], ['SP', 0, 1]], fair: { PR: 2, CE: 2 } },
-  cuc: { group: 'rist', sub: 'Cucina', name: 'Ristorante · cucina', shifts: [['PP', 'Preparazione', '07:30', '13:30', 1, '#0F9F6E'], ['PR', 'Pranzo', '10:00', '15:00', 3, '#D1365A'], ['CE', 'Cena', '17:00', '23:00', 4, '#A21CAF'], ['SC', 'Spezzato', '10:00', '14:00', 0, '#0E7490', '18:00', '22:00']],
-    needs: [['PR', 6, 4], ['PR', 0, 4], ['CE', 5, 5], ['CE', 6, 5], ['SC', 6, 1], ['SC', 0, 1]], fair: { PR: 1, CE: 1 } },
-  rbar: { group: 'rist', sub: 'Bar', name: 'Ristorante · bar', shifts: [['BP', 'Bar pranzo', '10:30', '16:00', 1, '#D97706'], ['BS', 'Bar sera', '18:00', '00:30', 2, '#2563EB'], ['SB', 'Spezzato', '11:30', '15:00', 0, '#0E7490', '19:00', '23:30']],
-    needs: [['BP', 6, 2], ['BP', 0, 2], ['BS', 5, 3], ['BS', 6, 3], ['SB', 6, 1]], fair: { BS: 1 } },
-  bar: { tab: 'Caffetteria', name: 'Caffetteria e aperitivi', people: 11, note: 'Più persone alle colazioni (8–10) e all’aperitivo; la domenica il picco più alto, il sabato un po’ meno.', shifts: [['A', 'Apertura', '06:30', '14:30', 2, '#D97706'], ['CO', 'Colazioni', '07:30', '11:30', 1, '#C2410C'], ['P', 'Pomeriggio', '14:00', '21:30', 2, '#2563EB'], ['AP', 'Aperitivo', '17:30', '21:30', 1, '#A21CAF']],
-    needs: [['CO', 0, 3], ['AP', 0, 2], ['CO', 6, 2], ['AP', 6, 2], ['AP', 5, 2]], fair: { A: 1, CO: 1, P: 1, AP: 1 } },
+  hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', shifts: [['M', 'Camere', '09:30', '16:00', 3, '#0F9F6E'], ['PA', 'Partenze', '09:30', '13:30', 0, '#0E7490'], ['C', 'Couverture (sera)', '18:00', '21:00', 1, '#B45309']],
+    needs: [['PA', 6, 2], ['PA', 0, 2], ['PA', 5, 1]], fair: { M: 2, PA: 1 } },
+  rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala', size: 10, closed: [1], rules: { freeWeekends: 0 }, shifts: [['PR', 'Pranzo', '11:00', '15:30', 2, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 3, '#A21CAF'], ['CH', 'Cena e chiusura sala', '18:30', '00:30', 1, '#6D28D9'], ['SP', 'Spezzato', '11:00', '15:00', 0, '#0E7490', '19:00', '23:00']],
+    needs: [['PR', 6, 3], ['CE', 5, 4], ['CE', 6, 4], ['SP', 0, 1], ['CE', 0, 2]], fair: { PR: 1, CE: 1 } },
+  cuc: { group: 'rist', sub: 'Cucina', name: 'Ristorante · cucina', size: 8, closed: [1], rules: { freeWeekends: 0 }, shifts: [['PP', 'Preparazione', '07:30', '13:30', 1, '#0F9F6E'], ['PR', 'Pranzo', '10:00', '15:00', 2, '#D1365A'], ['CE', 'Cena', '17:00', '23:00', 2, '#A21CAF'], ['SC', 'Spezzato', '10:00', '14:00', 0, '#0E7490', '18:00', '22:00']],
+    needs: [['CE', 6, 3], ['SC', 0, 1], ['CE', 0, 1], ['PP', 0, 0]], fair: { CE: 1 } },
+  rbar: { group: 'rist', sub: 'Bar', name: 'Ristorante · bar', closed: [1], rules: { freeWeekends: 0 }, staff: ['Bianca', 'Stefano', 'Luca'], lend: { i: 2, days: 15, on: [5, 6, 0], from: 'dalla sala' }, shifts: [['BS', 'Bar sera', '18:00', '24:00', 1, '#2563EB'], ['BP', 'Bar pranzo', '11:00', '15:30', 0, '#D97706']],
+    needs: [['BP', 5, 1], ['BP', 6, 1], ['BP', 0, 1], ['BS', 5, 2], ['BS', 6, 2]], fair: {} },
+  bar: { tab: 'Caffetteria', name: 'Caffetteria · orari insoliti', size: 6, shifts: [['A', 'Apertura', '05:45', '13:45', 1, '#D97706'], ['CO', 'Colazioni', '07:00', '10:30', 1, '#C2410C'], ['SP', 'Spezzato', '07:00', '10:00', 0, '#0E7490', '17:00', '21:00'], ['CH', 'Pomeriggio', '13:30', '19:30', 1, '#2563EB']],
+    needs: [['SP', 5, 1], ['SP', 6, 1], ['SP', 0, 1]], fair: { CO: 1 } },
 };
 const ALLN = ['Anna', 'Luca', 'Sara', 'Youssef', 'Giulia', 'Marco', 'Elena', 'Carmen', 'Davide', 'Chiara', 'Paolo', 'Omar', 'Irene', 'Matteo', 'Fatima', 'Pietro', 'Sofia', 'Andrea', 'Nadia', 'Simone', 'Ilaria', 'Karim', 'Lucia', 'Tommaso', 'Martina', 'Riccardo', 'Alessia', 'Ahmed', 'Valentina', 'Giorgio', 'Bianca', 'Stefano', 'Noemi', 'Filippo', 'Rosa', 'Edoardo'], namesOf = (k) => ALLN.slice(0, k);
 let NAMES = ALLN.slice(0, 4);
@@ -747,6 +794,10 @@ const sub = $('#sub'), paintSub = () => { const g = PRESETS[dep].group; sub.hidd
 seg.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k === 'rist' ? rsub : b.dataset.k; if (k === dep) return; dep = k; seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); moveThumb(); paintSub(); gen(true); });
 sub.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === dep) return; dep = rsub = b.dataset.k; paintSub(); gen(true); });
 $('#go').addEventListener('click', () => gen(true));
+{ const bi = $('#vinfo'), pop = $('#vpop'), shut = () => { pop.hidden = true; bi.setAttribute('aria-expanded', 'false'); };
+  bi.addEventListener('click', (e) => { e.stopPropagation(); const o = pop.hidden; pop.hidden = !o; bi.setAttribute('aria-expanded', String(o)); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target)) shut(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { shut(); bi.focus(); } }); }
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = +t.dataset.tab; paint(true); } });
 
 function paint(anim) {
@@ -758,11 +809,11 @@ function paint(anim) {
   const days = [...Array(n).keys()];
   let k = 0; const f = Math.min(1, 160 / Math.max(1, ids.reduce((a, e) => a + r.seq[e].filter((c) => c !== 'R').length, 0))); // animazione: al massimo un secondo e mezzo
   const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), wk = (e) => Math.round((r.seq[e].reduce((a, c) => a + (HR[c] || 0), 0) * 7) / n);
-  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''} ${fair.includes(d) ? 'ev' : ''}"${fair.includes(d) ? ` title="${esc(T('Fiera'))}"` : ''}>${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th><th class="tot" scope="col">${esc(T('Ore/sett.'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${NAMES[i]}</th>${r.seq[e].map((c, d) => c === 'R' ? `<td class="r${fair.includes(d) ? ' ev' : ''}"><span>·</span></td>` : `<td class="c${fair.includes(d) ? ' ev' : ''}" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}${byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : ''}"><span style="--d:${Math.round(k++ * f)};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td><td class="tot">${wk(e)}</td></tr>`).join('')}</tbody>`;
+  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''} ${fair.includes(d) ? 'ev' : ''}"${fair.includes(d) ? ` title="${esc(T('Fiera'))}"` : ''}>${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th><th class="tot" scope="col">${esc(T('Ore/sett.'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(NAMES[i])}${p.lend && p.lend.i === i ? `<small class="lend">${esc(T(p.lend.from))}</small>` : ''}</th>${r.seq[e].map((c, d) => c === 'R' ? `<td class="r${fair.includes(d) ? ' ev' : ''}"><span>·</span></td>` : `<td class="c${fair.includes(d) ? ' ev' : ''}" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}${byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : ''}"><span style="--d:${Math.round(k++ * f)};background:${col[c]}1f;color:${col[c]}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td><td class="tot">${wk(e)}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
-  const gaps = gapsOf(r.seq, ids, shifts, p.needs, n, dow, (d) => (fair.includes(d) ? p.fair : null)), bg = breakGaps(r.seq, ids, shifts, n);
+  const gaps = gapsOf(r.seq, ids, shifts, needsOf(p), n, dow, (d) => (fair.includes(d) ? p.fair : null)), bg = breakGaps(r.seq, ids, shifts, n);
   if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td><td class="tot"></td></tr>`);
-  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (fair.length ? `<span><i class="evdot"></i>${esc(T('Fiera dal {a} al {b}: lavorano quasi tutti', { a: fair[0] + 1, b: fair[fair.length - 1] + 1 }))}</span>` : '');
+  $('#legend').innerHTML = shifts.map((s) => `<span><i style="background:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (fair.length ? `<span><i class="evdot"></i>${esc(T('Fiera dal {a} al {b}: lavorano quasi tutti', { a: fair[0] + 1, b: fair[fair.length - 1] + 1 }))}</span>` : '') + (p.closed ? `<span>${esc(T('Chiuso il lunedì'))}</span>` : '');
   const warn = [];
   const miss = gaps.reduce((a, x) => a + x.reduce((b, g) => b + g.k, 0), 0);
   if (miss) warn.push(T('Mancano persone in {n} turni: li vedi nella riga rossa.', { n: miss }));
@@ -771,6 +822,7 @@ function paint(anim) {
 }
 
 // fiera: da giovedì a domenica, a metà mese; il personale e le ore si adattano al mese (non il contrario)
+const needsOf = (p) => [...(p.needs || []), ...(p.closed || []).flatMap((w) => p.shifts.map((x) => [x[0], w, 0]))];
 const fairOf = (n, dow) => { let d = 9; while (d < n && dow(d) !== 4) d++; return [d, d + 1, d + 2, d + 3].filter((x) => x < n); };
 const RULES = { maxConsec: 5, maxConsecEx: 5, minRest: 11, restPerWeek: 2, restAfterNight: 2, restBlock: 3, freeWeekends: 1, noSingleDays: true, staffing: 'full' };
 const STAFF = {}; // persone giuste per reparto e mese, calcolate una volta
@@ -787,13 +839,14 @@ function gen(anim) {
       const p = PRESETS[dep]; const y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
       const dow = (d) => new Date(y, m - 1, d + 1).getDay(), fair = fairOf(n, dow);
       const shifts = p.shifts.map(([code, name, start_time, end_time, need, color, start2, end2], i) => ({ id: 's' + i, code, name: T(name), start_time, end_time, start2: start2 || null, end2: end2 || null, need, color, position: i, break_min: breakOf(code, start_time, end_time, !!start2), optional: name === 'Centrale' }));
-      const needs = (p.needs || []).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
+      const needs = needsOf(p).map(([shift_code, weekday, need]) => ({ shift_code, skill: null, weekday, need }));
       const allNeeds = needs.length ? [...shifts.map((x) => ({ shift_code: x.code, skill: null, weekday: null, need: x.need })), ...needs] : [];
       const dayAdjust = (d) => (fair.includes(d) ? Object.entries(p.fair || {}).map(([shift_code, delta]) => ({ shift_code, skill: null, delta })) : []);
-      const opts = (k) => ({ shifts, memberIds: [...Array(k).keys()].map((i) => 'p' + i), n, rules: RULES, dow, dayAdjust, needs: allNeeds });
-      const gapsN = (r, ids) => gapsOf(r.seq, ids, shifts, p.needs, n, dow, (d) => (fair.includes(d) ? p.fair : null)).reduce((a, x) => a + x.reduce((c, g) => c + g.k, 0), 0);
+      const opts = (k) => ({ shifts, memberIds: [...Array(k).keys()].map((i) => 'p' + i), n, rules: { ...RULES, ...(p.rules || {}) }, dow, dayAdjust, needs: allNeeds, caps: p.lend ? { ['p' + p.lend.i]: p.lend.days } : {}, fixed: p.lend ? { ['p' + p.lend.i]: Object.fromEntries([...Array(n).keys()].filter((d) => !p.lend.on.includes(dow(d))).map((d) => [d, { code: 'R' }])) } : {} });
+      const gapsN = (r, ids) => gapsOf(r.seq, ids, shifts, needsOf(p), n, dow, (d) => (fair.includes(d) ? p.fair : null)).reduce((a, x) => a + x.reduce((c, g) => c + g.k, 0), 0);
       // quante persone servono: giorni di lavoro del mese diviso i giorni del contratto (2 riposi a settimana), poi si prova finché il piano è pulito
       const key = dep + n + '-' + m;
+      if (p.staff || p.size) STAFF[key] = p.staff ? p.staff.length : p.size;
       if (!STAFF[key]) {
         const T0 = n - Math.round((n * RULES.restPerWeek) / 7);
         let demand = 0; for (let d = 0; d < n; d++) { const o = Object.fromEntries(shifts.map((s) => [s.code, s.need])); for (const x of needs) if (x.weekday === dow(d)) o[x.shift_code] = x.need; for (const [c, k] of Object.entries(fair.includes(d) ? p.fair || {} : {})) o[c] = (o[c] || 0) + k; demand += Object.values(o).reduce((a, x) => a + x, 0); }
@@ -803,11 +856,11 @@ function gen(anim) {
         for (let k = k0; k <= Math.min(ALLN.length, k0 + 7) && worse < 2; k++) {
           const o = opts(k); let c = (k - k0) * 2;
           for (const sb of [0, 997]) { const r = planVariants({ ...o, seedBase: sb }, 4)[0].result, g = gapsN(r, o.memberIds), q = quality(r, o.memberIds, shifts, g, n); c += ((g + q.six) * 1000 + q.jumps * 12 + q.opt * 6 + q.iso + q.dev) / 2; }
-          if (!best || c < best.c) { best = { k, c }; worse = 0; } else if (best.c < 1000) worse++;
+                    if (!best || c < best.c) { best = { k, c }; worse = 0; } else if (best.c < 1000) worse++;
         }
         STAFF[key] = best.k;
       }
-      NAMES = namesOf(STAFF[key]);
+      NAMES = p.staff || namesOf(STAFF[key]);
       const o = opts(NAMES.length), ids = o.memberIds;
       const seeds = anim === true ? [Math.floor(Math.random() * 9e3), Math.floor(Math.random() * 9e3) + 9e3] : [0, 997];
       const TR = ids.length > 15 ? 5 : 10, runs = seeds.map((s) => planVariants({ ...o, seedBase: s }, TR));
