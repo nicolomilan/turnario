@@ -337,7 +337,7 @@ function gen() {
       const runs = [0, 1, 2].map(() => planVariants({ shifts, memberIds: ids, n, rules, dow, needs: needs.length ? [...shifts.map((x) => ({ shift_code: x.code, skill: null, weekday: null, need: x.need })), ...needs] : [], seedBase: Math.floor(Math.random() * 9e4) }, 16));
       const cost = (key, r) => { const q = planMetrics(r, ids, shifts, dow); const six = ids.filter((e) => { let c = 0, m = 0; for (const x of r.seq[e]) { c = x === 'R' ? 0 : c + 1; m = Math.max(m, c); } return m > 5; }).length; return six * 10 + q.uncovered * 8 + (key === 'comfort' ? (r.comfortMisses + r.isolated) * 3 + q.nightsSpread + q.weekendSpread : key === 'fair' ? (q.nightsSpread + q.weekendSpread) * 4 + r.isolated : (q.nightsSpread + q.weekendSpread) * 2 + r.isolated + r.comfortMisses); };
       const V = runs[0].map((v, i) => ({ ...v, result: runs.map((R) => R[i].result).sort((a, c) => cost(v.key, a) - cost(v.key, c))[0] }));
-      last = { V, ids, n, dow, shifts, p, labels, month: mon }; tab = 0; paint(true); document.documentElement.classList.add('past');
+      V.sort((a, c) => (c.key === 'comfort') - (a.key === 'comfort')); last = { V, ids, n, dow, shifts, p, labels, month: mon }; tab = 0; paint(true); document.documentElement.classList.add('past');
       $('#board').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     } catch (err) { $('#msg').textContent = T('Non sono riuscito a preparare i turni di prova. Ricarica la pagina.'); }
     finally { setTimeout(() => { b.disabled = false; bl.textContent = T('Genera di nuovo'); }, 350); }

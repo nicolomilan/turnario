@@ -1569,7 +1569,7 @@ function versionsSheet(){
 async function computePlan(opts){
   const depId=ui.dept;
   ui.lastGen=opts;try{const r=await api('generate',{month:ui.month,department_id:depId,...opts});
-    ui.preview={dept:depId,month:ui.month,draft:r.draft_id,variants:r.variants,key:r.variants[0].key,from:Number(r.from.slice(8,10))-1,locked:r.locked,keeps:r.keeps||[],memberIds:teamMembersOf([depId]),hasCur:r.variants.some(v=>v.key==='stable')};
+    r.variants.sort((a,b)=>(b.key==='comfort')-(a.key==='comfort'));ui.preview={dept:depId,month:ui.month,draft:r.draft_id,variants:r.variants,key:r.variants[0].key,from:Number(r.from.slice(8,10))-1,locked:r.locked,keeps:r.keeps||[],memberIds:teamMembersOf([depId]),hasCur:r.variants.some(v=>v.key==='stable')};
     render();versionsSheet();
   }catch(e){toast(e.message)}
 }
@@ -3183,7 +3183,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v142';
+const APP_V='v143';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
