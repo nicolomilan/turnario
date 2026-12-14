@@ -384,7 +384,7 @@ html.anim.pinm .rv,html.anim.pinm .words .w{filter:none}
 .anim.pinm #pin .steps>div{transition:opacity var(--t-fast) linear,translate var(--t-fast) var(--ease)}
 .anim.pinm #pin .steps>div.on{transition:opacity var(--t-mid) var(--ease) .18s,translate var(--t-mid) var(--ease) .18s}
 .anim.pinm .sc{border-radius:inherit;overflow:hidden;transition:opacity var(--t-fast) linear,transform var(--t-mid) var(--ease)}
-.anim.pinm .sc.on{transition:opacity var(--t-mid) var(--ease) .08s,transform var(--t-mid) var(--ease) .08s}
+.anim.pinm .sc.on{transition:opacity var(--t-mid) var(--ease) .18s,transform var(--t-mid) var(--ease) .18s}
 .anim.pinm .lock{border-radius:inherit}
 .anim.pinm .sk{bottom:calc(8% + clamp(0,calc(var(--p) * 1.6 - .6),1) * max(0px,(84% - 190px) / 2))}
 .anim.pinm .mini{width:54%;transform:translateX(calc(var(--k) * (8% + var(--p) * 40%))) rotate(calc(var(--k) * (1deg + var(--p) * 6deg))) translateY(calc(var(--k) * var(--k) * (-8px - var(--p) * 34px))) scale(calc(1 - var(--k) * var(--k) * (.04 + var(--p) * .1)))}
@@ -504,6 +504,7 @@ html.lockt body{background-color:var(--tile)}
 @keyframes mhb{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .anim.pinm #come+section{background-image:linear-gradient(var(--tile),var(--bg) 120px)}
 html.pfix #pin .pin-in{position:fixed;top:0;z-index:40}
+html.pfix #pin::before{content:"";position:fixed;inset:-120px 0;background:var(--tile);z-index:39}
 </style>
 <script>(function(d){d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang'),ls=localStorage.getItem('turnario-lingua'),nv=(navigator.languages||[navigator.language||'it'])[0]||'it',lc=String(q||ls||nv).slice(0,2).toLowerCase();if(lc!=='it'){d.classList.add('trw');setTimeout(function(){d.classList.remove('trw')},2500)}}catch(e){}if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok');else if(!matchMedia('(hover:hover) and (pointer:fine)').matches)d.classList.add('pinm')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=sessionStorage.getItem('turnario-tema-sito')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 </head>
@@ -859,7 +860,7 @@ if(pm&&pin){var sT=function(y){scrollTo({top:y,left:0,behavior:'instant'})},hint
   var tween=function(to,ms,done){var from=Q,t0=performance.now(),id=++tw;(function f(t){if(id!==tw)return;var k=Math.min(1,(t-t0)/ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;applyQ(from+(to-from)*e);if(k<1)requestAnimationFrame(f);else if(done)done()})(t0)};
   var setOff=function(v){off=v;pinIn.style.transform=v?'translateY('+v.toFixed(1)+'px)':''};
   var bounce=function(up){var a=off;setOff(0);pinIn.getAnimations().forEach(function(x){x.cancel()});pinIn.animate(up?[{transform:'translateY('+a+'px)'},{transform:'translateY('+(Math.min(a,0)-12)+'px)',offset:.32},{transform:'translateY(4px)',offset:.68},{transform:'translateY(0)'}]:[{transform:'translateY('+a+'px)'},{transform:'translateY(-8px)',offset:.45},{transform:'translateY(0)'}],{duration:up?820:520,easing:'cubic-bezier(.2,.7,.3,1)'})};
-  var rub=function(dy){var R=95,k=1-1/(Math.abs(dy)*.55/R+1);return (dy<0?-1:1)*k*R};
+  var rub=function(dy){var R=48,k=1-1/(Math.abs(dy)*.55/R+1);return (dy<0?-1:1)*k*R};
   var mto=function(to){to=Math.max(0,Math.round(to));var from=scrollY,dd=to-from;if(Math.abs(dd)<2)return;var dur=Math.min(900,Math.max(480,Math.abs(dd)*.9)),t0=performance.now();cancelAnimationFrame(mraf);mbusy=1;
     (function f(now){var q=Math.min(1,(now-t0)/dur),e=q<.5?4*q*q*q:1-Math.pow(-2*q+2,3)/2;sT(from+dd*e);if(q<1)mraf=requestAnimationFrame(f);else{mbusy=0;mY=scrollY}})(t0)};
   var hold=function(ms){busy=1;setTimeout(function(){busy=0;if(!locked){pend=0;return}if(Q>=3-1e-3){pend=0;unlock(0);return}var g=pend;pend=0;if(g>0)next();else if(g<0)back();else if(!hinted)d.classList.add('hint')},ms)};
