@@ -188,9 +188,7 @@ async function setCode(b: string, memberId: string, day: string, code: string, s
   await db.from('change_log').insert({ business_id: b, batch: meta.batch || crypto.randomUUID(), member_id: memberId, day, old_code: oc, new_code: code, old_skill: os, new_skill: code === 'R' ? null : skill, actor: meta.actor || null, source: meta.source || 'sistema' });
 }
 function rulesByMember(rows: any[]) {
-  const out: Record<string, any[]> = {};
-  rows.forEach((r) => (out[r.member_id] ||= []).push(r));
-  return out;
+  return Object.groupBy(rows, (r) => r.member_id) as Record<string, any[]>;
 }
 // chi gestisce le richieste di un dipendente: responsabile del suo team e sostituto (altrimenti la direzione)
 function managersFor(c: Ctx, memberId: string) {
@@ -2717,7 +2715,7 @@ H.course_save = async (me, p) => {
   const ordered = sessions.map((x: any) => sess.find((y: any) => y.days.join() === x.days.join() && y.start_time === x.start_time && y.end_time === x.end_time && !(y as any)._u && ((y as any)._u = 1)));
   // partecipanti: edizione scelta, oppure distribuiti per non svuotare un team nello stesso giorno
   const load = ordered.map(() => 0), perTeam: Record<string, number[]> = {}, people: any[] = [];
-  const list = [...ms].sort((a: any, z: any) => String(a.department_id).localeCompare(String(z.department_id)) || a.name.localeCompare(z.name));
+  const list = ms.toSorted((a: any, z: any) => String(a.department_id).localeCompare(String(z.department_id)) || a.name.localeCompare(z.name));
   for (const m of list) { const want = (p.people || []).find((x: any) => x.member_id === m.id) || {};
     let si = Number.isInteger(want.session) && want.session >= 0 && want.session < ordered.length ? want.session : -1;
     if (si < 0 && p.distribute && ordered.length > 1) { const pt = (perTeam[m.department_id || '-'] ||= ordered.map(() => 0));
@@ -3235,7 +3233,7 @@ H.poll_draw = async (me, p) => {
   // ordine: chi vuole lavorare, poi indifferenti, poi chi non ha risposto, poi chi preferisce libero; a parità, chi ha fatto meno festivi; poi sorteggio
   const rank: Record<string, number> = { work: 0, any: 1, none: 2, off: 3 };
   const rnd = new Map(pool.map((m: any) => [m.id, Math.random()]));
-  const order = pool.slice().sort((a: any, c: any) => rank[vOf(a.id)] - rank[vOf(c.id)] || (hist[a.id]?.holidays || 0) - (hist[c.id]?.holidays || 0) || (rnd.get(a.id)! - rnd.get(c.id)!));
+  const order = pool.toSorted((a: any, c: any) => rank[vOf(a.id)] - rank[vOf(c.id)] || (hist[a.id]?.holidays || 0) - (hist[c.id]?.holidays || 0) || (rnd.get(a.id)! - rnd.get(c.id)!));
   const workers = order.slice(0, pl.need).map((m: any) => m.id), free = order.slice(pl.need).map((m: any) => m.id);
   // chi non lavora: riposo fisso quel giorno (le disponibilità le rispetta il generatore)
   for (const id of free) await db.from('availability').upsert({ business_id: me.business_id, member_id: id, day: pl.day, kind: 'no', note: 'Sorteggio festivo' });
