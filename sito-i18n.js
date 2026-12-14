@@ -212,7 +212,7 @@ var K = [
 "Studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.",
 "Nei piani Completo e Senza limiti.",
 "di installazione",
-"Tutti i prezzi sono esenti IVA e già scontati. I piani a pagamento sono abbonamenti di un anno con pagamento mensile, e l’installazione la facciamo noi; il piano Gratis lo installi da solo.",
+"Prezzi IVA esclusa, già scontati del 50%. I piani a pagamento prevedono un abbonamento annuale con pagamento mensile e un costo di installazione una tantum: l’installazione è a cura del nostro team. Il piano Gratis si attiva in autonomia.",
 "Sì, ma qui puoi solo giocare: questa pagina non ricorda niente e quando la chiudi riparti da capo. Per usarlo davvero",
 "crea la tua attività con l’installazione guidata",
 ": rispondi a qualche domanda su reparti, orari e persone, o allega il planning che usi oggi, e trovi tutto già pronto, da cambiare quando vuoi.",
@@ -237,7 +237,8 @@ var K = [
 "Sì. Tocchi il turno di una persona e scegli un orario diverso solo per quel giorno, anche di un quarto d’ora. Anche la pausa si cambia: non ha un orario fisso, scegli solo quanto dura, 30 minuti o un’altra durata. Il turno modificato resta segnato, così si vede subito. Puoi provarlo nei turni in cima a questa pagina.",
 "abbonamento di un anno, pagato ogni mese",
 "Come funziona l’abbonamento?",
-"I piani a pagamento sono abbonamenti di un anno: il prezzo è mensile e si paga ogni mese, per dodici mesi. I prezzi che vedi sono già scontati del 50% e sono esenti IVA; a questi si aggiungono 195 € di installazione, che facciamo noi. Il piano Gratis invece non ha abbonamento."
+"I piani a pagamento sono abbonamenti di un anno: il prezzo è mensile e si paga ogni mese, per dodici mesi. I prezzi che vedi sono già scontati del 50% e sono IVA esclusa; a questi si aggiungono 195 € di installazione, che facciamo noi. Il piano Gratis invece non ha abbonamento.",
+"+ IVA"
 ];
 
 var L = {};
