@@ -70,7 +70,7 @@
   --ok:#30D158;--ok-soft:rgba(48,209,88,.16);--warn:#FFB340;--warn-soft:rgba(255,159,10,.18);--bad:#FF6961;--bad-soft:rgba(255,69,58,.18);--info:#64D2FF;--info-soft:rgba(10,132,255,.2);
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-a{color:var(--accent)}a:visited{color:var(--accent)}
+a{color:var(--accent-text,var(--accent))}a:visited{color:var(--accent)}
 html{background:var(--bg)}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.45 var(--font);letter-spacing:-.01em;-webkit-font-smoothing:antialiased;background:
   radial-gradient(60vw 60vw at 0% 0%,var(--mesh1),transparent 60%),
@@ -3184,7 +3184,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v146';
+const APP_V='v147';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
