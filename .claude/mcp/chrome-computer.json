@@ -1,0 +1,35 @@
+{
+  "capabilities": [
+    "core",
+    "core-navigation",
+    "core-tabs",
+    "core-input",
+    "network",
+    "testing",
+    "vision",
+    "devtools",
+    "storage"
+  ],
+  "outputDir": ".claude/mcp/out",
+  "imageResponses": "allow",
+  "browser": {
+    "browserName": "chromium",
+    "isolated": true,
+    "launchOptions": {
+      "headless": true,
+      "executablePath": "/opt/pw-browsers/chromium",
+      "args": [
+        "--no-sandbox"
+      ]
+    },
+    "contextOptions": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "locale": "it-IT",
+      "timezoneId": "Europe/Rome",
+      "serviceWorkers": "block"
+    }
+  }
+}

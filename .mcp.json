@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "type": "stdio",
+      "command": "sh",
+      "args": ["-c", "for d in \"$CLAUDE_PROJECT_DIR\" \"$PWD\" \"$PWD/turnario\" /home/user/turnario; do [ -f \"$d/.claude/mcp/avvia.mjs\" ] && exec node \"$d/.claude/mcp/avvia.mjs\" webkit; done; echo 'cartella turnario non trovata' >&2; exit 1"]
+    },
+    "playwright-chrome": {
+      "type": "stdio",
+      "command": "sh",
+      "args": ["-c", "for d in \"$CLAUDE_PROJECT_DIR\" \"$PWD\" \"$PWD/turnario\" /home/user/turnario; do [ -f \"$d/.claude/mcp/avvia.mjs\" ] && exec node \"$d/.claude/mcp/avvia.mjs\" chrome; done; echo 'cartella turnario non trovata' >&2; exit 1"]
+    }
+  }
+}

@@ -26,3 +26,6 @@ Le notifiche in app funzionano già. Per mandare anche le email:
 
 ## Limiti attuali
 - Una richiesta di libero deve stare dentro un singolo mese (max 14 giorni).
+
+## Sviluppo con verifica visiva
+Claude Code vede il sito con Playwright MCP: WebKit come iPhone 15 e Chrome da computer (`.mcp.json`, file in `.claude/mcp/`). Anteprima locale: `node .claude/mcp/anteprima.mjs` → http://127.0.0.1:4321/?anteprima. Controllo rapido di tutte le pagine con screenshot: `node .claude/mcp/controlla.mjs`. Il metodo di lavoro (screenshot prima e dopo, console, ciclo di correzione) è in `CLAUDE.md`.

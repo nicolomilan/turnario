@@ -1,0 +1,1 @@
+{ "name": "turnario-mcp", "private": true, "devDependencies": { "@playwright/mcp": "0.0.87" } }
