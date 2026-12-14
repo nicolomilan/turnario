@@ -245,7 +245,7 @@ export function peakAdjust(shifts, slots, peaks = [], weekday = -1, special = nu
     if (p.weekday != null && p.weekday !== weekday && p.weekday !== special) continue;
     const cov = shifts.filter((s) => shiftCovers(s, p.time_from, p.time_to)); if (!cov.length) { notes.push({ peak: p, missing: p.min_people }); continue; }
     const have = out.filter((x) => cov.some((s) => s.code === x.code)).reduce((a, x) => a + x.need, 0), miss = p.min_people - have; if (miss <= 0) continue;
-    const best = cov.slice().sort((a, b) => netMinutes(a) - netMinutes(b))[0], sl = out.find((x) => x.code === best.code && !x.skill);
+    const best = cov.toSorted((a, b) => netMinutes(a) - netMinutes(b))[0], sl = out.find((x) => x.code === best.code && !x.skill);
     if (sl) sl.need += miss; else out.push({ code: best.code, skill: null, need: miss });
     notes.push({ peak: p, added: miss, code: best.code });
   }
@@ -384,7 +384,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   if (wk.length && ((rules.freeWeekends || 0) > 0 || (rules.restBlock || 0) > 1)) {
     // preferisco i weekend senza eventi impegnativi; le persone con la stessa mansione finiscono su weekend diversi
     const order = wk.map((x, i) => i).sort((i, j) => (eventDay(wk[i][0]) || eventDay(wk[i][1]) ? 1 : 0) - (eventDay(wk[j][0]) || eventDay(wk[j][1]) ? 1 : 0) || R() - 0.5);
-    const byskill = [...emps].sort((a, b) => String((skills[a] || [])[0] || '').localeCompare(String((skills[b] || [])[0] || '')) || R() - 0.5);
+    const byskill = emps.toSorted((a, b) => String((skills[a] || [])[0] || '').localeCompare(String((skills[b] || [])[0] || '')) || R() - 0.5);
     const off = Math.floor(R() * order.length);
     byskill.forEach((e, i) => {
       if (F.weekend < 100 && R() * 100 >= F.weekend) return; // weekend libero non garantito a questa persona
