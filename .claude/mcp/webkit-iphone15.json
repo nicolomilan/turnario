@@ -1,0 +1,39 @@
+{
+  "capabilities": [
+    "core",
+    "core-navigation",
+    "core-tabs",
+    "core-input",
+    "network",
+    "testing",
+    "vision",
+    "devtools",
+    "storage"
+  ],
+  "outputDir": ".claude/mcp/out",
+  "imageResponses": "allow",
+  "browser": {
+    "browserName": "webkit",
+    "isolated": true,
+    "launchOptions": {
+      "headless": true
+    },
+    "contextOptions": {
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+      "viewport": {
+        "width": 393,
+        "height": 659
+      },
+      "deviceScaleFactor": 3,
+      "isMobile": true,
+      "hasTouch": true,
+      "screen": {
+        "width": 393,
+        "height": 852
+      },
+      "locale": "it-IT",
+      "timezoneId": "Europe/Rome",
+      "serviceWorkers": "block"
+    }
+  }
+}
