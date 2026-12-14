@@ -15,7 +15,7 @@ Alla prima apertura del progetto Claude Code chiede di approvare i due server: v
 - Avvia il server in background e lascialo acceso: `node .claude/mcp/anteprima.mjs` → http://127.0.0.1:4321/ (solo in locale, niente cache).
 - `index.html` reindirizza a `sito.html` chi arriva la prima volta. Per aprire l'app usa **http://127.0.0.1:4321/?anteprima** (qualsiasi parametro evita il reindirizzamento).
 - Il server Supabase accetta richieste da localhost. **Non accedere con account veri e non creare dati**: il database è quello di produzione. Per provare l'app da dentro usa i test interni (`tests/ui/`), che simulano il server.
-- Controllo di riserva senza MCP: `node .claude/mcp/controlla.mjs [pagine...] [--full] [--tag nome]` apre ogni pagina su iPhone (WebKit) e su computer (Chrome), salva gli screenshot e stampa errori di console, richieste fallite, pagine che escono dallo schermo e immagini rotte. Gli screenshot si guardano con lo strumento Read.
+- Controllo di riserva senza MCP: `node .claude/mcp/controlla.mjs [pagine...] [--attesa ms] [--ridotte] [--full] [--tag nome]` (`--ridotte` = con "riduci animazioni") apre ogni pagina su iPhone (WebKit) e su computer (Chrome), salva gli screenshot e stampa errori di console, richieste fallite, pagine che escono dallo schermo e immagini rotte. Gli screenshot si guardano con lo strumento Read.
 
 ## Ciclo obbligatorio per ogni modifica che si vede (HTML, CSS, JS)
 1. Apri la pagina interessata su iPhone (WebKit) e fai lo screenshot **prima**.

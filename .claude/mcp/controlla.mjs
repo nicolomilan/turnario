@@ -10,7 +10,9 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args.splice(i, 2)[1] : d; };
 const base = opt('base', 'http://127.0.0.1:4321/');
 const tag = opt('tag', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
+const attesa = Number(opt('attesa', '1500'));
 const full = args.includes('--full') && args.splice(args.indexOf('--full'), 1);
+const ridotte = args.includes('--ridotte') && args.splice(args.indexOf('--ridotte'), 1);
 const pages = args.length ? args : ['?anteprima', 'sito.html', 'privacy.html', 'status.html', 'lavoro.html', 'demo.html'];
 const out = path.join(DIR, 'out', tag);
 fs.mkdirSync(out, { recursive: true });
@@ -26,16 +28,16 @@ const profili = [
 let problemi = 0;
 for (const p of profili) {
   const b = await p.bt.launch(p.launch);
-  const ctx = await b.newContext({ ...p.ctx, locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' });
+  const ctx = await b.newContext({ ...p.ctx, locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block', reducedMotion: ridotte ? 'reduce' : 'no-preference' });
   for (const pg of pages) {
     const page = await ctx.newPage();
     const log = [];
-    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) log.push(`[${m.type()}] ${m.text()}`); });
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text())) log.push(`[${m.type()}] ${m.text()}`); });
     page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
     page.on('requestfailed', (r) => log.push(`[rete] ${r.url()} ${r.failure()?.errorText}`));
     page.on('response', (r) => { if (r.status() >= 400) log.push(`[rete] ${r.status()} ${r.url()}`); });
     await page.goto(new URL(pg, base).href, { waitUntil: 'load' }).catch((e) => log.push(`[goto] ${e.message}`));
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(attesa);
     const lay = await page.evaluate(() => ({ w: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, img: [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src) }));
     const file = path.join(out, `${p.nome}-${pg.replace(/\W+/g, '_') || 'home'}.png`);
     await page.screenshot({ path: file, fullPage: !!full });
