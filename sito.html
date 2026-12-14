@@ -881,6 +881,10 @@ if(pm&&pin){var sT=function(y){scrollTo({top:y,left:0,behavior:'instant'})},hint
   var endT=function(e){if(!locked||y0===null){return}var t=e.changedTouches&&e.changedTouches[0],dy=t?t.clientY-y0:0,dx=t?Math.abs(t.clientX-x0):0;y0=null;if(scrollY!==topY())sT(topY());if(dy<-36&&-dy>dx)next();else if(dy>64&&dy>dx*1.5)back();else bounce(0)};
   document.addEventListener('touchend',endT,{passive:true});document.addEventListener('touchcancel',function(){if(y0!==null){y0=null;bounce(0)}},{passive:true});
   addEventListener('wheel',function(e){if(locked&&Math.abs(e.deltaY)>8&&!busy){if(e.deltaY>0)next();else back()}},{passive:true});
+  addEventListener('keydown',function(e){if(!locked||e.altKey||e.ctrlKey||e.metaKey)return;var t=e.target,tg=t&&t.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||(t&&t.isContentEditable))return;var k=e.key;
+    if(k==='Home'||k==='End'){unlock(0);return}if(k===' '&&t&&t.closest&&t.closest('#pin .steps'))return;
+    var fw=k==='PageDown'||k==='ArrowDown'||(k===' '&&!e.shiftKey),bk=k==='PageUp'||k==='ArrowUp'||(k===' '&&e.shiftKey);if(!fw&&!bk)return;e.preventDefault();if(fw)next();else back()});
+  document.addEventListener('focusin',function(e){if(locked&&!pin.contains(e.target))unlock(0)});
   var drag=null,dgo=0,dx0=0,dy0=0;dot.addEventListener('pointerdown',function(e){e.stopPropagation();drag=e.pointerId;dgo=e.pointerType==='touch'?0:1;dx0=e.clientX;dy0=e.clientY;bar.classList.add('drag');if(dgo){e.preventDefault();tw++;busy=0;pend=0}try{dot.setPointerCapture(e.pointerId)}catch(_){}});
   dot.addEventListener('pointermove',function(e){if(drag!==e.pointerId)return;if(!dgo){var ax=Math.abs(e.clientX-dx0),ay=Math.abs(e.clientY-dy0);if(ax>6&&ax>ay){dgo=1;tw++;busy=0;pend=0;y0=null;setOff(0)}else if(ay>6){drag=null;bar.classList.remove('drag');try{dot.releasePointerCapture(e.pointerId)}catch(_){}return}else return}var r=bar.getBoundingClientRect();applyQ(clamp((e.clientX-r.left)/r.width)*3)});
   ['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){dot.addEventListener(ev,function(){if(drag===null)return;var was=dgo;drag=null;dgo=0;bar.classList.remove('drag');if(was)hold(250)})});

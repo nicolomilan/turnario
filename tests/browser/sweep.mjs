@@ -25,14 +25,14 @@ const CHECK=()=>{const parse=c=>{const m=c.match(/rgba?\(([^)]+)\)/);if(!m)retur
   const lum=({r,g,b})=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)};
   const mix=(top,bot)=>({r:top.r*top.a+bot.r*(1-top.a),g:top.g*top.a+bot.g*(1-top.a),b:top.b*top.a+bot.b*(1-top.a),a:1});
   const pageBg=matchMedia('(prefers-color-scheme: dark)').matches?{r:6,g:7,b:10,a:1}:{r:242,g:242,b:247,a:1};
-  const bgOf=el=>{const layers=[];let e=el;let op=1;while(e&&e.nodeType===1){const cs=getComputedStyle(e);op*=Number(cs.opacity);const c=parse(cs.backgroundColor);if(c&&c.a>0){layers.push(c);if(c.a>=.99)break}e=e.parentElement}
+  const bgOf=el=>{const layers=[];let e=el;let op=1;while(e&&e.nodeType===1){const cs=getComputedStyle(e);op*=Number(cs.opacity);if(cs.backgroundImage.includes('gradient'))return null;const c=parse(cs.backgroundColor);if(c&&c.a>0){layers.push(c);if(c.a>=.99)break}e=e.parentElement}
     let col=pageBg;for(let i=layers.length-1;i>=0;i--)col=mix(layers[i],col);return{col,op}};
   const out=[];const seen=new Set();
   for(const el of document.querySelectorAll('#app *, #modal *, #toast *, .asbox *, body > div *')){
     if(!el.childNodes.length||![...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim().length>1))continue;
     const r=el.getBoundingClientRect();if(!r.width||!r.height||r.bottom<0||r.top>innerHeight*3)continue;const cs=getComputedStyle(el);if(cs.visibility==='hidden'||cs.display==='none')continue;
     if(el.closest('button:disabled,[disabled],.past,.ghosted'))continue;
-    const fg=parse(cs.color);if(!fg)continue;const {col:bg,op}=bgOf(el);const f2=mix({...fg,a:fg.a*op},bg);
+    const fg=parse(cs.color);if(!fg)continue;const bo=bgOf(el);if(!bo)continue;const {col:bg,op}=bo;const f2=mix({...fg,a:fg.a*op},bg);
     const L1=lum(f2),L2=lum(bg),ratio=(Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);
     const big=parseFloat(cs.fontSize)>=18||(parseFloat(cs.fontSize)>=14&&Number(cs.fontWeight)>=700);
     if(ratio<(big?3:4.5)*0.78){const txt=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(' ').slice(0,40);const key=el.className+'|'+txt.slice(0,12);if(seen.has(key))continue;seen.add(key);
@@ -42,7 +42,7 @@ const tabs=await page.evaluate(()=>navItems().map(x=>x.id));const report={};cons
 const SKIP=['logout','hardlogout','print','printmonth','go','impchoose','impset','impexit','devhome','bizswitch','passkeyadd','pushon','pushoff','pushtest','codeprint','ofprint','ofdl'];
 for(const t of tabs){await page.evaluate(id=>{closeModal();ui.tab=id;ui.preview=null;render();scrollTo(0,0)},t);await page.waitForTimeout(400);
  const wide=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2?document.documentElement.scrollWidth:0);if(wide)add('pagina '+t,['più larga dello schermo: '+wide+'px']);
- const acts=await page.evaluate(sk=>[...document.querySelectorAll('#app main [data-act]')].filter(b=>b.offsetParent&&!sk.includes(b.dataset.act)).map(b=>[b.dataset.act,b.dataset.v??null]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i).slice(0,25),SKIP);
+ const acts=await page.evaluate(sk=>[...document.querySelectorAll('#app main [data-act]')].filter(b=>b.offsetParent&&!b.disabled&&!sk.includes(b.dataset.act)).map(b=>[b.dataset.act,b.dataset.v??null]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i).slice(0,25),SKIP);
  for(const [act,v] of acts){await page.evaluate(id=>{closeModal();ui.tab=id;ui.preview=null;render()},t);await page.waitForTimeout(150);
   const el=page.locator(v==null?`#app main [data-act="${act}"]`:`#app main [data-act="${act}"][data-v="${String(v).replace(/"/g,'\\"')}"]`).first();if(!(await el.isVisible().catch(()=>false)))continue;
   await el.evaluate(b=>b.scrollIntoView({block:'center'})).catch(()=>{});
