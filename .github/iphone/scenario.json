@@ -1,7 +1,11 @@
 {
-  "pagina": "sito.html",
+  "pagine": [
+    { "nome": "prima", "file": "zz-prima.html" },
+    { "nome": "dopo-a", "file": "sito.html" },
+    { "nome": "dopo-b", "file": "sito.html" }
+  ],
   "tema": "light",
-  "sezione": "#pin",
+  "sezione": "#pin .pin-in",
   "passi": [
     { "nome": "prima", "vai": "#pin", "prima": 420 },
     { "nome": "aggancio-col-dito-1", "dito": "lento", "px": 260, "attendi": 800 },
