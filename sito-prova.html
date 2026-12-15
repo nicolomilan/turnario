@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="sito.webmanifest">
-<meta name="robots" content="noindex"><link rel="alternate" hreflang="it" href="https://nicolomilan.github.io/turnario/sito.html"><link rel="alternate" hreflang="en" href="https://nicolomilan.github.io/turnario/sito.html?lang=en"><link rel="alternate" hreflang="de" href="https://nicolomilan.github.io/turnario/sito.html?lang=de"><link rel="alternate" hreflang="fr" href="https://nicolomilan.github.io/turnario/sito.html?lang=fr"><link rel="alternate" hreflang="es" href="https://nicolomilan.github.io/turnario/sito.html?lang=es"><link rel="alternate" hreflang="pt" href="https://nicolomilan.github.io/turnario/sito.html?lang=pt"><link rel="alternate" hreflang="nl" href="https://nicolomilan.github.io/turnario/sito.html?lang=nl"><link rel="alternate" hreflang="pl" href="https://nicolomilan.github.io/turnario/sito.html?lang=pl"><link rel="alternate" hreflang="el" href="https://nicolomilan.github.io/turnario/sito.html?lang=el"><link rel="alternate" hreflang="hr" href="https://nicolomilan.github.io/turnario/sito.html?lang=hr"><link rel="alternate" hreflang="x-default" href="https://nicolomilan.github.io/turnario/sito.html">
+<meta name="robots" content="noindex"><script>if(/[?&]misura/.test(location.search))try{sessionStorage.removeItem('turnario-trepassi')}catch(e){}</script><link rel="alternate" hreflang="it" href="https://nicolomilan.github.io/turnario/sito.html"><link rel="alternate" hreflang="en" href="https://nicolomilan.github.io/turnario/sito.html?lang=en"><link rel="alternate" hreflang="de" href="https://nicolomilan.github.io/turnario/sito.html?lang=de"><link rel="alternate" hreflang="fr" href="https://nicolomilan.github.io/turnario/sito.html?lang=fr"><link rel="alternate" hreflang="es" href="https://nicolomilan.github.io/turnario/sito.html?lang=es"><link rel="alternate" hreflang="pt" href="https://nicolomilan.github.io/turnario/sito.html?lang=pt"><link rel="alternate" hreflang="nl" href="https://nicolomilan.github.io/turnario/sito.html?lang=nl"><link rel="alternate" hreflang="pl" href="https://nicolomilan.github.io/turnario/sito.html?lang=pl"><link rel="alternate" hreflang="el" href="https://nicolomilan.github.io/turnario/sito.html?lang=el"><link rel="alternate" hreflang="hr" href="https://nicolomilan.github.io/turnario/sito.html?lang=hr"><link rel="alternate" hreflang="x-default" href="https://nicolomilan.github.io/turnario/sito.html">
 <meta name="application-name" content="Turnario Info">
 <meta name="apple-mobile-web-app-title" content="Turnario Info">
 <link rel="icon" type="image/svg+xml" href="icons/sito-logo.svg?v=2">
@@ -869,7 +869,7 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
     h.textContent='';rows.forEach(function(r){h.appendChild(mk(r.join('').trim()))})})};
   var st={far:0,done:false};try{var sv=JSON.parse(sessionStorage.getItem(KEY)||'null');if(sv){st.far=Math.max(0,Math.min(3,sv.far|0));st.done=!!sv.done}}catch(_){}
   var save=function(){try{sessionStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
-  var cur=-1,phase='idle',locked=false,bouncing=false,A=0,off=0,tok=0,etok=0,btok=0,dito=false,navT=-9e9,pY=0,qRun=false,mv0=false,MIS=/[?&]misura/.test(location.search),misL=[],misN=0,running=[],retP=Promise.resolve();
+  var cur=-1,phase='idle',locked=false,bouncing=false,A=0,off=0,tok=0,etok=0,btok=0,dito=false,navT=-9e9,pY=0,qRun=false,mv0=false,MIS=false,misL=[],misN=0,running=[],retP=Promise.resolve();
   var oc=function(q){return 1-Math.pow(1-q,3)},io=function(q){return q<.5?4*q*q*q:1-Math.pow(-2*q+2,3)/2};
   var tween=function(ms,fn,ez,ok){return new Promise(function(res){var t0=performance.now();(function f(n){if(!ok()){res();return}var q=Math.max(0,Math.min(1,(n-t0)/ms));fn(ez(q));if(q<1)requestAnimationFrame(f);else res()})(t0)})};
   var wait=function(ms){return new Promise(function(res){setTimeout(res,ms)})};
@@ -1164,5 +1164,28 @@ function gen(anim) {
 gen(false);
 </script>
 <script src="preventivo.js?v=4" data-source="sito"></script>
+<script>/* solo pagina di prova, con ?misura: registra ogni fotogramma dei Tre passi e lo copia negli appunti */
+if(/[?&]misura/.test(location.search))(function(){
+  var pin=document.querySelector('#pin'),box=pin&&pin.querySelector('.pin-in'),mainEl=document.querySelector('main'),R=document.documentElement;if(!box)return;
+  var t0=performance.now(),F=[],E=[],last=null,fy=null,n=0,err=0,LK=null,ST=null;
+  var ms=function(){return Math.round(performance.now()-t0)};
+  var ev=function(t){E.push(ms()+' '+t);if(E.length>60)E.shift();F.push('> '+ms()+' '+t)};
+  var p=document.createElement('div');p.style.cssText='position:fixed;left:4px;right:4px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483000;padding:6px;border-radius:8px;background:rgba(0,0,0,.82);color:#7f7;font:11px/1.35 ui-monospace,monospace;pointer-events:none';
+  var tx=document.createElement('pre');tx.style.cssText='margin:0;font:inherit;white-space:pre-wrap';
+  var b=document.createElement('button');b.type='button';b.textContent='HO VISTO UN ERRORE: COPIA';b.style.cssText='pointer-events:auto;display:block;width:100%;margin-top:5px;padding:9px;border:0;border-radius:6px;background:#7f7;color:#000;font:700 12px ui-monospace,monospace;touch-action:manipulation';
+  p.appendChild(tx);p.appendChild(b);R.appendChild(p);
+  ['touchstart','touchmove','touchend','click'].forEach(function(k){b.addEventListener(k,function(e){e.stopPropagation()},{passive:true})});
+  b.addEventListener('click',function(){ev('ERRORE SEGNALATO');err++;
+    var d='TRE PASSI '+navigator.userAgent+'\nschermo '+innerWidth+'x'+innerHeight+' dpr '+devicePixelRatio+'\n[ms sezione scroll elastico blocco passo dito altezza]\n'+F.slice(-700).join('\n');
+    var ok=function(){b.textContent='COPIATO ('+err+'): ORA INCOLLALO IN CHAT';setTimeout(function(){b.textContent='HO VISTO UN ERRORE: COPIA'},6000)},no=function(){var a=document.createElement('textarea');a.value=d;a.style.cssText='position:fixed;left:8px;right:8px;top:60px;height:40vh;z-index:2147483001;font-size:16px';R.appendChild(a);a.focus();a.select();b.textContent='COPIA IL TESTO QUI SOPRA'};
+    try{navigator.clipboard.writeText(d).then(ok,no)}catch(_){no()}});
+  ['touchstart','touchmove','touchend','touchcancel'].forEach(function(k){document.addEventListener(k,function(e){var t=e.touches[0];if(k==='touchstart')ev('dito giu');if(k==='touchend'||k==='touchcancel')ev(k==='touchend'?'dito su':'dito annullato');fy=t?Math.round(t.clientY):null},{passive:true,capture:true})});
+  var pos=0,dp=0;
+  (function f(){n++;var r=box.getBoundingClientRect().top,m=/translate3d\(0(?:px)?, ?(-?[\d.]+)px/.exec(mainEl.style.transform||''),o=m?+m[1]:0,l=R.classList.contains('lockt')?1:0,s=[].findIndex.call(pin.querySelectorAll('.steps>div'),function(x){return x.classList.contains('on')})+1;
+    if(LK!==null&&l!==LK)ev(l?'AGGANCIO':'SGANCIO');LK=l;if(ST!==null&&s!==ST)ev('PASSO '+s);ST=s;
+    var d=last===null?0:r-pos;if(last!==null&&Math.abs(r)<innerHeight*1.2&&Math.abs(d)>6&&Math.abs(dp)>6&&d*dp<0)ev('SCATTO '+dp.toFixed(0)+' poi '+d.toFixed(0));dp=d;pos=r;
+    var v=[r.toFixed(1),Math.round(scrollY),o.toFixed(0),l,s,fy===null?'-':fy,innerHeight].join(' ');if(v!==last){F.push(ms()+' '+v);if(F.length>1500)F.splice(0,500)}last=v;
+    if(n%4===0)tx.textContent='sezione '+r.toFixed(1)+'  scroll '+Math.round(scrollY)+'  elastico '+o.toFixed(0)+'\n'+(l?'BLOCCATA':'libera')+'  passo '+s+'  dito '+(fy===null?'-':fy)+'\n'+E.slice(-6).join('\n');
+    requestAnimationFrame(f)})()})()</script>
 </body>
 </html>
