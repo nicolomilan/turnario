@@ -3,3 +3,6 @@ e2e/results.json
 e2e/test-results/
 e2e/playwright-report/
 .claude/mcp/out/
+.github/iphone/out/
+.github/iphone/wda/
+.github/iphone/node_modules/

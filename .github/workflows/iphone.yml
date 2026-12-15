@@ -12,7 +12,7 @@ concurrency: { group: iphone, cancel-in-progress: true }
 jobs:
   iphone:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,9 +23,12 @@ jobs:
           mkdir -p out; exec > >(tee out/installazione.log) 2>&1
           npm install --no-audit --no-fund
           npx appium driver install xcuitest
+          # componente di controllo gia' compilato: evita circa 20 minuti di compilazione
+          npx appium driver run xcuitest download-wda-sim -- --platform=ios --outdir="$PWD/wda" || echo 'componente pronto non disponibile: verra compilato'
+          find wda -maxdepth 2 -name '*.app' || true
           command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg
       - name: Prova su iPhone
-        timeout-minutes: 15
+        timeout-minutes: 35
         run: |
           bash .github/iphone/avvia.sh > .github/iphone/out/prova.log 2>&1; ESITO=$?
           cat .github/iphone/out/prova.log; exit $ESITO

@@ -1,21 +1,19 @@
 {
   "pagina": "sito.html",
   "tema": "light",
-  "sezione": "#come",
+  "sezione": "#pin",
   "passi": [
-    { "nome": "inizio" },
-    { "nome": "prima-della-sezione", "vai": "#come", "prima": 700 },
-    { "dito": "lento", "px": 300 },
-    { "dito": "lento", "px": 300 },
-    { "dito": "lento", "px": 300, "attendi": 3000 },
-    { "dito": "lento", "px": 300, "attendi": 3000 },
-    { "dito": "lento", "px": 300, "attendi": 3000 },
-    { "dito": "lento", "px": 300 },
-    { "dito": "lento", "px": -300 },
-    { "dito": "lento", "px": -300 },
-    { "nome": "ripartenza", "vai": "#come", "prima": 900 },
-    { "dito": "veloce", "px": 400, "attendi": 2500 },
-    { "dito": "veloce", "px": 400, "attendi": 2500 },
-    { "dito": "veloce", "px": -400, "attendi": 2500 }
+    { "nome": "prima", "vai": "#pin", "prima": 420 },
+    { "nome": "aggancio-col-dito-1", "dito": "lento", "px": 260, "attendi": 800 },
+    { "nome": "aggancio-col-dito-2", "dito": "lento", "px": 260, "attendi": 3500 },
+    { "nome": "torno-su-piano", "dito": "lento", "px": -200, "attendi": 1500 },
+    { "nome": "riaggancio-col-dito", "dito": "lento", "px": 300, "attendi": 3500 },
+    { "nome": "torno-su-veloce", "dito": "veloce", "px": -300, "attendi": 2500 },
+    { "nome": "da-lontano", "vai": "#pin", "prima": 900 },
+    { "nome": "aggancio-veloce", "dito": "veloce", "px": 400, "attendi": 4000 },
+    { "nome": "passo-2", "dito": "veloce", "px": 300, "attendi": 4000 },
+    { "nome": "passo-3", "dito": "veloce", "px": 300, "attendi": 4000 },
+    { "nome": "uscita-in-basso", "dito": "veloce", "px": 300, "attendi": 2500 },
+    { "nome": "ritorno-dopo-la-fine", "dito": "veloce", "px": -400, "attendi": 2500 }
   ]
 }

@@ -4,11 +4,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 const sc = JSON.parse(fs.readFileSync('scenario.json', 'utf8'));
 const { UDID } = process.env, misure = [];
+const wda = fs.existsSync('wda') && fs.readdirSync('wda').find((f) => f.endsWith('.app'));
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const d = await remote({ hostname: '127.0.0.1', port: 4723, logLevel: 'error', connectionRetryTimeout: 600_000, capabilities: {
   platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': UDID, 'appium:noReset': true,
-  'appium:wdaLaunchTimeout': 480_000, 'appium:wdaConnectionTimeout': 480_000, 'appium:newCommandTimeout': 300 } });
+  'appium:wdaLaunchTimeout': 480_000, 'appium:wdaConnectionTimeout': 480_000, 'appium:newCommandTimeout': 300,
+  ...(wda ? { 'appium:usePreinstalledWDA': true, 'appium:prebuiltWDAPath': process.cwd() + '/wda/' + wda } : {}) } });
 let video, errore;
 try {
   await d.execute('mobile: setAppearance', { style: sc.tema || 'light' });
@@ -16,6 +18,10 @@ try {
   const { width: W, height: H } = await (async () => { await d.switchContext('NATIVE_APP'); const r = await d.getWindowSize(); await d.switchContext(web); return r; })();
   await d.url('http://127.0.0.1:4321/' + sc.pagina);
   await attendi(4000);
+  // il suggerimento di Safari al primo avvio copre la pagina e ferma i gesti: si chiude
+  await d.switchContext('NATIVE_APP');
+  for (const nome of ['Chiudi', 'Close']) { const b = await d.$(`~${nome}`); if (await b.isExisting()) { await b.click(); console.log('suggerimento chiuso'); break; } }
+  await d.switchContext(web);
   video = spawn('xcrun', ['simctl', 'io', UDID, 'recordVideo', '--codec=h264', '--force', 'out/video.mp4'], { stdio: 'inherit' });
   await attendi(2000);
   const stato = () => d.execute((sel) => { const e = sel && document.querySelector(sel), r = e && e.getBoundingClientRect(), v = window.visualViewport;
