@@ -1,8 +1,22 @@
 {
  "pagine": [
   {
-   "nome": "giro",
-   "file": "sito.html"
+   "nome": "scaldo",
+   "file": "sito.html",
+   "passi": [
+    {
+     "nome": "a",
+     "dito": "lento",
+     "px": 200,
+     "attendi": 500
+    },
+    {
+     "nome": "b",
+     "dito": "lento",
+     "px": 200,
+     "attendi": 500
+    }
+   ]
   },
   {
    "nome": "raffica",
@@ -14,14 +28,20 @@
      "prima": 500
     },
     {
-     "nome": "quattro-di-fila",
+     "nome": "aggancio",
      "raffica": [
-      400,
+      400
+     ],
+     "attendi": 4000
+    },
+    {
+     "nome": "tre-di-fila",
+     "raffica": [
       300,
       300,
       300
      ],
-     "pausa": 700,
+     "pausa": 1100,
      "attendi": 3000
     }
    ]
@@ -41,45 +61,49 @@
       420,
       300
      ],
-     "pausa": 350,
+     "pausa": 1000,
      "attendi": 4000
-    },
-    {
-     "nome": "esci",
-     "raffica": [
-      300,
-      300
-     ],
-     "pausa": 600,
-     "attendi": 2500
     }
    ]
   },
   {
-   "nome": "riprende",
+   "nome": "lento",
    "file": "sito.html",
    "passi": [
     {
-     "nome": "vai",
+     "nome": "prima",
      "vai": "#pin",
-     "prima": 500
+     "prima": 420
     },
     {
-     "nome": "aggancio",
-     "raffica": [
-      400
-     ],
-     "attendi": 4000
+     "nome": "aggancio-col-dito-1",
+     "dito": "lento",
+     "px": 260,
+     "attendi": 800
     },
     {
-     "nome": "su-e-giu",
-     "raffica": [
-      300,
-      -200,
-      300
-     ],
-     "pausa": 1100,
-     "attendi": 4000
+     "nome": "aggancio-col-dito-2",
+     "dito": "lento",
+     "px": 260,
+     "attendi": 3500
+    },
+    {
+     "nome": "torno-su-piano",
+     "dito": "lento",
+     "px": -200,
+     "attendi": 1500
+    },
+    {
+     "nome": "riaggancio-col-dito",
+     "dito": "lento",
+     "px": 300,
+     "attendi": 3500
+    },
+    {
+     "nome": "torno-su-veloce",
+     "dito": "veloce",
+     "px": -300,
+     "attendi": 2500
     }
    ]
   }
