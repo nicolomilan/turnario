@@ -8,7 +8,7 @@ Il titolare è Nicolò: scrive in italiano, dal telefono. Tutto ciò che gli arr
 | Agente | Quando | Compito |
 |---|---|---|
 | Sentinella | sempre, dentro l'app | registra in automatico errori JavaScript e risposte 5xx nella tabella `bug_reports` (kind `auto`) |
-| Collaudo | a ogni pubblicazione e ogni 6 ore (GitHub Actions) | prova il sito vero per direzione, responsabile e dipendente su iPhone e Chrome; esito nel ramo `collaudo` (`last.json`); se fallisce apre la scheda con etichetta `collaudo` |
+| Collaudo | **in pausa dal 15/12/2026** (decisione del titolare): solo a mano, da GitHub Actions. L'ultimo esito nel ramo `collaudo` è vecchio: non trattarlo come un guasto e non riattivarlo | prova il sito vero per direzione, responsabile e dipendente su iPhone e Chrome; esito nel ramo `collaudo` (`last.json`); se fallisce apre la scheda con etichetta `collaudo` |
 | Segreteria | ogni mattina | legge segnalazioni (`bug_reports` con status `new`), errori automatici ed esito del collaudo; unisce i doppioni; apre una scheda GitHub per ogni problema |
 | Officina | dopo la Segreteria | corregge le schede `officina`; banali = pubblica da sola; le altre = pull request per il Direttore |
 | Vicedirettore | ogni mattina 9:10, dopo l'Officina | ruolo operativo: controlla le pull request, rifà i test, pubblica (merge + deploy) o rimanda indietro; coordina tutti; aggiorna lo **stato** delle voci (`dev_reports.status`: todo / doing / done + `status_note`). Non scrive mai al titolare (`notify false`, `author 'vicedirettore'`) |

@@ -1,11 +1,13 @@
-# Collaudo: un robot prova il sito vero dopo ogni pubblicazione e ogni 6 ore.
+# Collaudo: un robot prova il sito vero.
+# IN PAUSA dal 15/12/2026 (decisione del titolare): parte solo a mano.
+# Per riattivarlo dopo ogni pubblicazione e ogni 6 ore, togliere i commenti qui sotto.
 name: Collaudo
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['e2e/**', '.github/**', '*.md', 'tests/**']
-  schedule:
-    - cron: '17 */6 * * *'
+  # push:
+  #   branches: [main]
+  #   paths-ignore: ['e2e/**', '.github/**', '*.md', 'tests/**']
+  # schedule:
+  #   - cron: '17 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: write
