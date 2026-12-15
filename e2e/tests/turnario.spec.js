@@ -54,7 +54,15 @@ for (const [role, email] of ROLES) {
       // nel registro resta la pagina in corso: se il Safari simulato si blocca, si sa dove
       const t0 = Date.now(); console.log(`VOCE ${role} › ${t}`);
       await page.evaluate((id) => { ui.tab = id; ui.preview = null; render(); window.scrollTo(0, 0); }, t);
-      if (Date.now() - t0 > 5000) console.log(`LENTA ${role} › ${t}: ${Math.round((Date.now() - t0) / 1000)} s per disegnare la pagina`);
+      if (Date.now() - t0 > 5000) {
+        console.log(`LENTA ${role} › ${t}: ${Math.round((Date.now() - t0) / 1000)} s per disegnare la pagina`);
+        // dove va il tempo: costruire il testo della pagina (JavaScript) o creare gli elementi (motore del browser)
+        const why = await page.evaluate((id) => { const T = () => performance.now(); let a = T(); const html = V[id] ? V[id]() : ''; const js = T() - a;
+          a = T(); const box = document.createElement('div'); box.innerHTML = html; const dom = T() - a;
+          const n = (q) => box.querySelectorAll(q).length;
+          return `testo ${Math.round(js)} ms (${Math.round(html.length / 1024)} kB), elementi ${Math.round(dom)} ms (${n('*')} el, ${n('input')} input di cui ${n('input[type=time]')} ora e ${n('input[type=date]')} data, ${n('select')} select, ${n('option')} option), reparti ${D.departments.length}, persone ${D.members.length}`; }, t).catch((e) => 'non misurato: ' + e.message.slice(0, 80));
+        console.log(`MISURA ${role} › ${t}: ${why}`);
+      }
       await page.waitForTimeout(1200);
       const txt = await page.locator('#app main').innerText().catch(() => '');
       const m = txt.match(BAD);
