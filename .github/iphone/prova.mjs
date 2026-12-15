@@ -32,15 +32,22 @@ try {
     return { scrollY: Math.round(scrollY), innerHeight, vv: v && Math.round(v.height), sezione: r && { alto: Math.round(r.top), altezza: Math.round(r.height) }, larghezza: document.documentElement.scrollWidth }; }, sc.sezione || null);
   // registro di ogni fotogramma: posizione visibile della sezione, scorrimento, blocco attivo
   await d.execute(() => { const L = window.__fot = []; const pin = document.querySelector('#pin .pin-in'); const t0 = performance.now();
-    (function f() { L.push([Math.round(performance.now() - t0), +pin.getBoundingClientRect().top.toFixed(1), Math.round(scrollY), document.documentElement.classList.contains('lockt') ? 1 : 0, innerHeight]); requestAnimationFrame(f); })(); });
+    (function f() { L.push([Math.round(performance.now() - t0), +pin.getBoundingClientRect().top.toFixed(1), Math.round(scrollY), document.documentElement.classList.contains('lockt') ? 1 : 0, innerHeight, [].findIndex.call(document.querySelectorAll('.sc'), (e) => e.classList.contains('on') && e.style.getPropertyValue('--p') !== '0') + 1, [].map.call(document.querySelectorAll('.sc'), (e) => e.classList.contains('on') ? e.style.getPropertyValue('--p') : '-').join('/')]); requestAnimationFrame(f); })(); });
   let n = 0;
-  for (const p of sc.passi) {
+  for (const p of pg.passi || sc.passi) {
     n++;
     if (p.vai) await d.execute((sel, prima) => window.scrollTo({ top: document.querySelector(sel).getBoundingClientRect().top + scrollY - prima, behavior: 'instant' }), p.vai, p.prima || 0);
     if (p.dito) { // dito: "lento" o "veloce"; px positivi = si scende nella pagina
       const px = p.px || 300, x = W / 2, y0 = H / 2 + px / 2, y1 = H / 2 - px / 2;
       await d.switchContext('NATIVE_APP');
       await d.execute('mobile: dragFromToWithVelocity', { fromX: x, fromY: y0, toX: x, toY: y1, pressDuration: 0.01, holdDuration: p.dito === 'lento' ? 0.15 : 0, velocity: p.dito === 'lento' ? 250 : 1800 });
+      await d.switchContext(web);
+    }
+    if (p.raffica) { // piu' scorrimenti in un colpo solo, cosi' cadono dentro le animazioni; positivo = si scende
+      const x = Math.round(W / 2), a = [];
+      for (const px of p.raffica) a.push({ type: 'pointerMove', duration: 0, x, y: Math.round(H / 2 + px / 2) }, { type: 'pointerDown', button: 0 }, { type: 'pointerMove', duration: p.durata || 160, x, y: Math.round(H / 2 - px / 2) }, { type: 'pointerUp', button: 0 }, { type: 'pause', duration: p.pausa || 500 });
+      await d.switchContext('NATIVE_APP');
+      await d.performActions([{ type: 'pointer', id: 'dito', parameters: { pointerType: 'touch' }, actions: a }]);
       await d.switchContext(web);
     }
     await attendi(p.attendi ?? 1200);
