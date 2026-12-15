@@ -29,6 +29,12 @@ Alla prima apertura del progetto Claude Code chiede di approvare i due server: v
 9. Ripeti su Chrome computer (o su `browser_resize` 1280×800) se la modifica tocca anche il computer.
 10. Se non è giusto, ricomincia dal punto 3. Dopo 5 giri senza risultato fermati, rianalizza la causa e spiega il blocco.
 
+11. **Procedura extra, sempre, dopo i controlli qui sopra** (decisione del titolare, 15/12/2026), per le modifiche al sito di presentazione che si vedono sul telefono:
+    - pubblica con il riquadro di misura attivo solo con `?misura` (in `sito.html`, variabile `MIS`: scrive a schermo, a ogni fotogramma, posizione della sezione, scorrimento, `visualViewport`, `innerHeight`, `clientHeight` e i valori nel momento dell'aggancio);
+    - chiedi al titolare un video registrato sull'iPhone vero aprendo `sito.html?misura`;
+    - analizza il video fotogramma per fotogramma (movimento misurato e numeri del riquadro), non con pochi screenshot.
+    - Il riquadro resta nel codice per i controlli successivi; chi apre il sito senza `?misura` non lo vede.
+
 Non dire mai "risolto" se non hai visto lo screenshot dopo la modifica e la console pulita. Nel messaggio finale indica cosa hai verificato e su quale browser.
 
 Prima del commit valgono comunque le regole di `AGENTI.md` (test interni `sh tests/ui/run.sh`, versione in `sw.js` e `APP_V` per le modifiche all'app).
