@@ -1,0 +1,16 @@
+{
+ "at": "2026-12-15T12:37:56.574Z",
+ "ok": 9,
+ "ko": 6,
+ "sk": 3,
+ "failures": [
+  "- direzione: tutti i pulsanti (iPhone (Safari)): Test timeout of 1200000ms exceeded.",
+  "- dipendente: tutti i pulsanti (iPhone (Safari)): ",
+  "- server: abitudini e comunicazioni rispondono (Computer (Chrome)): Error: people_habits 6 mesi: risposta 423 invece di 200 {\"error\":\"Turnario è in pausa finché il referente privacy non accetta l'accordo sul trattamento dei dati.\"} people_habits: manca l'elenco people_habits 12 mesi: risposta 423 invece di 200 {\"error\":\"Turnario è in pausa finché il referente privacy non accetta l'accordo sul trattamento dei dati.\"} people_habits: manca l'elenco people_habits oltre 12 mesi (si ferma a 12): risposta 423 invece di 200 {\"error\":\"Turnario è in pausa finché il referente privacy non accetta l'accordo sul trattamento dei dati.\"} my_habits (dipendente): risposta 423 invece di 200 {\"error\":\"Turnario è in pausa finché il referente privacy non accetta l'accordo sul tra",
+  "- direzione: tutte le pagine e le finestre si aprono (iPhone (Safari)): Test timeout of 240000ms exceeded.",
+  "- Errore di configurazione: Timed out waiting 2700s for the test suite to run",
+  "- Errore di configurazione: Timed out waiting 2700s for the teardown for test suite to run"
+ ],
+ "sha": "d4caabf7e25427ea075527f781141c946ee419d7",
+ "run": "https://github.com/nicolomilan/turnario/actions/runs/49531717042"
+}
