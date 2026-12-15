@@ -31,7 +31,7 @@ try {
   const stato = () => d.execute((sel) => { const e = sel && document.querySelector(sel), r = e && e.getBoundingClientRect(), v = window.visualViewport;
     return { scrollY: Math.round(scrollY), innerHeight, vv: v && Math.round(v.height), sezione: r && { alto: Math.round(r.top), altezza: Math.round(r.height) }, larghezza: document.documentElement.scrollWidth }; }, sc.sezione || null);
   // registro di ogni fotogramma: posizione visibile della sezione, scorrimento, blocco attivo
-  await d.execute(() => { const L = window.__fot = []; const pin = document.querySelector('#pin .pin-in'); const t0 = performance.now();
+  await d.execute(() => { const L = window.__fot = []; window.__dita = []; ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => document.addEventListener(k, (e) => window.__dita.push([Math.round(performance.now() - t0), k, Math.round(e.changedTouches[0].clientY)]), { passive: true, capture: true })); const pin = document.querySelector('#pin .pin-in'); const t0 = performance.now();
     (function f() { L.push([Math.round(performance.now() - t0), +pin.getBoundingClientRect().top.toFixed(1), Math.round(scrollY), document.documentElement.classList.contains('lockt') ? 1 : 0, innerHeight, [].findIndex.call(document.querySelectorAll('.sc'), (e) => e.classList.contains('on') && e.style.getPropertyValue('--p') !== '0') + 1, [].map.call(document.querySelectorAll('.sc'), (e) => e.classList.contains('on') ? e.style.getPropertyValue('--p') : '-').join('/')]); requestAnimationFrame(f); })(); });
   let n = 0;
   for (const p of pg.passi || sc.passi) {
@@ -51,7 +51,7 @@ try {
       await d.switchContext(web);
     }
     await attendi(p.attendi ?? 1200);
-    const fot = await d.execute(() => window.__fot.splice(0)); fotogrammi.push({ giro: pg.nome, n, passo: p, fot });
+    const fot = await d.execute(() => window.__fot.splice(0)); fotogrammi.push({ giro: pg.nome, n, passo: p, fot, dita: await d.execute(() => window.__dita.splice(0)) });
     // scatto = inversione di direzione o salto isolato tra due fotogrammi vicini
     const dy = fot.slice(1).map((f, i) => +(f[1] - fot[i][1]).toFixed(1)); let inversioni = 0, salto = 0;
     dy.forEach((v, i) => { if (i && Math.abs(v) > 2 && Math.abs(dy[i - 1]) > 2 && Math.sign(v) !== Math.sign(dy[i - 1])) inversioni++; if (Math.abs(v) > Math.abs(salto)) salto = v; });

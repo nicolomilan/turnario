@@ -45,67 +45,6 @@
      "attendi": 3000
     }
    ]
-  },
-  {
-   "nome": "rimbalzo",
-   "file": "sito.html",
-   "passi": [
-    {
-     "nome": "vai",
-     "vai": "#pin",
-     "prima": 500
-    },
-    {
-     "nome": "dito-nel-rimbalzo",
-     "raffica": [
-      420,
-      300
-     ],
-     "pausa": 1000,
-     "attendi": 4000
-    }
-   ]
-  },
-  {
-   "nome": "lento",
-   "file": "sito.html",
-   "passi": [
-    {
-     "nome": "prima",
-     "vai": "#pin",
-     "prima": 420
-    },
-    {
-     "nome": "aggancio-col-dito-1",
-     "dito": "lento",
-     "px": 260,
-     "attendi": 800
-    },
-    {
-     "nome": "aggancio-col-dito-2",
-     "dito": "lento",
-     "px": 260,
-     "attendi": 3500
-    },
-    {
-     "nome": "torno-su-piano",
-     "dito": "lento",
-     "px": -200,
-     "attendi": 1500
-    },
-    {
-     "nome": "riaggancio-col-dito",
-     "dito": "lento",
-     "px": 300,
-     "attendi": 3500
-    },
-    {
-     "nome": "torno-su-veloce",
-     "dito": "veloce",
-     "px": -300,
-     "attendi": 2500
-    }
-   ]
   }
  ],
  "tema": "light",
