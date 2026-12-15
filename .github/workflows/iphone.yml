@@ -1,0 +1,36 @@
+# iPhone con Safari vero: simulatore di Apple su un Mac di GitHub (gratis, il repository è pubblico).
+# Parte quando si invia un ramo "iphone/...": prova il sito di QUEL ramo senza pubblicarlo.
+# Esito nel ramo iphone-esito: video.mp4, foto, fotogrammi e misure.json.
+name: iPhone Safari
+on:
+  push:
+    branches: ['iphone/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: iphone, cancel-in-progress: true }
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Strumenti
+        working-directory: .github/iphone
+        run: |
+          npm install --no-audit --no-fund
+          npx appium driver install xcuitest
+          command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg
+      - name: Prova su iPhone
+        run: bash .github/iphone/avvia.sh
+      - name: Salva l'esito (ramo iphone-esito)
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/esito"; cp -R .github/iphone/out/. "$RUNNER_TEMP/esito/" 2>/dev/null || true
+          echo "ramo $GITHUB_REF_NAME, commit $GITHUB_SHA, $(date -u +%FT%TZ)" > "$RUNNER_TEMP/esito/versione.txt"
+          cd "$RUNNER_TEMP/esito"; git init -q; git checkout -q -b esito
+          git config user.name "iPhone Turnario"; git config user.email "iphone@users.noreply.github.com"
+          git add -A; git commit -qm "Esito iPhone $GITHUB_REF_NAME"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" esito:iphone-esito
