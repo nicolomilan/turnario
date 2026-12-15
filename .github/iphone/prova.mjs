@@ -20,6 +20,10 @@ try {
   await attendi(2000);
   const stato = () => d.execute((sel) => { const e = sel && document.querySelector(sel), r = e && e.getBoundingClientRect(), v = window.visualViewport;
     return { scrollY: Math.round(scrollY), innerHeight, vv: v && Math.round(v.height), sezione: r && { alto: Math.round(r.top), altezza: Math.round(r.height) }, larghezza: document.documentElement.scrollWidth }; }, sc.sezione || null);
+  // registro di ogni fotogramma: posizione visibile della sezione, scorrimento, blocco attivo
+  await d.execute(() => { const L = window.__fot = []; const pin = document.getElementById('pin'); const t0 = performance.now();
+    (function f() { L.push([Math.round(performance.now() - t0), +pin.getBoundingClientRect().top.toFixed(1), Math.round(scrollY), document.documentElement.classList.contains('lockt') ? 1 : 0, innerHeight]); requestAnimationFrame(f); })(); });
+  const fotogrammi = [];
   let n = 0;
   for (const p of sc.passi) {
     n++;
@@ -31,7 +35,12 @@ try {
       await d.switchContext(web);
     }
     await attendi(p.attendi ?? 1200);
-    misure.push({ n, ...p, ...(await stato()) });
+    const fot = await d.execute(() => window.__fot.splice(0)); fotogrammi.push({ n, passo: p, fot });
+    // scatto = inversione di direzione o salto isolato tra due fotogrammi vicini
+    const dy = fot.slice(1).map((f, i) => +(f[1] - fot[i][1]).toFixed(1)); let inversioni = 0, salto = 0;
+    dy.forEach((v, i) => { if (i && Math.abs(v) > 2 && Math.abs(dy[i - 1]) > 2 && Math.sign(v) !== Math.sign(dy[i - 1])) inversioni++; if (Math.abs(v) > Math.abs(salto)) salto = v; });
+    misure.push({ n, ...p, ...(await stato()), fotogrammi: fot.length, inversioni, saltoMassimo: salto });
+    fs.writeFileSync('out/fotogrammi.json', JSON.stringify(fotogrammi));
     await d.saveScreenshot(`out/${String(n).padStart(2, '0')}-${(p.nome || p.dito || 'passo').replace(/\W+/g, '-')}.png`);
   }
 } catch (e) { errore = e; console.error(e); } finally {

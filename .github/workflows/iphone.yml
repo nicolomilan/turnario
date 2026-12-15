@@ -25,7 +25,10 @@ jobs:
           npx appium driver install xcuitest
           command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg
       - name: Prova su iPhone
-        run: bash .github/iphone/avvia.sh 2>&1 | tee .github/iphone/out/prova.log; exit ${PIPESTATUS[0]}
+        timeout-minutes: 15
+        run: |
+          bash .github/iphone/avvia.sh > .github/iphone/out/prova.log 2>&1; ESITO=$?
+          cat .github/iphone/out/prova.log; exit $ESITO
       - name: Salva l'esito (ramo iphone-esito)
         if: always()
         run: |
