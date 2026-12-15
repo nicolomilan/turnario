@@ -1,6 +1,5 @@
 {
   "pagine": [
-    { "nome": "prima", "file": "zz-prima.html" },
     { "nome": "dopo-a", "file": "sito.html" },
     { "nome": "dopo-b", "file": "sito.html" }
   ],
@@ -13,7 +12,7 @@
     { "nome": "torno-su-piano", "dito": "lento", "px": -200, "attendi": 1500 },
     { "nome": "riaggancio-col-dito", "dito": "lento", "px": 300, "attendi": 3500 },
     { "nome": "torno-su-veloce", "dito": "veloce", "px": -300, "attendi": 2500 },
-    { "nome": "da-lontano", "vai": "#pin", "prima": 900 },
+    { "nome": "da-vicino", "vai": "#pin", "prima": 500 },
     { "nome": "aggancio-veloce", "dito": "veloce", "px": 400, "attendi": 4000 },
     { "nome": "passo-2", "dito": "veloce", "px": 300, "attendi": 4000 },
     { "nome": "passo-3", "dito": "veloce", "px": 300, "attendi": 4000 },
