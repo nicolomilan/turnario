@@ -2566,6 +2566,12 @@ H.payroll_export = async (me, p) => {
   ]) as any[];
   const one = (x: string, y: string) => { let d = tmin(y) - tmin(x); if (d <= 0) d += 1440; return d / 60; };
   const cells = await courseCells(b, a0, z0);
+  // ore notturne (22:00-06:00, lorde: la pausa non si toglie) e giorni festivi (anche il patrono) per il consulente
+  const fest = new Set(holidaysOfMonth(month, rules?.patron));
+  const nightH = (s: any, a: any) => { const parts = a.custom_start && a.custom_end ? shiftParts({ start_time: a.custom_start, end_time: a.custom_end }) : shiftParts(s);
+    const W = [[0, 360], [1320, 1800], [2760, 2880]]; let t = 0;
+    for (const [st, e] of parts) for (const [x, y] of W) t += Math.max(0, Math.min(e, y) - Math.max(st, x));
+    return Math.round(t / 60 * 100) / 100; };
   const people = ms.filter((m: any) => m.active || asg.some((a: any) => a.member_id === m.id)).map((m: any) => {
     const ct = cts.find((c: any) => c.member_id === m.id) || { weekly_hours: 40, days_per_week: 5 }, hpd = Number(ct.weekly_hours) / Number(ct.days_per_week);
     const days = [...Array(n).keys()].map((i) => { const day = dateOf(month, i);
@@ -2578,7 +2584,8 @@ H.payroll_export = async (me, p) => {
       if (l && l.kind !== 'permesso' && l.kind !== 'malattia' && !a && !leaveCount(day, day, Number(ct.days_per_week) || 6)) return { kind: 'riposo', code: '', hours: 0 };
       if (l && l.kind !== 'permesso') return { kind: l.kind === 'malattia' ? 'malattia' : 'ferie', code: '', hours: 0, leaveHours: l.kind === 'malattia' ? 0 : hpd };
       return { kind: a ? (s?.is_course ? 'corso' : 'lavoro') : (co ? 'corso' : 'riposo'), code: a?.code || '', start: a ? (a.custom_start || s?.start_time || '') : '', end: a ? (a.custom_end || s?.end2 || s?.end_time || '') : '',
-        hours: Math.round((hours + co) * 100) / 100, permesso: l && l.kind === 'permesso' ? Number(l.hours ?? hpd) : 0 }; });
+        hours: Math.round((hours + co) * 100) / 100, permesso: l && l.kind === 'permesso' ? Number(l.hours ?? hpd) : 0,
+        night: a && s && !s.is_course ? nightH(s, a) : 0, holiday: fest.has(i) }; });
     return { id: m.id, name: m.name, code: m.payroll_code || '', team: ds.find((d: any) => d.id === m.department_id)?.name || '', job: m.job || '', days };
   });
   return { month, business: (await q(db.from('businesses').select('name').eq('id', b).single()) as any).name, settings: rules.payroll || {}, people };
