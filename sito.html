@@ -869,7 +869,7 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
     h.textContent='';rows.forEach(function(r){h.appendChild(mk(r.join('').trim()))})})};
   var st={far:0,done:false};try{var sv=JSON.parse(sessionStorage.getItem(KEY)||'null');if(sv){st.far=Math.max(0,Math.min(3,sv.far|0));st.done=!!sv.done}}catch(_){}
   var save=function(){try{sessionStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
-  var cur=-1,phase='idle',locked=false,bouncing=false,A=0,off=0,tok=0,etok=0,btok=0,GAP=30,running=[],retP=Promise.resolve();
+  var cur=-1,phase='idle',locked=false,bouncing=false,A=0,off=0,tok=0,etok=0,btok=0,GAP=30,LAG=67,dito=false,running=[],retP=Promise.resolve();
   var oc=function(q){return 1-Math.pow(1-q,3)},io=function(q){return q<.5?4*q*q*q:1-Math.pow(-2*q+2,3)/2};
   var tween=function(ms,fn,ez,ok){return new Promise(function(res){var t0=performance.now();(function f(n){if(!ok()){res();return}var q=Math.max(0,Math.min(1,(n-t0)/ms));fn(ez(q));if(q<1)requestAnimationFrame(f);else res()})(t0)})};
   var wait=function(ms){return new Promise(function(res){setTimeout(res,ms)})};
@@ -898,9 +898,10 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
   var pinv=function(){var r=pin.getBoundingClientRect();d.classList.toggle('pinv',r.top<innerHeight*.55&&r.bottom>innerHeight*.45);d.classList.toggle('pinf',r.top<innerHeight*1.05&&r.bottom>innerHeight*.3)};
   var bounce=async function(t,o0,v){var pk=-Math.max(innerHeight*.24,-o0),ok=function(){return t===btok},dur=v>.05?Math.max(120,Math.min(420,3*(o0-pk)/v)):300;bouncing=true;setOff(o0);
     if(o0-pk>1)await tween(dur,function(e){setOff(o0+(pk-o0)*e)},oc,ok);if(t!==btok)return;await tween(RITORNO,function(e){setOff(pk*(1-e))},io,ok);if(t===btok)bouncing=false};
-  var lock=function(){if(locked||st.done)return;locked=true;var Y=scrollY,o0=Math.round(pin.getBoundingClientRect().top),v=Math.max(0,vel),fast=o0<-GAP;A=Math.round(fast?Y+o0:Y);
+  var scivola=function(t,v,m){var E=Math.min(16,v*70,m);if(E<1)return;var D=Math.max(90,Math.min(320,3*E/v)),t0=performance.now()-16;bouncing=true;requestAnimationFrame(function f(n){if(t!==btok)return;var q=Math.max(16/D,Math.min(1,(n-t0)/D));setOff(-E*oc(q));if(q<1){requestAnimationFrame(f);return}A=A-off;bodyEl.style.top=-A+'px';setOff(0);bouncing=false})};
+  var lock=function(){if(locked||st.done)return;locked=true;var Y=scrollY,o0=Math.round(pin.getBoundingClientRect().top),v=Math.max(0,vel),fast=o0<-GAP,d0=fast?0:Math.max(0,Math.min(GAP+o0,Math.round(v*LAG)));A=Math.round(fast?Y+o0:Y+d0);
     bodyEl.style.position='fixed';bodyEl.style.top=-A+'px';bodyEl.style.left='0';bodyEl.style.right='0';bodyEl.style.width='100%';d.classList.add('lockt');pinv();
-    if(fast)bounce(++btok,o0,v);if(phase==='busy')return;
+    if(fast)bounce(++btok,o0,v);else if(!dito&&v>.02)scivola(++btok,v,GAP+o0-d0);if(phase==='busy')return;
     if(cur<0){if(st.far>0)run(async function(t){var i=Math.min(2,st.far-1);enter(i,1);setBar((i+1)/3);await wait(PAUSA)});else run(function(t){return goStep(t,0)})}else{phase='wait';attesa()}};
   var unlock=function(dir){if(!locked)return;tok++;etok++;btok++;locked=false;bouncing=false;phase='idle';d.classList.remove('hint');d.classList.remove('lockt');var o=off;setOff(0);
     bodyEl.style.position='';bodyEl.style.top='';bodyEl.style.left='';bodyEl.style.right='';bodyEl.style.width='';sT(A-o);if(dir>0&&st.far>=3){st.done=true;save()}pinv();lastTop=pin.getBoundingClientRect().top;
@@ -908,13 +909,13 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
   var next=function(){if(phase!=='wait')return;if(cur>=2){unlock(1);return}var i=cur+1,rp=retP;run(async function(t){await rp;if(t!==tok)return;await goStep(t,i)})};
   addEventListener('scroll',function(){var nT=performance.now(),dT=nT-vT;if(dT>0&&!locked){var nv=(scrollY-vY)/dT;vel=dT>120?nv:vel*.4+nv*.6}vY=scrollY;vT=nT;pinv();if(locked||st.done)return;early();if(mb)return;var tp=pin.getBoundingClientRect().top;if(lastTop!==null&&lastTop>0&&tp<=0){lock();return}lastTop=tp},{passive:true});
   var y0=null,x0=0,b0=0;
-  document.addEventListener('touchstart',function(e){stopM();if(!locked||e.touches.length!==1||bouncing||(e.target.closest&&e.target.closest('.pdot')))return;y0=e.touches[0].clientY;x0=e.touches[0].clientX;etok++;b0=off;d.classList.remove('hint')},{passive:true});
-  document.addEventListener('touchmove',function(e){if(!locked)return;if(e.cancelable)e.preventDefault();if(y0===null||e.touches.length!==1)return;setOff(b0+e.touches[0].clientY-y0)},{passive:false});
+  document.addEventListener('touchstart',function(e){stopM();dito=true;if(!locked||e.touches.length!==1||bouncing||(e.target.closest&&e.target.closest('.pdot')))return;y0=e.touches[0].clientY;x0=e.touches[0].clientX;etok++;b0=off;d.classList.remove('hint')},{passive:true});
+  document.addEventListener('touchmove',function(e){if(!locked){if(dito&&!st.done&&!mb&&lastTop!==null&&lastTop>0&&pin.getBoundingClientRect().top<=0){lock();if(locked&&e.cancelable)e.preventDefault()}return}if(e.cancelable)e.preventDefault();if(y0===null||e.touches.length!==1)return;setOff(b0+e.touches[0].clientY-y0)},{passive:false});
   var endT=function(e){if(y0===null)return;var t=e.changedTouches&&e.changedTouches[0],dy=t?t.clientY-y0:0,dx=t?Math.abs(t.clientX-x0):0;y0=null;var fw=dy<-36&&-dy>dx,bk=dy>36&&dy>dx;
     if(phase==='wait'&&fw&&cur>=2){unlock(1);return}if(phase==='wait'&&bk){unlock(-1);return}
     var et=++etok,from=off;retP=tween(RITORNO,function(q){setOff(from*(1-q))},oc,function(){return et===etok});
     if(fw)next();else if(phase==='wait')d.classList.add('hint')};
-  document.addEventListener('touchend',endT,{passive:true});document.addEventListener('touchcancel',endT,{passive:true});
+  document.addEventListener('touchend',endT,{passive:true});document.addEventListener('touchcancel',endT,{passive:true});['touchend','touchcancel'].forEach(function(ev){document.addEventListener(ev,function(e){if(!e.touches.length)dito=false},{passive:true})});
   addEventListener('wheel',function(e){if(!locked||phase!=='wait'||Math.abs(e.deltaY)<8)return;if(e.deltaY>0)next();else unlock(-1)},{passive:true});
   addEventListener('keydown',function(e){if(!locked||e.altKey||e.ctrlKey||e.metaKey)return;var t=e.target,tg=t&&t.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||(t&&t.isContentEditable))return;var k=e.key;
     if(k==='Home'||k==='End'||k==='Escape'){unlock(0);return}if(k===' '&&t&&t.closest&&t.closest('#pin .steps'))return;
