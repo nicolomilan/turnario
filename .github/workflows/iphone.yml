@@ -20,11 +20,12 @@ jobs:
       - name: Strumenti
         working-directory: .github/iphone
         run: |
+          mkdir -p out; exec > >(tee out/installazione.log) 2>&1
           npm install --no-audit --no-fund
           npx appium driver install xcuitest
           command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg
       - name: Prova su iPhone
-        run: bash .github/iphone/avvia.sh
+        run: bash .github/iphone/avvia.sh 2>&1 | tee .github/iphone/out/prova.log; exit ${PIPESTATUS[0]}
       - name: Salva l'esito (ramo iphone-esito)
         if: always()
         run: |

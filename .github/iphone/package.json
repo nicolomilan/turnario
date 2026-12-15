@@ -1,1 +1,1 @@
-{ "name": "turnario-iphone", "private": true, "type": "module", "devDependencies": { "appium": "^2.11.0", "webdriverio": "^9.0.0" } }
+{ "name": "turnario-iphone", "private": true, "type": "module", "devDependencies": { "appium": "^3.0.0", "webdriverio": "^9.0.0" } }
