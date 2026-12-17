@@ -16,6 +16,7 @@ const chiudiVideo = async () => { if (!video) return; const v = video; video = n
 try {
   await d.execute('mobile: setAppearance', { style: sc.tema || 'light' });
   const web = await d.getContext();
+  await d.updateSettings({ waitForIdleTimeout: 0, animationCoolOffTimeout: 0 }); // gesti subito uno dopo l'altro, anche a pagina in movimento
   const { width: W, height: H } = await (async () => { await d.switchContext('NATIVE_APP'); const r = await d.getWindowSize(); await d.switchContext(web); return r; })();
   // primo avvio: un tocco fuori chiude il suggerimento di Safari, che altrimenti ferma i gesti
   await d.url('http://127.0.0.1:4321/' + sc.pagine[0].file); await attendi(7000);
