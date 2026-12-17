@@ -891,7 +891,8 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
   var goStep=async function(t,i){var seen=i<st.far,b=bx,ok=function(){return t===tok};enter(i,seen?1:0);tween(350,function(e){setBar(b+((i+(seen?1:0))/3-b)*e)},oc,ok);await wait(PAUSA);if(t!==tok||seen)return;await gioca(t,i)};
   var gioca=async function(t,i){var p=prog[i];if(p<1)await tween(PASSO*(1-p)+(p?250:0),function(e){var x=p+(1-p)*e;setP(i,x);setBar((i+x)/3)},io,function(){return t===tok});if(t!==tok)return;visto(i)};
   var visto=function(i){st.far=Math.max(st.far,i+1);save()};
-  var sT=function(y){scrollTo({top:Math.max(0,Math.round(y)),left:0,behavior:'instant'})};
+  var M=null,usT=-9e9,rient=false,sposta=function(k){if(M){M.s.forEach(function(a){a[1]+=k});M.ym+=k;M.top+=k;M.fz=performance.now()}};
+  var sT=function(y){var o=scrollY;scrollTo({top:Math.max(0,Math.round(y)),left:0,behavior:'instant'});if(M)sposta(scrollY-o)};
   var mraf=0,mb=false,lastTop=null,vel=0,vY=scrollY,vT=performance.now();
   var stopM=function(){if(mb){cancelAnimationFrame(mraf);mb=false;lastTop=pin.getBoundingClientRect().top}};
   var mto=function(to){var from=scrollY,dd=Math.max(0,Math.round(to))-from;if(Math.abs(dd)<2)return;var t0=performance.now();mb=true;cancelAnimationFrame(mraf);
@@ -910,7 +911,22 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
   var posa=function(w){pY=w===0?Math.ceil(T0())+2:Math.floor(T0()+RW()*w);if(Math.abs(scrollY-pY)>=1)sT(pY)};
   /* la scivolata rimasta non si combatte: riscrivere la posizione a ogni fotogramma la teneva viva per secondi e Safari non
      consegnava i tocchi. La corsia si allunga (pinl), la scivolata si spegne da sola, poi si torna all'inizio con corsia corta. */
-  var ferma=function(){d.classList.add('pinl');if(qRun)return;qRun=true;var q=performance.now(),ly=scrollY,pronta=false;(function f(){if(!locked){qRun=false;return}var n=performance.now(),y=scrollY;
+  /* finche' la pagina scivola Safari non consegna i tocchi: il gesto si legge dal movimento. Una scivolata puo' solo rallentare;
+     se riaccelera o torna indietro e' il dito. Rende i punti al ms di uno scorrimento in giu', -punti se si risale, 0 se niente */
+  var leggi=function(n,y){if(dito){M=null;return 0}if(!M){M={s:[[n,y]],pk:0,mn:-1,ym:y,top:y,t:n,fz:-9e9};return 0}
+    if(n-M.fz<100){M.s=[[n,y]];M.top=M.ym=y;return 0}
+    var l=M.s[M.s.length-1],j=y-l[1];if(Math.abs(j)>Math.max(300,12*(n-l[0]))){sposta(j);return 0}M.s.push([n,y]);while(M.s.length>2&&n-M.s[1][0]>=100)M.s.shift();
+    var a=M.s[0],dt=n-a[0];M.top=Math.max(M.top,y);if(M.top-y>=24&&j<0)return y-M.top;if(dt<60)return 0;var v=(y-a[1])/dt;
+    if(M.mn<0){M.pk=Math.max(M.pk,v);if(v<M.pk*.7||v<.05){M.mn=Math.max(0,v);M.ym=y}}else if(v<=Math.max(M.mn,.03)){M.mn=Math.max(0,Math.min(M.mn,v));M.ym=y}
+    if(M.mn<0||n-M.t<250||!(v>=Math.max(.6,1.3*M.mn+.15)||(M.mn<.05&&v>.05&&y-M.ym>=40)))return 0;M.pk=v;M.mn=-1;M.t=n;return v};
+  var letto=function(t){document.dispatchEvent(new CustomEvent('letto',{detail:t}))};
+  var risali=function(){var t=T0(),y=scrollY,k=M?Math.min(60,M.top-y):24;letto('su');nat=true;unlock(-1);nat=false;usT=performance.now();sT(Math.min(y,t-k));vY=scrollY;lastTop=pin.getBoundingClientRect().top;
+    setTimeout(function(){if(!locked&&scrollY<T0())d.classList.remove('pinl')},260)};
+  var gesto=function(s){if(s<0){if(rient)return;if(off>=-4){risali();return}rient=true;btok++;bouncing=false;var et=++etok,from=off;
+      tween(160,function(e){setOff(from*(1-e))},oc,function(){return et===etok}).then(function(){rient=false;if(et===etok&&locked&&!dito&&M&&M.top-scrollY>=24)risali()});return}
+    if(cur<0)return;letto('giu');etok++;if(cur>=2){nat=true;unlock(1);nat=false}else{next();bounce(++btok,off,s)}};
+  var ferma=function(){d.classList.add('pinl');if(qRun)return;qRun=true;M=null;var q=performance.now(),ly=scrollY,pronta=false;(function f(){if(!locked){qRun=false;M=null;return}var n=performance.now(),y=scrollY,s=leggi(n,y);
+    if(s){gesto(s);if(!locked){qRun=false;M=null;return}}
     if(dito||Math.abs(y-ly)>.5){q=n;if(dito||Math.abs(y-pY)>3)pronta=false}ly=y;if(!dito&&y>T0()+RW()*.85)posa(.1);
     /* prima si torna all'inizio a corsia lunga; si accorcia solo quando Safari conferma la posizione, mai nello stesso istante */
     if(n-q<(pronta?250:120)){requestAnimationFrame(f);return}
@@ -929,7 +945,7 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
   var next=function(){if(!locked||cur<0)return;if(cur>=2){unlock(1);return}visto(cur);var i=cur+1;run(function(t){return goStep(t,i)})};
   addEventListener('scroll',function(){var nT=performance.now(),dT=nT-vT,py=vY;if(dT>0&&!locked){var nv=(scrollY-vY)/dT;vel=dT>120?nv:vel*.4+nv*.6}vY=scrollY;vT=nT;pinv();if(locked){deriva();return}if(st.done){if(pin.style.height&&!mb&&scrollY<py){var t1=T0();if(scrollY>t1&&scrollY<t1+RW()-1)sT(t1-Math.min(60,py-scrollY))}return}early();if(mb)return;
     /* sganciata ma ancora dentro la corsia: salendo se ne esce subito, scendendo si riaggancia. Mai scorrere a vuoto */
-    var t=T0(),y=scrollY;if(y<t)d.classList.remove('pinl');else if(nT-navT>1500&&y>t+8&&y<t+RW()-1&&y!==py){if(y<py){sT(t-Math.min(60,py-y));vY=scrollY;lastTop=pin.getBoundingClientRect().top;d.classList.remove('pinl');return}lock();if(locked)return}
+    var t=T0(),y=scrollY;if(y<t){if(nT-usT>250)d.classList.remove('pinl')}else if(nT-navT>1500&&y>t+8&&y<t+RW()-1&&y!==py){if(y<py||nT-usT<200){sT(t-Math.min(60,py-y));vY=scrollY;lastTop=pin.getBoundingClientRect().top;d.classList.remove('pinl');return}lock();if(locked)return}
     var tp=pin.getBoundingClientRect().top;if(lastTop!==null&&lastTop>-6&&tp<lastTop&&tp<=0){lock();if(locked)return}lastTop=tp},{passive:true});
   var y0=null,x0=0,b0=0;
   document.addEventListener('touchstart',function(e){stopM();dito=true;nat=false;if(locked&&qRun)posa(0);ts=!locked&&e.touches.length===1&&Math.abs(pin.getBoundingClientRect().top)<8?e.touches[0]:null;if(ts)ts={y:ts.clientY,x:ts.clientX};if(!locked||e.touches.length!==1||(e.target.closest&&e.target.closest('.pdot')))return;if(bouncing){btok++;bouncing=false}y0=uy=e.touches[0].clientY;x0=ux=e.touches[0].clientX;mv0=true;etok++;b0=off;d.classList.remove('hint')},{passive:true});

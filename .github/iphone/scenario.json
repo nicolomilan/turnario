@@ -19,7 +19,7 @@
    ]
   },
   {
-   "nome": "tocco",
+   "nome": "forte",
    "file": "sito.html",
    "passi": [
     {
@@ -28,26 +28,17 @@
      "prima": 600
     },
     {
-     "nome": "lancio",
+     "nome": "lancio-forte",
      "raffica": [
       [
        700,
        180
       ]
      ],
-     "durata": 70,
+     "durata": 80,
      "tieni": 0,
-     "attendi": 0
-    },
-    {
-     "nome": "subito-giu",
-     "raffica": [
-      [
-       600,
-       300
-      ]
-     ],
-     "attendi": 4000
+     "pausa": 100,
+     "attendi": 5000
     },
     {
      "nome": "tre-di-fila",
@@ -62,6 +53,42 @@
    ]
   },
   {
+   "nome": "giu",
+   "file": "sito.html",
+   "passi": [
+    {
+     "nome": "vai",
+     "vai": "#pin",
+     "prima": 600
+    },
+    {
+     "nome": "lanci-in-giu",
+     "raffica": [
+      [
+       700,
+       180
+      ],
+      [
+       650,
+       250
+      ],
+      [
+       650,
+       250
+      ],
+      [
+       650,
+       250
+      ]
+     ],
+     "durata": 80,
+     "tieni": 0,
+     "pausa": 600,
+     "attendi": 5000
+    }
+   ]
+  },
+  {
    "nome": "su",
    "file": "sito.html",
    "passi": [
@@ -71,26 +98,34 @@
      "prima": 600
     },
     {
-     "nome": "lancio",
+     "nome": "lancio-e-su",
      "raffica": [
       [
        700,
        180
-      ]
-     ],
-     "durata": 70,
-     "tieni": 0,
-     "attendi": 0
-    },
-    {
-     "nome": "subito-su",
-     "raffica": [
+      ],
       [
        300,
-       600
+       650
       ]
      ],
-     "attendi": 3000
+     "durata": 80,
+     "tieni": 0,
+     "pausa": 700,
+     "attendi": 5000
+    },
+    {
+     "nome": "riscendo",
+     "raffica": [
+      [
+       700,
+       300
+      ]
+     ],
+     "durata": 80,
+     "tieni": 0,
+     "pausa": 100,
+     "attendi": 5000
     }
    ]
   },
