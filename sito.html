@@ -910,19 +910,24 @@ if(pm&&pin){var sceneEl=pin.querySelector('.scene'),mainEl=document.querySelecto
   var posa=function(w){pY=w===0?Math.ceil(T0())+2:Math.floor(T0()+RW()*w);if(Math.abs(scrollY-pY)>=1)sT(pY)};
   /* la scivolata rimasta non si combatte: riscrivere la posizione a ogni fotogramma la teneva viva per secondi e Safari non
      consegnava i tocchi. La corsia si allunga (pinl), la scivolata si spegne da sola, poi si torna all'inizio con corsia corta. */
-  var ferma=function(){d.classList.add('pinl');if(qRun)return;qRun=true;var q=performance.now(),ly=scrollY;(function f(){if(!locked){qRun=false;return}var n=performance.now(),y=scrollY;
-    if(dito||Math.abs(y-ly)>.5)q=n;ly=y;if(!dito&&y>T0()+RW()*.85)posa(.1);
-    if(n-q<120){requestAnimationFrame(f);return}qRun=false;posa(0);d.classList.remove('pinl')})()};
+  var ferma=function(){d.classList.add('pinl');if(qRun)return;qRun=true;var q=performance.now(),ly=scrollY,pronta=false;(function f(){if(!locked){qRun=false;return}var n=performance.now(),y=scrollY;
+    if(dito||Math.abs(y-ly)>.5){q=n;if(dito||Math.abs(y-pY)>3)pronta=false}ly=y;if(!dito&&y>T0()+RW()*.85)posa(.1);
+    /* prima si torna all'inizio a corsia lunga; si accorcia solo quando Safari conferma la posizione, mai nello stesso istante */
+    if(n-q<(pronta?250:120)){requestAnimationFrame(f);return}
+    if(!pronta||Math.abs(y-pY)>3){posa(0);pronta=true;q=n;requestAnimationFrame(f);return}qRun=false;d.classList.remove('pinl')})()};
+  /* uscita durante la scivolata: la corsia finisce dove si trova la pagina (nessun salto) e si toglie quando tutto e' fermo */
+  var chiudi=function(){var q=performance.now(),ly=scrollY;(function f(){var n=performance.now(),y=scrollY;if(dito||mb||Math.abs(y-ly)>.5)q=n;ly=y;if(n-q<500){requestAnimationFrame(f);return}
+    var t=T0(),k=Math.max(0,Math.min(RW(),y-t));d.classList.add('pinz');pin.style.height='';if(k)sT(y-k)})()};
   var deriva=function(){var t=T0(),y=scrollY;if(y<t-innerHeight*.5||y>t+RW()+innerHeight*.5){unlock(0);return}
     if(dito){if(y0===null&&y<t-1)unlock(0);return}if(!qRun&&Math.abs(y-pY)>3){if(MIS)misP('deriva '+(y-pY).toFixed(1));ferma()}};
   var lock=function(){if(locked||st.done||performance.now()-navT<1500)return;locked=true;var v=Math.max(0,vel),fast=!dito&&v>1,mb0=MIS&&misV();
     d.classList.add('lockt');pinv();if(MIS)misB(mb0,fast,v);if(fast)bounce(++btok,0,v);ferma();if(phase==='busy')return;
     if(cur<0){if(st.far>0)run(async function(t){var i=Math.min(2,st.far-1);enter(i,1);setBar((i+1)/3);await wait(PAUSA)});else run(function(t){return goStep(t,0)})}else if(cur>=st.far)run(function(t){return gioca(t,cur)});else{phase='wait';attesa()}};
   var unlock=function(dir){if(!locked)return;var o=off,t=T0();tok++;etok++;btok++;locked=false;bouncing=false;phase='idle';d.classList.remove('hint');d.classList.remove('lockt');setOff(0);
-    if(dir>0){if(cur>=0){visto(cur);if(prog[cur]<1){var ci=cur,cp=prog[ci],ct=tok;tween(500,function(e){var x=cp+(1-cp)*e;setP(ci,x);setBar((ci+x)/3)},oc,function(){return ct===tok})}}if(st.far>=3){st.done=true;save();d.classList.add('pinz')}sT(t+RW()-o)}else if(dir<0)sT(t);pinv();lastTop=pin.getBoundingClientRect().top;
+    if(dir>0){if(cur>=0){visto(cur);if(prog[cur]<1){var ci=cur,cp=prog[ci],ct=tok;tween(500,function(e){var x=cp+(1-cp)*e;setP(ci,x);setBar((ci+x)/3)},oc,function(){return ct===tok})}}if(st.far>=3){st.done=true;save()}var giu=scrollY-t+o;if(st.done&&d.classList.contains('pinl')&&giu>0){pin.style.height=pinIn.offsetHeight+giu+'px';d.classList.remove('pinl');chiudi()}else{if(st.done){d.classList.add('pinz');d.classList.remove('pinl')}sT(t+RW()-o)}}else if(dir<0)sT(t);pinv();lastTop=pin.getBoundingClientRect().top;
     if(dir&&!nat)mto(dir>0?t+RW()+innerHeight*.5:t-innerHeight*.5)};
   var next=function(){if(!locked||cur<0)return;if(cur>=2){unlock(1);return}visto(cur);var i=cur+1;run(function(t){return goStep(t,i)})};
-  addEventListener('scroll',function(){var nT=performance.now(),dT=nT-vT,py=vY;if(dT>0&&!locked){var nv=(scrollY-vY)/dT;vel=dT>120?nv:vel*.4+nv*.6}vY=scrollY;vT=nT;pinv();if(locked){deriva();return}if(st.done)return;early();if(mb)return;
+  addEventListener('scroll',function(){var nT=performance.now(),dT=nT-vT,py=vY;if(dT>0&&!locked){var nv=(scrollY-vY)/dT;vel=dT>120?nv:vel*.4+nv*.6}vY=scrollY;vT=nT;pinv();if(locked){deriva();return}if(st.done){if(pin.style.height&&!mb&&scrollY<py){var t1=T0();if(scrollY>t1&&scrollY<t1+RW()-1)sT(t1-Math.min(60,py-scrollY))}return}early();if(mb)return;
     /* sganciata ma ancora dentro la corsia: salendo se ne esce subito, scendendo si riaggancia. Mai scorrere a vuoto */
     var t=T0(),y=scrollY;if(y<t)d.classList.remove('pinl');else if(nT-navT>1500&&y>t+8&&y<t+RW()-1&&y!==py){if(y<py){sT(t-Math.min(60,py-y));vY=scrollY;lastTop=pin.getBoundingClientRect().top;d.classList.remove('pinl');return}lock();if(locked)return}
     var tp=pin.getBoundingClientRect().top;if(lastTop!==null&&lastTop>-6&&tp<lastTop&&tp<=0){lock();if(locked)return}lastTop=tp},{passive:true});

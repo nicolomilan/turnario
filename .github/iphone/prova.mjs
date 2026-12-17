@@ -50,6 +50,12 @@ try {
       await d.performActions([{ type: 'pointer', id: 'dito', parameters: { pointerType: 'touch' }, actions: a }]);
       await d.switchContext(web);
     }
+    if (p.dita) { // un dito diverso per ogni scorrimento [da, a, ritardo in ms]: nessun tocco fantasma in mezzo
+      const x = Math.round(W / 2);
+      await d.switchContext('NATIVE_APP');
+      await d.performActions(p.dita.map(([da, al, rit], i) => ({ type: 'pointer', id: 'dito' + i, parameters: { pointerType: 'touch' }, actions: [{ type: 'pause', duration: rit }, { type: 'pointerMove', duration: 0, x, y: da }, { type: 'pointerDown', button: 0 }, { type: 'pointerMove', duration: p.durata || 100, x, y: al }, { type: 'pointerUp', button: 0 }] })));
+      await d.switchContext(web);
+    }
     await attendi(p.attendi ?? 1200);
     const fot = await d.execute(() => window.__fot.splice(0)); fotogrammi.push({ giro: pg.nome, n, passo: p, fot, dita: await d.execute(() => window.__dita.splice(0)) });
     // scatto = inversione di direzione o salto isolato tra due fotogrammi vicini
