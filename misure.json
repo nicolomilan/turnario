@@ -1,0 +1,352 @@
+{
+ "misure": [
+  {
+   "giro": "scaldo",
+   "n": 1,
+   "nome": "a",
+   "dito": "lento",
+   "px": 200,
+   "attendi": 500,
+   "scrollY": 278,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 1821,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 324,
+   "inversioni": 0,
+   "saltoMassimo": -126
+  },
+  {
+   "giro": "scaldo",
+   "n": 2,
+   "nome": "b",
+   "dito": "lento",
+   "px": 200,
+   "attendi": 500,
+   "scrollY": 461,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 1638,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 463,
+   "inversioni": 0,
+   "saltoMassimo": -43
+  },
+  {
+   "giro": "forte",
+   "n": 1,
+   "nome": "vai",
+   "vai": "#pin",
+   "prima": 600,
+   "scrollY": 1499,
+   "innerHeight": 695,
+   "vv": 695,
+   "sezione": {
+    "alto": 600,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 65,
+   "inversioni": 0,
+   "saltoMassimo": -1499
+  },
+  {
+   "giro": "forte",
+   "n": 2,
+   "nome": "lancio-forte",
+   "raffica": [
+    [
+     700,
+     180
+    ]
+   ],
+   "durata": 80,
+   "tieni": 0,
+   "pausa": 100,
+   "attendi": 5000,
+   "scrollY": 2102,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 0,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 354,
+   "inversioni": 1,
+   "saltoMassimo": -307.3
+  },
+  {
+   "giro": "forte",
+   "n": 3,
+   "nome": "tre-di-fila",
+   "raffica": [
+    300,
+    300,
+    300
+   ],
+   "pausa": 1100,
+   "attendi": 3000,
+   "scrollY": 2467,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": -368,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 545,
+   "inversioni": 1,
+   "saltoMassimo": 196.9
+  },
+  {
+   "giro": "giu",
+   "n": 1,
+   "nome": "vai",
+   "vai": "#pin",
+   "prima": 600,
+   "scrollY": 1499,
+   "innerHeight": 695,
+   "vv": 695,
+   "sezione": {
+    "alto": 600,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 71,
+   "inversioni": 0,
+   "saltoMassimo": -1499
+  },
+  {
+   "giro": "giu",
+   "n": 2,
+   "nome": "lanci-in-giu",
+   "raffica": [
+    [
+     700,
+     180
+    ],
+    [
+     650,
+     250
+    ],
+    [
+     650,
+     250
+    ],
+    [
+     650,
+     250
+    ]
+   ],
+   "durata": 80,
+   "tieni": 0,
+   "pausa": 600,
+   "attendi": 5000,
+   "scrollY": 2039,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 60,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 601,
+   "inversioni": 7,
+   "saltoMassimo": -382
+  },
+  {
+   "giro": "su",
+   "n": 1,
+   "nome": "vai",
+   "vai": "#pin",
+   "prima": 600,
+   "scrollY": 1499,
+   "innerHeight": 695,
+   "vv": 695,
+   "sezione": {
+    "alto": 600,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 75,
+   "inversioni": 0,
+   "saltoMassimo": -1499
+  },
+  {
+   "giro": "su",
+   "n": 2,
+   "nome": "lancio-e-su",
+   "raffica": [
+    [
+     700,
+     180
+    ],
+    [
+     300,
+     650
+    ]
+   ],
+   "durata": 80,
+   "tieni": 0,
+   "pausa": 700,
+   "attendi": 5000,
+   "scrollY": 0,
+   "innerHeight": 695,
+   "vv": 695,
+   "sezione": {
+    "alto": 2099,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 463,
+   "inversioni": 1,
+   "saltoMassimo": 651
+  },
+  {
+   "giro": "su",
+   "n": 3,
+   "nome": "riscendo",
+   "raffica": [
+    [
+     700,
+     300
+    ]
+   ],
+   "durata": 80,
+   "tieni": 0,
+   "pausa": 100,
+   "attendi": 5000,
+   "scrollY": 2102,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 0,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 367,
+   "inversioni": 0,
+   "saltoMassimo": -1057
+  },
+  {
+   "giro": "lento",
+   "n": 1,
+   "nome": "prima",
+   "vai": "#pin",
+   "prima": 420,
+   "scrollY": 1679,
+   "innerHeight": 695,
+   "vv": 695,
+   "sezione": {
+    "alto": 420,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 101,
+   "inversioni": 0,
+   "saltoMassimo": -1679
+  },
+  {
+   "giro": "lento",
+   "n": 2,
+   "nome": "aggancio-col-dito-1",
+   "dito": "lento",
+   "px": 260,
+   "attendi": 800,
+   "scrollY": 1922,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 177,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 248,
+   "inversioni": 0,
+   "saltoMassimo": -142
+  },
+  {
+   "giro": "lento",
+   "n": 3,
+   "nome": "aggancio-col-dito-2",
+   "dito": "lento",
+   "px": 260,
+   "attendi": 3500,
+   "scrollY": 2102,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 0,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 408,
+   "inversioni": 0,
+   "saltoMassimo": -45
+  },
+  {
+   "giro": "lento",
+   "n": 4,
+   "nome": "torno-su-piano",
+   "dito": "lento",
+   "px": -200,
+   "attendi": 1500,
+   "scrollY": 1958,
+   "innerHeight": 695,
+   "vv": 695,
+   "sezione": {
+    "alto": 141,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 321,
+   "inversioni": 0,
+   "saltoMassimo": 120
+  },
+  {
+   "giro": "lento",
+   "n": 5,
+   "nome": "riaggancio-col-dito",
+   "dito": "lento",
+   "px": 300,
+   "attendi": 3500,
+   "scrollY": 2102,
+   "innerHeight": 735,
+   "vv": 735,
+   "sezione": {
+    "alto": 0,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 457,
+   "inversioni": 0,
+   "saltoMassimo": -68
+  },
+  {
+   "giro": "lento",
+   "n": 6,
+   "nome": "torno-su-veloce",
+   "dito": "veloce",
+   "px": -300,
+   "attendi": 2500,
+   "scrollY": 995,
+   "innerHeight": 695,
+   "vv": 695,
+   "sezione": {
+    "alto": 1104,
+    "altezza": 695
+   },
+   "larghezza": 393,
+   "fotogrammi": 325,
+   "inversioni": 0,
+   "saltoMassimo": 288
+  }
+ ]
+}
