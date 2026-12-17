@@ -45,7 +45,7 @@ try {
     }
     if (p.raffica) { // piu' scorrimenti in un colpo solo, cosi' cadono dentro le animazioni; positivo = si scende
       const x = Math.round(W / 2), a = [];
-      for (const px of p.raffica) a.push({ type: 'pointerMove', duration: 0, x, y: Math.round(H / 2 + px / 2) }, { type: 'pointerDown', button: 0 }, { type: 'pointerMove', duration: p.durata || 160, x, y: Math.round(H / 2 - px / 2) }, { type: 'pause', duration: 30 }, { type: 'pointerUp', button: 0 }, { type: 'pause', duration: p.pausa || 500 });
+      for (const px of p.raffica) { const [da, al] = Array.isArray(px) ? px : [Math.round(H / 2 + px / 2), Math.round(H / 2 - px / 2)]; a.push({ type: 'pointerMove', duration: 0, x, y: da }, { type: 'pointerDown', button: 0 }, { type: 'pointerMove', duration: p.durata || 160, x, y: al }, { type: 'pause', duration: p.tieni ?? 30 }, { type: 'pointerUp', button: 0 }, { type: 'pause', duration: p.pausa || 500 }); }
       await d.switchContext('NATIVE_APP');
       await d.performActions([{ type: 'pointer', id: 'dito', parameters: { pointerType: 'touch' }, actions: a }]);
       await d.switchContext(web);

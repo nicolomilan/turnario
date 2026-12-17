@@ -19,20 +19,48 @@
    ]
   },
   {
-   "nome": "raffica",
+   "nome": "prima",
+   "file": "sito-prova-vecchia.html",
+   "passi": [
+    {
+     "nome": "vai",
+     "vai": "#pin",
+     "prima": 600
+    },
+    {
+     "nome": "lancio-forte",
+     "raffica": [
+      [
+       800,
+       200
+      ]
+     ],
+     "attendi": 6000,
+     "durata": 70,
+     "tieni": 0
+    }
+   ]
+  },
+  {
+   "nome": "forte",
    "file": "sito.html",
    "passi": [
     {
      "nome": "vai",
      "vai": "#pin",
-     "prima": 500
+     "prima": 600
     },
     {
-     "nome": "aggancio",
+     "nome": "lancio-forte",
      "raffica": [
-      400
+      [
+       800,
+       200
+      ]
      ],
-     "attendi": 4000
+     "attendi": 6000,
+     "durata": 70,
+     "tieni": 0
     },
     {
      "nome": "tre-di-fila",
@@ -43,6 +71,109 @@
      ],
      "pausa": 1100,
      "attendi": 3000
+    }
+   ]
+  },
+  {
+   "nome": "tocco",
+   "file": "sito.html",
+   "passi": [
+    {
+     "nome": "vai",
+     "vai": "#pin",
+     "prima": 600
+    },
+    {
+     "nome": "tocco-nella-scivolata",
+     "raffica": [
+      [
+       800,
+       450
+      ],
+      [
+       450,
+       130
+      ]
+     ],
+     "pausa": 650,
+     "attendi": 4000,
+     "durata": 70,
+     "tieni": 0
+    }
+   ]
+  },
+  {
+   "nome": "su",
+   "file": "sito.html",
+   "passi": [
+    {
+     "nome": "vai",
+     "vai": "#pin",
+     "prima": 600
+    },
+    {
+     "nome": "su-nella-scivolata",
+     "raffica": [
+      [
+       800,
+       400
+      ],
+      [
+       400,
+       700
+      ]
+     ],
+     "pausa": 650,
+     "attendi": 3000,
+     "durata": 70,
+     "tieni": 0
+    },
+    {
+     "nome": "riscendo",
+     "dito": "lento",
+     "px": 300,
+     "attendi": 2500
+    }
+   ]
+  },
+  {
+   "nome": "lento",
+   "file": "sito.html",
+   "passi": [
+    {
+     "nome": "prima",
+     "vai": "#pin",
+     "prima": 420
+    },
+    {
+     "nome": "aggancio-col-dito-1",
+     "dito": "lento",
+     "px": 260,
+     "attendi": 800
+    },
+    {
+     "nome": "aggancio-col-dito-2",
+     "dito": "lento",
+     "px": 260,
+     "attendi": 3500
+    },
+    {
+     "nome": "torno-su-piano",
+     "dito": "lento",
+     "px": -200,
+     "attendi": 1500
+    },
+    {
+     "nome": "riaggancio-col-dito",
+     "dito": "lento",
+     "px": 300,
+     "attendi": 3500
+    },
+    {
+     "nome": "torno-su-veloce",
+     "dito": "veloce",
+     "px": -300,
+     "attendi": 2500
     }
    ]
   }
