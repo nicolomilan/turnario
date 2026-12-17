@@ -31,8 +31,8 @@
      "nome": "lancio-forte",
      "raffica": [
       [
-       800,
-       200
+       700,
+       180
       ]
      ],
      "attendi": 6000,
@@ -54,8 +54,8 @@
      "nome": "lancio-forte",
      "raffica": [
       [
-       800,
-       200
+       700,
+       180
       ]
      ],
      "attendi": 6000,
@@ -87,12 +87,12 @@
      "nome": "tocco-nella-scivolata",
      "raffica": [
       [
-       800,
-       450
+       700,
+       400
       ],
       [
-       450,
-       130
+       400,
+       110
       ]
      ],
      "pausa": 650,
@@ -115,12 +115,12 @@
      "nome": "su-nella-scivolata",
      "raffica": [
       [
-       800,
-       400
+       700,
+       380
       ],
       [
-       400,
-       700
+       380,
+       680
       ]
      ],
      "pausa": 650,
