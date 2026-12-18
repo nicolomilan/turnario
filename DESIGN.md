@@ -4,16 +4,22 @@ Riferimento scelto dal titolare: livello di cura di Apple, struttura classica de
 
 ## Colori
 - Chiaro: fondo #ffffff, tessere #f5f5f7, testo #1d1d1f, secondario #6e6e73, linee #d2d2d7.
-- Scuro: fondo #000000, tessere #161617 / #1d1d1f, testo #f5f5f7, secondario #a1a1a6.
-- Un solo accento: blu del logo #0A66C2 (pulsanti, tessera "occupazione", bordo del piano Completo). Link su scuro #5AABFF.
+- Scuro (dal 18/12/2026, scelta del titolare: "non triste"): fondo blu notte #05060b, tessere #0f111a / #151826, testo #f5f5f7, secondario #a1a1aa, linee #2e3242. Niente nero pieno.
+- Accento: blu del logo #0A66C2 (pulsanti, tessera "occupazione", bordo del piano Completo). Link su scuro #6CB4FF.
+- Sfumatura del marchio (`--grad`) per i dettagli che devono brillare (titolo d'apertura, numeri, barre, bordi luminosi): chiaro #D97706 → #E11D48 → #7C3AED → #2563EB; scuro, più luminosa, #FBBF24 → #FB7185 → #C084FC → #60A5FA. Mai sul testo lungo.
 - Colori dei turni presi dai reparti dell'app (mattina ambra, pomeriggio blu, notte viola).
+
+## App (index.html), stesso stile dal 18/12/2026 (v149)
+- Accento #0A66C2 (testo blu #0A5DB0; su scuro #1A73D9, testo #6CB4FF). Fondo chiaro #EEF1F6 con luci colorate sfumate dietro (blu, ambra, viola, rosa); scuro #070912 blu notte con le stesse luci più ampie.
+- La sfumatura del marchio va su barra di caricamento, cifre grandi, titolo della pagina di accesso e anello della scheda attiva nella barra in basso; un pallino colorato per ogni gruppo del menu.
+- Con "riduci animazioni" tutto fermo; con i colori forzati del sistema si torna ai colori pieni.
 
 ## Caratteri
 Caratteri di sistema (SF su iPhone e Mac). Titoli 700 con interlinea stretta e tracking negativo (-0.03/-0.035em); testo 17px.
 
 ## Forme e ritmo
 - Tessere con angoli 28px, pulsanti a pillola, nessuna ombra tranne sotto i telefoni.
-- Sezioni alternate: bianco, grigio #f5f5f7, una sezione nera a tutta pagina.
+- Sezioni alternate: bianco, grigio #f5f5f7, una sezione scura a tutta pagina (nera nel tema chiaro; nel tema scuro blu notte #0a0b14 con luci viola e rosa).
 - Spazio verticale delle sezioni 88–140px; titoli centrati di due righe brevi.
 
 ## Movimento
