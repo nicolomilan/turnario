@@ -26,12 +26,17 @@
   --sys:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;
   /* variabili lette da preventivo.js */
   --card:#fff;--paper:#fff;--rule2:#d2d2d7;--act:#0A66C2;--head:var(--sys);--body:var(--sys);
+  /* colori della giornata (gli stessi dei turni): mattina, sera, notte, pomeriggio */
+  --grad:linear-gradient(100deg,#D97706 0%,#E11D48 36%,#7C3AED 68%,#2563EB 100%);
+  --aur1:rgba(245,158,11,.26);--aur2:rgba(244,63,94,.16);--aur3:rgba(139,92,246,.2);--aur4:rgba(37,99,235,.2);
 }
 [data-theme=dark]{
-  --bg:#000;--tile:#161617;--tile2:#1d1d1f;--ink:#f5f5f7;--ink2:#d2d2d7;--ink3:#a1a1a6;--line:#424245;--line2:#2c2c2e;
-  --blue:#0A66C2;--blue2:#1A73D9;--link:#5AABFF;--navbg:rgba(22,22,23,.78);
-  --night:#161617;--nightTile:#1d1d1f;
-  --card:#1d1d1f;--paper:#000;--rule2:#424245;--act:#0A66C2;
+  --bg:#05060b;--tile:#0f111a;--tile2:#151826;--ink:#f5f5f7;--ink2:#d2d2d7;--ink3:#a1a1aa;--line:#2e3242;--line2:#1f2333;
+  --blue:#0A66C2;--blue2:#1A73D9;--link:#6CB4FF;--navbg:rgba(8,10,18,.72);
+  --night:#0a0b14;--nightTile:#151826;
+  --card:#151826;--paper:#05060b;--rule2:#2e3242;--act:#0A66C2;
+  --grad:linear-gradient(100deg,#FBBF24 0%,#FB7185 36%,#C084FC 68%,#60A5FA 100%);
+  --aur1:rgba(245,158,11,.30);--aur2:rgba(244,63,94,.24);--aur3:rgba(139,92,246,.40);--aur4:rgba(37,99,235,.42);
 }
 .ld-d{display:none!important}
 [data-theme=dark] .ld-l{display:none!important}
@@ -81,7 +86,7 @@ p{margin:0;text-wrap:pretty}
 .seg::-webkit-scrollbar{display:none}
 .seg button{border:0;background:none;color:var(--ink2);font:500 15px/1 var(--sys);letter-spacing:-.01em;padding:0 16px;min-height:40px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background-color .25s var(--ease),color .25s}
 .seg button[aria-pressed=true]{background:var(--tile2);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.06)}
-[data-theme=dark] .seg button[aria-pressed=true]{background:#3a3a3c}
+[data-theme=dark] .seg button[aria-pressed=true]{background:#2a2f45}
 .try .row{display:flex;gap:22px;align-items:center;flex-wrap:wrap;justify-content:center}
 
 .stage{margin-top:clamp(40px,6vw,64px);padding-bottom:clamp(72px,10vw,120px)}
@@ -242,7 +247,7 @@ html:not(.past) .pv-fab{opacity:0;transform:translateY(12px);pointer-events:none
 /* ===== animazioni (solo se l'utente non ha chiesto di ridurle) ===== */
 .seg{position:relative;isolation:isolate}
 .seg .thumb{position:absolute;z-index:-1;top:3px;left:0;height:calc(100% - 6px);border-radius:999px;background:var(--tile2);box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.06);transition:transform .45s var(--ease),width .45s var(--ease)}
-[data-theme=dark] .seg .thumb{background:#3a3a3c}
+[data-theme=dark] .seg .thumb{background:#2a2f45}
 .seg.ready button[aria-pressed=true]{background:none;box-shadow:none}
 .anim .rv{opacity:0;translate:0 34px;filter:blur(6px);transition:opacity .9s var(--ease),translate 1.1s var(--ease),filter .9s var(--ease);transition-delay:calc(var(--i,0) * 90ms)}
 .anim .rv.in{opacity:1;translate:none;filter:none}
@@ -481,7 +486,7 @@ html.anim.pinm .n3{transform:translateY(calc((1 - clamp(0,var(--p) * 3 - 2,1)) *
 @media (max-width:700px){.vplay{width:46px;height:46px;top:auto;left:auto;right:12px;bottom:12px;margin:0}.vplay svg{width:20px;height:20px;margin-left:3px}}
 @media (hover:hover){.vplay:hover{transform:scale(1.08)}}
 .vbox.playing .vplay{opacity:0;pointer-events:none;transform:scale(.8)}
-@media (max-width:560px){#dep{display:grid;grid-template-columns:1fr 1fr;border-radius:22px;width:100%;max-width:420px;overflow:visible}#dep button{padding:0 10px}#dep .thumb{border-radius:19px}}.hero,main>section{overflow-x:clip}.seg[hidden]{display:none!important}.seg.sub{margin-top:10px}.seg.sub button{min-height:34px;font-size:14px;padding:0 14px}
+@media (max-width:560px){#dep{display:grid;grid-template-columns:1fr 1fr;border-radius:22px;width:100%;max-width:420px;overflow:visible}#dep button{padding:4px 10px;min-width:0;white-space:normal;line-height:1.15;text-wrap:balance}#dep .thumb{border-radius:19px}}.hero,main>section{overflow-x:clip}.seg[hidden]{display:none!important}.seg.sub{margin-top:10px}.seg.sub button{min-height:34px;font-size:14px;padding:0 14px}
 .missrow th{color:#d70015}.missrow td{text-align:center;padding:4px 0}.miss{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#d70015;color:#fff;font-size:11px;font-weight:700}#msg .memo{display:block;margin-top:8px;color:var(--muted,#6e6e73)}
 .plan li.no{color:var(--muted,#6e6e73)}.plan li.no svg{color:#d70015}
 .plan .inst{font-size:13px;color:var(--muted,#6e6e73);margin:4px 0 0}.plan .inst s{opacity:.7}.plan .inst b{color:var(--ink)}
@@ -510,8 +515,69 @@ html.lockt,html.lockt body{overscroll-behavior:none}
 html.ivon .mhint{opacity:0!important}
 @media (prefers-reduced-motion:reduce){.iv-velo{transition:none}.iv-velo.on .iv-dito{animation:none;transform:translateY(-37px)}}
 .anim.pinm #come+section{background-image:linear-gradient(var(--tile),var(--bg) 120px)}
+/* ===== rinnovo (dicembre 2026): i colori della giornata dei turni (mattina, sera, notte, pomeriggio).
+   Effetti presi dai componenti di 21st.dev e rifatti senza librerie: aurora, testo a sfumatura, bordo che gira,
+   bagliore mentre i turni si calcolano, icone colorate nelle tessere, pulsante finale con alone arcobaleno. ===== */
+.gt{color:#7C3AED;background:linear-gradient(100deg,#D97706,#E11D48,#7C3AED,#2563EB,#7C3AED,#E11D48,#D97706) 0 50%/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+[data-theme=dark] .gt{color:#C084FC;background-image:linear-gradient(100deg,#FBBF24,#FB7185,#C084FC,#60A5FA,#C084FC,#FB7185,#FBBF24)}
+@media (prefers-reduced-motion:no-preference){.anim .gt{animation:gtFlow 7s ease-in-out 1.4s 2 alternate both}.anim .hero h1 .ln:nth-of-type(2)>span.gt{animation:lineUp 1.1s cubic-bezier(.16,1,.3,1) .12s both,gtFlow 7s ease-in-out 1.6s 2 alternate both}}
+@keyframes gtFlow{to{background-position:100% 50%}}
+/* aurora dietro l'apertura: due strati di luce che si accendono e poi si spostano scorrendo */
+.hero{position:relative;isolation:isolate}
+.hero::before,.hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:-140px;width:1180px;height:800px;margin-left:-590px}
+.hero::before{background:radial-gradient(closest-side at 28% 42%,var(--aur1),transparent),radial-gradient(closest-side at 74% 34%,var(--aur3),transparent)}
+.hero::after{background:radial-gradient(closest-side at 52% 64%,var(--aur4),transparent),radial-gradient(closest-side at 16% 72%,var(--aur2),transparent)}
+@media (max-width:700px){.hero::before,.hero::after{width:820px;height:640px;margin-left:-410px;top:-110px}}
+@media (prefers-reduced-motion:no-preference){
+  .anim .hero::before{animation:aurIn 2.4s var(--ease) both}
+  .anim .hero::after{animation:aurIn 3s var(--ease) .25s both}
+  @supports (animation-timeline:scroll()){
+    .anim .hero::before{animation:aurIn 2.4s var(--ease) both,aurA linear both;animation-timeline:auto,scroll(root);animation-range:normal,0px 900px}
+    .anim .hero::after{animation:aurIn 3s var(--ease) .25s both,aurB linear both;animation-timeline:auto,scroll(root);animation-range:normal,0px 900px}
+  }
+}
+@keyframes aurIn{from{opacity:0;scale:.72}}
+@keyframes aurA{to{translate:140px 90px;rotate:20deg}}
+@keyframes aurB{to{translate:-150px 40px;rotate:-16deg}}
+/* barre di avanzamento con i colori della giornata */
+.progress,.steps div::after,.pfill{background:var(--grad)}
+/* i turni di prova: mentre si calcolano il riquadro si illumina e il bordo gira */
+.board::after{content:"";position:absolute;inset:-1px;border-radius:29px;padding:2px;pointer-events:none;background:conic-gradient(from var(--a),#F59E0B,#F43F5E,#A855F7,#3B82F6,#06B6D4,#F59E0B);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .9s var(--ease)}
+.board{transition:box-shadow .9s var(--ease)}
+.board.gen::after{opacity:1;transition-duration:.25s}
+.board.gen{box-shadow:-34px -12px 80px -34px rgba(245,158,11,.6),34px 12px 80px -34px rgba(168,85,247,.6),0 34px 80px -36px rgba(37,99,235,.6)}
+@media (prefers-reduced-motion:no-preference){.board.gen::after{animation:beam 1.8s linear infinite}}
+.scan{background:linear-gradient(90deg,transparent,rgba(168,85,247,.16) 55%,rgba(59,130,246,.42) 84%,rgba(6,182,212,.7) 96%,transparent)}
+/* tre passi: file con i colori veri, schermata bloccata a colori */
+.f1 svg{color:#16A34A}.f2 svg{color:#DC2626}.f3 svg{color:#2563EB}
+.lock{background:radial-gradient(70% 50% at 0% 100%,rgba(251,146,60,.9),transparent 70%),radial-gradient(60% 50% at 100% 88%,rgba(236,72,153,.75),transparent 70%),radial-gradient(90% 60% at 50% 112%,rgba(124,58,237,.95),transparent 75%),linear-gradient(170deg,#2F7CF6 0%,#4F46E5 55%,#312E81 100%)}
+.anim .scene,.pinok .scene{box-shadow:0 50px 100px -50px rgba(79,70,229,.5),0 0 0 1px var(--line2)}
+/* il mese in tasca: luce colorata dietro i telefoni */
+.phones{position:relative}
+.phones::before{content:"";position:absolute;z-index:-1;left:50%;top:48%;width:min(920px,140vw);aspect-ratio:1.45;translate:-50% -50%;pointer-events:none;background:radial-gradient(closest-side at 36% 50%,var(--aur1),transparent),radial-gradient(closest-side at 64% 44%,var(--aur3),transparent),radial-gradient(closest-side at 50% 66%,var(--aur4),transparent)}
+/* la sezione della direzione: cielo di notte */
+.dark{background:radial-gradient(90% 70% at 88% 8%,rgba(79,70,229,.3),transparent 62%),radial-gradient(70% 60% at 4% 100%,rgba(219,39,119,.16),transparent 62%),var(--night)}
+.dark .duo::after{background:radial-gradient(closest-side at 34% 36%,rgba(245,158,11,.42),transparent),radial-gradient(closest-side at 68% 62%,rgba(168,85,247,.55),transparent),radial-gradient(circle,rgba(45,140,235,.55),rgba(10,102,194,.18) 40%,transparent 68%)}
+/* le funzioni: ogni tessera con la sua icona e un riflesso del suo colore */
+.bento>div{background-image:radial-gradient(130% 90% at 0% 0%,color-mix(in srgb,var(--c,transparent) 10%,transparent),transparent 62%)}
+[data-theme=dark] .bento>div{background-image:radial-gradient(130% 90% at 0% 0%,color-mix(in srgb,var(--c,transparent) 24%,transparent),transparent 62%),linear-gradient(rgba(255,255,255,.035),rgba(255,255,255,0));box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 0 0 1px rgba(255,255,255,.045)}
+.bento .accent{background:radial-gradient(90% 110% at 100% 0%,rgba(168,85,247,.62),transparent 62%),radial-gradient(60% 80% at 100% 100%,rgba(30,27,75,.45),transparent 70%),#0A66C2}
+.ico{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:13px;margin-bottom:auto;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 24%,transparent)}
+.ico svg{width:24px;height:24px}
+.ico+h3{margin-top:20px}
+[data-theme=dark] .ico{color:color-mix(in srgb,var(--c) 58%,#fff);background:color-mix(in srgb,var(--c) 26%,transparent)}
+.big-num{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.08em;width:fit-content}
+.bento>div::before{background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--c,var(--blue)) 18%,transparent),transparent 65%)}
+.bento .accent::before{background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.22),transparent 65%)}
+/* prezzi: sul bordo dei piani in evidenza gira una scia con i colori della giornata */
+.plan.pro{background:linear-gradient(var(--tile2),var(--tile2)) padding-box,conic-gradient(from var(--a),var(--blue) 0deg,#F59E0B 34deg,#F43F5E 62deg,#A855F7 92deg,var(--blue) 132deg,color-mix(in srgb,var(--blue) 45%,transparent) 232deg,var(--blue) 360deg) border-box}
+/* il finale: luce dietro il titolo e alone arcobaleno sul pulsante */
+.end{position:relative;isolation:isolate}
+.end::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:min(1040px,160vw);aspect-ratio:1.6;translate:-50% -56%;pointer-events:none;background:radial-gradient(closest-side at 30% 50%,var(--aur1),transparent),radial-gradient(closest-side at 70% 44%,var(--aur3),transparent),radial-gradient(closest-side at 50% 66%,var(--aur2),transparent)}
+.end .btn-blue{box-shadow:-16px 8px 36px -10px rgba(245,158,11,.62),16px 8px 36px -10px rgba(168,85,247,.62),0 14px 36px -12px rgba(37,99,235,.7)}
+@media (forced-colors:active){.gt,.big-num{-webkit-text-fill-color:currentColor;background:none}.board::after,.hero::before,.hero::after,.phones::before,.end::before{display:none}}
 </style>
-<script>(function(d){d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang'),ls=localStorage.getItem('turnario-lingua'),nv=(navigator.languages||[navigator.language||'it'])[0]||'it',lc=String(q||ls||nv).slice(0,2).toLowerCase();if(lc!=='it'){d.classList.add('trw');setTimeout(function(){d.classList.remove('trw')},2500)}}catch(e){}if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok');else if(!matchMedia('(hover:hover) and (pointer:fine)').matches)d.classList.add('pinm')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=sessionStorage.getItem('turnario-tema-sito')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
+<script>(function(d){d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang'),ls=localStorage.getItem('turnario-lingua'),nv=(navigator.languages||[navigator.language||'it'])[0]||'it',lc=String(q||ls||nv).slice(0,2).toLowerCase();if(lc!=='it'){d.classList.add('trw');setTimeout(function(){d.classList.remove('trw')},2500)}}catch(e){}if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('anim');if(matchMedia('(min-width: 960px) and (min-height: 620px)').matches)d.classList.add('pinok');else if(!matchMedia('(hover:hover) and (pointer:fine)').matches)d.classList.add('pinm')}try{localStorage.setItem('turnario:sito','1')}catch(e){}var t=null;try{t=sessionStorage.getItem('turnario-tema-sito')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#05060b'}})(document.documentElement)</script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"></div>
@@ -531,7 +597,7 @@ html.ivon .mhint{opacity:0!important}
 <main>
   <div class="hero center" id="prova">
     <div class="wrap">
-      <h1 class="big"><span class="ln"><span>I turni del mese.</span></span><br><span class="ln"><span>Fatti da soli.</span></span></h1>
+      <h1 class="big"><span class="ln"><span>I turni del mese.</span></span><br><span class="ln"><span class="gt">Fatti da soli.</span></span></h1>
       <p class="sub">Per hotel, ristoranti e ogni attività a turni. Riposi e contratti rispettati, e ognuno li trova sul telefono.</p>
       <div class="try">
         <div class="seg" role="group" aria-label="Reparto di prova" id="dep"></div><div class="seg sub" role="group" aria-label="Ristorante" id="sub" hidden></div>
@@ -627,16 +693,16 @@ html.ivon .mhint{opacity:0!important}
       <h2 class="h2 center">Pensato per chi<br>lavora a turni.</h2>
       <div class="bento">
         <div class="w4 accent"><div class="pms" aria-label="Alcuni gestionali da cui esportare le occupazioni"><div class="track"><span>OPERA</span><span>Protel</span><span>Mews</span><span>Ericsoft</span><span>Scrigno</span><span>Hotel in Cloud</span><span>e altri</span><span aria-hidden="true" class="dup"></span></div></div><h3>Negli hotel, il personale che serve dall'occupazione.</h3><p>Carichi le camere occupate dal gestionale dell'hotel (file CSV o Excel) e segni fiere e congressi: Turnario calcola quante persone servono ogni giorno.</p></div>
-        <div class="w2"><div class="big-num" aria-hidden="true">∞</div><h3>versioni, quante ne vuoi</h3><p class="paid">Nei piani a pagamento.</p><p class="roll" aria-hidden="true"><span>Più comoda</span><span>Equilibrata</span><span>Più equa</span><span>Più comoda</span></p><p class="sr">Più comoda, equilibrata, più equa.</p></div>
-        <div class="w3"><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina: orari e contratti diversi, full time, part time, a chiamata.</p></div>
-        <div class="w3"><h3>Timbrature a confronto</h3><p>Il file del sistema che usi già (Zucchetti, Fluida, Solari…) confrontato con i turni: ritardi e timbrature mancanti.</p></div>
-        <div class="w3"><h3>Orari su misura</h3><p>Un orario diverso solo per un giorno, o un turno centrale da decidere il giorno prima: tutto in una casella.</p></div>
-        <div class="w3"><h3>Lingue richieste per turno</h3><p>Per esempio almeno una persona che parla tedesco la sera: Turnario ne tiene conto in ogni turno.</p></div>
-        <div class="w2"><h3>Su misura per ogni collega</h3><p>Marco chiede il 60% di mattine, Francesco solo notti. Tu decidi quanto tenerne conto, persona per persona: le tue indicazioni vengono sempre prima.</p></div>
-        <div class="w2"><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
-        <div class="w2"><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
-        <div class="w3"><h3>Registro provvedimenti</h3><p>Errori e mancanze di ogni dipendente, con prove, data e costo per l'azienda. Niente si cancella: ogni correzione resta nello storico, con il prima e il dopo.</p><p class="paid">Nei piani Completo e Senza limiti.</p></div>
-        <div class="w3"><h3>Portale per trovare personale</h3><p>Studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.</p><p class="paid">Nei piani Completo e Senza limiti.</p></div>
+        <div class="w2" style="--c:#A855F7"><div class="big-num" aria-hidden="true">∞</div><h3>versioni, quante ne vuoi</h3><p class="paid">Nei piani a pagamento.</p><p class="roll" aria-hidden="true"><span>Più comoda</span><span>Equilibrata</span><span>Più equa</span><span>Più comoda</span></p><p class="sr">Più comoda, equilibrata, più equa.</p></div>
+        <div class="w3" style="--c:#0F9F6E"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 3 8.2l9 4.7 9-4.7z"/><path d="m3 12.3 9 4.7 9-4.7"/><path d="m3 16.4 9 4.7 9-4.7"/></svg></span><h3>Ogni reparto con le sue regole</h3><p>Reception, piani, sala e cucina: orari e contratti diversi, full time, part time, a chiamata.</p></div>
+        <div class="w3" style="--c:#D97706"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.6"/><path d="M9.5 2.8h5"/></svg></span><h3>Timbrature a confronto</h3><p>Il file del sistema che usi già (Zucchetti, Fluida, Solari…) confrontato con i turni: ritardi e timbrature mancanti.</p></div>
+        <div class="w3" style="--c:#2563EB"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></span><h3>Orari su misura</h3><p>Un orario diverso solo per un giorno, o un turno centrale da decidere il giorno prima: tutto in una casella.</p></div>
+        <div class="w3" style="--c:#7C3AED"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5z"/></svg></span><h3>Lingue richieste per turno</h3><p>Per esempio almeno una persona che parla tedesco la sera: Turnario ne tiene conto in ogni turno.</p></div>
+        <div class="w2" style="--c:#E11D48"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.4"/><path d="M3.8 20c.7-3.6 3.1-5.6 6.2-5.6 1.4 0 2.6.4 3.6 1.1"/><path d="m17.5 13.2.9 1.9 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3z"/></svg></span><h3>Su misura per ogni collega</h3><p>Marco chiede il 60% di mattine, Francesco solo notti. Tu decidi quanto tenerne conto, persona per persona: le tue indicazioni vengono sempre prima.</p></div>
+        <div class="w2" style="--c:#0E7490"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11.2v4.6c1.6 1.5 3.4 2.2 5.5 2.2s3.9-.7 5.5-2.2v-4.6"/><path d="M21.5 9v5"/></svg></span><h3>Corsi e formazione</h3><p>Un corso in orario di lavoro adatta i turni di chi partecipa e dei colleghi.</p></div>
+        <div class="w2" style="--c:#4F46E5"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6.5M17 16v-8"/></svg></span><h3>Report della direzione</h3><p>Straordinari, ferie, equità dei turni e costo del personale, mese per mese.</p></div>
+        <div class="w3" style="--c:#EA580C"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M9 13.5l2 2 4-4"/></svg></span><h3>Registro provvedimenti</h3><p>Errori e mancanze di ogni dipendente, con prove, data e costo per l'azienda. Niente si cancella: ogni correzione resta nello storico, con il prima e il dopo.</p><p class="paid">Nei piani Completo e Senza limiti.</p></div>
+        <div class="w3" style="--c:#0284C7"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m20 20-4.6-4.6"/><circle cx="10.5" cy="9.2" r="2"/><path d="M7.2 14.2c.7-1.3 1.9-2 3.3-2s2.6.7 3.3 2"/></svg></span><h3>Portale per trovare personale</h3><p>Studenti e apprendisti si candidano senza curriculum, rispondendo alle tue domande. La tua struttura resta anonima finché non scegli qualcuno.</p><p class="paid">Nei piani Completo e Senza limiti.</p></div>
       </div>
       <p class="more-all">E Turnario fa molto altro: lo scopri provandolo.</p>
     </div>
@@ -773,7 +839,7 @@ m.addEventListener('keydown',function(e){var i=items.indexOf(document.activeElem
 
 <script>
 (function(){var d=document.documentElement,b=document.querySelector('.theme'),m=document.querySelector('meta[name=theme-color]');
-function set(t){if(t==='dark')d.dataset.theme='dark';else delete d.dataset.theme;var on=t==='dark';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(window.T||String)(on?'Modalità giorno':'Modalità notte'));b.title=b.getAttribute('aria-label');m.content=on?'#000000':'#ffffff'}
+function set(t){if(t==='dark')d.dataset.theme='dark';else delete d.dataset.theme;var on=t==='dark';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(window.T||String)(on?'Modalità giorno':'Modalità notte'));b.title=b.getAttribute('aria-label');m.content=on?'#05060b':'#ffffff'}
 set(d.dataset.theme==='dark'?'dark':'light');
 var st=document.getElementById('come');addEventListener('scroll',function(){d.classList.toggle('past',st.getBoundingClientRect().top<innerHeight)},{passive:true});
 b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';set(t);try{sessionStorage.setItem('turnario-tema-sito',t)}catch(e){}});
@@ -1133,7 +1199,7 @@ function quality(r, ids, shifts, gaps, n) {
   return { hard: gaps + iso + six, soft: jumps * 4 + opt * 2, dev, six, jumps, opt, iso };
 }
 function gen(anim) {
-  const b = $('#go'), bl = b.querySelector('span'); b.disabled = true; bl.textContent = T('Preparo i turni…');
+  const b = $('#go'), bl = b.querySelector('span'), bd = $('#board'); b.disabled = true; bl.textContent = T('Preparo i turni…'); clearTimeout(gen.t); bd.classList.add('gen');
   setTimeout(() => {
     try {
       const p = PRESETS[dep]; const y = M0.getFullYear(), m = M0.getMonth() + 1, n = new Date(y, m, 0).getDate();
@@ -1170,7 +1236,7 @@ function gen(anim) {
       const V = runs[0].map((v, i) => ({ ...v, result: runs.map((R) => R[i].result).sort((a, c) => cost(v.key, a) - cost(v.key, c))[0] }));
       V.sort((a, c) => (c.key === 'comfort') - (a.key === 'comfort')); last = { V, ids, n, dow, shifts, p, fair }; tab = 0; CU = {}; closeCE(); paint(true);
     } catch (err) { console.error(err); $('#msg').textContent = T('Non sono riuscito a preparare i turni di prova. Ricarica la pagina o apri la demo.'); }
-    finally { setTimeout(() => { b.disabled = false; bl.textContent = T('Genera di nuovo'); }, 350); }
+    finally { setTimeout(() => { b.disabled = false; bl.textContent = T('Genera di nuovo'); }, 350); gen.t = setTimeout(() => bd.classList.remove('gen'), 1500); }
   }, 40);
 }
 gen(false);
