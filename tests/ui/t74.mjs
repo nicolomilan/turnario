@@ -73,7 +73,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   const tr=s=>w.eval(`(()=>{const d=document.createElement('div');d.textContent=${JSON.stringify(s)};translateEN(d);return d.textContent})()`);
   const cases=[['Sono pubblicati i turni di dicembre 2026.','The December 2026 shifts are published.'],['Settimana del 7 dic','Week of 7 Dec'],["Settimana dell'8 dic",'Week of 8 Dec'],
     ['Turni pubblicati, cambi, richieste e annunci ti arrivano subito.','Published shifts, swaps, requests and announcements reach you right away.'],['Attiva le notifiche','Turn on notifications'],
-    ['Full time 40h/5gg · maturate 26 di 26 gg, usate 0','Full time 40h/5gg · accrued 26 of 26 days, used 0'],['ferie oggi','leave today'],['Da solo/a in questo turno','Alone on this shift'],
+    ['Full time 40h/5gg · maturate 26 di 26 gg, usate 0','Full time 40h/5d · accrued 26 of 26 days, used 0'],['ferie oggi','leave today'],['Da solo/a in questo turno','Alone on this shift'],
     ['0/4 "non posso" nel mese, massimo 3 a settimana · 0 preferenze. Il responsabile le vede quando crea i turni. I turni escono entro il 25.','0/4 "I can\'t" days this month, at most 3 a week · 0 preferences. Your manager sees them when creating the shifts. Shifts are published by day 25.'],
     ['Le vedete solo tu e Persona 2','Only you and Persona 2 can see them'],['Tu: ciao','You: ciao'],['Persona 2 · in ferie','Persona 2 · on leave'],['✅ Turni ufficiali pubblicati','✅ Official shifts published'],
     ['Nessuna modifica dopo la pubblicazione.','No changes after publication.'],['Quel giorno sei già a riposo: scegli un giorno in cui lavori.',"You're already off that day: choose a day you work."],
