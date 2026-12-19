@@ -42,7 +42,7 @@ const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/turnario/
     if(b.action==='course_my')res={items:[{course_id:'c2',title:'Inglese',days:[month+'-20'],start:'14:00',end:'16:00',mode:'extra',mandatory:false,location_type:'online',status:'invited'}]};
     if(b.action==='ann_list')res={mine:[{id:'a1',title:'Riunione martedì',body:'Sala Riviera alle 15',need_ack:true,read:false,author:'Giorgio',created_at:new Date().toISOString()}],sent:role==='emp'?[]:[{id:'a2',title:'Nuovo menu',department_id:null,need_ack:true,total:7,read:5,missing:['Persona 1','Persona 2'],created_at:new Date().toISOString()}]};
     if(b.action==='ann_create')res={ok:true,message:'Annuncio inviato.'};
-    if(b.action==='payroll_export')res={month:b.month,business:'Hotel Demo Riviera',settings:{},people:[{id:'m1',name:'Persona 1',code:'001',team:'Front Office',days:[...Array(31).keys()].map(i=>i%7===5?{kind:'riposo',hours:0}:i===10?{kind:'ferie',hours:0}:{kind:'lavoro',code:'M',start:'07:00',end:'15:00',hours:8,permesso:i===3?2:0,night:i===4?1.5:0,holiday:i===7})}]};
+    if(b.action==='payroll_export')res={month:b.month,business:'Hotel Demo Riviera',settings:{},people:[{id:'m1',name:'Persona 1',code:'001',team:'Front Office',days:[...Array(31).keys()].map(i=>i%7===5?{kind:'riposo',hours:0}:i===10?{kind:'ferie',hours:0}:{kind:'lavoro',code:'M',start:'07:00',end:'15:00',hours:8,permesso:i===3?2:0,night:i===4?1.5:0,holiday:i===7}),overtime:3.5}]};
     if(b.action==='prepublish_check')res={checks:[{level:'ok',text:'Calendario corretto: 31 giorni'},{level:'warn',text:'2 turni sotto il minimo di persone'}]};
     if(b.action==='code_create')res={ok:true,code:'ABCD-EFGH-JKLM',name:'Persona 1'};
     if(b.action==='my_prefs')res={prefs:[],rules:[]};
