@@ -3231,21 +3231,21 @@ V.paghe=()=>{if(!canDir())return'<h2>Export per il consulente</h2><div class="ca
   const cfg=`<div class="card"><h3>Formato del consulente</h3><p class="muted" style="font-size:13px;margin-top:0">Foglio presenze: una riga per persona, una colonna per giorno. Scegli cosa mettere nelle celle e le sigle che usa il tuo consulente.</p>
     <label class="f">Nelle celle<select id="py-cell" ${isMgr()?'':'disabled'}>${[['sigla','Sigla presenza (P, R, FE…)'],['hours','Ore lavorate'],['code','Codice del turno (M, P, N…)'],['times','Orario (07:00-15:00)']].map(([k,l])=>`<option value="${k}" ${S.cell===k?'selected':''}>${l}</option>`).join('')}</select></label>
     <div class="two">${[['work','Presente'],['rest','Riposo'],['ferie','Ferie'],['permesso','Permesso'],['malattia','Malattia'],['corso','Corso / formazione']].map(([k,l])=>`<label class="f">${l}<input id="py-${k}" maxlength="12" value="${h(S[k])}" ${isMgr()?'':'disabled'}></label>`).join('')}</div>
-    <label class="crrow"><input type="checkbox" id="py-tot" ${S.totals?'checked':''} ${isMgr()?'':'disabled'}>Colonne dei totali (ore, giorni lavorati, ferie, permessi, malattia)</label>
+    <label class="crrow"><input type="checkbox" id="py-tot" ${S.totals?'checked':''} ${isMgr()?'':'disabled'}>Colonne dei totali (ore, giorni lavorati, ferie, permessi, malattia, notturne, festivi, straordinario)</label>
     <label class="crrow"><input type="checkbox" id="py-codes" ${S.codes?'checked':''} ${isMgr()?'':'disabled'}>Colonna con la matricola</label>
     <label class="f">Separatore decimali<select id="py-sep" ${isMgr()?'':'disabled'}><option value="." ${S.sep==='.'?'selected':''}>Punto (7.5)</option><option value="," ${S.sep===','?'selected':''}>Virgola (7,5)</option></select></label>
     ${isMgr()&&P&&P.people?`<details style="margin-top:8px"><summary>Matricole</summary>${P.people.map(p=>`<div class="crrow"><span style="flex:1">${h(p.name)}</span><input data-pyc="${p.id}" value="${h(p.code)}" maxlength="20" style="max-width:110px"></div>`).join('')}</details>`:''}
     ${isMgr()?'<button class="ghost sm" style="margin-top:10px" data-act="paysave">Salva il formato</button>':''}</div>`;
   if(!P)return head+'<div class="card empty">Caricamento…</div>'+cfg;if(P.error)return head+`<div class="card empty">${h(P.error)}</div>`;
   const T=payTable(P,S);return head+`<div class="card" style="overflow-x:auto"><table class="wk" style="min-width:${120+T.head.length*24}px"><tr>${T.head.map(x=>`<th>${h(x)}</th>`).join('')}</tr>${T.rows.slice(0,40).map(r=>`<tr>${r.map((x,i)=>`<td class="${i===0?'wn':''}">${h(String(x))}</td>`).join('')}</tr>`).join('')}</table>
-  <p class="muted" style="font-size:12px">${P.people.length} persone · i dati sono quelli dei turni pianificati e delle assenze approvate: controlla le timbrature prima di inviare.</p></div>`+cfg};
+  <p class="muted" style="font-size:12px">${P.people.length} persone · i dati sono quelli dei turni pianificati e delle assenze approvate: controlla le timbrature prima di inviare. Straordinario: ore oltre il contratto settimana per settimana (ferie e permessi contano come lavorate).</p></div>`+cfg};
 function payTable(P,S){const n=P.people[0]?P.people[0].days.length:0,fmtN=x=>{const s=String(Math.round(x*100)/100);return S.sep===','?s.replace('.',','):s};
-  const head=[...(S.codes?['Matricola']:[]),'Nome','Team',...[...Array(n).keys()].map(i=>String(i+1)),...(S.totals?['Ore','Giorni lav.','Ferie gg','Permessi h','Malattia gg','Notturne h','Festivi h']:[])];
+  const head=[...(S.codes?['Matricola']:[]),'Nome','Team',...[...Array(n).keys()].map(i=>String(i+1)),...(S.totals?['Ore','Giorni lav.','Ferie gg','Permessi h','Malattia gg','Notturne h','Festivi h','Straord. h']:[])];
   const rows=P.people.map(p=>{let ore=0,gl=0,fe=0,pe=0,ma=0,nt=0,fs=0;const cells=p.days.map(d=>{ore+=d.hours||0;pe+=d.permesso||0;nt+=d.night||0;if(d.holiday&&d.kind==='lavoro')fs+=d.hours||0;if(d.kind==='lavoro'||d.kind==='corso')gl++;if(d.kind==='ferie')fe++;if(d.kind==='malattia')ma++;
       const sig={lavoro:S.work,riposo:S.rest,ferie:S.ferie,malattia:S.malattia,corso:S.corso}[d.kind]||'';
       if(S.cell==='hours')return d.kind==='lavoro'||d.kind==='corso'?fmtN(d.hours):sig===S.work?'':sig;
       if(S.cell==='code')return d.code||sig;if(S.cell==='times')return d.start?`${d.start}-${d.end}`:sig;return sig+(d.permesso?` ${S.permesso}${fmtN(d.permesso)}`:'')});
-    return[...(S.codes?[p.code]:[]),p.name,p.team,...cells,...(S.totals?[fmtN(ore),gl,fe,fmtN(pe),ma,fmtN(nt),fmtN(fs)]:[])]});
+    return[...(S.codes?[p.code]:[]),p.name,p.team,...cells,...(S.totals?[fmtN(ore),gl,fe,fmtN(pe),ma,fmtN(nt),fmtN(fs),fmtN(p.overtime||0)]:[])]});
   return{head,rows}}
 document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-paym]')){ui.payM=t.value;render()}});
 Object.assign(A,{

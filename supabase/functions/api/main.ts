@@ -2615,7 +2615,12 @@ H.payroll_export = async (me, p) => {
       return { kind: a ? (s?.is_course ? 'corso' : 'lavoro') : (co ? 'corso' : 'riposo'), code: a?.code || '', start: a ? (a.custom_start || s?.start_time || '') : '', end: a ? (a.custom_end || s?.end2 || s?.end_time || '') : '',
         hours: Math.round((hours + co) * 100) / 100, permesso: l && l.kind === 'permesso' ? Number(l.hours ?? hpd) : 0,
         night: a && s && !s.is_course ? nightH(s, a) : 0, holiday: fest.has(i) }; });
-    return { id: m.id, name: m.name, code: m.payroll_code || '', team: ds.find((d: any) => d.id === m.department_id)?.name || '', job: m.job || '', days };
+    // straordinario: ore oltre il contratto, settimana per settimana (lunedì-domenica); le settimane a cavallo del mese contano in proporzione ai giorni; ferie e permessi valgono come ore lavorate
+    let ot = 0;
+    for (let i = 0; i < n;) { const dw = (new Date(dateOf(month, i) + 'T12:00:00Z').getUTCDay() + 6) % 7, len = Math.min(7 - dw, n - i);
+      let t = 0; for (let k = i; k < i + len; k++) { const d: any = days[k]; t += (d.hours || 0) + (d.permesso || 0) + (d.leaveHours || 0); }
+      ot += Math.max(0, t - (Number(ct.weekly_hours) || 40) * len / 7); i += len; }
+    return { id: m.id, name: m.name, code: m.payroll_code || '', team: ds.find((d: any) => d.id === m.department_id)?.name || '', job: m.job || '', days, overtime: Math.round(ot * 100) / 100 };
   });
   return { month, business: (await q(db.from('businesses').select('name').eq('id', b).single()) as any).name, settings: rules.payroll || {}, people };
 };
