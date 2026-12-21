@@ -3262,7 +3262,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v150';
+const APP_V='v151';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3296,7 +3296,7 @@ const KB=[
  ['Come vedo la settimana di tutti i team?','settimana tutti team planning opera vista','Planning › Settimana di tutti i team: una pagina per la settimana, con camere occupate e commenti riservati ai responsabili.','settimana','lead'],
  ['Come faccio a preparare anch\'io i turni di un reparto che ha un capo?','direttore turni front office capo reparto fare anche io preparare','Regole › Chi prepara i turni › "Li faccio anch\'io". Oppure nel Planning apri il reparto e tocca "Voglio prepararli anch\'io". Puoi tornare indietro quando vuoi.','turni','dir'],
  ['Come importo l\'occupazione dal gestionale (PMS)?','opera protel mews ericsoft pms gestionale occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa dal PMS: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
- ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
+ ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole › Codici turno ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
  ['Come vedo i costi del personale?','costi personale costo orario camera occupata produttivita','Report › Costi e produttività: costo stimato, ore e turni per camera occupata, team per team. Il costo orario si imposta lì o nel contratto della persona.','costi','dir'],
  ['Posso esportare i turni come li facevamo prima?','formato vecchio esportare excel come prima direttore stampa','Report › Esporta nel tuo formato: carica 2-4 file Excel dei vecchi turni, imparo come erano fatti (nomi, sigle, reparti, totali, titolo) e ogni mese esporto i turni nuovi nello stesso formato.','formato','lead'],
  ['Come imposto l\'orario di un tirocinante?','tirocinante junior orario personale diverso pausa stagista','In Planning turni › Squadra, nella riga della persona: "Orario personale" (es. 8:30-15:15 con 45 minuti di pausa). Vale ogni volta che è in turno, anche solo per un turno se lo scegli.','turni','lead'],
@@ -3304,10 +3304,10 @@ const KB=[
  ['Come carico le timbrature?','timbrature presenze ritardi excel rilevatore','Report › Presenze: carica l\'Excel del rilevatore e vedi ritardi, timbrature mancate e uscite anticipate.','presenze','dir'],
  ['Cos\'è il report della direzione?','report direzione mensile voci','Report › Direzione: ogni mese le voci scelte (giorni lavorati, ferie, malattie, scambi, qualità dei piani…), da stampare o esportare.','direzione','dir'],
  ['Come aggiungo una persona?','aggiungere persona dipendente nuovo assunto personale','Menu › Dipendenti e responsabili: aggiungi nome, team e mansione. Se non ha email, spunta "Senza email" e le dai un codice o QR.','staff','dir'],
- ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
+ ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole › Vincoli e priorità: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
  ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
  ['Come segnalo un problema?','bug problema errore segnalare non funziona','Tocca la coccinella 🐞, oppure qui accanto la scheda "Segnala un problema": scrivi cosa è successo, allega o incolla uno screenshot. Il nostro team la vede subito, con la pagina e il dispositivo.','','all'],
- ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
+ ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › Vincoli e priorità › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
  ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole del planning ogni regola si può allentare o spegnere: Sempre, una percentuale, oppure Spenta. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo scelto da te. Lì scegli anche il personale: completo o all\'osso.','flex','dir'],
  ['Come registro un errore di un dipendente con le prove?','errore dipendente prove foto documenti contestazione disciplinare licenziamento registro provvedimenti ricevuta giustificazioni','Menu › Direzione › Registro provvedimenti: crea l\'episodio con data, costo e prove (foto e documenti, anche incollati), poi invia la contestazione: il dipendente conferma la lettura e ha 5 giorni per le giustificazioni. Tutto resta nello storico e si stampa il fascicolo.','provv','dir']
 ];
@@ -5761,6 +5761,35 @@ const _ws=wzSteps;wzSteps=function(){const S=_ws();if(S.some(s=>s.id==='rhythm')
   S.splice(i<0?S.length-1:i,0,{id:'rhythm',q:'Ritmo sonno-veglia: quanto tenerne conto?',hint:EXPL,type:'single',options:LV.map(([v,l,d],k)=>[v,l,d,k===0])});return S};
 const _wc=wzConfig;wzConfig=function(){const C=_wc();C.rules={...(C.rules||{}),...toRules(wzA('rhythm').choice||'strict')};return C};
 window.rhythmLevel=curOf;
+})();
+</script>
+<script>
+/* ===== Regole in schede: Codici turno, Vincoli e priorità, Squadra, Stagioni e picchi, Privacy =====
+   Le schede chiuse restano nella pagina ma nascoste: quello che hai scritto non si perde e "Salva" lo trova.
+   Su iPhone disegnare insieme tutti i campi ora di tutti i reparti rallentava Safari: se ne mostra un reparto per volta. */
+(function(){
+const st=document.createElement('style');st.textContent='#rg-tabs{border-radius:18px}#rg-tabs button{flex:1 0 auto}';document.head.appendChild(st);
+const TABS=[['codici','Codici turno'],['vincoli','Vincoli e priorità'],['squadra','Squadra'],['stagioni','Stagioni e picchi'],['privacy','Privacy']];
+const HOME=[[/^(Nuovo team|Turni con orario deciso|Chi prepara i turni)/,'codici'],[/^(Squadra ·|Preferenze dei dipendenti|Chi riceve le richieste)/,'squadra'],[/^(Stagioni|Picchi di lavoro|Personale in base al lavoro)/,'stagioni'],[/^(Dati e privacy|Privacy)/,'privacy']];
+const teams=()=>{const T=editableTeams();return new Set(T.map(d=>d.name.trim())).size===T.length?T:[]}; // nomi uguali: niente scelta, si vedono tutti
+const curTeam=T=>(T.find(d=>d.id===ui.rgTeam)||T[0]||{}).id;
+const _rg=V.regole;V.regole=()=>{
+  const box=document.createElement('template');box.innerHTML=_rg();const T=teams(),got={},top=[];
+  [...box.content.children].forEach(el=>{
+    if(!el.classList.contains('card')){top.push(el.outerHTML);return}
+    const t=((el.querySelector('h3')||{}).textContent||'').trim(),dp=T.find(d=>t===d.name.trim()||(/^(Squadra|Picchi di lavoro|Personale in base al lavoro) · /.test(t)&&t.slice(t.indexOf(' · ')+3)===d.name.trim()));
+    const k=el.querySelector('[data-act=addshift]')?'codici':(HOME.find(([re])=>re.test(t))||[,'vincoli'])[1];
+    (got[k]=got[k]||[]).push([dp?dp.id:'',el.outerHTML])});
+  const on=TABS.filter(([k])=>got[k]),tab=(on.find(([k])=>k===ui.rgTab)||on[0]||[])[0],tm=curTeam(T);
+  const many=T.length>1,save=isMgr()&&D.shifts.length?'<div class="row" style="margin:0 0 14px"><button class="primary" data-act="saverules">Salva i turni</button></div>':'';
+  return top.join('')+`<div class="seg" id="rg-tabs">${on.map(([k,l])=>`<button class="${k===tab?'on':''}" aria-pressed="${k===tab}" data-act="rgtab" data-v="${k}">${l}</button>`).join('')}</div>`
+    +on.map(([k])=>{const L=got[k],own=L.filter(x=>x[0]);
+      return`<div data-rg="${k}" ${k===tab?'':'hidden'}>${many&&own.length?`<label class="f">Reparto<select data-rgteam>${T.map(d=>`<option value="${d.id}" ${d.id===tm?'selected':''}>${h(d.name)}</option>`).join('')}</select></label>`:''}${own.map(([id,x])=>`<div data-rgd="${id}" ${id===tm?'':'hidden'}>${x}</div>`).join('')}${k==='codici'?save:''}${L.filter(x=>!x[0]).map(x=>x[1]).join('')}</div>`}).join('')};
+// si cambia scheda senza ridisegnare la pagina, così le modifiche non salvate restano
+A.rgtab=v=>{ui.rgTab=v;document.querySelectorAll('[data-rg]').forEach(x=>{x.hidden=x.dataset.rg!==v});
+  document.querySelectorAll('#rg-tabs button').forEach(b=>{const y=b.dataset.v===v;b.classList.toggle('on',y);b.setAttribute('aria-pressed',y)})};
+document.addEventListener('change',e=>{const s=e.target;if(!s.matches||!s.matches('[data-rgteam]'))return;ui.rgTeam=s.value;
+  document.querySelectorAll('[data-rgteam]').forEach(x=>{x.value=s.value});document.querySelectorAll('[data-rgd]').forEach(x=>{x.hidden=x.dataset.rgd!==s.value})});
 })();
 </script>
 </body>
