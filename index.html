@@ -3262,7 +3262,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v150';
+const APP_V='v152';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -5761,6 +5761,51 @@ const _ws=wzSteps;wzSteps=function(){const S=_ws();if(S.some(s=>s.id==='rhythm')
   S.splice(i<0?S.length-1:i,0,{id:'rhythm',q:'Ritmo sonno-veglia: quanto tenerne conto?',hint:EXPL,type:'single',options:LV.map(([v,l,d],k)=>[v,l,d,k===0])});return S};
 const _wc=wzConfig;wzConfig=function(){const C=_wc();C.rules={...(C.rules||{}),...toRules(wzA('rhythm').choice||'strict')};return C};
 window.rhythmLevel=curOf;
+})();
+</script>
+<script>
+/* ===== Report da consegnare: stampa con intestazione e firma, CSV del Report direzione dai dati (numeri veri, non il testo della pagina) ===== */
+(function(){
+const n=x=>typeof x==='number'?String(Math.round(x*100)/100).replace('.',','):x==null?'':String(x);
+// una riga per dato: [dettaglio, misura, valore, nota]
+const ROWS={
+ 'Giorni lavorati per team':S=>S.worked.flatMap(x=>[[x.team,'giorni',x.days],[x.team,'giorni, mese prima',x.prev],[x.team,'giorni, anno prima',x.lastYear]]),
+ 'Costo del personale stimato':S=>[['Totale','euro',S.cost.total],...S.cost.teams.flatMap(x=>[[x.team,'ore',x.hours],[x.team,'euro',x.cost]])],
+ 'Personale per camera occupata':S=>S.perRoom.hasOcc?[['Media del mese','persone per camera',S.perRoom.avg],...S.perRoom.peaks.flatMap(x=>[[x.day,'persone',x.staff],[x.day,'camere',x.rooms]])]:[],
+ 'Giorni sopra o sotto organico':S=>[['Totale','giorni sotto organico',S.staffing.under],['Totale','giorni sopra organico',S.staffing.over],...S.staffing.days.map(x=>[x.team,'persone mancanti',x.missing,x.day])],
+ 'Turni scoperti e chi li ha coperti':S=>[['Totale','posti scoperti',S.uncovered.slots],...S.uncovered.coveredByColleagues.map(x=>[x.name,'coperture',x.count])],
+ 'Ferie non godute per team':S=>[...S.leaveLeft.teams.map(x=>[x.team,'giorni residui',x.left]),...S.leaveLeft.top.map(x=>[x.name,'giorni a fine anno',x.yearEnd])],
+ 'Ferie estive':S=>[['Totale','periodi approvati',S.summer.approved],['Totale','giorni approvati',S.summer.days],['Totale','richieste in attesa',S.summer.pending]],
+ 'Malattie del mese':S=>[['Totale','giorni',S.sick.days],['Totale','persone',S.sick.people],['Totale','giorni, mese prima',S.sick.prev]],
+ 'Permessi ROL':S=>[['Totale','ore usate nel mese',S.rol.usedMonth],...S.rol.teams.map(x=>[x.team,'ore residue',x.left])],
+ 'Notti, weekend e festivi per persona':S=>[['Media 12 mesi','notti',S.fairness.avg.nights],['Media 12 mesi','giorni di weekend',S.fairness.avg.weekends],['Media 12 mesi','festivi',S.fairness.avg.holidays],...S.fairness.above.flatMap(x=>[[x.name,'notti',x.nights],[x.name,'giorni di weekend',x.weekends]])],
+ 'Weekend liberi e riposi garantiti':S=>[['Totale','persone senza weekend libero',S.comfort.noWeekend.length],['Totale','persone senza 3 riposi di fila',S.comfort.noBlock.length],...S.comfort.noWeekend.map(x=>[x,'senza weekend libero',1]),...S.comfort.noBlock.map(x=>[x,'senza 3 riposi di fila',1])],
+ 'Sesti giorni e giorni isolati':S=>[['Totale','sesti giorni di fila',S.sixIso.six],['Totale','giorni isolati',S.sixIso.isolated],...S.sixIso.who.flatMap(x=>[[x.name,'sesti giorni di fila',x.six],[x.name,'giorni isolati',x.isolated]])],
+ 'Scambi e coperture':S=>[['Totale','scambi e coperture',S.swaps.total],...S.swaps.helpers.map(x=>[x.name,'aiuti dati',x.count]),...S.swaps.askers.map(x=>[x.name,'richieste fatte',x.count])],
+ 'Richieste rifiutate o scadute':S=>[['Totale','scadute senza risposta',S.refused.failed],['Totale','rifiutate',S.refused.rejected],['Totale','approvate',S.refused.approved]],
+ 'Presa visione dei turni':S=>S.ack.flatMap(x=>x.version?[[x.team,'persone che hanno visto',x.seen,x.missing.length?'mancano: '+x.missing.join(', '):''],[x.team,'persone totali',x.total]]:[[x.team,'persone che hanno visto','','non pubblicato']]),
+ 'Modifiche dopo la pubblicazione':S=>S.changes.map(x=>[x.team,'celle modificate',x.published?x.cells:'',x.published?Object.entries(x.by).map(([k,v])=>k+' '+v).join(', '):'non pubblicato']),
+ 'Puntualità dei responsabili nel pubblicare':S=>S.punctual.map(x=>[x.team,'giorni prima dell\'inizio del mese',x.publishedAt?x.daysBefore:'',x.publishedAt?x.scheduler:'non pubblicato']),
+ 'Qualità dei piani':S=>S.quality.map(x=>[x.team,'punti su 100',x.score,x.why.join(', ')]),
+ 'Eventi e stagioni: previsto contro effettivo':S=>S.events.flatMap(x=>[[x.team,'persone previste',x.need,x.day+' '+x.event],[x.team,'persone in turno',x.have,x.day+' '+x.event]]),
+ 'Abitudini sulle richieste (6 mesi)':S=>((S.habits||{}).flagged||[]).map(x=>[x.name,'segnali',x.flags.length,x.flags.join(', ')]),
+ 'Copertura dei responsabili':S=>[['Totale','giorni senza un responsabile',S.leaders.noLeaderDays.length,S.leaders.noLeaderDays.join(', ')],...S.leaders.weekends.map(x=>[x.name,'giorni di weekend lavorati',x.weekends])]};
+A.drcsv=function(){const R=ui.dr;if(!R||!R.data)return;const F=R.settings.fields&&R.settings.fields.length?R.settings.fields:R.allFields.slice(0,8);
+  const rows=[['Mese','Voce','Dettaglio','Misura','Valore','Nota'],...F.flatMap(f=>{let L=[];try{L=ROWS[f]?ROWS[f](R.data):[]}catch(e){console.error(e);L=[['','','','dato non disponibile']]}return L.map(([a,b,c,d])=>[R.month,f,a,b,c,d])})];
+  const q=x=>{const s=n(x);return/[;"\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+  download(`report-direzione-${R.month}.csv`,'\uFEFF'+rows.map(r=>r.map(q).join(';')).join('\r\n'),'text/csv')};
+// intestazione e firma uguali per tutti i report stampati
+const top=t=>`<div class="phd"><b>${h(D.business.name)}</b><span>Stampato il ${new Date().toLocaleDateString('it-IT')}</span></div><h1>${t}</h1>`;
+const sign='<div class="psg"><span>Data</span><span>Timbro e firma della direzione</span></div>';
+const st=document.createElement('style');st.textContent='@media print{#print .phd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:6px;font-size:10px}#print .phd b{font-size:14px}#print .psg{display:flex;justify-content:flex-end;gap:30px;margin-top:34px;break-inside:avoid}#print .psg span{border-top:1px solid #000;padding-top:3px;width:210px;text-align:center}#print table.ppay{page-break-inside:auto}#print table.ppay tr{break-inside:avoid}#print table.ppay td,#print table.ppay th{font-size:7.5px;overflow-wrap:anywhere}#print table.ppay .n{white-space:normal}}';document.head.appendChild(st);
+['drprint','attprint'].forEach(k=>{const f=A[k];A[k]=function(){f.apply(this,arguments);const P=document.getElementById('print'),t=P&&P.querySelector('h1');if(!t||P.querySelector('.phd'))return;
+  const title=t.textContent.split(' · ').slice(-1)[0];t.outerHTML=top(h(title));P.insertAdjacentHTML('beforeend',sign)}});
+// foglio presenze per il consulente: stampa o PDF
+A.payprint=function(){const R=ui.pay;if(!R||!R.people)return;const S={...PDEF,...(R.settings||{})},T=payTable(R,S),k=S.codes?3:2,days=R.people[0]?R.people[0].days.length:0;
+  const w=T.head.map((_,i)=>i<k?(k===3?[4,7,5][i]:[8,5][i]):i<k+days?1:2),sum=w.reduce((a,b)=>a+b,0),cls=i=>i<k?' class="n" style="width:auto"':'';
+  document.getElementById('print').innerHTML=top(`Presenze ${monthLabel(R.month)}`)+`<table class="ppay"><colgroup>${w.map(x=>`<col style="width:${(x/sum*100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${T.head.map((x,i)=>`<th${cls(i)}>${h(x)}</th>`).join('')}</tr></thead><tbody>${T.rows.map(r=>`<tr>${r.map((x,i)=>`<td${cls(i)}>${h(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="leg">${[[S.work,'presente'],[S.rest,'riposo'],[S.ferie,'ferie'],[S.permesso,'permesso'],[S.malattia,'malattia'],[S.corso,'corso']].filter(x=>x[0]).map(([a,b])=>`<span>${h(a)} = ${b}</span>`).join('')}</div>${sign}`;
+  setTimeout(()=>window.print(),50)};
+const _vp=V.paghe;V.paghe=function(){return _vp.apply(this,arguments).replace(/(<button class="ghost sm" data-act="paycsv" (disabled)?[^>]*>CSV<\/button>)/,(m,a,d)=>`${a}<button class="ghost sm" data-act="payprint" ${d||''}>Stampa / PDF</button>`)};
 })();
 </script>
 </body>
