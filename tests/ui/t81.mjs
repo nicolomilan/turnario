@@ -6,7 +6,7 @@ const {T,chiama}=await avvia('2026-12-22T10:00:00Z');
 const B='hotel',SALA='sala',CUC='cucina';
 // utente e persona hanno lo stesso codice: chiama('capo',…) entra come il capo della sala
 const persona=(id,role,department_id,o={})=>({id,user_id:id,business_id:B,department_id,name:id[0].toUpperCase()+id.slice(1)+' Prova',email:'',role,active:true,skills:[],created_at:'2026-01-10T09:00:00+00:00',...o});
-function hotel(rules={},plan='unlimited'){for(const k in T)delete T[k];
+function hotel(rules={},plan='illimitato'){for(const k in T)delete T[k];
   T.businesses=[{id:B,name:'Hotel finto',plan,rules,created_at:'2026-12-20T00:00:00Z'}];
   T.departments=[{id:SALA,business_id:B,name:'Sala',scheduler_id:'capo',deputy_id:null},{id:CUC,business_id:B,name:'Cucina',scheduler_id:null,deputy_id:null}];
   T.members=[persona('direttore','manager',null),persona('capo','employee',SALA),persona('sara','employee',SALA),persona('luca','employee',CUC)]}
@@ -103,8 +103,8 @@ r=await chiama('sara','save_pms',{pms:'Altro'});ok('un dipendente no (403)',r.st
 const annuncio={title:'Aiuto sala',kind:'junior',questions:[]};
 for(const p of['free','turni']){hotel({city:'Rimini'},p);r=await chiama('direttore','job_save',annuncio);ok(`piano ${p}: niente annunci nuovi (402)`,r.stato===402&&!(T.job_posts||[]).length,r)}
 {const prova=contract=>chiama('direttore','generate',{month:'2027-01',department_id:SALA,simulate:{exclude:[],extra:contract?1:0,contract}}),A={days_per_week:5,weekly_hours:40};
- const E={};for(const p of['free','turni','completo','unlimited']){hotel({city:'Rimini'},p);T.shift_types=[{id:'t1',business_id:B,code:'M',name:'Mattina',start_time:'07:00',end_time:'15:00',color:'#fff',sort:1,department_id:SALA}];E[p]=[(await prova()).stato,(await prova(A)).stato]}
- ok('"Valuta un\'assunzione": con Gratis e Turni il server dice 402, con gli altri piani risponde; le altre simulazioni restano',JSON.stringify(E)==='{"free":[200,402],"turni":[200,402],"completo":[200,200],"unlimited":[200,200]}',E)}
+ const E={};for(const p of['free','turni','completo','illimitato',null]){hotel({city:'Rimini'},p);T.shift_types=[{id:'t1',business_id:B,code:'M',name:'Mattina',start_time:'07:00',end_time:'15:00',color:'#fff',sort:1,department_id:SALA}];E[p]=[(await prova()).stato,(await prova(A)).stato]}
+ ok('"Valuta un\'assunzione": con Gratis e Turni il server dice 402, con gli altri piani (e con gli hotel vecchi, senza piano) risponde; le altre simulazioni restano',JSON.stringify(E)==='{"free":[200,402],"turni":[200,402],"completo":[200,200],"illimitato":[200,200],"null":[200,200]}',E)}
 hotel({city:'Rimini'},'completo');r=await chiama('direttore','job_save',annuncio);const id=r.id;
 ok('piano completo: l\'annuncio si pubblica e si vede da fuori, senza il nome dell\'hotel',r.stato===200&&(T.job_posts[0].status='open')&&(r=await chiama('','jobs_list')).offers.length===1&&!/Hotel finto/.test(JSON.stringify(r)),r);
 T.businesses[0].plan='free';r=await chiama('','jobs_list');ok('se il piano scende a Gratis l\'annuncio non si vede più',r.offers.length===0,r);

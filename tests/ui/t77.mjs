@@ -51,11 +51,14 @@ ok('ferie anticipate: il residuo negativo passa (−4, a fine 2027 22)',eq(b.car
  c=balance(2027,e({leaves:[L('n','2026-07-06','2026-07-31',23)]}),T26);ok('… se quelle registrate superano i mesi di prima, vale il conto intero: 26 − 23 = 3',eq(c.carried,3)&&c.carriedSince===null,c);
  c=balance(2027,e({leaves:[L('n','2026-12-07','2026-12-23',13)]}),T26);ok('… mai sotto zero: quelle maturate prima non si conoscono',c.carried===0,c);
  c=balance(2027,e({slips:[{period:'2026-11-01',leave_left:12,rol_left_hours:null}]}),T26);ok('… con la busta paga di novembre si conosce tutto: 12 + 1 mese = 14,17',eq(c.carried,14.17)&&c.carriedSince===null,c);
+ {const v=e({slips:[{period:'2025-12-01',leave_left:9.5,rol_left_hours:null}]});ok('… con la sola busta paga di dicembre 2025 non cambia niente: 26 nel 2026 e 4,33 al 2027',eq(balance(2026,v,T26).leftYearEnd,26)&&eq(balance(2027,v,T26).carried,4.33),[balance(2026,v,T26),balance(2027,v,T26)])}
  c=balance(2028,e(),T26);ok('dal secondo anno passa il residuo intero: 4,33 + 26 = 30,33',eq(c.carried,30.33)&&c.carriedSince===null,c);
  c=balance(2027,e({contract:{...ct,start_date:'2026-12-01'}}),T26);ok('assunta dopo l\'ingresso (dicembre): si conosce tutto, 1 mese = 2,17',eq(c.carried,2.17)&&c.carriedSince===null,c);
  {const G27={y:2027,m:1},nuova=o=>balance(2027,e({since:'2027-01',...o}),G27),bp=(m,ll,rl=null)=>({period:m+'-01',leave_left:ll,rol_left_hours:rl});
   c=nuova({slips:[bp('2026-12',9.5,30)]});ok('chi entra a gennaio e legge la busta paga di dicembre parte da quel residuo (9,5); i permessi no',eq(c.carried,9.5)&&c.carriedAuto&&c.carriedSince===null&&eq(c.left,11.67)&&eq(c.rolLeft,8.67),c);
   c=nuova({slips:[bp('2026-11',5)],leaves:[L('n','2026-12-28','2026-12-29',2)]});ok('… con quella di novembre: 5 + 1 mese − 2 giorni di dicembre = 5,17',eq(c.carried,5.17),c);
+  c=nuova({slips:[bp('2026-10',5)]});ok('… con quella di ottobre, tre mesi prima: 5 + 2 mesi = 9,33',eq(c.carried,9.33),c);
+  c=nuova({slips:[bp('2026-09',5)]});ok('… con una più vecchia no: non si sa quante ferie ha fatto dopo, si parte da 0',c.carried===0&&c.carriedAuto,c);
   c=nuova({slips:[bp('2026-12',null,30)]});ok('… con i soli permessi non si sa niente delle ferie: 0',c.carried===0,c);
   c=nuova({slips:[bp('2026-12',9.5)],rows:[{year:2027,carried:4}]});ok('… un numero scritto a mano vale di più (4)',c.carried===4&&!c.carriedAuto,c)}
  c=balance(2027,e({since:'2027-05'}),T26);ok('persona arrivata a maggio 2027: niente dal 2026',c.carried===0&&c.carriedSince===null,c);

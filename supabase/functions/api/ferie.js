@@ -8,6 +8,7 @@ import { italianHolidays } from './logic.js';
 const addDays = (date, k) => { const t = new Date(date + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
 const daysIn = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).getUTCDate(); };
 const pad = (n) => String(n).padStart(2, '0');
+const monthNo = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)); // mesi in fila: per sapere quanti ne passano fra due date
 const r2 = (x) => Math.round(x * 100) / 100;
 const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const holCache = {};
@@ -43,7 +44,8 @@ const yearWeight = (l, year, hpd) => weightIn(l, `${year}-01-01`, `${year}-12-31
 //       anni che servono, slips: sue buste paga lette, since: mese in cui è entrata in Turnario ('2026-11') };
 // today = { y, m } (anno e mese di oggi).
 // Riporto dell'anno: la riga scritta a mano se c'è; altrimenti il residuo a fine anno prima, con la stessa formula (0 se l'anno
-// prima è prima dell'assunzione, o dell'ingresso in Turnario senza una busta paga). Anche un residuo negativo (ferie anticipate) passa.
+// prima è prima dell'assunzione, o dell'ingresso in Turnario senza una busta paga recente). Anche un residuo negativo (ferie
+// anticipate) passa.
 export function balance(year, d, today) {
   const c = d.contract || DEFAULT_CONTRACT;
   const annual = Number(c.leave_days_year), rolAnnual = Number(c.rol_hours_year), hpd = Number(c.weekly_hours) / Number(c.days_per_week);
@@ -67,8 +69,9 @@ export function balance(year, d, today) {
   if (row) carried = Number(row.carried);
   else {
     carriedAuto = true;
-    // di un anno prima dell'ingresso si sa qualcosa solo se c'è una busta paga: chi comincia a gennaio legge quella di dicembre
-    const prev = year - 1, known = prev >= sinceY || (d.slips || []).some((s) => s.leave_left != null && s.period.slice(0, 4) === String(prev));
+    // di un anno prima dell'ingresso si sa qualcosa solo con una busta paga recente (al massimo tre mesi prima): chi comincia a
+    // gennaio legge quella di dicembre. Con una più vecchia non si sa quante ferie ha fatto nel frattempo: si parte da 0.
+    const prev = year - 1, known = prev >= sinceY || (d.slips || []).some((s) => s.leave_left != null && s.period.slice(0, 4) === String(prev) && monthNo(since) - monthNo(s.period) <= 3);
     const p = !known || (startY != null && prev < startY) ? null : balance(prev, d, today);
     carried = p ? p.carryOut : 0;
     carriedSince = p ? p.carrySince : null;
