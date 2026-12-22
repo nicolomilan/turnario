@@ -43,7 +43,7 @@ const yearWeight = (l, year, hpd) => weightIn(l, `${year}-01-01`, `${year}-12-31
 //       anni che servono, slips: sue buste paga lette, since: mese in cui è entrata in Turnario ('2026-11') };
 // today = { y, m } (anno e mese di oggi).
 // Riporto dell'anno: la riga scritta a mano se c'è; altrimenti il residuo a fine anno prima, con la stessa formula (0 se l'anno
-// prima è prima dell'assunzione o dell'ingresso in Turnario). Anche un residuo negativo (ferie anticipate) passa.
+// prima è prima dell'assunzione, o dell'ingresso in Turnario senza una busta paga). Anche un residuo negativo (ferie anticipate) passa.
 export function balance(year, d, today) {
   const c = d.contract || DEFAULT_CONTRACT;
   const annual = Number(c.leave_days_year), rolAnnual = Number(c.rol_hours_year), hpd = Number(c.weekly_hours) / Number(c.days_per_week);
@@ -67,7 +67,9 @@ export function balance(year, d, today) {
   if (row) carried = Number(row.carried);
   else {
     carriedAuto = true;
-    const prev = year - 1, p = prev < sinceY || (startY != null && prev < startY) ? null : balance(prev, d, today);
+    // di un anno prima dell'ingresso si sa qualcosa solo se c'è una busta paga: chi comincia a gennaio legge quella di dicembre
+    const prev = year - 1, known = prev >= sinceY || (d.slips || []).some((s) => s.leave_left != null && s.period.slice(0, 4) === String(prev));
+    const p = !known || (startY != null && prev < startY) ? null : balance(prev, d, today);
     carried = p ? p.carryOut : 0;
     carriedSince = p ? p.carrySince : null;
   }

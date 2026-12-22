@@ -632,6 +632,7 @@ H.generate = async (me, p) => {
     if (used.length) { const names = [...new Set(used.map((u: any) => (depts.find((d: any) => d.id === u.department_id) || {}).name).filter(Boolean))].join(', ');
       fail(402, `Con il piano Gratis hai 3 versioni dei turni al mese per team${names ? ` e per ${names} le hai già usate` : ''}. Puoi ancora modificare le caselle a mano; per calcolarne altre passa al piano Turni (ora con lo sconto del 50%).`); }
   }
+  if (p.simulate?.contract && JOB_LOCKED_PLANS.includes(biz.plan)) fail(402, "Valuta un'assunzione è disponibile con i piani Completo e Senza limiti.");
   let members = allMembers.filter((m: any) => depts.some((d: any) => d.id === m.department_id));
   // simulatore: "se X va via" / "se arrivano N persone" (nessun salvataggio)
   if (p.simulate) {
@@ -3630,7 +3631,7 @@ H.set_balance = async (me, p) => {
 async function ferieData(ids: string[], year: number) {
   const since: Record<string, string> = {};
   (await q(db.from('members').select('id,created_at').in('id', ids)) as any[]).forEach((x: any) => (since[x.id] = String(x.created_at).slice(0, 7)));
-  const fromY = Math.min(year, ...Object.values(since).map((x) => Number(x.slice(0, 4))));
+  const fromY = Math.min(year, ...Object.values(since).map((x) => Number(x.slice(0, 4)))) - 1; // anche l'anno prima dell'ingresso: può esserci la sua busta paga
   const [rows, lv, cts, slips] = await Promise.all([
     qAll(() => db.from('leave_balances').select('*').in('member_id', ids).gte('year', fromY).lte('year', year).order('member_id').order('year')),
     qAll(() => db.from('leaves').select('*').in('member_id', ids).lte('date_from', `${year}-12-31`).gte('date_to', `${fromY}-01-01`).order('created_at').order('id')),

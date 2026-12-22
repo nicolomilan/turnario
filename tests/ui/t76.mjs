@@ -47,7 +47,11 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
    ui.lvp=null;ui.tab='richieste';render();lvpLoad()`);await wait(200);
   const txt=()=>D.querySelector('#app main').textContent.replace(/\s+/g,' ');
   ok('la richiesta del capo reparto si vede, quella del suo team no',!!D.querySelector('#app [data-act="lvok"][data-v="capo"]')&&!D.querySelector('#app [data-act="lvok"][data-v="altro"]')&&w.eval('reqQueue().lv.length')===1,txt().slice(0,300));
+  // la stessa regola nella pagina Ferie e permessi, e in "Approva tutte" che raccoglie i suoi pulsanti
+  const ferie=async()=>{w.eval("ui.lv=null;ui.lvYear=2026;ui.tab='ferie';render()");await wait(200);return{si:[...D.querySelectorAll('#app [data-act="lvok"]')].map(b=>b.dataset.v).join(),no:[...D.querySelectorAll('#app [data-act="lvno"]')].map(b=>b.dataset.v).join(),tutte:/Approva tutte/.test(txt()),chi:(txt().match(/La decide il capo reparto\./g)||[]).length}};
+  {const f=await ferie();ok('Ferie e permessi: pulsanti solo dove decide la direzione, sull\'altra c\'è scritto chi decide',f.si==='capo'&&f.no==='capo'&&!f.tutte&&f.chi===1,f)}
   w.eval("ui.dev=false;D.business.rules={...D.business.rules,dirEditsAll:true};lvpStale();lvpLoad()");await wait(200);
+  {const f=await ferie();ok('… se prepara i turni di tutti, li ha su tutte e due, con "Approva tutte"',f.si==='capo,altro'&&f.no==='capo,altro'&&f.tutte&&f.chi===0,f);w.eval("ui.tab='richieste';render()")}
   ok('se la direzione prepara i turni di tutti, li vede tutti e due',w.eval('reqQueue().lv.length')===2,w.eval('JSON.stringify(ui.lvp)'));
   // lettura non riuscita: si dice, non "Niente da gestire"
   w.eval("window.__ko=true;ui.lvp=null;render();lvpLoad()");await wait(200);
@@ -70,7 +74,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   const box=()=>D.getElementById('dirbox');
   ok('cambiando "Dal" il riquadro parla del giorno scelto',box()&&box().textContent.includes(w.eval(`fmt(${d2})`))&&w.eval('ui.draft.to')===d2,box()&&box().textContent.slice(0,160));
   const opts=[...D.querySelectorAll('#f-dir option')],busy=opts.filter(o=>/lavora quel giorno/.test(o.textContent));
-  ok('chi lavora quel giorno non si può scegliere',busy.every(o=>o.disabled),busy.map(o=>o.textContent+':'+o.disabled).join(', '));
+  ok('chi lavora quel giorno non si può scegliere',busy.length>0&&busy.every(o=>o.disabled),busy.map(o=>o.textContent+':'+o.disabled).join(', '));
   const btn=()=>D.querySelector('#dirbox [data-act="direct"]');
   ok('pulsante attivo se c\'è un collega libero',opts.some(o=>!o.disabled)?!btn().disabled:btn().disabled);
   // Dal diverso da Al: messaggio chiaro e pulsante spento

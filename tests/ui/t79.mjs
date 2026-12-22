@@ -53,6 +53,46 @@ console.log('Parole delle persone');
  w.eval("D.members[2].name='Immacolata Prova';ui.tab='dashboard';render()");
  ok('il nome di una collega uguale a una festa resta un nome',tr('<b>Immacolata</b>').out==='Immacolata',tr('<b>Immacolata</b>').out)}
 
+// Value: protects=chi usa l'app in inglese non trova più italiano nella chat, nell'avviso "Notifiche spente" e nella pagina del mese;
+//   fails_when=si toglie una voce o una regola, o i pezzi aggiunti dopo il disegno non passano più dal traduttore;
+//   why_new=trovato sul telefono vero il 22/12/2026: la chat non era mai stata aperta in inglese; seam=finto server; no_claim=i messaggi scritti dal server
+console.log('Chat, avviso delle notifiche e pagina del mese');
+{const oggi=new w.Date(),ieri=new w.Date(w.Date.now()-3*86400e3);w.__MS2=[{id:'y1',member_id:'m2',mine:false,text:'Ci vediamo a Dicembre',created_at:ieri.toISOString(),deleted:false},{id:'y2',member_id:'m1',mine:true,text:'Va bene',created_at:oggi.toISOString(),deleted:false},
+   {id:'y3',member_id:'uscito',mine:false,text:'Riposo',created_at:oggi.toISOString(),deleted:false}];
+ w.eval("window.__MS=window.__MS2;window.__CH.list.threads=[['th','hotel','m1','Va bene'],['t2','dm','m2','Ci vediamo a Dicembre'],['t3','dm','m3',''],['t4','dm','m4','🎤']].map(([id,kind,who,text],i)=>({id,kind,title:kind==='hotel'?\"Tutto l'hotel\":undefined,other_id:kind==='dm'?who:undefined,unread:0,muted:i===0,last:{text,deleted:i===2,at:new Date().toISOString(),member_id:who}}));window.__CH.open=null;window.__CH.at=Date.now();ui.tab='chat';render()");await wait(120);
+ const main=()=>doc.querySelector('#app main'),flat=e=>(e?e.textContent:'').replace(/\s+/g,' ').trim();
+ const italiano=e=>{const L=[],tw=doc.createTreeWalker(e,w.NodeFilter.SHOW_TEXT);let n;while((n=tw.nextNode()))if(!n.parentElement.closest('[data-notr]')&&/notifiche|scrivi|messaggi|silenzi|fino a|sparisce|\btu\b|vocal|registr|alleg|segnala|cancell|motivo|direzione|collega|annulla|chiudi|cerca|togli/i.test(n.nodeValue))L.push(n.nodeValue.trim());
+  e.querySelectorAll('[title],[aria-label],[placeholder]').forEach(x=>{for(const a of['title','aria-label','placeholder']){const v=x.getAttribute(a);if(v&&/notifiche|scrivi|messaggio|opzioni|alleg|registra|cerca|chiudi|es\. /i.test(v))L.push(a+'='+v)}});return L};
+ const righe=[...doc.querySelectorAll('#app .chat-row small')].map(flat);
+ ok('elenco delle chat: "You:", messaggio cancellato e vocale in inglese, le parole dei colleghi no',righe[0]==='You: Va bene'&&/: Ci vediamo a Dicembre$/.test(righe[1])&&/: message deleted$/.test(righe[2])&&/: 🎤 Voice message$/.test(righe[3]),righe);
+ ok('elenco delle chat: niente italiano',!italiano(main()).length,italiano(main()));
+ doc.querySelector('#app [data-act="chatopen"][data-v="th"]').click();await wait(200);
+ const testa=[...doc.querySelectorAll('#chat-msgs .cm small')].map(flat);
+ ok('conversazione: "You · 18:42", la data "21 Dec 14:05" e "Former colleague"',/^You · \d\d:\d\d$/.test(testa[1])&&/ · \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d\d:\d\d$/.test(testa[0])&&/^Former colleague · /.test(testa[2]),testa);
+ ok('conversazione: niente italiano, anche in pulsanti e casella',!italiano(main()).length,italiano(main()));
+ ok('… e i messaggi restano come scritti',['Ci vediamo a Dicembre','Va bene','Riposo'].every((t,i)=>flat(doc.querySelectorAll('#chat-msgs .cb')[i])===t),flat(doc.getElementById('chat-msgs')));
+ doc.querySelector('#app [data-act="chatmute"]').click();await wait(120);const mu=flat(doc.querySelector('#app [data-act="chatmute"]'));w.eval('window.__chatTick()');await wait(120);
+ ok('"Silenziata" cambia in inglese anche senza ridisegnare la pagina',/^(🔕 Muted|🔔 Notifications)$/.test(mu)&&/^(🔕 Muted|🔔 Notifications)$/.test(flat(doc.querySelector('#app [data-act="chatmute"]'))),mu);
+ for(const [id,re] of [['y1',/^✕?Report to management/],['y2',/^✕?Your message/]]){doc.querySelector('#app [data-act="chatmsg"][data-v="'+id+'"]').click();await wait(60);const b=doc.querySelector('#modal .box');ok('finestra "'+(id==='y1'?'Segnala':'Il tuo messaggio')+'" in inglese, con il messaggio come scritto',re.test(flat(b))&&!italiano(b).length&&flat(b.querySelector('[data-notr]'))===(id==='y1'?'Ci vediamo a Dicembre':'Va bene'),[flat(b).slice(0,120),italiano(b)]);w.eval('closeModal()')}
+ w.eval("D.me.lang='it';render()");await wait(100);ok('in italiano resta tutto come prima ("Tu", "Ex collega")',/^Tu · /.test(flat(doc.querySelectorAll('#chat-msgs .cm small')[1]))&&/^Ex collega · /.test(flat(doc.querySelectorAll('#chat-msgs .cm small')[2])),[...doc.querySelectorAll('#chat-msgs .cm small')].map(flat));
+ // l'avviso in alto entra dopo la traduzione della pagina
+ w.PushManager=function(){};w.Notification={permission:'default'};Object.defineProperty(w.navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>({pushManager:{getSubscription:async()=>null}}),ready:Promise.resolve({})}});
+ w.eval("D.me.lang='en';window.__CH.open=null;ui.pushHere=false;ui.tab='dashboard';render()");await wait(120);const bar=doc.getElementById('pn-bar');
+ ok('avviso "Notifiche spente" in inglese',flat(bar)==="🔕 Notifications are off on this computer. You won't be told about shifts, swaps and requests.🔔 Turn onNot now",flat(bar));
+ w.eval("ui.pushHere=true;render()");
+ const PRE='0 preferenze. Il responsabile le vede quando crea i turni.',EPRE='0 preferences. Your manager sees them when creating the shifts.';
+ for(const [it,en] of [['0/4 "non posso" nel mese · '+PRE+' Raccolta chiusa il 20 dicembre: quello che segni adesso vale come "preferirei libero".','0/4 "I can\'t" days this month · '+EPRE+' Collection closed on 20 December: from now on your choices count as "I\'d rather be off".'],
+   ['1/4 "non posso" nel mese, 1/2 nella settimana del Lun 4 gen · 1 preferenze. Il responsabile le vede quando crea i turni. Raccolta chiusa il 20 dicembre: i "non posso" che segni adesso li approva il responsabile.','1/4 "I can\'t" days this month, 1/2 in the week of Mon 4 Jan · 1 preference. Your manager sees them when creating the shifts. Collection closed on 20 December: your manager approves any "I can\'t" days you add now.'],
+   ['0/4 "non posso" nel mese, massimo 2 a settimana · '+PRE+' Raccolta chiusa il 20 dicembre.','0/4 "I can\'t" days this month, at most 2 a week · '+EPRE+' Collection closed on 20 December.'],
+   ['3 non posso · '+PRE+' I turni escono entro il 25.','3 "I can\'t" days · '+EPRE+' Shifts are published by day 25.']])ok('mese: "'+it.slice(0,46)+'…"',tr('<p>'+it+'</p>').out===en,tr('<p>'+it+'</p>').out);
+ const iniziali=async(l,tab,sel)=>{w.eval("D.me.lang='"+l+"';ui.tab='"+tab+"';render()");await wait(120);return[...doc.querySelectorAll('#app '+sel)].map(flat).join('')};
+ {const I={};for(const l of['it','en'])for(const[tab,sel]of[['mese','.avg>b'],['calendario','.cal7>.hd']])I[l+' '+tab]=await iniziali(l,tab,sel);
+  ok('iniziali dei giorni sopra i calendari: "MTWTFSS" in inglese, "LMMGVSD" in italiano',I['en mese']==='MTWTFSS'&&I['en calendario']==='MTWTFSS'&&I['it mese']==='LMMGVSD'&&I['it calendario']==='LMMGVSD',I)}
+ w.eval("ui.tab='mese';render()");await wait(120);const pn=doc.querySelector('#app [data-act="patnew"]');ok('c\'è il pulsante della settimana tipo',!!pn);
+ if(pn){pn.click();await wait(80);const nomi=[...doc.querySelectorAll('#modal [data-pag]')].map(c=>(c.getAttribute('aria-labelledby')||'').split(' ').map(i=>flat(doc.getElementById(i))).join(' '));
+  ok('settimana tipo: ogni casella ha il suo nome, in inglese ("Monday Morning…")',nomi.length===21&&/^Monday Morning/.test(nomi[0])&&/^Sunday Night/.test(nomi[20])&&new Set(nomi).size===21,nomi.slice(0,4));
+  const tt=[...doc.querySelectorAll('#modal .wkg th[title]')].map(x=>x.title);ok('… e l\'orario al passaggio del mouse',/^Morning 07:00/.test(tt[0]),tt);w.eval('closeModal()')}}
+
 console.log('Pagine vere');
 {w.eval(`D.notifs=[{id:'n1',text:'Shifts published',read:false,created_at:new Date(Date.now()-2*3600e3).toISOString()}];ui.tab='dashboard';render()`);await wait(150);
  const tile=[...doc.querySelectorAll('#app .tile')].find(x=>x.dataset.act==='notifs');
@@ -63,7 +103,6 @@ console.log('Pagine vere');
  ok('campanella: tempi e pulsante "Mark as unread" in inglese, niente italiano',/2 h ago/.test(flat)&&/3 d ago/.test(flat)&&/Mark as unread/.test(flat)&&!/da leggere|lette|letta|tocca| fa\b/.test(flat),flat.slice(0,300));
  w.eval('closeModal()');await wait(50);
  w.eval("ui.tab='mese';render()");await wait(150);const hero=doc.querySelector('#app .next small');
- if(hero)ok('I miei turni: scheda del prossimo turno in inglese',/^(Next shift|Today)$/.test(hero.textContent.trim()),hero.textContent);
- else console.log('  (nessun prossimo turno nei dati finti: controllato sopra con il pezzo di pagina)')}
+ ok('I miei turni: scheda del prossimo turno in inglese',!!hero&&/^(Next shift|Today)$/.test(hero.textContent.trim()),hero&&hero.textContent)}
 ok('nessun errore',!errs.length,errs.join(' | '));
 console.log(bad?`INGLESE DIPENDENTI: ${bad} PROBLEMI`:'INGLESE DIPENDENTI: TUTTO OK');process.exit(bad?1:0);

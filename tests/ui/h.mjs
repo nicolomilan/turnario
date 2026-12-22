@@ -4,12 +4,12 @@ import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 import fs from 'fs';
 import {planVariants,bestSchedule} from '../../supabase/functions/api/logic.js';
-// Orologio della finestra che parte da `now` e poi scorre normalmente (solo per i test che lo chiedono con boot({now})):
-// così un test che dipende da "oggi" dà lo stesso risultato in qualsiasi giorno giri.
+// Orologio della finestra che parte da `now` e poi scorre normalmente. Di base è un giorno di dicembre 2026, il mese dei dati finti:
+// così le prove danno lo stesso risultato in qualsiasi giorno girino (con la data vera, dal 1° gennaio 2027 sarebbero fallite). boot({now:null}) = data vera.
 function clockAt(w,now){const RD=w.Date,off=new RD(now).getTime()-RD.now();
   function FD(...a){if(!new.target)return new RD(RD.now()+off).toString();return a.length?new RD(...a):new RD(RD.now()+off)}
   FD.prototype=RD.prototype;FD.now=()=>RD.now()+off;FD.UTC=RD.UTC;FD.parse=RD.parse;w.Date=FD}
-export async function boot({role='manager',published=true,month='2026-12',now=null}={}){
+export async function boot({role='manager',published=true,month='2026-12',now='2026-12-19T10:00:00'}={}){
 let html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8').replace(/<script src=[^>]*><\/script>/g,'').replace(/<link[^>]*leaflet[^>]*>/g,'');
 const B='b1',DEP='d1',sh=[{id:'s1',business_id:B,department_id:DEP,code:'M',name:'Mattina',start_time:'07:00',end_time:'15:00',need:2,color:'#D97706',position:0},{id:'s2',business_id:B,department_id:DEP,code:'P',name:'Pomeriggio',start_time:'15:00',end_time:'23:00',need:1,color:'#2563EB',position:1},{id:'s3',business_id:B,department_id:DEP,code:'N',name:'Notte',start_time:'23:00',end_time:'07:00',need:1,color:'#4C1D95',position:2}];
 const rules={totalRooms:160,maxConsec:5,maxConsecEx:6,minRest:11,restPerWeek:2,restAfterNight:2,restBlock:3,freeWeekends:1,noSingleDays:true,sendTo:3};
@@ -55,7 +55,7 @@ const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/turnario/
     if(b.action==='export_data')res={format:'turnario-backup-1'};
     if(b.action==='apply_plan')res={ok:true,changed:12};
     if(b.action==='swap_options')res={options:[{to:'m3',name:'Persona 3',day2:month+'-20',s2:'M'}]};
-    if(b.action==='leaves_overview')res={year:2026,canDecide:role!=='emp',people:[{id:'boss',name:'Giorgio Bellini',department_id:DEP,entitled:26,carried:2,accrued:23.83,used:5,pending:3,left:20.83,leftYearEnd:23,rolLeft:80.5,contract:{kind:'full',weekly_hours:40,days_per_week:5},payslip:null,summerPrev:0},{id:'m2',name:'Persona 2',department_id:DEP,entitled:26,carried:0,accrued:23.83,used:3,pending:0,left:20.83,leftYearEnd:23,rolLeft:50,contract:{kind:'part',weekly_hours:24,days_per_week:3,part_days:[1,3,5]},payslip:{period:'2026-10-01',leave_left:15.67,rol_left_hours:44}}],pending:[{id:'l2',member_id:'m3',name:'Persona 3',kind:'ferie',date_from:'2027-07-01',date_to:'2027-07-10',days:8,overlap:1,summer:true,summerPrev:4,left:20,priority:1,created_at:new Date().toISOString()}],mine:[{id:'l3',member_id:'boss',kind:'ferie',status:'pending',date_from:'2027-01-10',date_to:'2027-01-12',days:3,created_at:new Date().toISOString()}]};
+    if(b.action==='leaves_overview')res={year:b.year||2026,canDecide:role!=='emp',people:[{id:'boss',name:'Giorgio Bellini',department_id:DEP,entitled:26,carried:2,accrued:23.83,used:5,pending:3,left:20.83,leftYearEnd:23,rolLeft:80.5,contract:{kind:'full',weekly_hours:40,days_per_week:5},payslip:null,summerPrev:0},{id:'m2',name:'Persona 2',department_id:DEP,entitled:26,carried:0,accrued:23.83,used:3,pending:0,left:20.83,leftYearEnd:23,rolLeft:50,contract:{kind:'part',weekly_hours:24,days_per_week:3,part_days:[1,3,5]},payslip:{period:'2026-10-01',leave_left:15.67,rol_left_hours:44}}],pending:[{id:'l2',member_id:'m3',name:'Persona 3',kind:'ferie',date_from:'2027-07-01',date_to:'2027-07-10',days:8,overlap:1,summer:true,summerPrev:4,left:20,priority:1,created_at:new Date().toISOString()}],mine:[{id:'l3',member_id:'boss',kind:'ferie',status:'pending',date_from:'2027-01-10',date_to:'2027-01-12',days:3,created_at:new Date().toISOString()}]};
     return{ok:true,status:200,json:async()=>res}};
 }});
 const w=dom.window,errs=[];w.addEventListener('error',e=>errs.push(e.message));

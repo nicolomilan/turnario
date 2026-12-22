@@ -90,6 +90,11 @@ T.members.forEach(m=>(m.created_at='2025-11-20T09:00:00+00:00'));r=await chiama(
 {const luca=r.people.find(p=>p.id==='luca'),sara=r.people.find(p=>p.id==='sara');
 ok('entrato in Turnario a novembre 2025: dal 2025 passano solo 2 mesi (4,33), e la pagina sa da quando',luca.carried===4.33&&luca.carriedSince==='2025-11',luca);
 ok('… chi ha le ferie dell\'estate registrate ha il conto intero (3)',sara.carried===3&&sara.carriedSince===null,sara)}
+// Value: protects=la busta paga registrata il primo mese conta davvero; fails_when=si torna a leggere le buste solo dall'anno d'ingresso
+//   ("Salvato", ma il residuo resta 0); why_new=trovato in revisione il 22/12/2026; seam=database finto; no_claim=la lettura della foto
+T.members.forEach(m=>(m.created_at='2026-01-10T09:00:00+00:00'));T.leaves=[];
+await chiama('capo','save_payslip',{member_id:'sara',period:'2025-12',leave_left:'9.5',rol_left_hours:'30'});r=await chiama('direttore','leaves_overview',{year:2026});
+ok('entrata a gennaio 2026, busta paga di dicembre 2025: si parte da 9,5; senza busta paga da 0',r.people.find(p=>p.id==='sara').carried===9.5&&r.people.find(p=>p.id==='luca').carried===0,r.people);
 
 console.log('Gestionale e portale lavoro');
 hotel({minRest:11});
@@ -97,6 +102,9 @@ r=await chiama('capo','save_pms',{pms:'  Prova PMS '});ok('chi prepara i turni s
 r=await chiama('sara','save_pms',{pms:'Altro'});ok('un dipendente no (403)',r.stato===403&&T.businesses[0].rules.pms==='Prova PMS',r);
 const annuncio={title:'Aiuto sala',kind:'junior',questions:[]};
 for(const p of['free','turni']){hotel({city:'Rimini'},p);r=await chiama('direttore','job_save',annuncio);ok(`piano ${p}: niente annunci nuovi (402)`,r.stato===402&&!(T.job_posts||[]).length,r)}
+{const prova=contract=>chiama('direttore','generate',{month:'2027-01',department_id:SALA,simulate:{exclude:[],extra:contract?1:0,contract}}),A={days_per_week:5,weekly_hours:40};
+ const E={};for(const p of['free','turni','completo','unlimited']){hotel({city:'Rimini'},p);T.shift_types=[{id:'t1',business_id:B,code:'M',name:'Mattina',start_time:'07:00',end_time:'15:00',color:'#fff',sort:1,department_id:SALA}];E[p]=[(await prova()).stato,(await prova(A)).stato]}
+ ok('"Valuta un\'assunzione": con Gratis e Turni il server dice 402, con gli altri piani risponde; le altre simulazioni restano',JSON.stringify(E)==='{"free":[200,402],"turni":[200,402],"completo":[200,200],"unlimited":[200,200]}',E)}
 hotel({city:'Rimini'},'completo');r=await chiama('direttore','job_save',annuncio);const id=r.id;
 ok('piano completo: l\'annuncio si pubblica e si vede da fuori, senza il nome dell\'hotel',r.stato===200&&(T.job_posts[0].status='open')&&(r=await chiama('','jobs_list')).offers.length===1&&!/Hotel finto/.test(JSON.stringify(r)),r);
 T.businesses[0].plan='free';r=await chiama('','jobs_list');ok('se il piano scende a Gratis l\'annuncio non si vede più',r.offers.length===0,r);
