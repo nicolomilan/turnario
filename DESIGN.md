@@ -9,7 +9,7 @@ Riferimento scelto dal titolare: livello di cura di Apple, struttura classica de
 - Sfumatura del marchio (`--grad`) per i dettagli che devono brillare (titolo d'apertura, numeri, barre, bordi luminosi), solo nei blu: chiaro #004F9E → #0A66C2 → #3D8BEB; scuro, più luminosa, #B9DAFF → #6CB4FF → #1A73D9. Mai sul testo lungo.
 - Colori dei turni presi dai reparti dell'app (mattina ambra, pomeriggio blu, notte viola).
 
-## App (index.html), stesso stile dal 19/12/2026 (v151)
+## App (index.html), stesso stile dal 19/12/2026 (v153)
 - Accento #0A66C2 (testo blu #0A5DB0; su scuro #1A73D9, testo #6CB4FF). Fondo chiaro #F2F2F7 in tinta unita con un alone blu leggerissimo in cima (niente luci colorate); scuro nero #000000 con tessere #121214, solo blu. Pagina di accesso nel tema scuro: per ora restano le luci calde di prima.
 - La sfumatura del marchio (solo blu, come nel sito) va su barra di caricamento, cifre grandi, titolo della pagina di accesso e anello della scheda attiva nella barra in basso; un pallino colorato per ogni gruppo del menu.
 - Con "riduci animazioni" tutto fermo; con i colori forzati del sistema si torna ai colori pieni.

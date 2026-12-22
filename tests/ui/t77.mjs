@@ -1,4 +1,4 @@
-// v151: regole delle ferie decise da Nicolò il 19/12/2026.
+// v153: regole delle ferie decise da Nicolò il 19/12/2026.
 // 1) conto dei giorni (sabato escluso per chi lavora 5 giorni o meno) e saldo con il riporto automatico dall'anno prima
 //    (una riga scritta a mano o una busta paga valgono di più; 0 prima dell'assunzione o del primo anno dell'hotel; i ROL non passano);
 // 2) avviso per chi approva, cumulativo per persona nell'ordine della coda; avviso per chi chiede prima di inviare;

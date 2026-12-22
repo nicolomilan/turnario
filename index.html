@@ -440,7 +440,7 @@ nav.bottom .rocket::before{display:none}
 .pkoffer .grow{min-width:180px}
 .pkoffer .row{margin-left:auto}
 @media (forced-colors:active){.stats b,.tile .big,.auth .hero h1{-webkit-text-fill-color:currentColor;background:none}nav.bottom button.on::before{display:none}}
-/* ===== v151 · colori scelti da Nicolò il 19/12/2026 =====
+/* ===== v153 · colori scelti da Nicolò il 19/12/2026 =====
    Tema chiaro: sfondo C (tinta unita, alone blu leggerissimo in cima, sfumature solo nel blu dell'app).
    Tema scuro: B · Nero, come nella colonna "Come oggi" delle foto. */
 @media (prefers-color-scheme:light){
@@ -3379,7 +3379,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v151';
+const APP_V='v153';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -3413,7 +3413,7 @@ const KB=[
  ['Come vedo la settimana di tutti i team?','settimana tutti team planning opera vista','Planning › Settimana di tutti i team: una pagina per la settimana, con camere occupate e commenti riservati ai responsabili.','settimana','lead'],
  ['Come faccio a preparare anch\'io i turni di un reparto che ha un capo?','direttore turni front office capo reparto fare anche io preparare','Regole › Chi prepara i turni › "Li faccio anch\'io". Oppure nel Planning apri il reparto e tocca "Voglio prepararli anch\'io". Puoi tornare indietro quando vuoi.','turni','dir'],
  ['Come importo l\'occupazione dal gestionale (PMS)?','opera protel mews ericsoft pms gestionale occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa dal PMS: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
- ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
+ ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole › Codici turno ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
  ['Come vedo i costi del personale?','costi personale costo orario camera occupata produttivita','Report › Costi e produttività: costo stimato, ore e turni per camera occupata, team per team. Il costo orario si imposta lì o nel contratto della persona.','costi','dir'],
  ['Posso esportare i turni come li facevamo prima?','formato vecchio esportare excel come prima direttore stampa','Report › Esporta nel tuo formato: carica 2-4 file Excel dei vecchi turni, imparo come erano fatti (nomi, sigle, reparti, totali, titolo) e ogni mese esporto i turni nuovi nello stesso formato.','formato','lead'],
  ['Come imposto l\'orario di un tirocinante?','tirocinante junior orario personale diverso pausa stagista','In Planning turni › Squadra, nella riga della persona: "Orario personale" (es. 8:30-15:15 con 45 minuti di pausa). Vale ogni volta che è in turno, anche solo per un turno se lo scegli.','turni','lead'],
@@ -3421,10 +3421,10 @@ const KB=[
  ['Come carico le timbrature?','timbrature presenze ritardi excel rilevatore','Report › Presenze: carica l\'Excel del rilevatore e vedi ritardi, timbrature mancate e uscite anticipate.','presenze','dir'],
  ['Cos\'è il report della direzione?','report direzione mensile voci','Report › Direzione: ogni mese le voci scelte (giorni lavorati, ferie, malattie, scambi, qualità dei piani…), da stampare o esportare.','direzione','dir'],
  ['Come aggiungo una persona?','aggiungere persona dipendente nuovo assunto personale','Menu › Dipendenti e responsabili: aggiungi nome, team e mansione. Se non ha email, spunta "Senza email" e le dai un codice o QR.','staff','dir'],
- ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
+ ['Come cambio le regole di riposo?','regole riposo ore tra turni giorni di fila weekend libero','Menu › Regole › Vincoli e priorità: ore minime tra due turni, giorni di fila, riposi dopo le notti, weekend liberi, limite dei "non posso" e tempo per rispondere ai cambi.','regole','dir'],
  ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
  ['Come segnalo un problema?','bug problema errore segnalare non funziona','Tocca la coccinella 🐞, oppure qui accanto la scheda "Segnala un problema": scrivi cosa è successo, allega o incolla uno screenshot. Il nostro team la vede subito, con la pagina e il dispositivo.','','all'],
- ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
+ ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › Vincoli e priorità › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
  ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole del planning ogni regola si può allentare o spegnere: Sempre, una percentuale, oppure Spenta. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo scelto da te. Lì scegli anche il personale: completo o all\'osso.','flex','dir'],
  ['Come registro un errore di un dipendente con le prove?','errore dipendente prove foto documenti contestazione disciplinare licenziamento registro provvedimenti ricevuta giustificazioni','Menu › Direzione › Registro provvedimenti: crea l\'episodio con data, costo e prove (foto e documenti, anche incollati), poi invia la contestazione: il dipendente conferma la lettura e ha 5 giorni per le giustificazioni. Tutto resta nello storico e si stampa il fascicolo.','provv','dir']
 ];
@@ -5898,7 +5898,81 @@ window.rhythmLevel=curOf;
 })();
 </script>
 <script>
-/* ===== v151: ferie in attesa anche in "Richieste", pulsanti 🐞 e ? che si spostano mentre si scorre, persone del piano Gratis, inglese ===== */
+/* ===== Regole in schede: Codici turno, Vincoli e priorità, Squadra, Stagioni e picchi, Privacy =====
+   Le schede chiuse restano nella pagina ma nascoste: quello che hai scritto non si perde e "Salva" lo trova.
+   Su iPhone disegnare insieme tutti i campi ora di tutti i reparti rallentava Safari: se ne mostra un reparto per volta. */
+(function(){
+const st=document.createElement('style');st.textContent='#rg-tabs{border-radius:18px}#rg-tabs button{flex:1 0 auto}';document.head.appendChild(st);
+const TABS=[['codici','Codici turno'],['vincoli','Vincoli e priorità'],['squadra','Squadra'],['stagioni','Stagioni e picchi'],['privacy','Privacy']];
+const HOME=[[/^(Nuovo team|Turni con orario deciso|Chi prepara i turni)/,'codici'],[/^(Squadra ·|Preferenze dei dipendenti|Chi riceve le richieste)/,'squadra'],[/^(Stagioni|Picchi di lavoro|Personale in base al lavoro)/,'stagioni'],[/^(Dati e privacy|Privacy)/,'privacy']];
+const teams=()=>{const T=editableTeams();return new Set(T.map(d=>d.name.trim())).size===T.length?T:[]}; // nomi uguali: niente scelta, si vedono tutti
+const curTeam=T=>(T.find(d=>d.id===ui.rgTeam)||T[0]||{}).id;
+const _rg=V.regole;V.regole=()=>{
+  const box=document.createElement('template');box.innerHTML=_rg();const T=teams(),got={},top=[];
+  [...box.content.children].forEach(el=>{
+    if(!el.classList.contains('card')){top.push(el.outerHTML);return}
+    const t=((el.querySelector('h3')||{}).textContent||'').trim(),dp=T.find(d=>t===d.name.trim()||(/^(Squadra|Picchi di lavoro|Personale in base al lavoro) · /.test(t)&&t.slice(t.indexOf(' · ')+3)===d.name.trim()));
+    const k=el.querySelector('[data-act=addshift]')?'codici':(HOME.find(([re])=>re.test(t))||[,'vincoli'])[1];
+    (got[k]=got[k]||[]).push([dp?dp.id:'',el.outerHTML])});
+  const on=TABS.filter(([k])=>got[k]),tab=(on.find(([k])=>k===ui.rgTab)||on[0]||[])[0],tm=curTeam(T);
+  const many=T.length>1,save=isMgr()&&D.shifts.length?'<div class="row" style="margin:0 0 14px"><button class="primary" data-act="saverules">Salva i turni</button></div>':'';
+  return top.join('')+`<div class="seg" id="rg-tabs">${on.map(([k,l])=>`<button class="${k===tab?'on':''}" aria-pressed="${k===tab}" data-act="rgtab" data-v="${k}">${l}</button>`).join('')}</div>`
+    +on.map(([k])=>{const L=got[k],own=L.filter(x=>x[0]);
+      return`<div data-rg="${k}" ${k===tab?'':'hidden'}>${many&&own.length?`<label class="f">Reparto<select data-rgteam>${T.map(d=>`<option value="${d.id}" ${d.id===tm?'selected':''}>${h(d.name)}</option>`).join('')}</select></label>`:''}${own.map(([id,x])=>`<div data-rgd="${id}" ${id===tm?'':'hidden'}>${x}</div>`).join('')}${k==='codici'?save:''}${L.filter(x=>!x[0]).map(x=>x[1]).join('')}</div>`}).join('')};
+// si cambia scheda senza ridisegnare la pagina, così le modifiche non salvate restano
+A.rgtab=v=>{ui.rgTab=v;document.querySelectorAll('[data-rg]').forEach(x=>{x.hidden=x.dataset.rg!==v});
+  document.querySelectorAll('#rg-tabs button').forEach(b=>{const y=b.dataset.v===v;b.classList.toggle('on',y);b.setAttribute('aria-pressed',y)})};
+document.addEventListener('change',e=>{const s=e.target;if(!s.matches||!s.matches('[data-rgteam]'))return;ui.rgTeam=s.value;
+  document.querySelectorAll('[data-rgteam]').forEach(x=>{x.value=s.value});document.querySelectorAll('[data-rgd]').forEach(x=>{x.hidden=x.dataset.rgd!==s.value})});
+})();
+</script>
+<script>
+/* ===== Report da consegnare: stampa con intestazione e firma, CSV del Report direzione dai dati (numeri veri, non il testo della pagina) ===== */
+(function(){
+const n=x=>typeof x==='number'?String(Math.round(x*100)/100).replace('.',','):x==null?'':String(x);
+// una riga per dato: [dettaglio, misura, valore, nota]
+const ROWS={
+ 'Giorni lavorati per team':S=>S.worked.flatMap(x=>[[x.team,'giorni',x.days],[x.team,'giorni, mese prima',x.prev],[x.team,'giorni, anno prima',x.lastYear]]),
+ 'Costo del personale stimato':S=>[['Totale','euro',S.cost.total],...S.cost.teams.flatMap(x=>[[x.team,'ore',x.hours],[x.team,'euro',x.cost]])],
+ 'Personale per camera occupata':S=>S.perRoom.hasOcc?[['Media del mese','persone per camera',S.perRoom.avg],...S.perRoom.peaks.flatMap(x=>[[x.day,'persone',x.staff],[x.day,'camere',x.rooms]])]:[],
+ 'Giorni sopra o sotto organico':S=>[['Totale','giorni sotto organico',S.staffing.under],['Totale','giorni sopra organico',S.staffing.over],...S.staffing.days.map(x=>[x.team,'persone mancanti',x.missing,x.day])],
+ 'Turni scoperti e chi li ha coperti':S=>[['Totale','posti scoperti',S.uncovered.slots],...S.uncovered.coveredByColleagues.map(x=>[x.name,'coperture',x.count])],
+ 'Ferie non godute per team':S=>[...S.leaveLeft.teams.map(x=>[x.team,'giorni residui',x.left]),...S.leaveLeft.top.map(x=>[x.name,'giorni a fine anno',x.yearEnd])],
+ 'Ferie estive':S=>[['Totale','periodi approvati',S.summer.approved],['Totale','giorni approvati',S.summer.days],['Totale','richieste in attesa',S.summer.pending]],
+ 'Malattie del mese':S=>[['Totale','giorni',S.sick.days],['Totale','persone',S.sick.people],['Totale','giorni, mese prima',S.sick.prev]],
+ 'Permessi ROL':S=>[['Totale','ore usate nel mese',S.rol.usedMonth],...S.rol.teams.map(x=>[x.team,'ore residue',x.left])],
+ 'Notti, weekend e festivi per persona':S=>[['Media 12 mesi','notti',S.fairness.avg.nights],['Media 12 mesi','giorni di weekend',S.fairness.avg.weekends],['Media 12 mesi','festivi',S.fairness.avg.holidays],...S.fairness.above.flatMap(x=>[[x.name,'notti',x.nights],[x.name,'giorni di weekend',x.weekends]])],
+ 'Weekend liberi e riposi garantiti':S=>[['Totale','persone senza weekend libero',S.comfort.noWeekend.length],['Totale','persone senza 3 riposi di fila',S.comfort.noBlock.length],...S.comfort.noWeekend.map(x=>[x,'senza weekend libero',1]),...S.comfort.noBlock.map(x=>[x,'senza 3 riposi di fila',1])],
+ 'Sesti giorni e giorni isolati':S=>[['Totale','sesti giorni di fila',S.sixIso.six],['Totale','giorni isolati',S.sixIso.isolated],...S.sixIso.who.flatMap(x=>[[x.name,'sesti giorni di fila',x.six],[x.name,'giorni isolati',x.isolated]])],
+ 'Scambi e coperture':S=>[['Totale','scambi e coperture',S.swaps.total],...S.swaps.helpers.map(x=>[x.name,'aiuti dati',x.count]),...S.swaps.askers.map(x=>[x.name,'richieste fatte',x.count])],
+ 'Richieste rifiutate o scadute':S=>[['Totale','scadute senza risposta',S.refused.failed],['Totale','rifiutate',S.refused.rejected],['Totale','approvate',S.refused.approved]],
+ 'Presa visione dei turni':S=>S.ack.flatMap(x=>x.version?[[x.team,'persone che hanno visto',x.seen,x.missing.length?'mancano: '+x.missing.join(', '):''],[x.team,'persone totali',x.total]]:[[x.team,'persone che hanno visto','','non pubblicato']]),
+ 'Modifiche dopo la pubblicazione':S=>S.changes.map(x=>[x.team,'celle modificate',x.published?x.cells:'',x.published?Object.entries(x.by).map(([k,v])=>k+' '+v).join(', '):'non pubblicato']),
+ 'Puntualità dei responsabili nel pubblicare':S=>S.punctual.map(x=>[x.team,'giorni prima dell\'inizio del mese',x.publishedAt?x.daysBefore:'',x.publishedAt?x.scheduler:'non pubblicato']),
+ 'Qualità dei piani':S=>S.quality.map(x=>[x.team,'punti su 100',x.score,x.why.join(', ')]),
+ 'Eventi e stagioni: previsto contro effettivo':S=>S.events.flatMap(x=>[[x.team,'persone previste',x.need,x.day+' '+x.event],[x.team,'persone in turno',x.have,x.day+' '+x.event]]),
+ 'Abitudini sulle richieste (6 mesi)':S=>((S.habits||{}).flagged||[]).map(x=>[x.name,'segnali',x.flags.length,x.flags.join(', ')]),
+ 'Copertura dei responsabili':S=>[['Totale','giorni senza un responsabile',S.leaders.noLeaderDays.length,S.leaders.noLeaderDays.join(', ')],...S.leaders.weekends.map(x=>[x.name,'giorni di weekend lavorati',x.weekends])]};
+A.drcsv=function(){const R=ui.dr;if(!R||!R.data)return;const F=R.settings.fields&&R.settings.fields.length?R.settings.fields:R.allFields.slice(0,8);
+  const rows=[['Mese','Voce','Dettaglio','Misura','Valore','Nota'],...F.flatMap(f=>{let L=[];try{L=ROWS[f]?ROWS[f](R.data):[]}catch(e){console.error(e);L=[['','','','dato non disponibile']]}return L.map(([a,b,c,d])=>[R.month,f,a,b,c,d])})];
+  const q=x=>{const s=n(x);return/[;"\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+  download(`report-direzione-${R.month}.csv`,'\uFEFF'+rows.map(r=>r.map(q).join(';')).join('\r\n'),'text/csv')};
+// intestazione e firma uguali per tutti i report stampati
+const top=t=>`<div class="phd"><b>${h(D.business.name)}</b><span>Stampato il ${new Date().toLocaleDateString('it-IT')}</span></div><h1>${t}</h1>`;
+const sign='<div class="psg"><span>Data</span><span>Timbro e firma della direzione</span></div>';
+const st=document.createElement('style');st.textContent='@media print{#print .phd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:6px;font-size:10px}#print .phd b{font-size:14px}#print .psg{display:flex;justify-content:flex-end;gap:30px;margin-top:34px;break-inside:avoid}#print .psg span{border-top:1px solid #000;padding-top:3px;width:210px;text-align:center}#print table.ppay{page-break-inside:auto}#print table.ppay tr{break-inside:avoid}#print table.ppay td,#print table.ppay th{font-size:7.5px;overflow-wrap:anywhere}#print table.ppay .n{white-space:normal}}';document.head.appendChild(st);
+['drprint','attprint'].forEach(k=>{const f=A[k];A[k]=function(){f.apply(this,arguments);const P=document.getElementById('print'),t=P&&P.querySelector('h1');if(!t||P.querySelector('.phd'))return;
+  const title=t.textContent.split(' · ').slice(-1)[0];t.outerHTML=top(h(title));P.insertAdjacentHTML('beforeend',sign)}});
+// foglio presenze per il consulente: stampa o PDF
+A.payprint=function(){const R=ui.pay;if(!R||!R.people)return;const S={...PDEF,...(R.settings||{})},T=payTable(R,S),k=S.codes?3:2,days=R.people[0]?R.people[0].days.length:0;
+  const w=T.head.map((_,i)=>i<k?(k===3?[4,7,5][i]:[8,5][i]):i<k+days?1:2),sum=w.reduce((a,b)=>a+b,0),cls=i=>i<k?' class="n" style="width:auto"':'';
+  document.getElementById('print').innerHTML=top(`Presenze ${monthLabel(R.month)}`)+`<table class="ppay"><colgroup>${w.map(x=>`<col style="width:${(x/sum*100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${T.head.map((x,i)=>`<th${cls(i)}>${h(x)}</th>`).join('')}</tr></thead><tbody>${T.rows.map(r=>`<tr>${r.map((x,i)=>`<td${cls(i)}>${h(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="leg">${[[S.work,'presente'],[S.rest,'riposo'],[S.ferie,'ferie'],[S.permesso,'permesso'],[S.malattia,'malattia'],[S.corso,'corso']].filter(x=>x[0]).map(([a,b])=>`<span>${h(a)} = ${b}</span>`).join('')}</div>${sign}`;
+  setTimeout(()=>window.print(),50)};
+const _vp=V.paghe;V.paghe=function(){return _vp.apply(this,arguments).replace(/(<button class="ghost sm" data-act="paycsv" (disabled)?[^>]*>CSV<\/button>)/,(m,a,d)=>`${a}<button class="ghost sm" data-act="payprint" ${d||''}>Stampa / PDF</button>`)};
+})();
+</script>
+<script>
+/* ===== v153: ferie in attesa anche in "Richieste", pulsanti 🐞 e ? che si spostano mentre si scorre, persone del piano Gratis, inglese ===== */
 (function(){
 /* --- ferie e permessi in attesa per chi li approva: anno in corso e prossimo (il server dà un anno per volta).
    Si caricano solo per chi approva e dopo i dati del mese: l'avvio non aspetta. --- */

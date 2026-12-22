@@ -1,4 +1,4 @@
-// v151 (correzioni del Vigilante): ferie in attesa in "Richieste" e un solo conteggio, "chiedi a un collega" che segue Dal/Al,
+// v153 (correzioni del Vigilante): ferie in attesa in "Richieste" e un solo conteggio, "chiedi a un collega" che segue Dal/Al,
 // turni di prova dell'hotel nuovo un team alla volta, persona senza email, gestionale per la direzione e per chi prepara i turni, ferie dell'anno prossimo, testi e inglese
 import {boot} from './h.mjs';
 // "oggi" nella finestra parte sempre dal 19/12/2026 (giorno in cui è stato scritto il test): i giorni futuri del mese di prova,
@@ -150,4 +150,4 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   ok('dipendente: il menu torna com\'era e nessun salvataggio',D.getElementById('oc-pms').value===''&&!calls.some(c=>c.action==='save_pms'||c.action==='save_settings'),D.getElementById('oc-pms').value);
   ok('nessun errore (dipendente)',!errs.length,errs.join(' | '));
 }
-console.log(bad?`V151: ${bad} PROBLEMI`:'V151: TUTTO OK');process.exit(bad?1:0);
+console.log(bad?`V153: ${bad} PROBLEMI`:'V153: TUTTO OK');process.exit(bad?1:0);

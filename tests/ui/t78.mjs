@@ -1,4 +1,4 @@
-// v151: al massimo un turno in più al mese, solo per coprire un buco (regola decisa da Nicolò il 19/12/2026).
+// v153: al massimo un turno in più al mese, solo per coprire un buco (regola decisa da Nicolò il 19/12/2026).
 // Il motore conta prima le celle fisse di tutto il mese, gli scambi di comodità non danno ore oltre il contratto,
 // e ogni versione dice chi ha il turno in più ("Turno in più: Giulia +8 h").
 import {boot} from './h.mjs';
