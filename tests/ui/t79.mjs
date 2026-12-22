@@ -1,4 +1,4 @@
-// v150: inglese per i dipendenti, testi rimasti in italiano trovati con il telefono vero il 19/12/2026:
+// v151: inglese per i dipendenti, testi rimasti in italiano trovati con il telefono vero il 19/12/2026:
 // "Prossimo turno", le spiegazioni "i" (si vede il testo di data-tip), "14 h fa" da solo, "Notifiche · 2 da leggere",
 // "Tutto l'hotel", "40h/5gg"; e "14 h fa" che diventava "14 h Aug" ("ago" letto come agosto).
 import {boot} from './h.mjs';

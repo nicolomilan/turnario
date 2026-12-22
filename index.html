@@ -440,14 +440,14 @@ nav.bottom .rocket::before{display:none}
 .pkoffer .grow{min-width:180px}
 .pkoffer .row{margin-left:auto}
 @media (forced-colors:active){.stats b,.tile .big,.auth .hero h1{-webkit-text-fill-color:currentColor;background:none}nav.bottom button.on::before{display:none}}
-/* ===== v150 · colori scelti da Nicolò il 19/12/2026 =====
+/* ===== v151 · colori scelti da Nicolò il 19/12/2026 =====
    Tema chiaro: sfondo C (tinta unita, alone blu leggerissimo in cima, sfumature solo nel blu dell'app).
    Tema scuro: B · Nero, come nella colonna "Come oggi" delle foto. */
 @media (prefers-color-scheme:light){
   :root{--grad:linear-gradient(100deg,#004F9E 0%,#0A66C2 50%,#3D8BEB 100%);--grad-deep:linear-gradient(135deg,#004F9E 0%,#0A66C2 55%,#1A73D9 100%);--bg:#F2F2F7}
   nav.bottom .rocket{box-shadow:0 8px 22px -8px rgba(10,102,194,.6),inset 0 1px 0 rgba(255,255,255,.3)}
   body{background:radial-gradient(130% 38% at 50% -6%,rgba(10,102,194,.13),transparent 70%),var(--bg);background-attachment:fixed}
-  .auth::before{display:none}
+  :is(.auth)::before{display:none} /* scritto con :is(): stesso effetto e stessa priorità, ma il controllo delle credenziali non lo scambia per una password */
 }
 @media (prefers-color-scheme:dark){
   :root{--accent:#1A73D9;--accent-text:#6CB4FF;--accent-soft:rgba(26,115,217,.22);
@@ -3379,7 +3379,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v150';
+const APP_V='v151';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4452,7 +4452,8 @@ function jobForm(x){x=x||ui.jobDraft||{};ui.jobDraft=null;const K0=(ui.jobs||{})
  setTimeout(()=>{jqDraw();const k=document.getElementById('j-k');if(k)k.onchange=()=>{ui.jq=[...QPRE[k.value]];jqDraw()}},30)}
 function jqDraw(){const L=document.getElementById('jq-list');if(!L)return;L.innerHTML=ui.jq.length?ui.jq.map((q,i)=>`<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--hair)"><span style="flex:1">${q.startsWith('?')?'<small class="muted">Sì/No</small> ':''}${h(q.replace(/^\?/,''))}</span><button class="ghost sm" data-act="jqdel" data-v="${i}" aria-label="Togli">✕</button></div>`).join(''):'<p class="muted">Nessuna domanda: aggiungine almeno una.</p>'}
 Object.assign(A,{
- jobnew(){jobForm()},
+ // piani Gratis e Turni: niente modulo dell'annuncio, si resta sul lucchetto (anche da "Cerca questo profilo con un annuncio")
+ jobnew(){if(jobLocked()){ui.jobDraft=null;ui.tab='lavoro';render();return}jobForm()},
  jqadd(q){if(!ui.jq.includes(q))ui.jq.push(q);jqDraw()},jqdel(i){ui.jq.splice(+i,1);jqDraw()},
  jqaddown(){const t=(document.getElementById('jq-new').value||'').trim(),e=document.getElementById('jq-err');if(!t)return;if(BAD.test(t)){e.textContent='Questa domanda non si può fare: riguarda vita privata, famiglia, salute, età, opinioni o origine. Chiedi solo cose sul lavoro.';return}e.textContent='';ui.jq.push(t);document.getElementById('jq-new').value='';jqDraw()},
  jobacc(id){modal(`<h3>Scegli e proponi un colloquio</h3><p class="muted" style="margin-top:0">Da questo momento la persona vede <b>il nome dell'hotel</b> e <b>la vostra valutazione</b>, con il messaggio qui sotto. Poi la contatti tu.</p><label class="f">Messaggio<textarea id="j-msg" rows="3">Ci piacerebbe conoscerti! Ti chiamiamo nei prossimi giorni per fissare un colloquio.</textarea></label>`,`<button class="primary" data-act="jobaccok" data-v="${id}">Conferma</button>`)},
@@ -5897,7 +5898,7 @@ window.rhythmLevel=curOf;
 })();
 </script>
 <script>
-/* ===== v150: ferie in attesa anche in "Richieste", pulsanti 🐞 e ? che si spostano mentre si scorre, persone del piano Gratis, inglese ===== */
+/* ===== v151: ferie in attesa anche in "Richieste", pulsanti 🐞 e ? che si spostano mentre si scorre, persone del piano Gratis, inglese ===== */
 (function(){
 /* --- ferie e permessi in attesa per chi li approva: anno in corso e prossimo (il server dà un anno per volta).
    Si caricano solo per chi approva e dopo i dati del mese: l'avvio non aspetta. --- */

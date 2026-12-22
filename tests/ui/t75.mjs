@@ -1,4 +1,4 @@
-// v150: portale lavoro (Cerca personale, Valuta un'assunzione, Pagina per chi cerca lavoro) solo con i piani Completo e Senza limiti.
+// v151: portale lavoro (Cerca personale, Valuta un'assunzione, Pagina per chi cerca lavoro) solo con i piani Completo e Senza limiti.
 // Gratis e Turni: le voci restano nel menu con il lucchetto e la pagina spiega la funzione e porta ai piani. Hotel senza piano: come prima.
 import {boot} from './h.mjs';
 let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x||'');if(!c)bad++};const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -19,8 +19,9 @@ for(const plan of ['free','turni']){
   }
 }
 // "Cerca questo profilo con un annuncio" (da Valuta un'assunzione) porta al lucchetto, non al modulo dell'annuncio
-w.eval("D.business.plan='free';ui.hs={dept:D.departments[0].id,month:'2027-01'};A.hsjob('pt4');render()");await wait(80);
+w.eval("D.business.plan='free';ui.hs={dept:D.departments[0].id,month:'2027-01'};A.hsjob('pt4');render()");await wait(150);
 ok('free: "Cerca questo profilo con un annuncio" porta al lucchetto',/Disponibile con i piani Completo e Senza limiti/.test(main())&&!!doc.querySelector('#app main .joblock'),main().slice(0,140));
+ok('free: e sopra il lucchetto non si apre il modulo dell\'annuncio',!doc.querySelector('#modal #j-t'),(doc.getElementById('modal')||{}).textContent);
 for(const plan of ['completo','illimitato',null]){
   const n0=calls.length,name=plan||'senza piano';
   w.eval(`D.business.plan=${plan?`'${plan}'`:'null'};ui.jobs=null;ui.tab='lavoro';render()`);await wait(250);

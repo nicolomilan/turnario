@@ -1,11 +1,14 @@
-// v150 (correzioni del Vigilante): ferie in attesa in "Richieste" e un solo conteggio, "chiedi a un collega" che segue Dal/Al,
+// v151 (correzioni del Vigilante): ferie in attesa in "Richieste" e un solo conteggio, "chiedi a un collega" che segue Dal/Al,
 // turni di prova dell'hotel nuovo un team alla volta, persona senza email, gestionale per la direzione e per chi prepara i turni, ferie dell'anno prossimo, testi e inglese
 import {boot} from './h.mjs';
+// "oggi" nella finestra parte sempre dal 19/12/2026 (giorno in cui è stato scritto il test): i giorni futuri del mese di prova,
+// i mesi dei turni di prova (dicembre e gennaio) e le ferie dell'anno prossimo non dipendono dal giorno in cui gira.
+const NOW='2026-12-19T10:00:00';
 let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x||'');if(!c)bad++};const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v);el.dispatchEvent(new w.Event('change',{bubbles:true}))};
 
 // 1) responsabile di team: ferie in attesa dentro "Da gestire", contate nel numero in basso e in Home (senza le notifiche)
-{const {w,click,errs,calls}=await boot({role:'fom',published:true});const D=w.document;await wait(300);
+{const {w,click,errs,calls}=await boot({role:'fom',published:true,now:NOW});const D=w.document;await wait(300);
   const ov=calls.filter(c=>c.action==='leaves_overview').map(c=>c.year);
   ok('chi approva: ferie in attesa di quest\'anno e del prossimo',new Set(ov).size===2,JSON.stringify(ov));
   w.eval("ui.tab='richieste';render()");await wait(150);
@@ -34,7 +37,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
 }
 
 // 2) dipendente: nessuna chiamata in più; "chiedi a un collega" segue subito Dal/Al; ferie dell'anno prossimo; settimana con il mese; inglese
-{const {w,click,errs,calls}=await boot({role:'emp',published:true});const D=w.document;await wait(300);
+{const {w,click,errs,calls}=await boot({role:'emp',published:true,now:NOW});const D=w.document;await wait(300);
   ok('chi non approva: nessuna chiamata per le ferie in attesa all\'avvio',!calls.some(c=>c.action==='leaves_overview'));
   const days=w.eval("(()=>{const s=seqOf(D.me.id),t=todayStr();return [...s.keys()].filter(d=>dateOf(d)>=t).map(d=>[d,s[d]])})()");
   const work=days.filter(x=>x[1]!=='R').map(x=>x[0]),rest=days.filter(x=>x[1]==='R').map(x=>x[0]);
@@ -85,7 +88,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
 }
 
 // 3) direzione: bozza (testo nuovo), persona senza email, piano Gratis, gestionale; sviluppatore: turni di prova un team alla volta
-{const {w,click,errs,calls}=await boot({role:'manager',published:false});const D=w.document;await wait(300);
+{const {w,click,errs,calls}=await boot({role:'manager',published:false,now:NOW});const D=w.document;await wait(300);
   w.eval("ui.tab='turni';render()");await wait(100);w.eval('A.drask()');await wait(50);
   const M=D.getElementById('modal');
   ok('bozza: "Vuoi mostrare la bozza di dicembre 2026 ai dipendenti di Front Office?"',/Vuoi mostrare la bozza di dicembre 2026 ai dipendenti di Front Office\?/.test(M.textContent)&&/La vedranno con la scritta Bozza\./.test(M.textContent),M.textContent.slice(0,200));
@@ -132,7 +135,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   ok('nessun errore (direzione)',!errs.length,errs.join(' | '));
 }
 // 4) responsabile di team (decisione di Nicolò, 19/12): il gestionale lo cambia anche lui, con save_pms (non con save_settings)
-{const {w,errs,calls}=await boot({role:'fom',published:true});const D=w.document;await wait(200);
+{const {w,errs,calls}=await boot({role:'fom',published:true,now:NOW});const D=w.document;await wait(200);
   D.body.insertAdjacentHTML('beforeend','<select id="oc-pms"><option>OPERA</option><option value="" selected>Altro / non so</option></select>');
   change(w,'oc-pms','OPERA');await wait(250);
   const sp=calls.filter(c=>c.action==='save_pms');
@@ -141,10 +144,10 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   ok('nessun errore',!errs.length,errs.join(' | '));
 }
 // 5) dipendente: il gestionale non si cambia e non parte nessun salvataggio
-{const {w,errs,calls}=await boot({role:'emp',published:true});const D=w.document;await wait(200);
+{const {w,errs,calls}=await boot({role:'emp',published:true,now:NOW});const D=w.document;await wait(200);
   D.body.insertAdjacentHTML('beforeend','<select id="oc-pms"><option>OPERA</option><option value="" selected>Altro / non so</option></select>');
   change(w,'oc-pms','OPERA');await wait(150);
   ok('dipendente: il menu torna com\'era e nessun salvataggio',D.getElementById('oc-pms').value===''&&!calls.some(c=>c.action==='save_pms'||c.action==='save_settings'),D.getElementById('oc-pms').value);
   ok('nessun errore (dipendente)',!errs.length,errs.join(' | '));
 }
-console.log(bad?`V150: ${bad} PROBLEMI`:'V150: TUTTO OK');process.exit(bad?1:0);
+console.log(bad?`V151: ${bad} PROBLEMI`:'V151: TUTTO OK');process.exit(bad?1:0);

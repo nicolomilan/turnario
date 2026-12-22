@@ -39,11 +39,21 @@ export function balance(year, d, today) {
   const { y: curY, m: curM } = today;
   const monthsTo = notYet ? 0 : Math.max(0, (year < curY ? 12 : year > curY ? 0 : curM) - startM + 1);
   const monthsLeft = notYet ? 0 : Math.max(0, year === curY ? 12 - Math.max(curM, startM - 1) : year > curY ? 12 - startM + 1 : 0);
-  const lv = (d.leaves || []).filter((l) => l.date_from <= `${year}-12-31` && l.date_to >= `${year}-01-01`);
+  const y0 = `${year}-01-01`, y1 = `${year}-12-31`;
+  const lv = (d.leaves || []).filter((l) => l.date_from <= y1 && l.date_to >= y0);
   const fer = lv.filter((l) => l.kind === 'ferie'), per = lv.filter((l) => l.kind === 'permesso');
-  const days = (l) => Number(l.days), hrs = (l) => (l.hours != null ? Number(l.hours) : Number(l.days) * hpd);
-  const used = sum(fer.filter((l) => l.status === 'approved'), days), pending = sum(fer.filter((l) => l.status === 'pending'), days);
-  const rolUsed = sum(per.filter((l) => l.status === 'approved'), hrs), rolPending = sum(per.filter((l) => l.status === 'pending'), hrs);
+  // Una richiesta a cavallo di Capodanno conta in ogni anno solo per la sua parte, in proporzione ai giorni lavorativi
+  // (stesso conto della richiesta: sabato escluso per chi lavora 5 giorni o meno): con il riporto automatico non si scala due volte.
+  const dpw = Number(d.contract?.days_per_week) || 6;
+  const share = (l) => {
+    if (l.date_from >= y0 && l.date_to <= y1) return 1;
+    const all = leaveCount(l.date_from, l.date_to, dpw);
+    if (!all) return l.date_from.slice(0, 4) === String(year) ? 1 : 0;
+    return leaveCount(l.date_from < y0 ? y0 : l.date_from, l.date_to > y1 ? y1 : l.date_to, dpw) / all;
+  };
+  const days = (l) => Number(l.days) * share(l), hrs = (l) => (l.hours != null ? Number(l.hours) : Number(l.days) * hpd) * share(l);
+  const used = r2(sum(fer.filter((l) => l.status === 'approved'), days)), pending = r2(sum(fer.filter((l) => l.status === 'pending'), days));
+  const rolUsed = r2(sum(per.filter((l) => l.status === 'approved'), hrs)), rolPending = r2(sum(per.filter((l) => l.status === 'pending'), hrs));
   const accrued = r2((annual / 12) * monthsTo), rolAccrued = r2((rolAnnual / 12) * monthsTo);
   // riporto dall'anno prima
   const row = (d.rows || []).find((r) => Number(r.year) === year);
