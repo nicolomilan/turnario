@@ -36,6 +36,29 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   ok('nessun errore (responsabile di team)',!errs.length,errs.join(' | '));
 }
 
+// 1b) direzione con "ogni capo prepara i turni del suo reparto": in "Da gestire" solo quello che può decidere lei
+// Value: protects=il numero su Richieste non promette richieste che il server rifiuta, e quelle del capo reparto arrivano alla direzione;
+//   fails_when=lvMay non segue più decide_leave; why_new=le altre prove hanno la direzione che decide tutto; seam=finto server; no_claim=il server vero è in t81
+{const {w,click,errs,calls}=await boot({role:'manager',published:true,now:NOW});const D=w.document;await wait(300);
+  w.eval(`D.business.rules={...D.business.rules,dirEditsAll:false};D.departments[0].scheduler_id='m2';
+   window.__ko=false;const _o=api;api=async(a,p)=>{if(a!=='leaves_overview')return _o(a,p);window.__n=(window.__n||0)+1;if(window.__ko)throw new Error('rete');
+    const P=(id,member_id)=>({id,member_id,kind:'ferie',status:'pending',date_from:'2026-12-28',date_to:'2026-12-29',days:2,name:'Persona '+member_id,left:9,afterYearEnd:9,unit:'giorni',created_at:'2026-12-18T10:00:00Z'});
+    return{year:p.year,canDecide:true,mine:[],people:[{id:'m2',name:'Persona m2',department_id:'d1'},{id:'m3',name:'Persona m3',department_id:'d1'}],pending:p.year===2026?[P('capo','m2'),P('altro','m3')]:[]}};
+   ui.lvp=null;ui.tab='richieste';render();lvpLoad()`);await wait(200);
+  const txt=()=>D.querySelector('#app main').textContent.replace(/\s+/g,' ');
+  ok('la richiesta del capo reparto si vede, quella del suo team no',!!D.querySelector('#app [data-act="lvok"][data-v="capo"]')&&!D.querySelector('#app [data-act="lvok"][data-v="altro"]')&&w.eval('reqQueue().lv.length')===1,txt().slice(0,300));
+  w.eval("ui.dev=false;D.business.rules={...D.business.rules,dirEditsAll:true};lvpStale();lvpLoad()");await wait(200);
+  ok('se la direzione prepara i turni di tutti, li vede tutti e due',w.eval('reqQueue().lv.length')===2,w.eval('JSON.stringify(ui.lvp)'));
+  // lettura non riuscita: si dice, non "Niente da gestire"
+  w.eval("window.__ko=true;ui.lvp=null;render();lvpLoad()");await wait(200);
+  ok('errore di caricamento: si dice e c\'è "Riprova", niente "Niente da gestire"',/Non riesco a caricare le ferie in attesa\. Riprova/.test(txt())&&!/Niente da gestire/.test(txt()),txt().slice(0,300));
+  w.eval("D.offers=[{id:'o1',to_member:D.me.id,status:'pending',created_at:new Date().toISOString()}];ui.tab='dashboard';render()");await wait(80);
+  ok('… e la tessera in Home dice "non caricate", non "0 ferie e permessi da approvare"',/Ferie in attesa: non caricate/.test(txt())&&!/0 ferie e permessi da approvare/.test(txt()),txt().slice(0,400));w.eval('D.offers=[]');
+  w.eval("window.__ko=false;ui.tab='richieste';render()");await click('lvpretry');await wait(200);
+  ok('"Riprova" le carica',w.eval('reqQueue().lv.length')===2&&!/Non riesco a caricare/.test(txt()),txt().slice(0,300));
+  ok('nessun errore (direzione, ogni capo il suo reparto)',!errs.length,errs.join(' | '));
+}
+
 // 2) dipendente: nessuna chiamata in più; "chiedi a un collega" segue subito Dal/Al; ferie dell'anno prossimo; settimana con il mese; inglese
 {const {w,click,errs,calls}=await boot({role:'emp',published:true,now:NOW});const D=w.document;await wait(300);
   ok('chi non approva: nessuna chiamata per le ferie in attesa all\'avvio',!calls.some(c=>c.action==='leaves_overview'));

@@ -20,6 +20,16 @@ console.log('Monte ore: un turno in più al massimo, seme per seme');
  ok('"over" dice chi ha ore in più e quante (oltre la tolleranza di 1 ora)',overOk,msg);
  ok('nessun turno scoperto',unc===0,unc)}
 
+// Value: protects=al massimo un turno in più anche con turni corti; fails_when=il margine torna a contare solo le ore (9: ci stanno due
+//   turni da 4); why_new=sopra i turni sono da 7,5 ore; seam=none; no_claim=chi resta senza copertura lo dice "uncovered"
+console.log('Turni corti');
+{const shifts=[{code:'C',start_time:'07:00',end_time:'11:00',need:3}],ids=['a','b','c'],n=31,dow=d=>(d+1)%7;let max=0,min=99,unc=0;
+ // 16 ore a settimana con turni da 4 ore: 71 ore = 17 turni (fino a 72 con la tolleranza), 18 è il contratto, 19 con il turno in più
+ for(const seed of SEEDS){const r=generateDept({shifts,memberIds:ids,n,rules:base,seed,dow,hoursT:{a:71,b:71,c:71}});unc+=r.uncovered;
+  for(const e of ids){const k=r.seq[e].filter(c=>c!=='R').length;max=Math.max(max,k);min=Math.min(min,k)}}
+ ok('part time da 71 ore, turni da 4, sempre buchi da coprire: mai più di 19 turni (76 ore)',max===19,[min,max]);
+ ok('i buchi ci sono davvero (altrimenti la prova non dice niente)',unc>0,unc)}
+
 console.log('Celle fisse a fine mese');
 {const shifts=[{code:'A',start_time:'06:30',end_time:'14:30',break_min:30,need:2},{code:'P',start_time:'14:00',end_time:'21:30',break_min:30,need:2}];
  const ids=['a','b','c','d','e','f','k'],n=31,dow=d=>(d+1)%7,H=Object.fromEntries(shifts.map(s=>[s.code,netMinutes(s)/60]));

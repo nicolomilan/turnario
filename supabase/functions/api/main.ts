@@ -39,9 +39,6 @@ async function leaveDays(b: string, from: string, to: string) {
   for (const l of rows) for (let d = l.date_from < from ? from : l.date_from; d <= l.date_to && d <= to; d = addDays(d, 1)) out.set(`${l.member_id}|${d}`, l.kind);
   return out;
 }
-// giorni di ferie (leaveCount in ferie.js): lun-sab per chi lavora 6 giorni, lun-ven per chi ne lavora 5 o meno; senza contratto 6
-const dpwOf = (c: any) => Number(c?.days_per_week) || 6;
-const contractOf = async (memberId: string) => (await q(db.from('contracts').select('*').eq('member_id', memberId)) as any[])[0] || null;
 // Codici dei giorni [from..to] per ogni persona (R se nessun turno): serve a collegare i mesi.
 async function ctxDays(b: string, from: string, to: string, ids: string[]) {
   const rows = await q(db.from('assignments').select('member_id,day,code').eq('business_id', b).gte('day', from).lte('day', to)) as any[];
@@ -254,15 +251,14 @@ const rangeIdx = (from: string, to: string) => { const a: number[] = []; for (le
 async function leaveOffDay(b: string, memberId: string, day: string) {
   const ls = await q(db.from('leaves').select('*').eq('member_id', memberId).eq('status', 'approved').lte('date_from', day).gte('date_to', day)) as any[];
   if (!ls.length) return;
-  const dpw = dpwOf(await contractOf(memberId)), leaveCountC = (a: string, z: string) => leaveCount(a, z, dpw);
   for (const l of ls) {
     const note = `${l.note ? l.note + ' · ' : ''}rientrato il ${fmt(day)} per un cambio turno`.slice(0, 300);
     if (l.date_from === day && l.date_to === day) { await q(db.from('leaves').update({ status: 'cancelled', note }).eq('id', l.id)); continue; }
-    if (l.date_from === day) { await q(db.from('leaves').update({ date_from: addDays(day, 1), days: leaveCountC(addDays(day, 1), l.date_to), note }).eq('id', l.id)); continue; }
-    if (l.date_to === day) { await q(db.from('leaves').update({ date_to: addDays(day, -1), days: leaveCountC(l.date_from, addDays(day, -1)), note }).eq('id', l.id)); continue; }
-    await q(db.from('leaves').update({ date_to: addDays(day, -1), days: leaveCountC(l.date_from, addDays(day, -1)), note }).eq('id', l.id));
+    if (l.date_from === day) { await q(db.from('leaves').update({ date_from: addDays(day, 1), days: leaveCount(addDays(day, 1), l.date_to), note }).eq('id', l.id)); continue; }
+    if (l.date_to === day) { await q(db.from('leaves').update({ date_to: addDays(day, -1), days: leaveCount(l.date_from, addDays(day, -1)), note }).eq('id', l.id)); continue; }
+    await q(db.from('leaves').update({ date_to: addDays(day, -1), days: leaveCount(l.date_from, addDays(day, -1)), note }).eq('id', l.id));
     const { id: _id, created_at: _c, ...rest } = l;
-    await q(db.from('leaves').insert({ ...rest, date_from: addDays(day, 1), days: leaveCountC(addDays(day, 1), l.date_to), note }));
+    await q(db.from('leaves').insert({ ...rest, date_from: addDays(day, 1), days: leaveCount(addDays(day, 1), l.date_to), note }));
   }
 }
 // richiesta a un collega preciso: cerca lo scambio migliore con lui; se è in ferie o se si supera qualche limite, lo dice
@@ -3535,7 +3531,7 @@ H.request_leave = async (me, p) => {
   if ((Date.parse(p.to) - Date.parse(p.from)) / 864e5 > 31) fail(400, 'Massimo 31 giorni per richiesta.');
   const clash = await q(db.from('leaves').select('id').eq('member_id', me.id).in('status', ['pending', 'approved']).lte('date_from', p.to).gte('date_to', p.from)) as any[];
   if (clash.length) fail(409, 'Hai già ferie o una richiesta in quei giorni.');
-  const days = leaveCount(p.from, p.to, dpwOf(await contractOf(me.id)));
+  const days = leaveCount(p.from, p.to);
   const hours = kind === 'permesso' && Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : null;
   await q(db.from('leaves').insert({ business_id: me.business_id, member_id: me.id, kind, date_from: p.from, date_to: p.to, days, hours, note: String(p.note || '').slice(0, 300) || null }));
   for (const a of await leaveWatchers(me)) await notify(a, `${me.name} chiede ${LK[kind]} dal ${fmt(p.from)} al ${fmt(p.to)} (${days} gg).`, `Turnario: richiesta di ${LK[kind]} da ${first(me)}`, { urgent: false });
@@ -3556,7 +3552,8 @@ H.decide_leave = async (me, p) => {
   const l = (await q(db.from('leaves').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
   if (!l || l.status !== 'pending') fail(409, 'Richiesta già gestita.');
   const m = await q(db.from('members').select('*').eq('id', l.member_id).single()) as Member;
-  await needMemberEditor(me, m);
+  // le ferie di chi guida il reparto le decide la direzione, anche se i turni del reparto li prepara solo lui (dirEditsAll spento)
+  if (!(me.role === 'manager' && (await deptRow(me, m.department_id))?.scheduler_id === m.id)) await needMemberEditor(me, m);
   if (m.id === me.id && me.role !== 'manager') fail(403, 'Le tue ferie le approva la direzione.');
   const ok = !!p.approve;
   await q(db.from('leaves').update({ status: ok ? 'approved' : 'rejected', decided_by: me.id, decided_at: new Date().toISOString() }).eq('id', l.id));
@@ -3614,46 +3611,59 @@ H.set_balance = async (me, p) => {
   await needMemberEditor(me, m);
   const year = Math.round(Number(p.year)), num = (v: any, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(99, Math.max(0, Math.round(x * 2) / 2)) : d; };
   if (!(year >= 2020 && year <= 2100)) fail(400, 'Anno non valido.');
-  await q(db.from('leave_balances').upsert({ member_id: m.id, business_id: me.business_id, year, entitled: num(p.entitled, 26), carried: num(p.carried, 0) }));
+  // il residuo può essere sotto zero (ferie anticipate) e avere i centesimi, come quello calcolato
+  const carried = Math.min(99, Math.max(-99, Math.round((Number(p.carried) || 0) * 100) / 100));
+  // una riga scritta ferma il riporto automatico: chi l'ha cambiato a mano manda `hand`. Le pagine aperte prima della v153 non lo
+  // mandano e rispediscono sempre il valore che mostrano (0 o quello calcolato): se la riga non c'è, quello non si scrive.
+  if (!p.hand) {
+    const F = await ferieData([m.id], year), b = balance(year, F.of(m.id), F.today);
+    if (b.carriedAuto && (carried === 0 || Math.abs(carried - b.carried) < 0.01)) return { ok: true };
+  } else if (String(p.carried ?? '').trim() === '') { // campo svuotato: si torna al riporto automatico
+    await q(db.from('leave_balances').delete().eq('member_id', m.id).eq('year', year));
+    return { ok: true };
+  }
+  await q(db.from('leave_balances').upsert({ member_id: m.id, business_id: me.business_id, year, entitled: num(p.entitled, 26), carried }));
   return { ok: true };
 };
-// dati per il saldo ferie (ferie.js) di alcune persone: anno `year` e quelli prima, fino al primo anno dell'hotel (per il riporto)
-async function ferieData(b: string, ids: string[], year: number) {
-  const biz = (await q(db.from('businesses').select('created_at').eq('id', b)) as any[])[0];
-  const firstYear = Number(String(biz?.created_at || '').slice(0, 4)) || year, fromY = Math.min(firstYear, year);
+// dati per il saldo ferie (ferie.js) di alcune persone: anno `year` e quelli prima, da quando la prima di loro è in Turnario (per
+// il riporto). Più anni insieme possono superare le 1000 righe che il database dà per volta: si legge a pezzi (qAll)
+async function ferieData(ids: string[], year: number) {
+  const since: Record<string, string> = {};
+  (await q(db.from('members').select('id,created_at').in('id', ids)) as any[]).forEach((x: any) => (since[x.id] = String(x.created_at).slice(0, 7)));
+  const fromY = Math.min(year, ...Object.values(since).map((x) => Number(x.slice(0, 4))));
   const [rows, lv, cts, slips] = await Promise.all([
-    q(db.from('leave_balances').select('*').in('member_id', ids).gte('year', fromY).lte('year', year)),
-    q(db.from('leaves').select('*').in('member_id', ids).lte('date_from', `${year}-12-31`).gte('date_to', `${fromY}-01-01`).order('created_at')),
-    q(db.from('contracts').select('*').in('member_id', ids)),
-    q(db.from('payslip_readings').select('*').in('member_id', ids).gte('period', `${fromY}-01-01`).lte('period', `${year}-12-01`)),
-  ]) as any[];
+    qAll(() => db.from('leave_balances').select('*').in('member_id', ids).gte('year', fromY).lte('year', year).order('member_id').order('year')),
+    qAll(() => db.from('leaves').select('*').in('member_id', ids).lte('date_from', `${year}-12-31`).gte('date_to', `${fromY}-01-01`).order('created_at').order('id')),
+    qAll(() => db.from('contracts').select('*').in('member_id', ids).order('member_id')),
+    qAll(() => db.from('payslip_readings').select('*').in('member_id', ids).gte('period', `${fromY}-01-01`).lte('period', `${year}-12-01`).order('id')),
+  ]);
   const now = new Date(), today = { y: now.getFullYear(), m: now.getMonth() + 1 };
   const of = (id: string) => ({ contract: cts.find((x: any) => x.member_id === id) || null, rows: rows.filter((x: any) => x.member_id === id),
-    leaves: lv.filter((x: any) => x.member_id === id), slips: slips.filter((x: any) => x.member_id === id), firstYear });
+    leaves: lv.filter((x: any) => x.member_id === id), slips: slips.filter((x: any) => x.member_id === id), since: since[id] });
   return { lv, of, today };
 }
 // Panoramica ferie: saldo per persona e richieste in coda ordinate per priorità (estate: chi ne ha avute meno l'anno prima)
 H.leaves_overview = async (me, p) => {
   needMember(me);
   const year = Math.round(Number(p.year)) || new Date().getFullYear();
-  if (!(year >= 2020 && year <= 2100)) fail(400, 'Anno non valido.'); // il riporto risale anno per anno fino al primo dell'hotel
+  if (!(year >= 2020 && year <= 2100)) fail(400, 'Anno non valido.'); // il riporto risale anno per anno fino all'ingresso in Turnario
   const ds = await q(db.from('departments').select('*').eq('business_id', me.business_id)) as any[];
   const mine = ds.filter((d: any) => me.role === 'manager' || schedulesDept(me, d)).map((d: any) => d.id);
   const ms = (await q(db.from('members').select('id,name,department_id').eq('business_id', me.business_id).eq('active', true)) as any[])
     .filter((m: any) => m.id === me.id || mine.includes(m.department_id));
   const ids = ms.map((m: any) => m.id);
   const [F, lvPrev] = await Promise.all([
-    ferieData(me.business_id, ids, year),
+    ferieData(ids, year),
     q(db.from('leaves').select('member_id,date_from,date_to,kind').in('member_id', ids).eq('status', 'approved').eq('kind', 'ferie').gte('date_from', `${year - 1}-06-01`).lte('date_from', `${year - 1}-09-30`)),
   ]) as any[];
   const lv = F.lv.filter((l: any) => l.date_from <= `${year}-12-31` && l.date_to >= `${year}-01-01`);
-  const bal: Record<string, any> = {}, ct: Record<string, any> = {}, dpw: Record<string, number> = {};
-  for (const m of ms) { const d = F.of(m.id); ct[m.id] = d.contract || DEFAULT_CONTRACT; dpw[m.id] = dpwOf(d.contract); bal[m.id] = balance(year, d, F.today); }
+  const bal: Record<string, any> = {}, ct: Record<string, any> = {};
+  for (const m of ms) { const d = F.of(m.id); ct[m.id] = d.contract || DEFAULT_CONTRACT; bal[m.id] = balance(year, d, F.today); }
   const summerPrev: Record<string, number> = {};
-  lvPrev.forEach((l: any) => (summerPrev[l.member_id] = (summerPrev[l.member_id] || 0) + leaveCount(l.date_from, l.date_to, dpw[l.member_id])));
+  lvPrev.forEach((l: any) => (summerPrev[l.member_id] = (summerPrev[l.member_id] || 0) + leaveCount(l.date_from, l.date_to)));
   const people = ms.map((m: any) => {
     const b = bal[m.id], sl = b.payslip;
-    return { id: m.id, name: m.name, department_id: m.department_id, contract: ct[m.id], entitled: b.annual, carried: b.carried, carriedAuto: b.carriedAuto,
+    return { id: m.id, name: m.name, department_id: m.department_id, contract: ct[m.id], entitled: b.annual, carried: b.carried, carriedAuto: b.carriedAuto, carriedSince: b.carriedSince,
       accrued: b.accrued, used: b.used, pending: b.pending, left: b.left, leftYearEnd: b.leftYearEnd, rolLeft: b.rolLeft, rolYearEnd: b.rolYearEnd, rolAnnual: b.rolAnnual,
       payslip: sl ? { period: sl.period, leave_left: sl.leave_left, rol_left_hours: sl.rol_left_hours } : null, summerPrev: summerPrev[m.id] || 0 };
   });
@@ -3675,17 +3685,16 @@ H.leaves_overview = async (me, p) => {
   queueAfterYearEnd(pending, (id: string) => bal[id]);
   return { year, people, pending, mine: lv.filter((l: any) => l.member_id === me.id), canDecide: mine.length > 0 };
 };
-// Avviso per chi chiede, prima di inviare: giorni (o ore) che conterebbe la richiesta e saldo a fine anno se fosse approvata.
+// Avviso per chi chiede, prima di inviare: saldo a fine anno se la richiesta fosse approvata.
 // Sola lettura: stesso conto dei giorni di request_leave e stesso saldo di leaves_overview.
 H.leave_preview = async (me, p) => {
   needMember(me);
   if (!isDate(p.from) || !isDate(p.to) || p.to < p.from || (Date.parse(p.to) - Date.parse(p.from)) / 864e5 > 31) return { ok: false };
   const kind = p.kind === 'permesso' ? 'permesso' : 'ferie', year = Number(p.from.slice(0, 4));
   if (!(year >= 2020 && year <= 2100)) return { ok: false };
-  const F = await ferieData(me.business_id, [me.id], year), d = F.of(me.id), b = balance(year, d, F.today);
-  const days = leaveCount(p.from, p.to, dpwOf(d.contract));
-  const amount = kind === 'permesso' ? (Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : days * b.hpd) : days;
-  return { ok: true, year, days, unit: kind === 'permesso' ? 'ore' : 'giorni', amount, afterYearEnd: previewAfterYearEnd(b, kind, amount) };
+  const F = await ferieData([me.id], year), b = balance(year, F.of(me.id), F.today);
+  const hours = kind === 'permesso' && Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : null;
+  return { ok: true, year, unit: kind === 'permesso' ? 'ore' : 'giorni', afterYearEnd: previewAfterYearEnd(b, { kind, date_from: p.from, date_to: p.to, days: leaveCount(p.from, p.to), hours }) };
 };
 // Malattia improvvisa: segna l'assenza e chiede subito ai colleghi che possono davvero coprire
 H.report_absence = async (me, p) => {

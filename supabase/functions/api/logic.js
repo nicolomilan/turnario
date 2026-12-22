@@ -454,7 +454,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
             if (lastResort[e] && ti < tiers.length - 1) continue; // a chiamata "solo se serve": solo se nessun altro può coprire
             if (OPT.has(sl.code) && (ti > 0 || w[e] + 1 > (TT[e] * (md + 1)) / n + 0.5)) continue; // turno facoltativo: solo a chi ha giorni in avanzo, mai con eccezioni
             if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] + fixD[e] >= (caps[e] != null ? caps[e] : TT[e] + extra)) continue;
-            if (hasH(e) && hw[e] + fixH[e] + hrOf(sl.code) > hoursT[e] + (extra ? 9 : 1)) continue; // oltre il monte ore solo come giorno in più
+            // oltre il monte ore solo come turno in più, uno al mese: chi è già oltre non ne riceve un altro, neanche se è corto
+            if (hasH(e)) { const h0 = hw[e] + fixH[e], h1 = h0 + hrOf(sl.code), T1 = hoursT[e] + 1; if (h1 > T1 && !(extra && h0 <= T1 && h1 <= T1 + 8)) continue; }
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
             let bend = 0; // regole flessibili piegate per questa scelta
             // ritmo sonno-veglia: niente salti all'indietro (es. pomeriggio → mattina) né giorno → notte; solo come ultimissima risorsa

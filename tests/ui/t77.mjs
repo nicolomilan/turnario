@@ -1,6 +1,6 @@
 // v153: regole delle ferie decise da Nicolò il 19/12/2026.
-// 1) conto dei giorni (sabato escluso per chi lavora 5 giorni o meno) e saldo con il riporto automatico dall'anno prima
-//    (una riga scritta a mano o una busta paga valgono di più; 0 prima dell'assunzione o del primo anno dell'hotel; i ROL non passano);
+// 1) conto dei giorni e saldo con il riporto automatico dall'anno prima (una riga scritta a mano o una busta paga valgono di più;
+//    0 prima dell'assunzione; da quando la persona è in Turnario, perché le ferie di prima l'app non le conosce; i ROL non passano);
 // 2) avviso per chi approva, cumulativo per persona nell'ordine della coda; avviso per chi chiede prima di inviare;
 // 3) nell'app: le due note, il residuo "calcolato" che non si scrive da solo salvando il contratto, l'inglese.
 import {boot} from './h.mjs';
@@ -10,18 +10,16 @@ const eq=(a,b)=>Math.abs(a-b)<0.006;
 
 console.log('Conto dei giorni');
 // 4-10 gennaio 2027: lunedì-domenica, il 6 è l'Epifania
-ok('6 giorni a settimana: lun-sab senza domenica e festivi = 5',leaveCount('2027-01-04','2027-01-10',6)===5,leaveCount('2027-01-04','2027-01-10',6));
-ok('5 giorni a settimana: anche il sabato escluso = 4',leaveCount('2027-01-04','2027-01-10',5)===4,leaveCount('2027-01-04','2027-01-10',5));
-ok('part time a 3 giorni: come chi ne lavora 5 = 4',leaveCount('2027-01-04','2027-01-10',3)===4);
-ok('senza contratto si conta come 6 giorni (come prima)',leaveCount('2027-01-04','2027-01-10')===5);
+ok('ferie: lun-sab senza domenica e festivi = 5, uguale per tutti',leaveCount('2027-01-04','2027-01-10')===5,leaveCount('2027-01-04','2027-01-10'));
+ok('conti in ore del server (foglio presenze) per chi lavora 5 giorni: senza il sabato = 4',leaveCount('2027-01-04','2027-01-10',5)===4,leaveCount('2027-01-04','2027-01-10',5));
 
 console.log('Saldo e riporto');
 const ct={kind:'full',weekly_hours:40,days_per_week:5,leave_days_year:26,rol_hours_year:104,start_date:null};
 const T26={y:2026,m:12};
 const L=(id,from,to,days,o={})=>({id,kind:'ferie',status:'approved',date_from:from,date_to:to,days,hours:null,created_at:from,...o});
-let d={contract:ct,rows:[],leaves:[L('a','2026-08-03','2026-08-14',10)],slips:[],firstYear:2026};
+let d={contract:ct,rows:[],leaves:[L('a','2026-08-03','2026-08-14',10)],slips:[],since:'2026-01'};
 let b=balance(2026,d,T26);
-ok('2026, primo anno dell\'hotel: niente riporto, 26 maturate, 10 usate → 16',b.carried===0&&b.carriedAuto&&eq(b.accrued,26)&&eq(b.left,16)&&eq(b.leftYearEnd,16),b);
+ok('2026, primo anno in Turnario: niente riporto, 26 maturate, 10 usate → 16',b.carried===0&&b.carriedAuto&&eq(b.accrued,26)&&eq(b.left,16)&&eq(b.leftYearEnd,16),b);
 b=balance(2027,d,T26);
 ok('2027: riporto automatico = residuo a fine 2026 (16), a fine anno 16 + 26 = 42',b.carriedAuto&&eq(b.carried,16)&&eq(b.left,16)&&eq(b.leftYearEnd,42),b);
 ok('2027: i ROL non passano all\'anno dopo (0 oggi, 104 a fine anno)',eq(b.rolLeft,0)&&eq(b.rolYearEnd,104),b);
@@ -32,26 +30,51 @@ ok('una busta paga di ottobre 2026 vale di più: 12 + 2 mesi (4,33) = 16,33 ripo
 b=balance(2027,{...d,leaves:[L('a','2026-03-02','2026-04-10',30)]},T26);
 ok('ferie anticipate: il residuo negativo passa (−4, a fine 2027 22)',eq(b.carried,-4)&&eq(b.leftYearEnd,22),b);
 // Value: protects=una richiesta a cavallo di Capodanno si scala una volta sola, anche con il riporto automatico;
-//   fails_when=ogni anno torna a contare tutti i giorni della richiesta (2026 e 2027 ne scalano 6 ciascuno: a fine 2027 40 invece di 46);
+//   fails_when=ogni anno torna a contare tutti i giorni della richiesta (2026 e 2027 ne scalano 7 ciascuno: a fine 2027 38 invece di 45);
 //   why_new=le prove sopra hanno solo ferie dentro un anno; seam=none; no_claim=solo funzione pura (il server le passa le stesse richieste)
-{const X=L('x','2026-12-28','2027-01-05',leaveCount('2026-12-28','2027-01-05',5)),dx={contract:ct,rows:[],leaves:[X],slips:[],firstYear:2026};
+{const X=L('x','2026-12-28','2027-01-05',leaveCount('2026-12-28','2027-01-05')),dx={contract:ct,rows:[],leaves:[X],slips:[],since:'2026-01'};
  const a=balance(2026,dx,T26),c=balance(2027,dx,T26);
- ok('ferie dal 28/12/2026 al 5/1/2027 (6 giorni): 4 nel 2026 e 2 nel 2027',X.days===6&&eq(a.used,4)&&eq(c.used,2),[X.days,a.used,c.used]);
- ok('… e con il riporto si scalano una volta sola: a fine 2027 restano 26 + 26 − 6 = 46',eq(a.leftYearEnd,22)&&eq(c.carried,22)&&eq(c.leftYearEnd,46),c);
+ ok('ferie dal 28/12/2026 al 5/1/2027 (7 giorni): 4 nel 2026 e 3 nel 2027',X.days===7&&eq(a.used,4)&&eq(c.used,3),[X.days,a.used,c.used]);
+ ok('… e con il riporto si scalano una volta sola: a fine 2027 restano 26 + 26 − 7 = 45',eq(a.leftYearEnd,22)&&eq(c.carried,22)&&eq(c.leftYearEnd,45),c);
  const c2=balance(2027,{...dx,leaves:[{...X,days:3}]},T26);
- ok('giorni scritti a mano diversi dal conto (3): si dividono nella stessa proporzione, 2 + 1 (a fine 2027 49)',eq(c2.carried,24)&&eq(c2.used,1)&&eq(c2.leftYearEnd,49),c2);}
-b=balance(2026,{contract:{...ct,start_date:'2026-07-15'},rows:[],leaves:[],slips:[],firstYear:2025},T26);
+ ok('giorni scritti a mano diversi dal conto (3): si dividono nella stessa proporzione, 1,71 + 1,29 (a fine 2027 49)',eq(c2.carried,24.29)&&eq(c2.used,1.29)&&eq(c2.leftYearEnd,49),c2);}
+// Value: protects=al primo Capodanno in Turnario nessuno riceve ferie che forse ha già fatto; fails_when=il riporto torna a contare i mesi
+//   prima dell'ingresso (26 giorni a tutti) o va sotto zero per lo stesso motivo; why_new=le prove sopra partono da gennaio; seam=none;
+//   no_claim=la data di ingresso la passa il server (vedi t81)
+{const e=(o={})=>({contract:ct,rows:[],leaves:[],slips:[],since:'2026-11',...o});let c=balance(2027,e(),T26);
+ ok('entrata a novembre 2026: al 2027 passano solo i 2 mesi da allora (4,33), e si sa da quando',eq(c.carried,4.33)&&c.carriedAuto&&c.carriedSince==='2026-11',c);
+ ok('… il saldo del 2026 resta quello di sempre (26)',eq(balance(2026,e(),T26).leftYearEnd,26));
+ c=balance(2027,e({leaves:[L('n','2026-12-21','2026-12-22',2)]}),T26);ok('… meno le ferie fatte da allora: 4,33 − 2 = 2,33',eq(c.carried,2.33),c);
+ c=balance(2027,e({leaves:[L('n','2026-08-03','2026-08-14',10)]}),T26);ok('… quelle di agosto registrate dopo non si tolgono dai mesi da allora: 4,33',eq(c.carried,4.33)&&c.carriedSince==='2026-11',c);
+ c=balance(2027,e({leaves:[L('n','2026-07-06','2026-07-31',23)]}),T26);ok('… se quelle registrate superano i mesi di prima, vale il conto intero: 26 − 23 = 3',eq(c.carried,3)&&c.carriedSince===null,c);
+ c=balance(2027,e({leaves:[L('n','2026-12-07','2026-12-23',13)]}),T26);ok('… mai sotto zero: quelle maturate prima non si conoscono',c.carried===0,c);
+ c=balance(2027,e({slips:[{period:'2026-11-01',leave_left:12,rol_left_hours:null}]}),T26);ok('… con la busta paga di novembre si conosce tutto: 12 + 1 mese = 14,17',eq(c.carried,14.17)&&c.carriedSince===null,c);
+ c=balance(2028,e(),T26);ok('dal secondo anno passa il residuo intero: 4,33 + 26 = 30,33',eq(c.carried,30.33)&&c.carriedSince===null,c);
+ c=balance(2027,e({contract:{...ct,start_date:'2026-12-01'}}),T26);ok('assunta dopo l\'ingresso (dicembre): si conosce tutto, 1 mese = 2,17',eq(c.carried,2.17)&&c.carriedSince===null,c);
+ c=balance(2027,e({since:'2027-05'}),T26);ok('persona arrivata a maggio 2027: niente dal 2026',c.carried===0&&c.carriedSince===null,c);
+ c=balance(2028,e({since:'2027-05'}),T26);ok('… e nel 2028 gli 8 mesi del 2027 (17,33)',eq(c.carried,17.33)&&c.carriedSince==='2027-05',c);}
+// Value: protects=il residuo della busta paga vale solo per la voce che riporta, e le ferie a cavallo di fine mese si scalano;
+//   fails_when=un residuo non letto torna a valere 0 o le ferie iniziate prima della fine del mese spariscono dal saldo;
+//   why_new=le prove sopra hanno buste paga complete e ferie dentro il mese; seam=none; no_claim=la lettura della foto
+{const o={period:'2026-10-01',leave_left:null,rol_left_hours:30};let c=balance(2026,{...d,slips:[o]},T26);
+ ok('busta paga con i soli permessi: le ferie restano calcolate (16), i permessi ripartono da 30 ore',eq(c.left,16)&&eq(c.rolLeft,47.33),c);
+ c=balance(2026,{...d,slips:[{period:'2026-09-01',leave_left:10,rol_left_hours:null},o]},T26);
+ ok('… se un mese prima c\'erano le ferie (10), si riparte da lì: 10 + 3 mesi = 16,5',eq(c.left,16.5)&&eq(c.rolLeft,47.33)&&c.payslip===o,c);
+ c=balance(2026,{...d,leaves:[L('s','2026-06-29','2026-07-17',17)],slips:[{period:'2026-06-01',leave_left:20,rol_left_hours:null}]},T26);
+ ok('busta paga di giugno (20) e ferie dal 29/6 al 17/7: si scalano i 15 giorni di luglio, 20 + 13 − 15 = 18',eq(c.left,18),c);}
+b=balance(2026,{contract:{...ct,start_date:'2026-07-15'},rows:[],leaves:[],slips:[],since:'2025-01'},T26);
 ok('assunto a luglio 2026 in un hotel del 2025: niente riporto dal 2025, maturano 6 mesi (13)',b.carried===0&&eq(b.accrued,13)&&eq(b.leftYearEnd,13),b);
-b=balance(2025,{contract:{...ct,start_date:'2026-07-15'},rows:[],leaves:[],slips:[],firstYear:2025},T26);
+b=balance(2025,{contract:{...ct,start_date:'2026-07-15'},rows:[],leaves:[],slips:[],since:'2025-01'},T26);
 ok('anno prima dell\'assunzione: niente maturato',eq(b.accrued,0)&&eq(b.leftYearEnd,0),b);
-b=balance(2026,{contract:{...ct,start_date:'2026-06-01'},rows:[],leaves:[],slips:[],firstYear:2026},{y:2026,m:3});
+b=balance(2026,{contract:{...ct,start_date:'2026-06-01'},rows:[],leaves:[],slips:[],since:'2026-01'},{y:2026,m:3});
 ok('assunzione a giugno, oggi è marzo: a fine anno solo i 7 mesi da giugno (15,17)',eq(b.accrued,0)&&eq(b.leftYearEnd,15.17),b);
 b=balance(2027,{...d,leaves:[...d.leaves,L('p','2027-02-01','2027-02-03',3,{status:'pending'}),L('r','2027-03-01','2027-03-01',1,{kind:'permesso',status:'pending',hours:4})]},T26);
 ok('richieste in attesa contate a parte (3 giorni, 4 ore)',eq(b.pending,3)&&eq(b.rolPending,4)&&eq(b.leftYearEnd,42),b);
 
 console.log('Avvisi');
-const q=[{id:1,member_id:'x',kind:'ferie',days:3},{id:2,member_id:'y',kind:'ferie',days:2},{id:3,member_id:'x',kind:'ferie',days:4},{id:4,member_id:'x',kind:'permesso',days:1,hours:8},{id:5,member_id:'x',kind:'malattia',days:2}];
-const bals={x:{leftYearEnd:5,rolYearEnd:4,hpd:8},y:{leftYearEnd:1,rolYearEnd:0,hpd:8}};
+const G={date_from:'2026-10-05',date_to:'2026-10-08'}; // dentro l'anno: conta tutta
+const q=[{id:1,member_id:'x',kind:'ferie',days:3,...G},{id:2,member_id:'y',kind:'ferie',days:2,...G},{id:3,member_id:'x',kind:'ferie',days:4,...G},{id:4,member_id:'x',kind:'permesso',days:1,hours:8,...G},{id:5,member_id:'x',kind:'malattia',days:2,...G}];
+const bals={x:{year:2026,leftYearEnd:5,rolYearEnd:4,hpd:8},y:{year:2026,leftYearEnd:1,rolYearEnd:0,hpd:8}};
 queueAfterYearEnd(q,id=>bals[id]);
 ok('stessa persona, nell\'ordine della coda: 5−3 = 2, poi 2−4 = −2 ("Approva tutte")',q[0].afterYearEnd===2&&q[2].afterYearEnd===-2&&q[0].unit==='giorni',q);
 ok('un\'altra persona ha il suo saldo: 1−2 = −1',q[1].afterYearEnd===-1);
@@ -59,12 +82,15 @@ ok('permesso in ore: 4−8 = −4 ore',q[3].afterYearEnd===-4&&q[3].unit==='ore'
 ok('malattia: nessun avviso',q[4].afterYearEnd===undefined);
 // Value: protects=permesso senza ore conta giorni×ore al giorno; persona senza saldo non riceve avviso né blocca la coda;
 //   fails_when=si perde il ramo days*hpd o il controllo !b; why_new=la coda sopra ha sempre hours e saldo; seam=none; no_claim=solo funzione pura
-{const q2=[{member_id:'z',kind:'permesso',days:1},{member_id:'senza',kind:'ferie',days:2},{member_id:'z',kind:'ferie',days:1}];
- queueAfterYearEnd(q2,id=>id==='z'?{leftYearEnd:3,rolYearEnd:10,hpd:6.5}:null);
+{const q2=[{member_id:'z',kind:'permesso',days:1,...G},{member_id:'senza',kind:'ferie',days:2,...G},{member_id:'z',kind:'ferie',days:1,...G}];
+ queueAfterYearEnd(q2,id=>id==='z'?{year:2026,leftYearEnd:3,rolYearEnd:10,hpd:6.5}:null);
  ok('permesso a giornata: 10−6,5 = 3,5 ore',q2[0].afterYearEnd===3.5&&q2[0].unit==='ore',q2[0]);
  ok('persona senza saldo: nessun avviso, il resto della coda continua',q2[1].afterYearEnd===undefined&&q2[2].afterYearEnd===2,q2);}
-ok('prima di inviare si contano anche le richieste già in attesa: 10−3−8 = −1',previewAfterYearEnd({leftYearEnd:10,pending:3},'ferie',8)===-1);
-ok('permesso: 20−4−18 = −2 ore',previewAfterYearEnd({rolYearEnd:20,rolPending:4},'permesso',18)===-2);
+ok('prima di inviare si contano anche le richieste già in attesa: 10−3−8 = −1',previewAfterYearEnd({year:2026,leftYearEnd:10,pending:3,hpd:8},{kind:'ferie',days:8,...G})===-1);
+ok('permesso: 20−4−18 = −2 ore',previewAfterYearEnd({year:2026,rolYearEnd:20,rolPending:4,hpd:8},{kind:'permesso',days:3,hours:18,...G})===-2);
+{const X={kind:'ferie',date_from:'2026-12-30',date_to:'2027-01-09',days:8},Q=[{...X,member_id:'x'}];
+ queueAfterYearEnd(Q,()=>bals.x);
+ ok('richiesta a cavallo di Capodanno (8 giorni, 2 nel 2026): 5 − 2 = 3, lo stesso numero per chi chiede e per chi approva',previewAfterYearEnd({...bals.x,pending:0},X)===3&&Q[0].afterYearEnd===3,Q);}
 
 // ---------- nell'app ----------
 const stub=(w,calls)=>{const base=w.fetch,S={},M={};
@@ -79,7 +105,7 @@ console.log('App · chi chiede le ferie');
   w.eval("ui.tab='ferie';ui.lv=null;render()");await wait(200);
   const note=()=>doc.getElementById('lv-prev'),shown=()=>!!note()&&note().style.display!=='none'&&note().textContent.trim();
   ok('modulo con il posto per la nota (nascosta)',!!note()&&!shown());
-  ok('testo del conto dei giorni: anche il sabato per chi lavora 5 giorni',/il sabato per chi lavora 5 giorni a settimana o meno/.test(doc.querySelector('#app main').textContent));
+  ok('testo del conto dei giorni: esclusi domeniche e festivi',/Si contano i giorni esclusi domeniche e festivi\. Le ferie estive/.test(doc.querySelector('#app main').textContent));
   S.leave_preview={ok:true,year:2027,days:3,unit:'giorni',amount:3,afterYearEnd:-2.5};
   fire(w,'lv-from','2027-01-04');await wait(450);
   const c1=calls.filter(c=>c.action==='leave_preview').pop();
@@ -122,22 +148,27 @@ console.log('App · chi approva (capo reparto, non direzione)');
 
 console.log('App · contratto e residuo dell\'anno prima');
 {const {w,errs,calls}=await boot({role:'manager'});const doc=w.document;await wait(300);const {M}=stub(w,calls);
-  let auto=true;M.leaves_overview=j=>{j.people=j.people.map(p=>p.id==='m2'?{...p,carried:4.33,carriedAuto:auto,payslip:null}:p)};
+  let auto=true,since=null;M.leaves_overview=j=>{j.people=j.people.map(p=>p.id==='m2'?{...p,carried:4.33,carriedAuto:auto,carriedSince:since,payslip:null}:p)};
   w.eval("ui.tab='ferie';ui.lv=null;render()");await wait(250);
   w.eval("A.lvbal('m2')");await wait(80);
   const md=()=>doc.getElementById('modal').textContent.replace(/\s+/g,' ');
-  ok('il residuo calcolato si vede con la scritta "calcolato"',/Ferie residue dall'anno prima \(giorni\) · calcolato/.test(md())&&doc.getElementById('b-car').value==='4.33',md().slice(0,200));
+  ok('il residuo calcolato si vede con la scritta "calcolato"',/Ferie residue dall'anno prima \(giorni\) · calcolato/.test(md())&&doc.getElementById('b-car').value==='4.33'&&!/quando questa persona è entrata/.test(md()),md().slice(0,200));
+  since='2026-11';w.eval("ui.lv=null;render()");await wait(250);w.eval("A.lvbal('m2')");await wait(80);
+  ok('primo anno in Turnario: la finestra dice da quando conta e che cosa fare',/Conto da novembre 2026, quando questa persona è entrata in Turnario.*scrivi qui il totale/.test(md()),md().slice(0,900));since=null;
   let n0=calls.length;w.eval("A.ctsave('m2')");await wait(250);
   let cs=calls.slice(n0).map(c=>c.action);
   ok('salvando il contratto senza toccare il residuo: niente set_balance (il riporto resta automatico)',cs.includes('set_contract')&&!cs.includes('set_balance'),cs.join(','));
   w.eval("ui.tab='ferie';ui.lv=null;render()");await wait(250);w.eval("A.lvbal('m2')");await wait(80);
   doc.getElementById('b-car').value='6';n0=calls.length;w.eval("A.ctsave('m2')");await wait(250);
   let sb=calls.slice(n0).find(c=>c.action==='set_balance');
-  ok('residuo cambiato a mano: si salva (6)',!!sb&&sb.carried==='6'&&sb.member_id==='m2',sb);
+  ok('residuo cambiato a mano: si salva (6)',!!sb&&sb.carried==='6'&&sb.member_id==='m2'&&sb.hand===true,sb);
   auto=false;w.eval("ui.tab='ferie';ui.lv=null;render()");await wait(250);w.eval("A.lvbal('m2')");await wait(80);
-  ok('valore già scritto a mano: niente scritta "calcolato"',!/calcolato/.test(md()));
+  ok('valore già scritto a mano: niente scritta "calcolato", e come tornare al calcolo',!/calcolato/.test(md())&&/Scritto a mano: svuota il campo/.test(md()),md().slice(0,900));
   n0=calls.length;w.eval("A.ctsave('m2')");await wait(250);
   ok('valore già scritto a mano: si salva come prima',calls.slice(n0).some(c=>c.action==='set_balance'));
+  w.eval("ui.tab='ferie';ui.lv=null;render()");await wait(250);w.eval("A.lvbal('m2')");await wait(80);
+  doc.getElementById('b-car').value='';n0=calls.length;w.eval("A.ctsave('m2')");await wait(250);sb=calls.slice(n0).find(c=>c.action==='set_balance');
+  ok('campo svuotato: il server riceve il vuoto (torna al calcolo)',!!sb&&sb.carried===''&&sb.hand===true,sb);
   ok('nessun errore (direzione)',!errs.length,errs.join(' | '));
 }
 console.log(bad?`FERIE: ${bad} PROBLEMI`:'FERIE: TUTTO OK');process.exit(bad?1:0);

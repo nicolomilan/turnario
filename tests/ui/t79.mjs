@@ -34,6 +34,25 @@ console.log('Spiegazioni "i"');
  ok('toccando la "i" il riquadro è in inglese',!!box&&box.textContent===en,box&&box.textContent.slice(0,60));
  await wait(30);ok('anche il testo al passaggio del mouse (title) è in inglese',t.title===en,t.title.slice(0,60))}
 
+// Value: protects=quello che scrivono le persone resta com'è, anche quando è uguale a una frase dell'app; fails_when=si toglie data-notr da chat,
+//   consegne, annunci e note, o si torna a tradurre i nomi; why_new=le altre prove traducono solo testi dell'app; seam=finto server; no_claim=il traduttore del browser
+console.log('Parole delle persone');
+{w.eval(`window.__MS=[{id:'x1',member_id:'m2',mine:false,text:'Va bene',created_at:new Date().toISOString(),deleted:false},{id:'x2',member_id:'m3',mine:false,text:'',created_at:new Date().toISOString(),deleted:true}];
+  const _c=api;api=async(a,p={})=>{if(!a.startsWith('chat_'))return _c(a,p);
+   if(a==='chat_list')return{days:90,info_ack:true,threads:[{id:'th',kind:'hotel',title:'Tutto l\\'hotel',unread:0,last:{text:'Va bene',at:new Date().toISOString(),member_id:'m2'}}]};
+   if(a==='chat_messages')return{thread_id:'th',kind:'hotel',muted:false,days:90,messages:window.__MS};return{ok:true}};
+  localStorage.setItem('turnario:chatinfo:'+D.me.id,'1');window.__CH.started=false;window.__CH.list=null;ui.tab='chat';render()`);await wait(250);
+ const row=doc.querySelector('#app [data-act="chatopen"]');if(row){row.click();await wait(250)}
+ const box=()=>(doc.getElementById('chat-msgs')||{}).textContent||'';
+ ok('chat: il messaggio di un collega resta "Va bene"',/Va bene/.test(box())&&!/All right|Fine\b|OK, /.test(box()),box().slice(0,200));
+ ok('chat: la scritta dell\'app "Messaggio cancellato" è in inglese',/Message deleted/.test(box())&&!/Messaggio cancellato/.test(box()),box().slice(0,200));
+ w.eval('window.__chatTick()');await wait(150);ok('… e resta così dopo l\'aggiornamento automatico',/Va bene/.test(box())&&/Message deleted/.test(box()),box().slice(0,200));
+ w.eval("window.__MS=[];window.__chatTick()");await wait(150);ok('chat vuota: "No messages yet. Write the first one!"',/No messages yet\. Write the first one!/.test(box()),box());
+ ok('una nota segnata come testo di una persona non si traduce, il resto sì',tr('<b>Riposo</b> <small data-notr>Riposo</small>').out.replace(/^\S+( \S+)? /,'')==='Riposo'&&!/^Riposo/.test(tr('<b>Riposo</b> <small data-notr>Riposo</small>').out),tr('<b>Riposo</b> <small data-notr>Riposo</small>').out);
+ ok('una casella con il testo di una persona non cambia (altrimenti si salverebbe tradotta)',tr('<textarea>Riposo</textarea>').out==='Riposo',tr('<textarea>Riposo</textarea>').out);
+ w.eval("D.members[2].name='Immacolata Prova';ui.tab='dashboard';render()");
+ ok('il nome di una collega uguale a una festa resta un nome',tr('<b>Immacolata</b>').out==='Immacolata',tr('<b>Immacolata</b>').out)}
+
 console.log('Pagine vere');
 {w.eval(`D.notifs=[{id:'n1',text:'Shifts published',read:false,created_at:new Date(Date.now()-2*3600e3).toISOString()}];ui.tab='dashboard';render()`);await wait(150);
  const tile=[...doc.querySelectorAll('#app .tile')].find(x=>x.dataset.act==='notifs');
