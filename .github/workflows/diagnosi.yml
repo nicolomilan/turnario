@@ -1,17 +1,26 @@
-# Diagnosi mirata su iPhone (solo a mano): non tocca dati, stampa il risultato nel registro dell'azione
-name: Diagnosi iPhone
+# Ramo di prova: rifà i test interni e scrive come avvisi leggibili quelli che falliscono. Non tocca main.
+name: Diagnosi test
 on:
-  workflow_dispatch:
-    inputs: { what: { description: "quali prove", default: "diag" } }
-permissions: { contents: read }
+  push:
+    branches: [prove-diagnosi]
+permissions:
+  contents: read
 jobs:
-  diag:
+  test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        giro: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Diagnosi
-        env: { COLLAUDO_PASSWORD: '${{ secrets.COLLAUDO_PASSWORD }}', DIAG: '1' }
-        run: cd e2e && npm install --no-audit --no-fund && npx playwright install --with-deps webkit && npx playwright test ${{ github.event.inputs.what || 'diag' }} --project="iPhone (Safari)" --reporter=line || true
+      - name: Test interni
+        run: |
+          set +e
+          sh tests/ui/run.sh > /tmp/tutto.txt 2>&1
+          e=$?
+          node .github/diagnosi.mjs
+          exit $e
