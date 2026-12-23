@@ -92,9 +92,13 @@ export function balance(year, d, today) {
   // Quanto passa all'anno dopo. Nell'anno in cui la persona è entrata in Turnario l'app non conosce tutte le ferie fatte prima:
   // senza una busta paga, quelle maturate prima e non registrate si danno per fatte (carrySince: da quando conta) e il residuo
   // non va sotto zero; se ne aveva altre da fare, il responsabile lo scrive a mano.
-  const before = slipLeft == null && sinceY === year ? Math.max(0, Number(since.slice(5, 7)) - startM) : 0;
+  // Una busta paga di più di tre mesi prima dell'ingresso non dice quante ferie ha fatto nel frattempo (stessa regola dell'anno
+  // prima): il saldo di quest'anno parte da lì, ma per il riporto si fa il conto come se non ci fosse.
+  const last = slips.find((x) => x.leave_left != null), old = !!last && sinceY === year && monthNo(since) - monthNo(last.period) > 3;
+  const before = (slipLeft == null || old) && sinceY === year ? Math.max(0, Number(since.slice(5, 7)) - startM) : 0;
   const gone = before ? Math.max(0, (annual / 12) * before - sum(fer.filter((l) => l.status === 'approved'), (l) => weightIn(l, y0, addDays(`${since}-01`, -1), hpd))) : 0;
-  const carryOut = before ? Math.max(0, r2(leftYearEnd - gone)) : leftYearEnd;
+  const yearEnd = old ? r2(carried + (annual / 12) * (monthsTo + monthsLeft) - used) : leftYearEnd;
+  const carryOut = before ? Math.max(0, r2(yearEnd - gone)) : yearEnd;
   return { year, annual, rolAnnual, hpd, carried: r2(carried), carriedAuto, carriedSince, accrued, used, pending, left,
     leftYearEnd, carryOut, carrySince: gone ? since : null, rolAccrued, rolUsed, rolPending, rolLeft,
     rolYearEnd: r2(rolLeft + (rolAnnual / 12) * monthsLeft), payslip: slips[0] || null };

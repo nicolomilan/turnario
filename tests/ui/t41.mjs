@@ -14,6 +14,13 @@ let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x);if(!c
  let t=w.document.querySelector('main').textContent;ok('calcola tutte le opzioni di contratto',w.eval("window.__c.filter(x=>x.a==='generate').length")===6);
  ok('tabella con scoperti e costo',/Tempo pieno/.test(t)&&/Costo\/mese/.test(t)&&/€/.test(t),t.slice(0,300));ok('consiglio del contratto migliore',/copre meglio spendendo meno/.test(t));
  ok('calendario della persona nuova',w.document.querySelectorAll('.hmini div.w').length>0);
+ // Value: protects=se il server non prova nessun contratto si legge il perché, invece di una pagina vuota; fails_when=la situazione di oggi arriva
+ //   e i contratti no; why_new=con zero contratti la pagina si rompeva; seam=finto server; no_claim=quando il server rifiuta davvero
+ {const senza=async quali=>{w.eval(`window.__g=api;api=async(a,p)=>{const c=a==='generate'&&p.simulate&&p.simulate.contract;if(c&&(${quali}))throw new Error('Con questo piano non si può provare.');return window.__g(a,p)};render()`);await click('hsrun');await new Promise(r=>setTimeout(r,300));const s=w.document.querySelector('main').textContent;w.eval('api=window.__g');return s};
+  const uno=await senza('c.days_per_week===2');ok('un contratto rifiutato: restano gli altri, e si legge che quello non è stato calcolato e perché',/Tempo pieno/.test(uno)&&/Solo fine settimana/.test(uno)&&/A chiamata \(circa 2 giorni\)Non calcolato: Con questo piano non si può provare\./.test(uno)&&w.document.querySelectorAll('table.hs tr[data-act=hssel]').length===4,uno.slice(-900));
+  ok('… e il consiglio dice che vale solo fra quelli calcolati',/copre meglio spendendo meno, tra quelli calcolati, è/.test(uno)&&!/tra quelli calcolati/.test(t)&&!/Non calcolato/.test(t),uno.slice(0,500));
+  const zero=await senza('true');ok('nessun contratto provato: si legge il motivo',/Il calcolo non è riuscito\. ?Con questo piano non si può provare\./.test(zero)&&!w.document.querySelector('table.hs'),zero.slice(-400));
+  await click('hsrun');await new Promise(r=>setTimeout(r,300))}
  w.eval("A.hsjob('call')");for(let i=0;i<60&&w.document.querySelectorAll('#jq-list [data-act=jqdel]').length<3;i++)await new Promise(r=>setTimeout(r,50)); // il modulo si apre e si riempie in due tempi: fino a 3 secondi, poi le verifiche dicono che cosa manca
  ok('dall\'assunzione all\'annuncio precompilato',/chiamata/.test((w.document.getElementById('j-t')||{}).value||''),(w.document.getElementById('j-t')||{}).value);
  ok('domande precompilate nella lista',w.eval("ui.jq.length>2")&&w.document.querySelectorAll('#jq-list [data-act=jqdel]').length>2);
