@@ -1,6 +1,8 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, mixShares, restRuns, flowPeaks, flowWindows, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
+import { faiTraduttore } from './trad.js';
+import LINGUE from './lingue.js';
 import { leaveCount, balance, queueAfterYearEnd, previewAfterYearEnd, DEFAULT_CONTRACT } from './ferie.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
@@ -75,10 +77,11 @@ async function limit(key: string, max: number, windowS: number, strict = false) 
 }
 async function log(b: string, text: string) { await db.from('audit_log').insert({ business_id: b, text }); }
 
-async function sendEmail(to: string, subject: string, text: string, en = false) {
+const APRI: Record<string, string> = { it: 'Apri Turnario', en: 'Open Turnario', de: 'Turnario öffnen', fr: 'Ouvrir Turnario', es: 'Abrir Turnario', pt: 'Abrir o Turnario', nl: 'Turnario openen', pl: 'Otwórz Turnario', el: 'Άνοιξε το Turnario', hr: 'Otvori Turnario' };
+async function sendEmail(to: string, subject: string, text: string, lingua = 'it') {
   if (!RESEND || !to) return;
   try {
-    const body = text + (APP_URL ? `\n\n${en ? 'Open Turnario' : 'Apri Turnario'}: ${APP_URL}` : '');
+    const body = text + (APP_URL ? `\n\n${APRI[lingua] || APRI.it}: ${APP_URL}` : '');
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
@@ -88,16 +91,43 @@ async function sendEmail(to: string, subject: string, text: string, en = false) 
   } catch (e) { console.warn('resend error', e); }
 }
 type Member = { id: string; business_id: string; user_id: string | null; department_id: string | null; name: string; email: string; role: string; job: string | null; active: boolean; skills: string[]; lang?: string | null; _dev?: boolean; _imp?: boolean };
-// avvisi in due lingue: [italiano, inglese]. In inglese solo a chi l'ha scelto nel profilo; la direzione li riceve in italiano, come le sue pagine
+// avvisi nella lingua scelta nel profilo. Italiano e inglese sono scritti qui ([italiano, inglese]); le altre lingue, e gli avvisi scritti solo in
+// italiano, escono dal testo italiano con lo stesso traduttore dell'app (trad.js) e il dizionario degli avvisi (lingue.js, fatto da docs/LINGUE.md)
 type Txt = string | [it: string, en: string];
-const inEnglish = (m: { lang?: string | null; role?: string }) => m.lang === 'en' && m.role !== 'manager';
-const say = (m: { lang?: string | null; role?: string }, x: Txt) => (Array.isArray(x) ? x[inEnglish(m) ? 1 : 0] : x);
+const LINGUE_OK = ['it', 'en', 'de', 'fr', 'es', 'pt', 'nl', 'pl', 'el', 'hr'];
+const linguaDi = (m: { lang?: string | null }) => (m.lang && LINGUE_OK.includes(m.lang) ? m.lang : 'it');
+// chi viene aggiunto parte con la lingua di chi lo aggiunge, email di benvenuto compresa; poi la cambia quando vuole dal profilo
+const linguaNuovi = (me: { lang?: string | null }) => (linguaDi(me) === 'it' ? {} : { lang: linguaDi(me) });
+const TRAD: Record<string, any> = {}, NOMI = new Map<string, { t: number; n: Set<string> }>();
+let nomiOra = new Set<string>();
+// nomi di persone, reparti e hotel: dentro un avviso non si traducono mai, anche quando sono parole comuni ("Domenica", "Bar")
+async function nomiDi(biz: string) {
+  const c = NOMI.get(biz); if (!biz || (c && Date.now() - c.t < 3e5)) return c?.n || new Set<string>();
+  const n = new Set<string>();
+  try {
+    const [ms, ds, b] = await Promise.all([q(db.from('members').select('name').eq('business_id', biz)), q(db.from('departments').select('name').eq('business_id', biz)), q(db.from('businesses').select('name').eq('id', biz))]) as any[];
+    (ms || []).forEach((m: any) => { n.add(m.name); n.add(String(m.name || '').split(' ')[0]); }); [...(ds || []), ...(b || [])].forEach((x: any) => n.add(x.name));
+  } catch (e: any) { console.warn('nomi', e?.message); return n; }
+  NOMI.set(biz, { t: Date.now(), n }); return n;
+}
+async function say(m: { lang?: string | null; business_id?: string }, x: Txt): Promise<string> {
+  const l = linguaDi(m), it = Array.isArray(x) ? x[0] : x;
+  if (l === 'it') return it;
+  if (l === 'en' && Array.isArray(x)) return x[1];
+  const dz = (LINGUE as any)[l]; if (!dz) return it;
+  const biz = m.business_id || '', n = await nomiDi(biz);
+  try {
+    const T = TRAD[l] ||= faiTraduttore(l, dz, () => nomiOra, null);
+    if (nomiOra !== n) { nomiOra = n; Object.values(TRAD).forEach((t: any) => t.vuota()); } // un altro hotel, o i nomi riletti
+    return T(it) || it;
+  } catch (e: any) { console.warn('lingua', l, e?.message); return it; } // meglio un avviso in italiano che nessun avviso
+}
 async function notify(m: Member | undefined, msg: Txt, subject?: Txt, opts?: PushOpts) {
   if (!m) return;
-  const text = say(m, msg);
+  const text = await say(m, msg);
   await db.from('notifications').insert({ business_id: m.business_id, member_id: m.id, text });
   await sendPush(m.id, text, opts ?? { urgent: urgentText(Array.isArray(msg) ? msg[0] : msg) }).catch((e) => console.warn('push', e?.message));
-  if (subject) await sendEmail(m.email, say(m, subject), text, inEnglish(m));
+  if (subject) await sendEmail(m.email, await say(m, subject), text, linguaDi(m));
 }
 // notifiche push sul telefono (Web Push, gratis): chiavi VAPID salvate nel database
 let _wp: any = null;
@@ -527,13 +557,13 @@ H.add_member = async (me, p) => {
   if (p.department_id && !(await q(db.from('departments').select('id').eq('id', p.department_id).eq('business_id', me.business_id)) as any[]).length) fail(400, 'Team non valido.');
   // persona di prova (senza account) creata dallo sviluppatore
   if (me._dev && !p.email) {
-    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: demoEmail(name), role: p.role === 'manager' ? 'manager' : 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
+    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: demoEmail(name), role: p.role === 'manager' ? 'manager' : 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills), ...linguaNuovi(me) }).select().single()) as Member;
     await log(me.business_id, `Aggiunta persona di prova ${name}.`);
     return { ok: true, member: m };
   }
   // persona senza email: entrerà con il codice di accesso (o QR) creato dal responsabile
   if (p.no_email) {
-    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: `senza-email-${crypto.randomUUID().slice(0, 8)}@turnario.invalid`, role: 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
+    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: `senza-email-${crypto.randomUUID().slice(0, 8)}@turnario.invalid`, role: 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills), ...linguaNuovi(me) }).select().single()) as Member;
     await log(me.business_id, `${me.name} ha aggiunto ${name} (accesso con codice).`);
     return { ok: true, member: m };
   }
@@ -547,9 +577,13 @@ H.add_member = async (me, p) => {
   } else if (role === 'employee') fail(400, 'Scegli un team.');
   const pw = tempPassword();
   const user = await createAuthUser(email, pw, name, true);
-  const m = await q(db.from('members').insert({ business_id: me.business_id, user_id: user.id, department_id: dept, name, email, role, job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
+  const m = await q(db.from('members').insert({ business_id: me.business_id, user_id: user.id, department_id: dept, name, email, role, job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills), ...linguaNuovi(me) }).select().single()) as Member;
   await log(me.business_id, `${me.name} ha aggiunto ${name}.`);
-  await sendEmail(email, 'Il tuo account Turnario', `Ciao ${name.split(' ')[0]},\n${me.name} ti ha aggiunto su Turnario.\n\nEmail: ${email}\nPassword temporanea: ${pw}\n\nAl primo accesso cambiala dal tuo profilo.`);
+  NOMI.delete(me.business_id); // il nome nuovo vale da subito ("Ciao …,")
+  const benvenuto: Txt[] = [[`Ciao ${name.split(' ')[0]},`, `Hi ${name.split(' ')[0]},`], [`${me.name} ti ha aggiunto su Turnario.`, `${me.name} has added you to Turnario.`], '', `Email: ${email}`,
+    [`Password temporanea: ${pw}`, `Temporary password: ${pw}`], '', ['Al primo accesso cambiala dal tuo profilo.', 'Please change it from your profile the first time you sign in.']];
+  const righe: string[] = []; for (const r of benvenuto) righe.push(r ? await say(m, r) : '');
+  await sendEmail(email, await say(m, ['Il tuo account Turnario', 'Your Turnario account']), righe.join('\n'), linguaDi(m));
   return { ok: true, member: m, password: pw };
 };
 
@@ -575,7 +609,7 @@ H.reset_password = async (me, p) => {
   const pw = tempPassword();
   const { error } = await db.auth.admin.updateUserById(m.user_id, { password: pw, user_metadata: { name: m.name, must_change: true } });
   if (error) fail(400, error.message);
-  await sendEmail(m.email, say(m, ['Nuova password Turnario', 'Your new Turnario password']), say(m, [`La tua nuova password temporanea è: ${pw}`, `Your new temporary password is: ${pw}`]), inEnglish(m));
+  await sendEmail(m.email, await say(m, ['Nuova password Turnario', 'Your new Turnario password']), await say(m, [`La tua nuova password temporanea è: ${pw}`, `Your new temporary password is: ${pw}`]), linguaDi(m));
   return { ok: true, password: pw };
 };
 
@@ -2371,10 +2405,10 @@ H.push_subscribe = async (me, p) => {
   if (p.off) { await db.from('push_subs').delete().eq('endpoint', s.endpoint).eq('member_id', me.id); return { ok: true }; }
   await q(db.from('push_subs').upsert({ endpoint: s.endpoint, member_id: me.id, business_id: me.business_id, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ua: String(p.ua || '').slice(0, 160) }));
   // quiet: riallineamento automatico all'avvio dell'app, senza mandare la notifica di conferma
-  if (!p.quiet) await sendPush(me.id, say(me, ['Notifiche attive: qui arrivano turni, cambi e richieste.', 'Notifications are on: shifts, swaps and requests arrive here.']), { force: true }).catch((e) => console.warn('push', e?.message));
+  if (!p.quiet) await sendPush(me.id, await say(me, ['Notifiche attive: qui arrivano turni, cambi e richieste.', 'Notifications are on: shifts, swaps and requests arrive here.']), { force: true }).catch((e) => console.warn('push', e?.message));
   return { ok: true };
 };
-H.push_test = async (me) => { needMember(me); try { await sendPush(me.id, say(me, ['Prova: le notifiche funzionano 👍', 'Test: notifications work 👍']), { force: true }); } catch (e: any) { fail(500, 'Invio non riuscito: ' + (e?.message || 'errore')); } return { ok: true }; };
+H.push_test = async (me) => { needMember(me); try { await sendPush(me.id, await say(me, ['Prova: le notifiche funzionano 👍', 'Test: notifications work 👍']), { force: true }); } catch (e: any) { fail(500, 'Invio non riuscito: ' + (e?.message || 'errore')); } return { ok: true }; };
 // annunci al team con conferma di lettura
 H.ann_create = async (me, p) => {
   needMember(me);
@@ -3262,7 +3296,7 @@ H.set_reminder = async (me, p) => {
   await q(db.from('calendar_tokens').update({ reminder: r }).eq('member_id', me.id));
   return { ok: true };
 };
-H.set_lang = async (me, p) => { needMember(me); await q(db.from('members').update({ lang: p.lang === 'en' ? 'en' : 'it' }).eq('id', me.id)); return { ok: true }; };
+H.set_lang = async (me, p) => { needMember(me); await q(db.from('members').update({ lang: linguaDi({ lang: String(p.lang || '') }) }).eq('id', me.id)); return { ok: true }; };
 // votazione per un festivo: chi vuole lavorare, chi preferisce libero; poi sorteggio equo
 // i titoli li scrive la pagina ("Chi si propone per lavorare a Natale (25 dicembre)?"): chi usa l'inglese legge la stessa domanda con la data
 const pollE = (t: string, day: string) => /^Chi (si propone per lavorare|lavora) (a|il) .+\?$/.test(t) ? `Who volunteers to work on ${fmtE(day)}?` : t;
@@ -3273,7 +3307,7 @@ H.poll_create = async (me, p) => {
   const title = String(p.title || '').trim().slice(0, 80) || `Chi lavora il ${fmt(p.day)}?`, titleE = pollE(title, p.day);
   await q(db.from('holiday_polls').insert({ business_id: me.business_id, department_id: dp.id, day: p.day, title, need, closes_at: new Date(Date.now() + hours * 3600e3).toISOString(), created_by: me.id }));
   const team = await q(db.from('members').select('*').eq('department_id', dp.id).eq('active', true)) as Member[];
-  for (const t of team) if (t.id !== me.id) await notify(t, [`✋ ${title} Servono ${need} persone: se vuoi lavorare tocca "Mi propongo" in Il mio mese.`, `✋ ${titleE} ${need} ${need === 1 ? 'person' : 'people'} needed: if you want to work, tap "I volunteer" in My month.`], [`Turnario: ${title}`, `Turnario: ${titleE}`]);
+  for (const t of team) if (t.id !== me.id) await notify(t, [`✋ ${title} ${need === 1 ? 'Serve' : 'Servono'} ${need} ${need === 1 ? 'persona' : 'persone'}: se vuoi lavorare tocca "Mi propongo" in Il mio mese.`, `✋ ${titleE} ${need} ${need === 1 ? 'person' : 'people'} needed: if you want to work, tap "I volunteer" in My month.`], [`Turnario: ${title}`, `Turnario: ${titleE}`]);
   return { ok: true };
 };
 H.poll_vote = async (me, p) => {
@@ -4521,12 +4555,12 @@ H.quiet_digest = async (_me, p) => {
   const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
   if (!k || p.key !== k) fail(403, 'No.');
   const rows = await q(db.from('notify_prefs').select('*').gt('held', 0).limit(500)) as any[];
-  const chi = rows.length ? await q(db.from('members').select('id,lang,role').in('id', rows.map((r) => r.member_id))) as any[] : [];
+  const chi = rows.length ? await q(db.from('members').select('id,business_id,lang').in('id', rows.map((r) => r.member_id))) as any[] : [];
   let sent = 0;
   for (const r of rows) {
     if (inQuiet(r)) continue;
     await db.from('notify_prefs').update({ held: 0, held_since: null }).eq('member_id', r.member_id);
-    await sendPush(r.member_id, say(chi.find((x) => x.id === r.member_id) || {}, [`Durante il silenzio: ${r.held} ${r.held === 1 ? 'avviso' : 'avvisi'}. Aprili in Turnario.`, `While Do not disturb was on: ${r.held} ${r.held === 1 ? 'notification' : 'notifications'}. Open Turnario to read ${r.held === 1 ? 'it' : 'them'}.`]), { force: true }).catch((e) => console.warn('push', e?.message));
+    await sendPush(r.member_id, await say(chi.find((x) => x.id === r.member_id) || {}, [`Durante il silenzio: ${r.held} ${r.held === 1 ? 'avviso' : 'avvisi'}. ${r.held === 1 ? 'Aprilo' : 'Aprili'} in Turnario.`, `While Do not disturb was on: ${r.held} ${r.held === 1 ? 'notification' : 'notifications'}. Open Turnario to read ${r.held === 1 ? 'it' : 'them'}.`]), { force: true }).catch((e) => console.warn('push', e?.message));
     sent++;
   }
   return { ok: true, sent };
@@ -4702,8 +4736,8 @@ H.chat_send = async (me, p) => {
   // senza testo si nomina l'allegato, nella lingua di chi riceve
   const push: Txt = text ? corto(text) : p.voice && nf === 1 ? [corto('🎤 Messaggio vocale'), corto('🎤 Voice message')] : nf === 1 ? [corto('📎 1 allegato'), corto('📎 1 attachment')] : [corto(`📎 ${nf} allegati`), corto(`📎 ${nf} attachments`)];
   const to = await chatRecipients(me, t, cx);
-  const chi = text || !to.length ? [] : await q(db.from('members').select('id,lang,role').in('id', to)) as any[];
-  await Promise.all(to.map((id) => sendPush(id, say(chi.find((x) => x.id === id) || {}, push)).catch((e) => console.warn('chat push', e?.message))));
+  const chi = text || !to.length ? [] : await q(db.from('members').select('id,business_id,lang').in('id', to)) as any[];
+  await Promise.all(to.map(async (id) => sendPush(id, await say(chi.find((x) => x.id === id) || {}, push)).catch((e) => console.warn('chat push', e?.message))));
   return { ok: true, item: chatOut(m, me) };
 };
 H.chat_delete = async (me, p) => {

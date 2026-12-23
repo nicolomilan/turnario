@@ -110,7 +110,7 @@ ok('permesso: 20−4−18 = −2 ore',previewAfterYearEnd({year:2026,rolYearEnd:
 
 // ---------- nell'app ----------
 const stub=(w,calls)=>{const base=w.fetch,S={},M={};
-  w.fetch=async(url,opt)=>{const a=JSON.parse(opt.body);
+  w.fetch=async(url,opt)=>{if(!opt||!opt.body)return base(url,opt);const a=JSON.parse(opt.body);
     if(S[a.action]){calls.push(a);const res=typeof S[a.action]==='function'?await S[a.action](a):S[a.action];return{ok:true,status:200,json:async()=>res}}
     const r=await base(url,opt);if(!M[a.action])return r;const j=await r.json();M[a.action](j,a);return{ok:true,status:200,json:async()=>j}};
   return{S,M}};
@@ -141,8 +141,8 @@ console.log('App · chi chiede le ferie');
   fire(w,'lv-hours','2');await wait(300);fire(w,'lv-hours','3');await wait(700);
   ok('una risposta lenta di una scelta vecchia non sovrascrive quella nuova',!shown(),note().textContent);
   S.leave_preview={ok:true,year:2027,days:3,unit:'giorni',amount:3,afterYearEnd:-2.5};
-  w.eval("D.me.lang='en'");fire(w,'lv-kind','ferie');await wait(450);
-  ok('in inglese per chi ha scelto l\'inglese',shown()==='At the end of 2027 you would be at −2,5 days: your manager decides.',note().textContent);
+  w.eval("D.me.lang='en'");await w.eval("caricaLingua('en')");fire(w,'lv-kind','ferie');await wait(450);
+  ok('in inglese per chi ha scelto l\'inglese',shown()==='At the end of 2027 you would be at −2\.5 days: your manager decides.',note().textContent);
   ok('nessun errore (dipendente)',!errs.length,errs.join(' | '));
 }
 
@@ -157,8 +157,8 @@ console.log('App · chi approva (capo reparto, non direzione)');
   ok('Approva resta un tocco solo, anche con l\'avviso',doc.querySelectorAll('#app main [data-act="lvok"]').length>=3);
   w.eval("ui.lvp=null;lvpLoad()");await wait(300);w.eval("ui.tab='richieste';render()");await wait(150);
   ok('anche in Richieste, nell\'elenco ferie da approvare',/A fine anno resterebbe a −1,5 giorni/.test(main()),main().slice(0,300));
-  w.eval("D.me.lang='en';render()");await wait(100);
-  ok('in inglese per il capo reparto che ha scelto l\'inglese',/At year end the balance would be −1,5 days/.test(main()),main().slice(0,300));
+  w.eval("D.me.lang='en'");await w.eval("caricaLingua('en')");w.eval("render()");await wait(100);
+  ok('in inglese per il capo reparto che ha scelto l\'inglese',/At year end the balance would be −1\.5 days/.test(main()),main().slice(0,300));
   ok('nessun errore (capo reparto)',!errs.length,errs.join(' | '));
 }
 

@@ -4,9 +4,9 @@
 import {boot} from './h.mjs';
 let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x??'');if(!c)bad++};const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const {w,errs}=await boot({role:'emp'});const doc=w.document;await wait(300);
-w.eval("D.me.lang='en'");
+w.eval("D.me.lang='en'");await w.eval("caricaLingua('en')");
 // traduce un pezzo di pagina come fa l'app dopo ogni render
-const tr=html=>{const el=doc.createElement('div');el.innerHTML=html;doc.querySelector('#app main').appendChild(el);w.translateEN(el);const out=el.textContent.replace(/\s+/g,' ').trim();return {el,out}};
+const tr=html=>{const el=doc.createElement('div');el.innerHTML=html;doc.querySelector('#app main').appendChild(el);w.traduci(el);const out=el.textContent.replace(/\s+/g,' ').trim();return {el,out}};
 
 console.log('Tempi ("fa")');
 for(const [it,en] of [['· 14 h fa','· 14 h ago'],['14 h fa','14 h ago'],['adesso','just now'],['· 5 min fa','· 5 min ago'],['3 g fa','3 d ago'],
@@ -50,7 +50,7 @@ console.log('Parole delle persone');
  w.eval("window.__MS=[];window.__chatTick()");await wait(150);ok('chat vuota: "No messages yet. Write the first one!"',/No messages yet\. Write the first one!/.test(box()),box());
  ok('una nota segnata come testo di una persona non si traduce, il resto sì',tr('<b>Riposo</b> <small data-notr>Riposo</small>').out.replace(/^\S+( \S+)? /,'')==='Riposo'&&!/^Riposo/.test(tr('<b>Riposo</b> <small data-notr>Riposo</small>').out),tr('<b>Riposo</b> <small data-notr>Riposo</small>').out);
  ok('una casella con il testo di una persona non cambia (altrimenti si salverebbe tradotta)',tr('<textarea>Riposo</textarea>').out==='Riposo',tr('<textarea>Riposo</textarea>').out);
- w.eval("D.members[2].name='Immacolata Prova';ui.tab='dashboard';render()");
+ w.eval("D.members[2].name='Immacolata Prova';D={...D};ui.tab='dashboard';render()");
  ok('il nome di una collega uguale a una festa resta un nome',tr('<b>Immacolata</b>').out==='Immacolata',tr('<b>Immacolata</b>').out)}
 
 // Value: protects=chi usa l'app in inglese non trova più italiano nella chat, nell'avviso "Notifiche spente" e nella pagina del mese;
