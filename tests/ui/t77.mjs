@@ -52,6 +52,12 @@ ok('ferie anticipate: il residuo negativo passa (−4, a fine 2027 22)',eq(b.car
  c=balance(2027,e({leaves:[L('n','2026-12-07','2026-12-23',13)]}),T26);ok('… mai sotto zero: quelle maturate prima non si conoscono',c.carried===0,c);
  c=balance(2027,e({slips:[{period:'2026-11-01',leave_left:12,rol_left_hours:null}]}),T26);ok('… con la busta paga di novembre si conosce tutto: 12 + 1 mese = 14,17',eq(c.carried,14.17)&&c.carriedSince===null,c);
  {const v=e({slips:[{period:'2025-12-01',leave_left:9.5,rol_left_hours:null}]});ok('… con la sola busta paga di dicembre 2025 non cambia niente: 26 nel 2026 e 4,33 al 2027',eq(balance(2026,v,T26).leftYearEnd,26)&&eq(balance(2027,v,T26).carried,4.33),[balance(2026,v,T26),balance(2027,v,T26)])}
+ // v154: busta paga di più di tre mesi prima dell'ingresso, nello stesso anno: le ferie fatte nel frattempo non si conoscono
+ {const g=(m,o={})=>e({since:'2026-12',slips:[{period:m+'-01',leave_left:4,rol_left_hours:null}],...o}),a=balance(2026,g('2026-06'),T26),b7=balance(2027,g('2026-06'),T26);
+  ok('entrata a dicembre con la busta paga di giugno (4 giorni): nel 2026 il saldo parte da lì (17), al 2027 passa solo dicembre (2,17)',eq(a.leftYearEnd,17)&&eq(b7.carried,2.17)&&b7.carriedSince==='2026-12',[a,b7]);
+  c=balance(2027,g('2026-09'),T26);ok('… con quella di settembre, tre mesi prima, passa tutto: 4 + 3 mesi = 10,5',eq(c.carried,10.5)&&c.carriedSince===null,c);
+  c=balance(2027,g('2026-06',{leaves:[L('n','2026-12-21','2026-12-22',2)]}),T26);ok('… le ferie di dicembre si tolgono anche qui: 2,17 − 2 = 0,17',eq(c.carried,0.17),c);
+  c=balance(2027,g('2026-06',{contract:{...ct,start_date:'2026-12-01'}}),T26);ok('… e se anche il contratto comincia a dicembre passa lo stesso solo dicembre: 2,17 e non 17',eq(c.carried,2.17)&&c.carriedSince===null,c)}
  c=balance(2028,e(),T26);ok('dal secondo anno passa il residuo intero: 4,33 + 26 = 30,33',eq(c.carried,30.33)&&c.carriedSince===null,c);
  c=balance(2027,e({contract:{...ct,start_date:'2026-12-01'}}),T26);ok('assunta dopo l\'ingresso (dicembre): si conosce tutto, 1 mese = 2,17',eq(c.carried,2.17)&&c.carriedSince===null,c);
  {const G27={y:2027,m:1},nuova=o=>balance(2027,e({since:'2027-01',...o}),G27),bp=(m,ll,rl=null)=>({period:m+'-01',leave_left:ll,rol_left_hours:rl});
@@ -164,7 +170,7 @@ console.log('App · contratto e residuo dell\'anno prima');
   const md=()=>doc.getElementById('modal').textContent.replace(/\s+/g,' ');
   ok('il residuo calcolato si vede con la scritta "calcolato"',/Ferie residue dall'anno prima \(giorni\) · calcolato/.test(md())&&doc.getElementById('b-car').value==='4.33'&&!/quando questa persona è entrata/.test(md()),md().slice(0,200));
   since='2026-11';w.eval("ui.lv=null;render()");await wait(250);w.eval("A.lvbal('m2')");await wait(80);
-  ok('primo anno in Turnario: la finestra dice da quando conta e che cosa fare',/Conto da novembre 2026, quando questa persona è entrata in Turnario.*scrivi qui il totale/.test(md()),md().slice(0,900));since=null;
+  ok('primo anno in Turnario: la finestra dice da quando conta e che cosa fare',/Conto da novembre 2026, quando questa persona è entrata in Turnario.*scrivi qui il totale\. Una busta paga conta solo se è dei tre mesi prima dell'ingresso o più recente\./.test(md()),md().slice(0,900));since=null;
   let n0=calls.length;w.eval("A.ctsave('m2')");await wait(250);
   let cs=calls.slice(n0).map(c=>c.action);
   ok('salvando il contratto senza toccare il residuo: niente set_balance (il riporto resta automatico)',cs.includes('set_contract')&&!cs.includes('set_balance'),cs.join(','));
