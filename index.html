@@ -415,27 +415,22 @@ nav.bottom .rocket{background:var(--grad-deep);box-shadow:0 8px 22px -8px rgba(1
 nav.bottom .rocket::before{display:none}
 /* cifre grandi a sfumatura (quando non hanno già il colore del turno) */
 .stats b,.tile .big:not([style*="color"]){background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;width:fit-content;padding-right:.04em}
-/* accesso: "Turnario" a sfumatura e una luce colorata che si muove piano dietro */
+/* accesso: "Turnario" a sfumatura */
 .auth .hero h1:not([style]){background:var(--grad) 0 50%/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-bottom:.06em}
 .auth{position:relative;z-index:0;animation:fade .5s ease both}
-.auth::before{content:"";position:fixed;inset:-10%;z-index:-1;pointer-events:none;
-  background:radial-gradient(36% 28% at 22% 16%,rgba(245,158,11,.26),transparent 64%),radial-gradient(38% 30% at 84% 24%,rgba(139,92,246,.28),transparent 64%),radial-gradient(44% 34% at 50% 82%,rgba(37,99,235,.24),transparent 64%),radial-gradient(30% 26% at 10% 66%,rgba(244,63,94,.16),transparent 64%)}
 @media (prefers-reduced-motion:no-preference){
   .auth .hero h1:not([style]){animation:gtFlow 6s ease-in-out .4s 2 alternate both}
-  .auth::before{animation:aurDrift 24s ease-in-out infinite alternate}
   /* il prossimo turno: un riflesso di luce che passa una volta */
   .next::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(105deg,transparent 34%,rgba(255,255,255,.3) 48%,transparent 62%);transform:translateX(-110%);animation:sheen 1.8s .5s var(--ease) both}
 }
 @keyframes gtFlow{to{background-position:100% 50%}}
-@keyframes aurDrift{50%{transform:translate3d(3%,-2%,0) scale(1.05)}100%{transform:translate3d(-3%,2%,0) scale(1.02)}}
 @keyframes sheen{to{transform:translateX(110%)}}
-/* menu: un pallino colorato per ogni gruppo, come le icone del sito */
+/* menu: un pallino blu davanti a ogni gruppo */
 .menu-mod{display:flex;align-items:center;gap:8px}
-.menu-mod::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--mc,#0A66C2);box-shadow:0 0 0 3px color-mix(in srgb,var(--mc,#0A66C2) 20%,transparent)}
-.menu-mod:nth-of-type(6n+1){--mc:#2563EB}.menu-mod:nth-of-type(6n+2){--mc:#7C3AED}.menu-mod:nth-of-type(6n+3){--mc:#E11D48}.menu-mod:nth-of-type(6n+4){--mc:#D97706}.menu-mod:nth-of-type(6n+5){--mc:#0F9F6E}.menu-mod:nth-of-type(6n){--mc:#0284C7}
+.menu-mod::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 /* invito a entrare senza password (passkey) */
 .pkoffer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.pkoffer .pk-ico{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--grad-deep);box-shadow:0 8px 18px -8px rgba(109,40,217,.6)}
+.pkoffer .pk-ico{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--grad-deep);box-shadow:0 8px 18px -8px rgba(10,102,194,.6)}
 .pkoffer .pk-ico svg{width:24px;height:24px}
 .pkoffer .grow{min-width:180px}
 .pkoffer .row{margin-left:auto}
@@ -447,7 +442,6 @@ nav.bottom .rocket::before{display:none}
   :root{--grad:linear-gradient(100deg,#004F9E 0%,#0A66C2 50%,#3D8BEB 100%);--grad-deep:linear-gradient(135deg,#004F9E 0%,#0A66C2 55%,#1A73D9 100%);--bg:#F2F2F7}
   nav.bottom .rocket{box-shadow:0 8px 22px -8px rgba(10,102,194,.6),inset 0 1px 0 rgba(255,255,255,.3)}
   body{background:radial-gradient(130% 38% at 50% -6%,rgba(10,102,194,.13),transparent 70%),var(--bg);background-attachment:fixed}
-  :is(.auth)::before{display:none} /* scritto con :is(): stesso effetto e stessa priorità, ma il controllo delle credenziali non lo scambia per una password */
 }
 @media (prefers-color-scheme:dark){
   :root{--accent:#1A73D9;--accent-text:#6CB4FF;--accent-soft:rgba(26,115,217,.22);
