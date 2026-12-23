@@ -1,4 +1,4 @@
-<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4 e poster-it.jpg; per ora solo italiano). Stile del sito rinnovato (dicembre 2026): sfumature con i colori della giornata, aurora, icone colorate, bordo vivo. Per rifarlo: servi la cartella del repository (node .claude/mcp/anteprima.mjs) e apri a 1920×1080 http://127.0.0.1:4321/docs/video-presentazione.html?lang=it (logo e schermate arrivano da ../icons e ../sito/img, il carattere Inter da jsdelivr); aspetta window.READY, poi per ogni fotogramma (DUR secondi a 30 fps) chiama seek(t) e fai lo screenshot. Il video di dicembre 2026 è fatto così con Playwright + Edge senza profilo, codificando in H.264 dentro il browser (WebCodecs con l'encoder hardware, + mp4-muxer con moov in testa), senza ffmpeg. QP scelto fotogramma per fotogramma: 30 quando l'immagine è ferma, fino a 37 nelle dissolvenze e nei movimenti grandi. Fotogrammi chiave (QP 30) subito dopo ogni dissolvenza (s 6.3, 15.1, 21.1, 26.2, 30, 34.1, 43.1, 51.1, 59.1, 64.6, 69.1, 75.3: senza, restano scie della scena prima sullo sfondo bianco) e quando ogni scena è ferma (s 12.4, 19.1, 39.8, 49.1, 56.3, 62.7, 66.6, 72.5, 77.8: senza, resta la qualità bassa del movimento). Se cambiano i tempi delle scene, vanno spostati anche questi. Risultato: circa 3,8 MB per 81 s. Il file è 1920×1088: 4 righe ripetute sopra e 4 sotto, perché a 1080 l'encoder del browser lascia una riga verde in fondo; sul sito il riquadro 16:9 con object-fit:cover mostra esattamente i 1920×1080 della pagina. Poster: il fotogramma a 5 s in JPEG. -->
+<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4 e poster-it.jpg; per ora solo italiano). Stile del sito (23/12/2026): nero, grigi e gradazioni del blu dell'app; turni in quattro toni di blu, dalla mattina chiara alla notte scura, con riposi di almeno due giorni; nomi diversi per reparto. Per rifarlo: servi la cartella del repository (node .claude/mcp/anteprima.mjs) e apri a 1920×1080 http://127.0.0.1:4321/docs/video-presentazione.html?lang=it (logo e schermate arrivano da ../icons e ../sito/img, il carattere Inter da jsdelivr); aspetta window.READY, poi per ogni fotogramma (DUR secondi a 30 fps) chiama seek(t) e fai lo screenshot. Il video di dicembre 2026 è fatto così con Playwright + Edge senza profilo, codificando in H.264 dentro il browser (WebCodecs con l'encoder hardware, + mp4-muxer con moov in testa), senza ffmpeg. QP scelto fotogramma per fotogramma: 30 quando l'immagine è ferma, fino a 37 nelle dissolvenze e nei movimenti grandi. Fotogrammi chiave (QP 30) subito dopo ogni dissolvenza (s 6.3, 15.1, 21.1, 26.2, 30, 34.1, 43.1, 51.1, 59.1, 64.6, 69.1, 75.3: senza, restano scie della scena prima sullo sfondo bianco) e quando ogni scena è ferma (s 12.4, 19.1, 39.8, 49.1, 56.3, 62.7, 66.6, 72.5, 77.8: senza, resta la qualità bassa del movimento). Se cambiano i tempi delle scene, vanno spostati anche questi. Risultato: circa 3,8 MB per 81 s. Il file è 1920×1088: 4 righe ripetute sopra e 4 sotto, perché a 1080 l'encoder del browser lascia una riga verde in fondo; sul sito il riquadro 16:9 con object-fit:cover mostra esattamente i 1920×1080 della pagina. Poster: il fotogramma a 5 s in JPEG. -->
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8">
 <style>
@@ -9,10 +9,10 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1920px;height:1080px;overflow:hidden;background:#fff}
 body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-webkit-font-smoothing:antialiased;letter-spacing:-.02em}
-:root{--E:cubic-bezier(.16,1,.3,1);--O:cubic-bezier(.7,0,.84,0);--blue:#0A66C2;--M:#D97706;--P:#2563EB;--N:#5B3FD1;
- /* i colori della giornata, come sul sito: mattina, sera, notte, pomeriggio */
- --grad:linear-gradient(100deg,#D97706 0%,#E11D48 36%,#7C3AED 68%,#2563EB 100%);
- --aur1:rgba(245,158,11,.26);--aur2:rgba(244,63,94,.16);--aur3:rgba(139,92,246,.2);--aur4:rgba(37,99,235,.2)}
+:root{--E:cubic-bezier(.16,1,.3,1);--O:cubic-bezier(.7,0,.84,0);--blue:#0A66C2;
+ /* come sul sito: solo gradazioni del blu dell'app */
+ --grad:linear-gradient(100deg,#004F9E 0%,#0A66C2 45%,#3D8BEB 100%);
+ --aur1:rgba(10,102,194,.12);--aur2:rgba(61,139,235,.09);--aur3:rgba(108,180,255,.17);--aur4:rgba(10,102,194,.09)}
 @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
 .scene{position:absolute;inset:0;opacity:0;animation:sin .8s var(--E) var(--s) both,sout .6s var(--O) var(--e) forwards}
 @keyframes sin{from{opacity:0}to{opacity:1}}
@@ -42,10 +42,10 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 .sub{font-size:44px;font-weight:500;color:#6e6e73;letter-spacing:-.02em;line-height:1.25}
 .tile{background:#f5f5f7}
 /* testo a sfumatura (come "Fatti da soli." sul sito) */
-.gt{display:inline-block;padding:0 .08em .08em;margin:0 -.08em -.08em;color:#7C3AED;background:linear-gradient(100deg,#D97706,#E11D48,#7C3AED,#2563EB,#7C3AED,#E11D48,#D97706) 0 50%/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.gt{display:inline-block;padding:0 .08em .08em;margin:0 -.08em -.08em;color:#0A66C2;background:linear-gradient(100deg,#004F9E,#0A66C2,#3D8BEB,#0A66C2,#004F9E) 0 50%/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 /* aurora: luci sfumate dietro le scene principali */
 .aur{position:absolute;pointer-events:none}
-/* icone colorate (le stesse tessere del sito) */
+/* icone (le stesse tessere del sito, in blu) */
 .ico{display:inline-grid;place-items:center;flex:none;width:84px;height:84px;border-radius:24px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 24%,transparent)}
 .ico svg{width:44px;height:44px}
 /* S1 */
@@ -56,15 +56,15 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 /* griglia dei turni */
 .card{position:absolute;background:#fff;border-radius:36px;box-shadow:0 50px 100px -50px rgba(0,30,80,.35),0 0 0 1px #e8e8ed}
 .board{isolation:isolate}
-.halo{position:absolute;inset:0;z-index:-1;border-radius:inherit;box-shadow:-56px -20px 120px -48px rgba(245,158,11,.62),56px 20px 120px -48px rgba(168,85,247,.62),0 56px 120px -52px rgba(37,99,235,.62);opacity:0}
-.beam{position:absolute;inset:-3px;border-radius:39px;padding:4px;pointer-events:none;opacity:0;background:conic-gradient(from var(--a),#F59E0B,#F43F5E,#A855F7,#3B82F6,#06B6D4,#F59E0B);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.halo{position:absolute;inset:0;z-index:-1;border-radius:inherit;box-shadow:-56px -20px 120px -48px rgba(10,102,194,.5),56px 20px 120px -48px rgba(61,139,235,.5),0 56px 120px -52px rgba(0,79,158,.55);opacity:0}
+.beam{position:absolute;inset:-3px;border-radius:39px;padding:4px;pointer-events:none;opacity:0;background:conic-gradient(from var(--a),#0A66C2,#3D8BEB,#9CCBFF,#3D8BEB,#0A66C2);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .gw{position:relative;overflow:hidden;border-radius:18px}
 .gr{display:grid;grid-template-columns:150px repeat(14,1fr);gap:8px;align-items:center}
 .gr .n{font-size:26px;font-weight:600}
 .gr .hd{font-size:18px;color:#86868b;text-align:center;font-weight:500}
 .cell{height:58px;border-radius:14px;display:grid;place-items:center;font-size:24px;font-weight:700}
 .cell.e{background:#f5f5f7}
-.scan{position:absolute;top:0;bottom:0;width:200px;background:linear-gradient(90deg,transparent,rgba(168,85,247,.16) 55%,rgba(59,130,246,.42) 84%,rgba(6,182,212,.7) 96%,transparent);animation:scan 1.3s cubic-bezier(.5,0,.3,1) var(--d) both}
+.scan{position:absolute;top:0;bottom:0;width:200px;background:linear-gradient(90deg,transparent,rgba(108,180,255,.16) 55%,rgba(61,139,235,.42) 84%,rgba(10,102,194,.7) 96%,transparent);animation:scan 1.3s cubic-bezier(.5,0,.3,1) var(--d) both}
 @keyframes scan{0%{opacity:0;transform:translateX(0)}15%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translateX(1400px)}}
 .pill{display:inline-flex;align-items:center;gap:16px;padding:14px 32px 14px 16px;border-radius:999px;background:#fff;box-shadow:0 18px 36px -22px rgba(0,30,80,.35),0 0 0 1px #e8e8ed;font-size:32px;font-weight:600}
 .ck{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 28%,transparent)}
@@ -87,7 +87,7 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 .st em{display:block;font-style:normal;font-size:23px;font-weight:600;color:#0A66C2;letter-spacing:-.01em;margin-bottom:8px}
 .st b{display:block;font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
 .st span{display:block;margin-top:10px;font-size:27px;color:#6e6e73;line-height:1.3}
-.stage{position:absolute;left:910px;top:210px;width:860px;height:680px;border-radius:44px;background:#fff;box-shadow:0 60px 120px -60px rgba(79,70,229,.5),0 0 0 1px #e8e8ed;overflow:hidden}
+.stage{position:absolute;left:910px;top:210px;width:860px;height:680px;border-radius:44px;background:#fff;box-shadow:0 60px 120px -60px rgba(10,102,194,.45),0 0 0 1px #e8e8ed;overflow:hidden}
 .vis{position:absolute;inset:0;opacity:0;animation:sin .6s var(--E) var(--d) both,sout .4s var(--O) var(--o) forwards}
 .file{position:absolute;display:flex;align-items:center;gap:14px;padding:18px 28px 18px 20px;border-radius:20px;background:#f5f5f7;font-size:27px;font-weight:600;letter-spacing:-.015em;box-shadow:0 18px 36px -20px rgba(0,0,0,.35)}
 .file svg{width:36px;height:36px}
@@ -106,17 +106,17 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 @keyframes fanL{to{transform:translateX(-215px) rotate(-7deg) translateY(30px) scale(.86)}}
 @keyframes fanR{to{transform:translateX(215px) rotate(7deg) translateY(30px) scale(.86)}}
 @keyframes sel{to{box-shadow:0 34px 70px -30px rgba(0,40,100,.5),0 0 0 6px #0A66C2;transform:scale(1.04)}}
-.btnp{position:absolute;left:50%;top:250px;transform:translateX(-50%);padding:30px 72px;border-radius:999px;background:#0A66C2;color:#fff;font-size:40px;font-weight:700;box-shadow:-24px 12px 50px -14px rgba(245,158,11,.62),24px 12px 50px -14px rgba(168,85,247,.62),0 20px 50px -16px rgba(37,99,235,.7)}
+.btnp{position:absolute;left:50%;top:250px;transform:translateX(-50%);padding:30px 72px;border-radius:999px;background:#0A66C2;color:#fff;font-size:40px;font-weight:700;box-shadow:-24px 12px 50px -14px rgba(108,180,255,.6),24px 12px 50px -14px rgba(61,139,235,.6),0 20px 50px -16px rgba(10,102,194,.7)}
 @keyframes press{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(.9)}}
-.ok{position:absolute;left:50%;top:150px;width:190px;height:190px;margin-left:-95px;border-radius:50%;background:#0F9F6E;display:grid;place-items:center;box-shadow:0 30px 60px -24px rgba(15,159,110,.7)}
+.ok{position:absolute;left:50%;top:150px;width:190px;height:190px;margin-left:-95px;border-radius:50%;background:#0A66C2;display:grid;place-items:center;box-shadow:0 30px 60px -24px rgba(10,102,194,.7)}
 .ok svg{width:104px;height:104px}
 .ok path{stroke-dasharray:120;stroke-dashoffset:120;animation:draw .6s var(--E) var(--d2) forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
 /* telefoni: le stesse cornici e le stesse schermate vere del sito */
 .phone{position:absolute;width:370px;container-type:inline-size}
 .dev{position:relative}
-.scr{position:relative;overflow:hidden;background:#eff1f6;color:#0b0b0f;isolation:isolate}
-.phone.dk .scr{background:#06060a;color:#fff}
+.scr{position:relative;overflow:hidden;background:linear-gradient(90deg,#e7ebf4,#e0e6f1 13%,#d9e2f0 50%,#e0e6f1 87%,#e7ecf4);color:#0b0b0f;isolation:isolate}
+.phone.dk .scr{background:#000;color:#fff}
 .scr img{display:block;width:100%;height:auto}
 .sb{height:12cqw;display:flex;align-items:center;justify-content:space-between;padding:0 7.6cqw 0 9cqw;font:600 4.5cqw/1 "Inter",system-ui,sans-serif;letter-spacing:.01em}
 .sb .ic{display:flex;align-items:center;gap:1.7cqw}.sb svg{height:3.4cqw;width:auto;fill:currentColor}
@@ -136,7 +136,7 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 .gal .sb{height:10.4cqw;padding:0 6.2cqw;font:500 4.1cqw/1 "Inter",system-ui,sans-serif;position:relative}
 .gal .sb em{font-style:normal;font-size:3.8cqw;margin-left:.6cqw}
 .gal .cam{position:absolute;left:50%;top:3.1cqw;width:4.2cqw;height:4.2cqw;margin-left:-2.1cqw;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2a3550 0 18%,#050507 36%);box-shadow:0 0 0 1.5px #0c0c0e}
-.nav3{height:12cqw;display:flex;align-items:center;justify-content:space-around;padding:0 9cqw;background:#e6e6ee}
+.nav3{height:12cqw;display:flex;align-items:center;justify-content:space-around;padding:0 9cqw;background:#e8e8ed}
 .nav3 svg{width:5.6cqw;height:5.6cqw;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
 .dark .iph .dev{box-shadow:0 50px 110px -30px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.06)}
 .noti{position:absolute;display:flex;gap:20px;align-items:center;padding:20px 28px 20px 22px;border-radius:30px;background:rgba(255,255,255,.86);backdrop-filter:blur(30px) saturate(160%);box-shadow:0 30px 60px -20px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.06);color:#1d1d1f;width:740px}
@@ -153,10 +153,10 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 .who{display:flex;align-items:center;gap:22px;padding:20px 18px;position:relative}
 .who+.who{border-top:1px solid #f0f0f3}
 .who b{font-size:32px;display:block}.who small{font-size:24px;color:#86868b}
-.acc{position:absolute;right:20px;display:inline-flex;align-items:center;gap:8px;padding:12px 24px 12px 16px;border-radius:999px;background:#0F9F6E;color:#fff;font-size:26px;font-weight:700;box-shadow:0 16px 30px -14px rgba(15,159,110,.8);animation:pop .7s var(--E) var(--d) both}
+.acc{position:absolute;right:20px;display:inline-flex;align-items:center;gap:8px;padding:12px 24px 12px 16px;border-radius:999px;background:#0A66C2;color:#fff;font-size:26px;font-weight:700;box-shadow:0 16px 30px -14px rgba(10,102,194,.8);animation:pop .7s var(--E) var(--d) both}
 .acc svg{width:26px;height:26px}
-/* direzione: cielo di notte */
-.dark{background:radial-gradient(90% 70% at 88% 8%,rgba(79,70,229,.3),transparent 62%),radial-gradient(70% 60% at 4% 100%,rgba(219,39,119,.16),transparent 62%),#000;color:#f5f5f7}
+/* direzione: nero con un alone blu */
+.dark{background:radial-gradient(90% 70% at 88% 8%,rgba(26,115,217,.26),transparent 62%),#000;color:#f5f5f7}
 .dc{position:absolute;left:150px;width:740px;display:flex;align-items:center;gap:24px;padding:20px 30px 20px 22px;border-radius:28px;background:rgba(255,255,255,.065);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 30px 60px -30px rgba(0,0,0,.8)}
 .dc .ico{width:66px;height:66px;border-radius:19px;color:color-mix(in srgb,var(--c) 58%,#fff);background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,transparent)}
 .dc .ico svg{width:34px;height:34px}
@@ -174,28 +174,28 @@ body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#1d1d1f;-web
 .ft b{font-size:38px;letter-spacing:-.035em;line-height:1.08;display:block;margin-bottom:14px}
 .ft .ds{font-size:24px;color:#6e6e73;line-height:1.35}
 .rot{display:inline-block;height:1.25em;overflow:hidden;vertical-align:bottom;font-weight:700}
-.rot>span{display:flex;flex-direction:column;color:#7C3AED!important;animation:rotw 3.2s cubic-bezier(.65,0,.35,1) var(--d) infinite both}
+.rot>span{display:flex;flex-direction:column;color:#0A66C2!important;animation:rotw 3.2s cubic-bezier(.65,0,.35,1) var(--d) infinite both}
 .rot b{display:block;height:1.25em;line-height:1.25em;font-size:inherit;margin:0;letter-spacing:-.01em}
 @keyframes rotw{0%,18%{transform:translateY(0)}25%,43%{transform:translateY(-1.25em)}50%,68%{transform:translateY(-2.5em)}75%,93%{transform:translateY(-3.75em)}100%{transform:translateY(-5em)}}
 /* prezzi */
-.prom{display:inline-flex;align-items:center;gap:18px;padding:18px 36px;border-radius:999px;background:#fbe7e5;font-size:32px;font-weight:600}
-.prom i{width:16px;height:16px;border-radius:50%;background:#D62D20;animation:pulse 1.6s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(214,45,32,.6)}70%{box-shadow:0 0 0 20px rgba(214,45,32,0)}100%{box-shadow:0 0 0 0 rgba(214,45,32,0)}}
+.prom{display:inline-flex;align-items:center;gap:18px;padding:18px 36px;border-radius:999px;background:#E6F0FA;font-size:32px;font-weight:600}
+.prom i{width:16px;height:16px;border-radius:50%;background:#0A66C2;animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,115,217,.55)}70%{box-shadow:0 0 0 20px rgba(26,115,217,0)}100%{box-shadow:0 0 0 0 rgba(26,115,217,0)}}
 .plans{position:absolute;left:0;right:0;top:330px;display:flex;justify-content:center;gap:24px}
 .plan{position:relative;width:360px;height:470px;padding:36px 34px 34px;border-radius:36px;background:#fff;box-shadow:0 0 0 1.5px #e8e8ed;text-align:left;display:flex;flex-direction:column}
 .plan>b{font-size:38px;font-weight:700;letter-spacing:-.03em}
 .plan .for{font-size:22px;color:#6e6e73;line-height:1.3;margin-top:8px}
 .plan .was{display:flex;align-items:center;gap:12px;margin-top:auto;font-size:26px;color:#86868b}
 .plan .was s{text-decoration-thickness:2px}
-.plan .off{font-size:20px;font-weight:700;color:#fff;background:#D62D20;border-radius:999px;padding:4px 12px;letter-spacing:0}
+.plan .off{font-size:20px;font-weight:700;color:#fff;background:#1d1d1f;border-radius:999px;padding:4px 12px;letter-spacing:0}
 .plan .pr{font-size:66px;font-weight:700;letter-spacing:-.05em;line-height:1.05;margin-top:6px;white-space:nowrap}
 .plan .pr small{font-size:24px;font-weight:500;color:#6e6e73;letter-spacing:-.02em;margin-left:6px}
 .plan .per{font-size:22px;color:#6e6e73;line-height:1.35;margin-top:8px;min-height:2.7em}
-.plan.pro::before{content:"";position:absolute;inset:-3px;border-radius:39px;padding:4px;background:conic-gradient(from var(--a),#0A66C2 0deg,#F59E0B 34deg,#F43F5E 62deg,#A855F7 92deg,#0A66C2 132deg,rgba(10,102,194,.45) 232deg,#0A66C2 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:beam 5s linear infinite}
+.plan.pro::before{content:"";position:absolute;inset:-3px;border-radius:39px;padding:4px;background:conic-gradient(from var(--a),#0A66C2 0deg,#9CCBFF 50deg,#0A66C2 110deg,rgba(10,102,194,.35) 220deg,#0A66C2 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:beam 5s linear infinite}
 .fine{font-size:24px;color:#6e6e73;letter-spacing:-.01em}
 /* finale */
 .w{display:inline-block;animation:wIn 1s var(--E) var(--d) both}
-.url{display:inline-block;padding:24px 48px;border-radius:999px;background:#0A66C2;color:#fff;font-size:42px;font-weight:700;box-shadow:-26px 12px 56px -14px rgba(245,158,11,.62),26px 12px 56px -14px rgba(168,85,247,.62),0 22px 56px -16px rgba(37,99,235,.7)}
+.url{display:inline-block;padding:24px 48px;border-radius:999px;background:#0A66C2;color:#fff;font-size:42px;font-weight:700;box-shadow:-26px 12px 56px -14px rgba(108,180,255,.6),26px 12px 56px -14px rgba(61,139,235,.6),0 22px 56px -16px rgba(10,102,194,.7)}
 </style></head>
 <body>
 <div id="root"></div>
@@ -208,8 +208,8 @@ it:{tag1:'I turni del mese.',tag2:'Fatti da soli.',any:'Per hotel, ristoranti e 
  st1:'Tre passi.',st2:'Poi ci pensa lui.',s1e:'Una volta',s1:'Carichi il planning che usi oggi',s1s:'Excel, PDF o anche una foto.',s2e:'Ogni mese',s2:'Calcola tutte le versioni che vuoi',s2s:'Più comoda, equilibrata, più equa.',s3e:'Prima di pubblicare',s3:'Controlli e pubblichi',s3s:'Turnario controlla coperture e ferie.',
  fx1:'planning-dicembre.xlsx',fx2:'turni-reception.pdf',fx3:'foto-turni.jpg',imp:'Planning importato',rep:'Reception',repS:'3 turni · 4 persone',
  v1:'Equilibrata',v2:'Più comoda',v3:'Più equa',vq:'+ Quante ne vuoi.',pub:'Pubblica',done:'Pubblicato',reach:'Arriva a tutti, anche nel calendario del telefono.',
- pocket:'Il mese in tasca.',k1:'I turni sempre sul telefono',k2:'Ferie e permessi dall\'app',k3:'Disponibilità prima del mese',k4:'Anche senza rete, col calendario',n1:'Turni di gennaio pubblicati. Domani: Mattina 07:00–15:30',
- swap:'Cambi senza telefonate.',r1:'Anna chiede il 9 libero',r1s:'Va a chi può coprire, o al collega che scegli',r2s:'I turni si aggiornano da soli.',acc:'Accetta',c1:'Libero quel giorno: può coprire',c2:'In ferie',c3:'Già di turno',
+ pocket:'Il mese in tasca.',k1:'I turni sempre sul telefono',k2:'Ferie e permessi dall\'app',k3:'Disponibilità prima del mese',k4:'Anche senza rete, col calendario',n1:'Turni di febbraio pubblicati. Domani: Pomeriggio 15:00–23:30',
+ swap:'Cambi senza telefonate.',r1:'Teresa chiede il 9 libero',r1s:'Va a chi può coprire, o al collega che scegli',r2s:'I turni si aggiornano da soli.',acc:'Accetta',c1:'Libero quel giorno: può coprire',c2:'In ferie',c3:'Già di turno',
  dir:'La giornata sotto controllo.',d1:'2 richieste da decidere',d1s:'In cima, subito',d2:'Ogni modifica registrata',d2s:'E si può annullare',d3:'Chat aziendale',d3s:'Senza il numero personale',d4:'Registro provvedimenti',d4s:'Con le prove. Niente si cancella.',
  hotel:'Pensato per chi lavora a turni.',occ:'Negli hotel, il personale che serve dall\'occupazione.',occs:'Camere occupate dal gestionale',others:'e altri',
  f1:'Timbrature a confronto',f1s:'Ritardi e timbrature mancanti, subito.',f4:'Orari su misura',f4s:'Un orario diverso solo per un giorno.',f5:'Lingue richieste per turno',f5s:'Sempre in turno chi parla',f5w:['inglese','tedesco','spagnolo','francese'],f3:'Report della direzione',f3s:'Straordinari, ferie, equità e costi, mese per mese.',more:'E Turnario fa molto altro: lo scopri provandolo.',
@@ -224,8 +224,8 @@ en:{tag1:"This month's shifts.",tag2:'Done for you.',any:'For hotels, restaurant
  st1:'Three steps.',st2:'Then it takes over.',s1e:'Once',s1:'Upload the schedule you use today',s1s:'Excel, PDF or even a photo.',s2e:'Every month',s2:'Calculate as many versions as you like',s2s:'More comfortable, balanced, fairer.',s3e:'Before publishing',s3:'Check and publish',s3s:'Turnario checks coverage and holidays.',
  fx1:'schedule-december.xlsx',fx2:'front-desk-shifts.pdf',fx3:'shifts-photo.jpg',imp:'Schedule imported',rep:'Front desk',repS:'3 shifts · 4 people',
  v1:'Balanced',v2:'More comfortable',v3:'Fairer',vq:'+ As many as you like.',pub:'Publish',done:'Published',reach:'It reaches everyone, even in their phone calendar.',
- pocket:'The month in your pocket.',k1:'Shifts always on your phone',k2:'Holidays and leave in the app',k3:'Availability before the month',k4:'Even offline, with the calendar',n1:'January shifts published. Tomorrow: Morning 07:00–15:30',
- swap:'Swaps without phone calls.',r1:'Anna asks for the 9th off',r1s:'Sent to whoever can cover, or to the colleague you pick',r2s:'The schedule updates itself.',acc:'Accepts',c1:'Off that day: can cover',c2:'On holiday',c3:'Already on shift',
+ pocket:'The month in your pocket.',k1:'Shifts always on your phone',k2:'Holidays and leave in the app',k3:'Availability before the month',k4:'Even offline, with the calendar',n1:'February shifts published. Tomorrow: Afternoon 15:00–23:30',
+ swap:'Swaps without phone calls.',r1:'Teresa asks for the 9th off',r1s:'Sent to whoever can cover, or to the colleague you pick',r2s:'The schedule updates itself.',acc:'Accepts',c1:'Off that day: can cover',c2:'On holiday',c3:'Already on shift',
  dir:'The day under control.',d1:'2 requests to decide',d1s:'At the top, right away',d2:'Every change logged',d2s:'And it can be undone',d3:'Team chat',d3s:'No personal phone numbers',d4:'Disciplinary log',d4s:'With evidence. Nothing is deleted.',
  hotel:'Built for shift work.',occ:'In hotels, the staff you need, from occupancy.',occs:'Occupied rooms from your PMS',others:'and more',
  f1:'Clock-ins compared',f1s:'Late arrivals and missing clock-ins, at once.',f4:'Custom hours',f4s:'Different hours just for one day.',f5:'Languages required per shift',f5s:'Always on shift: someone who speaks',f5w:['English','German','Spanish','French'],f3:'Management reports',f3s:'Overtime, holidays, fairness and costs, month by month.',more:'And Turnario does much more: you will find out by trying it.',
@@ -234,8 +234,8 @@ en:{tag1:"This month's shifts.",tag2:'Done for you.',any:'For hotels, restaurant
  fpp:'up to 10 employees<br>with ads',f15:'up to 15 employees',fun:'unlimited employees',eur:v=>'€'+(v%1?v.toFixed(2):v),
  fine:'Prices exclude VAT. Paid plans: one-year subscription, paid monthly, + €195 setup.',
  end1:'Next month,',end2:'let Turnario do it.',endu:'nicolomilan.github.io/turnario'}}[LANG];
-const COL={M:'#D97706',P:'#2563EB',N:'#5B3FD1'};
-const PL=['MMPPRNNRMMPPRR','PPRMMMRNNRRMMP','NNRRPPMMRPPNNR','RMMNNRRPPMMRPP','MPPRRMMNNRRPMM','PRRMMPPRRNNMMR','RNNPPRMMPPRRNN'];
+const COL={M:['#DCEBFF','#0A4C94'],C:['#B5D6FF','#083F7C'],P:['#1A73D9','#fff'],N:['#0B3763','#fff']};
+const PL=['PPRRMMMMMRRPPP','MMRRPPPPPRRMMM','RRCCCCCRRPPPNN','CCRRNNNRRMMCCC','MMMMMRRPPPRRCC','NNNNRRCCCCCRRR','PPPPPRRNNNNNRR'];
 const NM=['Anna','Luca','Sara','Marco','Giulia','Paolo','Elena'];
 const st=(d,k,t,o)=>`--d:${d}s;${k?`--k:${k};`:''}${t?`--t:${t}s;`:''}${o!=null?`--o:${o}s;`:''}`;
 /* icone del sito (tratto 24×24) */
@@ -248,11 +248,13 @@ const IC={check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',doc:'<path d="M6 3h8l4 4v14
 const svg=(k,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||1.8}" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 const ico=(k,c,cls)=>`<span class="ico${cls?' '+cls:''}" style="--c:${c}">${svg(k)}</span>`;
 function grid(t0){let h=`<div class="gr" style="margin-bottom:10px"><div></div>${[...Array(14).keys()].map(i=>`<div class="hd">${T.wd[i%7]}<br><b style="color:#1d1d1f;font-size:22px">${i+1}</b></div>`).join('')}</div>`;
- PL.forEach((r,y)=>{h+=`<div class="gr" style="margin-bottom:8px"><div class="n">${NM[y]}</div>${r.split('').map((c,x)=>c==='R'?`<div class="cell e"></div>`:`<div class="cell fx" style="${st((t0+(x*7+y)*0.022).toFixed(3),'drop',.5)}background:${COL[c]}1f;color:${COL[c]}">${c}</div>`).join('')}</div>`});return h}
-function mg(seed){let h='';for(let i=0;i<40;i++){const c=['M','P','N',null][(i*5+seed*3+(i>>3)+(i/10|0))%4];h+=`<i style="background:${c?COL[c]+'33':'#e5e5ea'}"></i>`}return h}
+ PL.forEach((r,y)=>{h+=`<div class="gr" style="margin-bottom:8px"><div class="n">${NM[y]}</div>${r.split('').map((c,x)=>c==='R'?`<div class="cell e"></div>`:`<div class="cell fx" style="${st((t0+(x*7+y)*0.022).toFixed(3),'drop',.5)}background:${COL[c][0]};color:${COL[c][1]}">${c}</div>`).join('')}</div>`});return h}
+/* le tre versioni in piccolo, come sul sito: quattro persone per dieci giorni, mai un riposo da solo */
+const MG=['11111..333..3333..11333..4444444..1111..','1111..444433..1111....44444...333..33333','33333..111111..33333..1111..3344444..111'],BARRE={1:'#9CCBFF',3:'#1A73D9',4:'#0B3763'};
+const mg=k=>MG[k].split('').map(c=>`<i style="background:${BARRE[c]||'#e5e5ea'}"></i>`).join('');
 const bars=[...Array(30).keys()].map(i=>{const v=.35+.5*Math.abs(Math.sin(i*.45))+(i%7>4?.12:0);return Math.min(.97,v)});
-/* colore della sfumatura della giornata in un punto (0–1) */
-const GS=[[0,[217,119,6]],[.36,[225,29,72]],[.68,[124,58,237]],[1,[37,99,235]]];
+/* gradazione di blu in un punto (0–1) */
+const GS=[[0,[156,203,255]],[.36,[90,162,240]],[.68,[26,115,217]],[1,[11,55,99]]];
 function gcol(t,a){let i=0;while(i<GS.length-2&&t>GS[i+1][0])i++;const[p0,c0]=GS[i],[p1,c1]=GS[i+1],k=(t-p0)/(p1-p0);return`rgba(${c0.map((v,j)=>Math.round(v+(c1[j]-v)*k)).join(',')},${a})`}
 const SB_I=`<span class="ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span>`;
 const iphone=(src,cls,sty)=>`<div class="phone iph ${cls||''}" style="${sty}"><div class="dev"><div class="scr"><div class="sb"><span>9:41</span><i class="isl"></i>${SB_I}</div><img src="${src}" alt=""><i class="home"></i></div></div></div>`;
@@ -270,15 +272,15 @@ H+=`<div class="scene" style="--s:6s;--e:14.4s">
  <div class="c sub fxo" style="top:110px;${st(6.3,null,null,10.0)}">${T.p1}</div>
  <div class="card board fx" style="left:170px;top:220px;width:1580px;padding:40px 50px;${st(6.8,'up',1.2)}"><div class="halo" style="animation:on .6s var(--E) 7.7s forwards,off 1s var(--E) 10.3s forwards"></div><div class="beam" style="animation:beam 1.8s linear 0s infinite,on .3s linear 7.7s forwards,off .9s var(--E) 10.3s forwards"></div>
   <div class="gw">${grid(8.2)}<div class="scan" style="--d:7.9s;left:160px"></div></div></div>
- <div class="c" style="top:880px;display:flex;justify-content:center;gap:24px"><span class="pill fx" style="${st(10.9,'upS',.8)}"><i class="ck" style="--c:#0F9F6E">${svg('check',2.6)}</i>${T.b1}</span><span class="pill fx" style="${st(11.2,'upS',.8)}"><i class="ck" style="--c:#2563EB">${svg('check',2.6)}</i>${T.b2}</span><span class="pill fx" style="${st(11.5,'upS',.8)}"><i class="ck" style="--c:#7C3AED">${svg('check',2.6)}</i>${T.b3}</span></div>
+ <div class="c" style="top:880px;display:flex;justify-content:center;gap:24px"><span class="pill fx" style="${st(10.9,'upS',.8)}"><i class="ck" style="--c:#0A66C2">${svg('check',2.6)}</i>${T.b1}</span><span class="pill fx" style="${st(11.2,'upS',.8)}"><i class="ck" style="--c:#0A66C2">${svg('check',2.6)}</i>${T.b2}</span><span class="pill fx" style="${st(11.5,'upS',.8)}"><i class="ck" style="--c:#0A66C2">${svg('check',2.6)}</i>${T.b3}</span></div>
  <div class="c fx" style="top:100px;${st(10.4)}"><div style="font-size:64px;font-weight:700;letter-spacing:-.035em">${T.p2}</div></div></div>`;
 /* S2b 15–21: preferenze di ognuno */
-{const P0=15,rowp=(nm,ini,col,lab,code,pat,d)=>`<div class="prow fx" style="${st(d,'left',.9)}"><div class="av sm" style="background:${col}">${ini}</div><div class="pn"><b>${nm}</b><span class="tag" style="background:${COL[code]}1f;color:${COL[code]}">${lab}</span></div><div class="pc">${pat.split('').map((c,i)=>c==='R'?'<div class="cell e"></div>':`<div class="cell fx" style="${st((d+.6+i*.06).toFixed(2),'drop',.5)}background:${COL[c]}1f;color:${COL[c]}">${c}</div>`).join('')}</div></div>`;
+{const P0=15,rowp=(nm,ini,col,lab,code,pat,d)=>`<div class="prow fx" style="${st(d,'left',.9)}"><div class="av sm" style="background:${col}">${ini}</div><div class="pn"><b>${nm}</b><span class="tag" style="background:${COL[code][0]};color:${COL[code][1]}">${lab}</span></div><div class="pc">${pat.split('').map((c,i)=>c==='R'?'<div class="cell e"></div>':`<div class="cell fx" style="${st((d+.6+i*.06).toFixed(2),'drop',.5)}background:${COL[c][0]};color:${COL[c][1]}">${c}</div>`).join('')}</div></div>`;
 H+=`<div class="scene" style="--s:${P0}s;--e:${P0+5.4}s">
  <div class="aur" style="left:50%;top:120px;width:1800px;height:900px;margin-left:-900px;background:radial-gradient(closest-side at 26% 50%,var(--aur2),transparent),radial-gradient(closest-side at 74% 44%,var(--aur3),transparent)"></div>
- <div class="c fx" style="top:96px;${st(P0+.2,'pop',.9)}">${ico('user','#E11D48')}</div>
+ <div class="c fx" style="top:96px;${st(P0+.2,'pop',.9)}">${ico('user','#0A66C2')}</div>
  <div class="c h2 fx" style="top:210px;${st(P0+.3)}">${T.pref}</div>
- <div class="card" style="left:220px;top:400px;width:1480px;padding:40px 50px">${rowp('Marco','M','#D97706',T.pa,'M','MMPMMRPMPMP',P0+1)}${rowp('Francesco','F','#5B3FD1',T.pg,'N','NNRRNNNRRNN',P0+1.8)}</div>
+ <div class="card" style="left:220px;top:400px;width:1480px;padding:40px 50px">${rowp('Enrico','E','#0A66C2',T.pa,'M','MMMPPRRRMMP',P0+1)}${rowp('Diego','D','#0B3763',T.pg,'N','NNNNRRRNNNN',P0+1.8)}</div>
  <div class="c sub fx" style="top:830px;font-size:40px;${st(P0+3.2,'upS',.8)}">${T.prs}</div></div>`;}
 /* S3 21–34: tre passi */
 const S3=21;
@@ -290,16 +292,16 @@ H+=`<div class="scene tile" style="--s:${S3}s;--e:${S3+12.4}s"><div class="h2 fx
   <div class="st" style="--d:${S3+8.4}s;--t:3.6s;--o:${S3+30}s"><em>${T.s3e}</em><b>${T.s3}</b><span>${T.s3s}</span></div></div>
  <div class="stage fx" style="${st(S3+.8,'right',1.1)}">
   <div class="vis" style="--d:${S3+.9}s;--o:${S3+4.5}s">
-   <div class="file" style="left:70px;top:64px;animation:fly 1.8s var(--E) ${S3+1}s both;--x:170px;--y:360px"><span style="color:#16A34A;display:flex">${svg('doc',1.7)}</span>${T.fx1}</div>
-   <div class="file" style="left:400px;top:152px;animation:fly 1.8s var(--E) ${S3+1.2}s both;--x:-135px;--y:275px"><span style="color:#DC2626;display:flex">${svg('doc',1.7)}</span>${T.fx2}</div>
-   <div class="file" style="left:150px;top:240px;animation:fly 1.8s var(--E) ${S3+1.4}s both;--x:150px;--y:185px"><span style="color:#2563EB;display:flex">${svg('img',1.7)}</span>${T.fx3}</div>
-   <div class="okp fx" style="${st(S3+3.3,'pop',.8)}"><i class="ck" style="--c:#0F9F6E">${svg('check',2.6)}</i>${T.imp}</div>
+   <div class="file" style="left:70px;top:64px;animation:fly 1.8s var(--E) ${S3+1}s both;--x:170px;--y:360px"><span style="color:#0A66C2;display:flex">${svg('doc',1.7)}</span>${T.fx1}</div>
+   <div class="file" style="left:400px;top:152px;animation:fly 1.8s var(--E) ${S3+1.2}s both;--x:-135px;--y:275px"><span style="color:#0A66C2;display:flex">${svg('doc',1.7)}</span>${T.fx2}</div>
+   <div class="file" style="left:150px;top:240px;animation:fly 1.8s var(--E) ${S3+1.4}s both;--x:150px;--y:185px"><span style="color:#0A66C2;display:flex">${svg('img',1.7)}</span>${T.fx3}</div>
+   <div class="okp fx" style="${st(S3+3.3,'pop',.8)}"><i class="ck" style="--c:#0A66C2">${svg('check',2.6)}</i>${T.imp}</div>
    <div class="sk fx" style="${st(S3+2.3,'upS',.8)}"><div class="skh"><b>${T.rep}</b><span>${T.repS}</span></div>
-    ${skr('Anna',0,'#D97706 0 22%,transparent 22% 27%,#2563EB 27% 52%,transparent 52% 57%,#5B3FD1 57% 74%,transparent 74% 79%,#D97706 79%')}${skr('Luca',1,'#2563EB 0 18%,transparent 18% 23%,#D97706 23% 48%,transparent 48% 53%,#5B3FD1 53% 70%,transparent 70% 75%,#2563EB 75%')}${skr('Sara',2,'#5B3FD1 0 20%,transparent 20% 25%,#2563EB 25% 45%,transparent 45% 50%,#D97706 50% 75%,transparent 75% 80%,#5B3FD1 80%')}${skr('Marco',3,'#D97706 0 30%,transparent 30% 35%,#5B3FD1 35% 55%,transparent 55% 60%,#2563EB 60%')}</div></div>
+    ${skr('Marta',0,'#9CCBFF 0.00% 35.71%,transparent 35.71% 50.00%,#1A73D9 50.00% 85.71%,transparent 85.71% 100.00%')}${skr('Enrico',1,'#0B3763 0.00% 14.29%,transparent 14.29% 28.57%,#9CCBFF 28.57% 64.29%,transparent 64.29% 78.57%,#9CCBFF 78.57% 100.00%')}${skr('Silvia',2,'#9CCBFF 0.00% 21.43%,transparent 21.43% 35.71%,#1A73D9 35.71% 71.43%,transparent 71.43% 85.71%,#1A73D9 85.71% 100.00%')}${skr('Diego',3,'transparent 0.00% 14.29%,#0B3763 14.29% 50.00%,transparent 50.00% 64.29%,#9CCBFF 64.29% 100.00%')}</div></div>
   <div class="vis" style="--d:${S3+4.6}s;--o:${S3+8.3}s">
-   <div class="mini" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanL 1s var(--E) ${S3+5.6}s forwards"><b>${T.v1}</b><div class="mg">${mg(2)}</div></div>
-   <div class="mini r" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanR 1s var(--E) ${S3+5.6}s forwards"><b>${T.v3}</b><div class="mg">${mg(3)}</div></div>
-   <div class="mini" style="z-index:2;background:#fff;animation:pop .8s var(--E) ${S3+4.7}s both,sel .6s var(--E) ${S3+6.8}s forwards"><b>${T.v2}</b><div class="mg">${mg(1)}</div></div>
+   <div class="mini" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanL 1s var(--E) ${S3+5.6}s forwards"><b>${T.v1}</b><div class="mg">${mg(0)}</div></div>
+   <div class="mini r" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanR 1s var(--E) ${S3+5.6}s forwards"><b>${T.v3}</b><div class="mg">${mg(1)}</div></div>
+   <div class="mini" style="z-index:2;background:#fff;animation:pop .8s var(--E) ${S3+4.7}s both,sel .6s var(--E) ${S3+6.8}s forwards"><b>${T.v2}</b><div class="mg">${mg(2)}</div></div>
    <div class="c fx" style="top:572px;${st(S3+6.4,'upS',.8)}"><span class="gt" style="font-size:38px;font-weight:700;letter-spacing:-.03em">${T.vq}</span></div></div>
   <div class="vis" style="--d:${S3+8.4}s;--o:${S3+30}s">
    <div class="btnp" style="animation:pop .7s var(--E) ${S3+8.6}s both,press .35s ease ${S3+9.6}s,fadeo .3s var(--O) ${S3+9.9}s forwards">${T.pub}</div>
@@ -312,39 +314,39 @@ const S4=34;
 H+=`<div class="scene" style="--s:${S4}s;--e:${S4+8.4}s">
  <div class="aur" style="left:860px;top:40px;width:1100px;height:1000px;background:radial-gradient(closest-side at 36% 50%,var(--aur1),transparent),radial-gradient(closest-side at 66% 42%,var(--aur3),transparent),radial-gradient(closest-side at 50% 68%,var(--aur4),transparent)"></div>
  <div class="h2 fx" style="position:absolute;left:150px;top:200px;width:860px;${st(S4+.3)}">${T.pocket}</div>
- <div class="bul fx" style="left:150px;top:430px;--c:#0F9F6E;${st(S4+2.4,'left',.9)}"><i></i>${T.k1}</div>
- <div class="bul fx" style="left:150px;top:515px;--c:#D97706;${st(S4+2.9,'left',.9)}"><i></i>${T.k2}</div>
- <div class="bul fx" style="left:150px;top:600px;--c:#2563EB;${st(S4+3.4,'left',.9)}"><i></i>${T.k3}</div>
- <div class="bul fx" style="left:150px;top:685px;--c:#7C3AED;${st(S4+3.9,'left',.9)}"><i></i>${T.k4}</div>
- <div class="fx" style="${st(S4+.6,'rise',1.6)}">${galaxy('../sito/img/tel-mese-light.jpg?v=3','left:1010px;top:178px')}</div>
- <div class="fx" style="${st(S4+.85,'rise',1.6)}">${iphone('../sito/img/tel-richiedi-light.jpg?v=2','','left:1420px;top:232px')}</div>
- <div class="noti fx" style="left:1035px;top:40px;${st(S4+4.8,'notiIn',.9)}"><img src="../icons/icon-192.png" alt=""><div><b>Turnario</b><span>${T.n1}</span></div></div></div>`;
+ <div class="bul fx" style="left:150px;top:430px;--c:#0A66C2;${st(S4+2.4,'left',.9)}"><i></i>${T.k1}</div>
+ <div class="bul fx" style="left:150px;top:515px;--c:#1A73D9;${st(S4+2.9,'left',.9)}"><i></i>${T.k2}</div>
+ <div class="bul fx" style="left:150px;top:600px;--c:#3D8BEB;${st(S4+3.4,'left',.9)}"><i></i>${T.k3}</div>
+ <div class="bul fx" style="left:150px;top:685px;--c:#004F9E;${st(S4+3.9,'left',.9)}"><i></i>${T.k4}</div>
+ <div class="fx" style="${st(S4+.6,'rise',1.6)}">${galaxy('../sito/img/tel-mese-light.jpg?v=4','left:1010px;top:178px')}</div>
+ <div class="fx" style="${st(S4+.85,'rise',1.6)}">${iphone('../sito/img/tel-richiedi-light.jpg?v=3','','left:1420px;top:232px')}</div>
+ <div class="noti fx" style="left:1000px;width:800px;top:40px;${st(S4+4.8,'notiIn',.9)}"><img src="../icons/icon-192.png" alt=""><div><b>Turnario</b><span>${T.n1}</span></div></div></div>`;
 /* S5 43–51: cambi senza telefonate */
 const S5=43;
 const row=(n,c,lab,d,ok)=>`<div class="who fx" style="${st(d,'right',.8)}"><div class="av sm" style="background:${c}">${n[0]}</div><div><b>${n}</b><small>${lab}</small></div>${ok?`<span class="acc" style="--d:${S5+4.6}s">${svg('check',2.8)}${T.acc}</span>`:''}</div>`;
 H+=`<div class="scene tile" style="--s:${S5}s;--e:${S5+7.4}s"><div class="c h2 fx" style="top:110px;${st(S5+.3)}">${T.swap}</div>
- <div class="req fx" style="left:170px;top:440px;width:640px;${st(S5+1,'left',.9)}"><div style="display:flex;gap:22px;align-items:center"><div class="av sm" style="background:#D97706">A</div><div>${T.r1}<small>${T.r1s}</small></div></div></div>
+ <div class="req fx" style="left:170px;top:440px;width:640px;${st(S5+1,'left',.9)}"><div style="display:flex;gap:22px;align-items:center"><div class="av sm" style="background:#0A66C2">T</div><div>${T.r1}<small>${T.r1s}</small></div></div></div>
  <div class="dash" style="left:846px;top:518px;width:154px;--d:${S5+2}s"></div>
- <div class="list fx" style="${st(S5+2.3,'right',.9)}">${row('Luca','#2563EB',T.c1,S5+2.6,1)}${row('Sara','#c7c7cc',T.c2,S5+2.9)}${row('Marco','#c7c7cc',T.c3,S5+3.2)}</div>
+ <div class="list fx" style="${st(S5+2.3,'right',.9)}">${row('Samuele','#1A73D9',T.c1,S5+2.6,1)}${row('Lucia','#c7c7cc',T.c2,S5+2.9)}${row('Miriam','#c7c7cc',T.c3,S5+3.2)}</div>
  <div class="c fx" style="top:900px;font-size:36px;font-weight:600;color:#1d1d1f;${st(S5+5.2,'upS',.8)}">${T.r2s}</div></div>`;
 /* S6 51–59: la direzione, sezione scura */
 const S6=51;
 const dc=(k,c,t,s,y,d)=>`<div class="dc fx" style="top:${y}px;${st(d,'left',.9)}">${ico(k,c)}<div><b>${t}</b><small>${s}</small></div></div>`;
 H+=`<div class="scene dark" style="--s:${S6}s;--e:${S6+7.4}s">
- <div class="aur" style="left:820px;top:-40px;width:1160px;height:1160px;background:radial-gradient(closest-side at 34% 36%,rgba(245,158,11,.42),transparent),radial-gradient(closest-side at 68% 62%,rgba(168,85,247,.55),transparent),radial-gradient(circle,rgba(45,140,235,.55),rgba(10,102,194,.18) 40%,transparent 68%)"></div>
+ <div class="aur" style="left:820px;top:-40px;width:1160px;height:1160px;background:radial-gradient(closest-side at 34% 36%,rgba(108,180,255,.35),transparent),radial-gradient(closest-side at 68% 62%,rgba(26,115,217,.5),transparent),radial-gradient(circle,rgba(45,140,235,.5),rgba(10,102,194,.18) 40%,transparent 68%)"></div>
  <div class="h2 fx" style="position:absolute;left:150px;top:150px;width:840px;${st(S6+.3)}">${T.dir}</div>
- ${dc('inbox','#D97706',T.d1,T.d1s,420,S6+2.2)}${dc('hist','#2563EB',T.d2,T.d2s,548,S6+2.9)}${dc('chat','#7C3AED',T.d3,T.d3s,676,S6+3.6)}${dc('fold','#EA580C',T.d4,T.d4s,804,S6+4.3)}
- <div class="fx" style="${st(S6+.6,'rise',1.6)}">${iphone('../sito/img/tel-oggi-dark.jpg?v=2','dk','left:1200px;top:105px;width:410px')}</div></div>`;
+ ${dc('inbox','#3D8BEB',T.d1,T.d1s,420,S6+2.2)}${dc('hist','#1A73D9',T.d2,T.d2s,548,S6+2.9)}${dc('chat','#6CB4FF',T.d3,T.d3s,676,S6+3.6)}${dc('fold','#9CCBFF',T.d4,T.d4s,804,S6+4.3)}
+ <div class="fx" style="${st(S6+.6,'rise',1.6)}">${iphone('../sito/img/tel-oggi-dark.jpg?v=3','dk','left:1200px;top:105px;width:410px')}</div></div>`;
 /* S7 59–64: negli hotel, il personale dall'occupazione */
 const S7=59;
 H+=`<div class="scene" style="--s:${S7}s;--e:${S7+4.9}s"><div class="c h2 fx" style="top:90px;${st(S7+.3)}">${T.hotel}</div><div class="c sub fx" style="top:220px;${st(S7+.7)}">${T.occ}</div>
  <div class="bars">${bars.map((v,i)=>`<i style="height:${(v*100).toFixed(1)}%;--d:${(S7+1.2+i*.04).toFixed(2)}s;background:linear-gradient(${gcol(i/29,.62)},${gcol(i/29,1)})"></i>`).join('')}</div>
  <div class="chips">${['OPERA','Protel','Mews','Ericsoft','Scrigno','Hotel in Cloud',T.others].map((c,i)=>`<span class="fx" style="${st(S7+2.4+i*.1,'upS',.6)}">${c}</span>`).join('')}</div>
  <div class="c fx" style="top:960px;font-size:28px;color:#86868b;${st(S7+2.2,'fade',.8)}">${T.occs}</div></div>`;
-/* S7b 64–69: alcune funzioni, con le icone colorate del sito */
+/* S7b 64–69: alcune funzioni, con le icone del sito */
 const ft=(x,k,c,t,s,d)=>`<div class="ft fx" style="left:${x}px;--c:${c};${st(d,'up',1)}">${ico(k,c)}<b>${t}</b><div class="ds">${s}</div></div>`;
 H+=`<div class="scene" style="--s:${S7+5}s;--e:${S7+9.4}s">
- ${ft(140,'clock','#D97706',T.f1,T.f1s,S7+5.3)}${ft(560,'slid','#2563EB',T.f4,T.f4s,S7+5.55)}${ft(980,'globe','#7C3AED',T.f5,`${T.f5s} <span class="rot" style="--d:${S7+5.9}s"><span>${[...T.f5w,T.f5w[0]].map(x=>`<b>${x}</b>`).join('')}</span></span>`,S7+5.8)}${ft(1400,'rep','#4F46E5',T.f3,T.f3s,S7+6.05)}
+ ${ft(140,'clock','#0A66C2',T.f1,T.f1s,S7+5.3)}${ft(560,'slid','#1A73D9',T.f4,T.f4s,S7+5.55)}${ft(980,'globe','#3D8BEB',T.f5,`${T.f5s} <span class="rot" style="--d:${S7+5.9}s"><span>${[...T.f5w,T.f5w[0]].map(x=>`<b>${x}</b>`).join('')}</span></span>`,S7+5.8)}${ft(1400,'rep','#004F9E',T.f3,T.f3s,S7+6.05)}
  <div class="c fx" style="top:772px;font-size:44px;font-weight:700;letter-spacing:-.03em;color:#6e6e73;${st(S7+6.6,'upS',.9)}">${T.more}</div></div>`;
 /* S8 69–75: prezzi (come sul sito: Turni e Senza limiti in evidenza) */
 const S8=69;
@@ -353,7 +355,7 @@ H+=`<div class="scene tile" style="--s:${S8}s;--e:${S8+5.6}s"><div class="c h2 f
  <div class="c fx" style="top:218px;${st(S8+2.2,'pop',.9)}"><span class="prom"><i></i>${T.off}</span></div>
  <div class="plans">${plan(T.pf,T.pff,0,0,T.fpp,0,S8+.8)}${plan(T.pt,T.ptf,109,54.5,T.f15,1,S8+1)}${plan(T.pc,T.pcf,169,84.5,T.f15,0,S8+1.2)}${plan(T.pu,T.puf,199,99.5,T.fun,1,S8+1.4)}</div>
  <div class="c fine fx" style="top:850px;${st(S8+2.6,'fade',.8)}">${T.fine}</div></div>`;
-/* S9 75–81: finale come sul sito, con l'alone arcobaleno */
+/* S9 75–81: finale come sul sito, con l'alone blu */
 const S9=75;
 const words=(s,d0)=>s.split(' ').map((w,i)=>`<span class="w" style="--d:${(d0+i*.07).toFixed(2)}s">${w}</span>`).join(' ');
 H+=`<div class="scene" style="--s:${S9}s;--e:999s">
