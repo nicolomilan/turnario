@@ -851,6 +851,8 @@ H.generate = async (me, p) => {
       for (const id of ids) v.result.seq[id].forEach((c: string, d: number) => { if (c !== 'R') t.rows.push([id, d, c, v.result.skillSeq[id][d]]); });
       // chi ha il turno in più in questa versione (ore oltre il monte o giorni oltre il contratto): i team si uniscono per persona
       t.over ||= {}; Object.assign(t.over, v.result.over || {});
+      // riposi scomodi: chi e in quali giorni
+      t.shortRests ||= {}; Object.assign(t.shortRests, v.result.shortRests || {});
       // quanto la versione rispetta le preferenze di ognuno (dipendente) e le indicazioni del responsabile
       t.prefs ||= [];
       for (const id of ids) { const pf = prefs[id]; if (!pf) continue; const sq = v.result.seq[id];
@@ -867,7 +869,7 @@ H.generate = async (me, p) => {
   if (freeRuns) await q(db.from('plan_runs').insert(depts.map((d: any) => ({ business_id: b, department_id: d.id, month: first0, created_by: me.id }))));
   const pubs = await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', scope.depts)) as any[];
   return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), courseWarnings: courseWarnAll, locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
-    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [], over: v.over || {} })) };
+    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [], over: v.over || {}, shortRests: v.shortRests || {} })) };
 };
 
 // Applica la versione scelta: cambia solo le celle diverse, le registra nello storico, avvisa chi è toccato se il mese è pubblicato

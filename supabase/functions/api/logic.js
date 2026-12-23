@@ -319,16 +319,19 @@ export function comfortSplit(seq, rules, dow, pre = []) {
 }
 
 // ---------- Riposi di almeno due giorni di fila ----------
-// Rifinisce un mese già pronto (decisione del titolare, 23/12/2026): i giorni liberi escono a coppie ogni volta che legge e copertura
-// lo permettono. L'ordine non cambia mai: prima la legge e i limiti di ognuno, poi i turni coperti, poi la comodità, poi l'equità.
+// Rifinisce un mese già pronto (decisione del titolare, 23/12/2026): i giorni liberi escono a coppie ogni volta che legge, copertura e
+// giorni del contratto lo permettono; se ne serve uno da solo, dopo si lavora poco (vedi DOPO). L'ordine non cambia mai: prima la legge e i limiti di ognuno, poi i turni coperti, poi la comodità, poi l'equità.
 // Celle fisse, ferie e richieste non si toccano; il weekend libero e i riposi di fila delle regole valgono come prima.
 // Tre passi: 1. solo lavoro e riposo, per ognuno il mese migliore con gli altri fermi (riposi); 2. i turni su quei giorni (mese);
 // 3. piccole mosse a caso, sempre meno casuali, più ogni tanto il mese intero di una persona rifatto da capo (ricottura simulata).
 // Circa un decimo di secondo per reparto. Ritorna false se non trova di meglio.
 const GIRI = 20, OGNI = 100, CALDO = 65; // giri del passo 1; ogni quante mosse si rifà un mese intero; quanto caso all'inizio
-export const SINGLE_COST = 30; // punteggio di un riposo da solo in scoreOf (un giorno di lavoro isolato pesa 25)
-// quanto costa ogni difetto (scelti provando 19 mesi tipo): un riposo da solo costa più di un giorno in meno del contratto, meno di due
-const TIDY = { legge: 6000, scoperto: 3000, facoltativo: 700, sesto: 1100, solo: 750, isolato: 560, weekend: 1870, blocco: 1040, contratto: [100, 1000], settimana: 120, equita: 7.4, ritmo: 15 };
+// Un riposo da solo va bene se dopo si lavora poco. È scomodo quando dopo ci sono almeno DOPO giorni di lavoro di fila; il caso da evitare
+// è 5 giorni, un riposo, altri 5 (decisione del titolare, 23/12/2026)
+export const DOPO = 4, SHORT_COST = 30; // SHORT_COST: punteggio di un riposo scomodo in scoreOf (un giorno di lavoro isolato pesa 25)
+// quanto costa ogni difetto (scelti provando 57 mesi tipo). Un riposo da solo: poco se dopo si lavorano 1-3 giorni (lieve), meno di un
+// giorno in meno del contratto se sono 4 (medio), di più se sono 5 o più (solo)
+const TIDY = { legge: 6000, scoperto: 3000, facoltativo: 700, sesto: 1100, solo: 900, medio: 300, lieve: 100, isolato: 560, weekend: 1870, blocco: 1040, contratto: [450, 1200], settimana: 120, equita: 7.4, ritmo: 15 };
 function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRules, skills, prefs, TT, capOf, hoursT, hw, hrOf, hv, weights, conds, pairs, trainees, langs, langRules, current, slotsOf, frozen, evWeek, extraCap, SPL, OPT, nights, kN, RHM, RW, RK, PW, F, R, iters }) {
   const K = emps.length, S = shifts.length, L = P + n, wf = weights.fair ?? 1, wc = Math.min(1.3, Math.max(0.75, weights.comfort ?? 1)), ws = weights.stable ?? 0, arr = (k, f) => Array.from({ length: k }, (_, i) => f(i));
   if (K < 2 || !S || !(iters > 0)) return false;
@@ -359,36 +362,38 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
   const wW = new Int16Array(wkMax.length), wH = new Float64Array(wkMax.length), wS = new Int16Array(wkMax.length), cT = new Int16Array(S + 1);
   // la scala di priorità del responsabile sposta i pesi della comodità; chi sta bene con un giorno libero da solo lo può avere
   const sc = (k, base) => (PW ? PW[k] * 8 : base), kSei = sc('sixth', TIDY.sesto), kIso = sc('isolated', TIDY.isolato) * wc * (F.isolated / 100), kWe = sc('weekend', TIDY.weekend) * wc * (F.weekend / 100), kBl = sc('block', TIDY.blocco) * wc * (F.block / 100), kRit = RHM === 'off' ? 0 : TIDY.ritmo * RK * wc;
-  const kSolo = emps.map((e) => { const pf = prefs[e], v = pf && pf.mgr && pf.mgr.single ? pf.mgr.single : pf && pf.emp && pf.emp.w > 0 ? pf.emp.single : null; return TIDY.solo * wc * (v === 'ok' ? 0.15 : v === 'no' ? 1.4 : 1); });
+  const gusto = emps.map((e) => { const pf = prefs[e]; return pf && pf.mgr && pf.mgr.single ? pf.mgr.single : pf && pf.emp && pf.emp.w > 0 ? pf.emp.single : null; });
+  const kUno = (k, no) => gusto.map((v) => k * wc * (v === 'ok' ? 0.15 : v === 'no' ? no : 1)), kSolo = kUno(TIDY.solo, 1.4), kMedio = kUno(TIDY.medio, 3), kLieve = kUno(TIDY.lieve, 6);
   const nWe = known && (rules.freeWeekends || 0) > 0 && wkEnds.length >= rules.freeWeekends ? rules.freeWeekends : 0, nBl = known && (rules.restBlock || 0) > 1 ? rules.restBlock : 0, exC = exCap(rules);
   const hasH = emps.map((e) => hoursT[e] != null && hoursT[e] > 0), wd0 = q.map((s) => { let w = 0; for (let d = P; d < L; d++) if (s[d] >= 0) w++; return w; });
   const capD = emps.map((e, i) => Math.max(wd0[i], capOf(e))), capH = emps.map((e, i) => (hasH[i] ? Math.max(hw[e], hoursT[e] + 1) : Infinity));
-  const out = { legge: 0, sei: 0, solo: 0, iso: 0 };
+  let regole = 0; // regole rotte nell'ultima persona contata
   const persona = (i) => {
     const e = emps[i], s = q[i], pf = prefs[e], D = lim[i], sf = soft[i], cn = curN ? curN[i] : null, lk = lock[i];
-    let c = 0, bad = 0, run = 0, rest = 9, corte = 0, sei = 0, iso = 0, solo = 0, lungo = 0, sal = 0, cam = 0, nN = 0, nM = 0, wd = 0, h = 0, serieN = 0; wW.fill(0); if (D) { wH.fill(0); wS.fill(0); cT.fill(0); }
+    let c = 0, bad = 0, run = 0, rest = 9, corte = 0, sei = 0, iso = 0, dopo = false, lungo = 0, sal = 0, cam = 0, nN = 0, nM = 0, wd = 0, h = 0, serieN = 0; wW.fill(0); if (D) { wH.fill(0); wS.fill(0); cT.fill(0); }
     for (let d = 0; d < L; d++) {
       const t = s[d], md = d - P;
       if (cn && md >= 0 && cn[md] !== t) c += 14 * ws;
       if (t < 0) { if (run === 1 && d - 1 >= P && !lk[md - 1]) iso++; else if (run === 2 || run === 3) corte += run === 2 ? 3 : 1; if (serieN === 1) c += 40; run = serieN = 0; rest++; if (md >= 0) { if (rest > lungo) lungo = Math.min(rest, 9); if (rest > 3 && rest < 9 && !lk[md]) c += 45; } continue; }
-      if (rest === 1 && d >= P && d >= 2 && (d - 1 < P || !lk[md - 1])) solo++;
+      if (rest) { dopo = rest === 1 && (d - 1 < P || !lk[md - 1]); if (dopo) c += kLieve[i]; }
       const pr = rest === 0 && d ? s[d - 1] : -1; run++; rest = 0;
+      if (dopo && run >= DOPO) { if (run === DOPO) c += kMedio[i] - kLieve[i]; else { c += kSolo[i] - kMedio[i]; dopo = false; } }
       if (run > rules.maxConsec) { if (run > exC) bad++; else if (md >= 0) sei++; }
       if (pr >= 0 && t < S && pr < S) { const g = pr * (S + 1) + t; if (vietato[g]) bad++; if (md > 0) { if (salto[g]) sal++; else if (pr !== t) cam++; } }
       if (kN > 0) for (let j = 1; j <= kN && d - j >= 0; j++) { const y = s[d - j]; if (y >= 0) { if (isN[y] && !(j === 1 && isN[t])) bad++; break; } }
       if (md >= 0) { wd++; h += hr[t]; if (sf) c += sf[md * (S + 1) + t]; if (isN[t]) { nN++; serieN++; } else { serieN = 0; if (pres[t]) nM++; } const w = wkOf[md]; wW[w]++; if (D) { wH[w] += hr[t]; if (spl[t]) wS[w]++; cT[t]++; } }
     }
     if (run === 1 && !lk[n - 1]) iso += 0.4; // ultimo giorno del mese: la serie può continuare nel mese dopo
-    if (rest === 1 && !lk[n - 1]) solo += 0.4;
+    if (rest === 1 && !lk[n - 1]) c += kLieve[i];
     for (let w = 0; w < wkMax.length; w++) { if (wW[w] > wkMax[w]) c += (wW[w] - wkMax[w]) * TIDY.settimana; if (D) { if (D.h && wH[w] > D.h + 0.01) bad++; if (D.sp && wS[w] > D.sp) bad += wS[w] - D.sp; if (D.set && wW[w] > D.set.value) bad += wW[w] - D.set.value; } }
     if (D) for (const [k, v] of D.mese) if (k >= 0 && cT[k] > v) bad += cT[k] - v;
     let fw = 0; for (const [a, b] of wkEnds) if (s[a + P] < 0 && s[b + P] < 0) fw++;
     if (D && D.we && wkEnds.length - fw > D.we.value) bad += wkEnds.length - fw - D.we.value;
     if (wd > capD[i]) bad += wd - capD[i]; if (h > capH[i] + 0.01) bad += 1 + Math.floor((h - capH[i]) / 8);
     const g = Math.max(0, hasH[i] ? Math.min(TT[e] - wd, (hoursT[e] - h) / 8) : TT[e] - wd), [c1, c2] = TIDY.contratto; c += full ? Math.min(1, g) * c1 + Math.max(0, g - 1) ** 2 * c2 : g * g * 5; // un giorno in meno si può: con cinque giorni e due riposi il mese viene da 21 a 23
-    c += sei * kSei + iso * kIso + solo * kSolo[i] + (nWe && fw < nWe ? kWe : 0) + (nBl && lungo < nBl ? kBl : 0) + corte * 6 * wc + (kRit ? (sal * 12 + cam + Math.min(nN, nM) * 0.8) * kRit * RW(e) : 0);
+    c += sei * kSei + iso * kIso + (nWe && fw < nWe ? kWe : 0) + (nBl && lungo < nBl ? kBl : 0) + corte * 6 * wc + (kRit ? (sal * 12 + cam + Math.min(nN, nM) * 0.8) * kRit * RW(e) : 0);
     if (pf) c += prefSeqCost(pf, Array.from(s.subarray(P), (t) => (t < 0 ? 'R' : t < S ? shifts[t].code : '?'))) * TIDY.equita;
-    out.legge = bad; out.sei = sei; out.solo = solo; out.iso = iso; return c + bad * TIDY.legge;
+    regole = bad; return c + bad * TIDY.legge;
   };
   // un giorno: turni e mansioni coperti, rinforzi divisi bene, squadra (nuovo assunto da solo, coppie, lingue, "se uno fa quel turno…")
   const at = new Map(emps.map((e, i) => [e, i])), nuovo = emps.map((e) => trainees.has(e)), squad = trainees.size || langRules.length || Object.keys(pairs).length || Object.keys(conds).length, h = new Int16Array(S + 1);
@@ -407,7 +412,7 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
   const piu = (i, c, k) => { const v = val[i][c]; sx[c] += k; sxx[c] += k * (2 * v + k); val[i][c] = v + k; };
   emps.forEach((e, i) => { for (let c = 0; c < S; c++) if (isN[c]) piu(i, c, hv(e, 'nights')); piu(i, S, hv(e, 'weekends')); piu(i, S + 1, hv(e, 'holidays')); for (let md = 0; md < n; md++) { const t = q[i][md + P]; if (t < 0) continue; if (t < S) piu(i, t, 1); if (we[md]) piu(i, S, 1); if (fest[md]) piu(i, S + 1, 1); } });
   const equi = () => { let c = 0; for (let k = 0; k < nC; k++) c += (sxx[k] - (sx[k] * sx[k]) / K) * kC[k]; return c; };
-  const cP = arr(K, persona), inizio = arr(K, (i) => { persona(i); return { ...out }; }), cG = arr(n, giorno), vP = new Float64Array(K), vG = new Float64Array(n), mP = new Int32Array(K).fill(-1), mG = new Int32Array(n).fill(-1), pe = [], gi = [], lE = new Int16Array(96), lD = new Int16Array(96), lV = new Int8Array(96);
+  const cP = arr(K, persona), inizio = arr(K, (i) => { persona(i); return regole; }), cG = arr(n, giorno), vP = new Float64Array(K), vG = new Float64Array(n), mP = new Int32Array(K).fill(-1), mG = new Int32Array(n).fill(-1), pe = [], gi = [], lE = new Int16Array(96), lD = new Int16Array(96), lV = new Int8Array(96);
   let ce = equi(), tot = cP.reduce((a, x) => a + x, 0) + cG.reduce((a, x) => a + x, 0) + ce, best = tot, bq = null, nl = 0, g = 0; const tot0 = tot;
   const muovi = (i, d, c) => { const md = d - P, o = q[i][d]; if (o >= 0 && o < S) piu(i, o, -1); if (c >= 0 && c < S) piu(i, c, 1); if ((o < 0) !== (c < 0)) { const k = c < 0 ? -1 : 1; if (we[md]) piu(i, S, k); if (fest[md]) piu(i, S + 1, k); } q[i][d] = c; };
   const metti = (i, d, c) => { const md = d - P, o = q[i][d]; if (md < 0 || o === c || lock[i][md] || (c >= 0 && !can[i][md * S + c])) return; lE[nl] = i; lD[nl] = d; lV[nl++] = o; muovi(i, d, c); if (mP[i] !== g) { mP[i] = g; pe.push(i); } if (mG[md] !== g) { mG[md] = g; gi.push(md); } };
@@ -417,10 +422,11 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
     if (dl < T * 40) { for (const x of gi) { vG[x] = cG[x]; dl += (cG[x] = giorno(x)) - vG[x]; } ce = equi(); dl += ce - ve; } else for (const x of gi) vG[x] = cG[x];
     if (dl <= 0 || R() < Math.exp(-dl / T)) { tot += dl; if (tot < best - 0.01) { best = tot; bq = q.map((x) => x.slice()); } }
     else { while (nl--) muovi(lE[nl], lD[nl], lV[nl]); for (const x of pe) cP[x] = vP[x]; for (const x of gi) cG[x] = vG[x]; ce = ve; } };
-  // il mese migliore di una persona con gli altri fermi, giorno per giorno. Stato: turno e giorni di fila (o lunghezza del riposo),
+  // il mese migliore di una persona con gli altri fermi, giorno per giorno. Stato: turno e giorni di fila (o lunghezza del riposo; da SEG in poi
+  // i giorni di fila dopo un riposo da solo),
   // giorni lavorati nella settimana, weekend liberi e blocco di riposi già ottenuti. Ne esce una proposta: decide il costo vero (persona + giorno)
   const weMin = lim.map((D) => (D && D.we ? Math.max(0, wkEnds.length - D.we.value) : 0)), nW = Math.max(nWe, ...weMin), premioWe = (i, k) => (k === nWe ? kWe : 0) + (k <= weMin[i] ? TIDY.legge : 0);
-  const RM = Math.max(1, Math.min(exC, 9)), NB = (S + 1) * RM + 8, RIP = (S + 1) * RM, NF = (nW + 1) * 2, NS = NB * 8 * NF, INF = 1e9;
+  const RM = Math.max(1, Math.min(exC, 9)), RIP = (S + 1) * RM, SEG = RIP + 8, NB = SEG + (S + 1) * DOPO, NF = (nW + 1) * 2, NS = NB * 8 * NF, INF = 1e9;
   let qua = new Float64Array(NS).fill(INF), poi = new Float64Array(NS).fill(INF), lQua = new Int32Array(NS), lPoi = new Int32Array(NS), nQua = 0, nPoi = 0;
   const da = new Int32Array(NS * n), cc = new Float64Array(n * (S + 1)), premio = new Float64Array(K).fill(full ? 120 : 20), proposta = new Int8Array(n), ultN = kN > 0 ? isN : isN.map(() => false);
   const vai = (md, id, c, prima) => { if (c < poi[id]) { if (poi[id] === INF) lPoi[nPoi++] = id; poi[id] = c; da[md * NS + id] = prima; } };
@@ -437,11 +443,11 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
       s[d] = o; }
     // da dove si parte: la coda del mese prima
     for (let j = 0; j < nQua; j++) qua[lQua[j]] = INF; nQua = 0;
-    { let b; if (!P) b = RIP + 3; else if (s[P - 1] >= 0) { let r = 1; while (r < P && s[P - 1 - r] >= 0) r++; b = s[P - 1] * RM + Math.min(r, RM) - 1; } else { let l = 1; while (l < P && s[P - 1 - l] < 0) l++; b = RIP + Math.min(l, 4) - 1 + (l < P && ultN[s[P - 1 - l]] && l < kN ? 4 : 0); } qua[b] = 0; lQua[nQua++] = b; }
+    { let b; if (!P) b = RIP + 3; else if (s[P - 1] >= 0) { let r = 1; while (r < P && s[P - 1 - r] >= 0) r++; b = r <= DOPO && r < P - 1 && s[P - 2 - r] >= 0 ? SEG + s[P - 1] * DOPO + r - 1 : s[P - 1] * RM + Math.min(r, RM) - 1; } else { let l = 1; while (l < P && s[P - 1 - l] < 0) l++; b = RIP + Math.min(l, 4) - 1 + (l < P && ultN[s[P - 1 - l]] && l < kN ? 4 : 0); } qua[b] = 0; lQua[nQua++] = b; }
     for (let md = 0; md < n; md++) {
       const d = md + P, k = md * (S + 1), fisso = lk[md] ? s[d] : -2, lunedi = md > 0 && wday(md) === 0, dom = gs[md] === 0 && md > 0, vuoto = !(d - 1 >= P && lk[md - 1]); nPoi = 0;
       for (let j = 0; j < nQua; j++) { const id = lQua[j], c0 = qua[id]; qua[id] = INF; const b = id % NB, wf0 = (id - b) / NB; let w = wf0 % 8, f = (wf0 - w) / 8; if (lunedi) w = 0;
-        const lav = b < RIP, t = lav ? (b / RM) | 0 : -1, r = lav ? b - t * RM + 1 : 0, l = lav ? 0 : ((b - RIP) & 3) + 1, dn = !lav && b - RIP > 3;
+        const seg = b >= SEG, lav = b < RIP || seg, t = seg ? ((b - SEG) / DOPO) | 0 : lav ? (b / RM) | 0 : -1, r = seg ? b - SEG - t * DOPO + 1 : lav ? b - t * RM + 1 : 0, l = lav ? 0 : ((b - RIP) & 3) + 1, dn = !lav && b - RIP > 3;
         if (soloTurni && !lk[md] ? s[d] < 0 : fisso < 0) { // riposo
           let c = c0 + (lk[md] ? 0 : cc[k + S]), l2 = 1, n2 = 0, f2 = f;
           if (lav) { if (r === 1) c += d - 1 >= P && vuoto ? kIso + (isN[t] ? 40 : 0) : 0; else if (r < 4) c += (r === 2 ? 18 : 6) * wc; n2 = ultN[t] && kN > 1 ? 1 : 0; }
@@ -450,16 +456,17 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
           if (dom && l2 > 1 && f2 >> 1 < nW) { f2 += 2; c -= premioWe(i, f2 >> 1); }
           vai(md, RIP + l2 - 1 + (n2 ? 4 : 0) + NB * (w + 8 * f2), c, id); }
         if (soloTurni && !lk[md] ? s[d] >= 0 : fisso !== -1) for (let x = fisso < 0 ? 0 : fisso; x <= (fisso < 0 ? S - 1 : fisso); x++) { // lavoro
-          if (fisso < 0 && !can[i][md * S + x]) continue; let c = c0 + (fisso < 0 ? cc[k + x] : 0), r2 = 1, no = 0;
+          if (fisso < 0 && !can[i][md * S + x]) continue; let c = c0 + (fisso < 0 ? cc[k + x] : 0), r2 = 1, no = 0, sg = seg;
           if (lav) { r2 = r + 1; if (r2 > exC) no = 1; else if (r2 > rules.maxConsec) c += kSei; if (x < S && t < S) { const g = t * (S + 1) + x; if (vietato[g]) no = 1; if (md > 0) c += (salto[g] ? 12 : t !== x ? 1 : 0) * rw; } if (ultN[t] && !isN[x]) no = 1; }
-          else { if (dn) no = 1; if (l === 1 && d > 1 && vuoto) c += kSolo[i]; }
+          else { if (dn) no = 1; if (l === 1 && d > 1 && vuoto) { c += kLieve[i]; sg = true; } }
+          if (sg && r2 >= DOPO) { if (r2 === DOPO) c += kMedio[i] - kLieve[i]; else { c += kSolo[i] - kMedio[i]; sg = false; } }
           const w2 = maxW ? Math.min(7, w + 1) : 0; if (w2 > maxW) no = 1;
           if (no) { if (fisso < 0) continue; c += TIDY.legge; }
-          vai(md, x * RM + Math.min(RM, r2) - 1 + NB * (w2 + 8 * f), c, id); } }
+          vai(md, (sg ? SEG + x * DOPO + r2 - 1 : x * RM + Math.min(RM, r2) - 1) + NB * (w2 + 8 * f), c, id); } }
       if (!nPoi) { nQua = 0; return -1; }
       let z = qua; qua = poi; poi = z; z = lQua; lQua = lPoi; lPoi = z; nQua = nPoi; }
-    let fin = -1, cf = INF; for (let j = 0; j < nQua; j++) { const id = lQua[j], b = id % NB; let c = qua[id]; if (!lk[n - 1]) { if (b === RIP || b === RIP + 4) c += 0.4 * kSolo[i]; else if (b < RIP && b % RM === 0) c += 0.4 * kIso; } if (c < cf) { cf = c; fin = id; } }
-    let wd = 0, h = 0; for (let md = n - 1, id = fin; md >= 0; md--) { const b = id % NB, t = b < RIP ? (b / RM) | 0 : -1; proposta[md] = t; if (t >= 0) { wd++; h += hr[t]; } id = da[md * NS + id]; }
+    let fin = -1, cf = INF; for (let j = 0; j < nQua; j++) { const id = lQua[j], b = id % NB; let c = qua[id]; if (!lk[n - 1]) { if (b === RIP || b === RIP + 4) c += kLieve[i]; else if (b < RIP ? b % RM === 0 : b >= SEG && (b - SEG) % DOPO === 0) c += 0.4 * kIso; } if (c < cf) { cf = c; fin = id; } }
+    let wd = 0, h = 0; for (let md = n - 1, id = fin; md >= 0; md--) { const b = id % NB, t = b < RIP ? (b / RM) | 0 : b >= SEG ? ((b - SEG) / DOPO) | 0 : -1; proposta[md] = t; if (t >= 0) { wd++; h += hr[t]; } id = da[md * NS + id]; }
     // il premio per giorno lavorato si aggiusta da solo finché il mese arriva ai giorni del contratto
     if (soloTurni) return wd; const g = hasH[i] ? Math.min(TT[e] - wd, (hoursT[e] - h) / 8) : TT[e] - wd; if (g > 0.5) premio[i] = Math.min(1200, premio[i] * 1.3 + 25); else if (wd > capD[i] || h > capH[i] + 0.01) premio[i] = premio[i] * 0.6 - 15; else if (g < 0.5) premio[i] *= 0.92;
     return wd;
@@ -474,7 +481,7 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
     for (const x of gruppi) { x.h = new Int16Array(n); x.t = arr(K, (i) => Uint8Array.from({ length: n }, (_, md) => (x.sa(i, md) ? 1 : 0))); }
     for (let i = 0; i < K; i++) for (let md = 0; md < n; md++) if (pr[i][md]) { h[md]++; for (const x of gruppi) x.h[md] += x.t[i][md]; }
     const costoG = (md, k) => (k < nd[md] ? (nd[md] - k) * TIDY.scoperto : nd[md] ? ((k - nd[md]) ** 2 * 7) / nd[md] + Math.max(0, k - tp[md]) * 900 : k * 900);
-    const B = exC + 4, Fl = (nW + 1) * 2, Q = 33, TOT = B * Fl * Q; let a1 = new Float64Array(TOT).fill(INF), a2 = new Float64Array(TOT).fill(INF), suo = new Float64Array(K), l1 = new Int32Array(TOT), l2 = new Int32Array(TOT), n1 = 0, n2 = 0; const dove = new Int32Array(TOT * n), pz = new Float64Array(n);
+    const SG = exC + 4, B = SG + DOPO, Fl = (nW + 1) * 2, Q = 33, TOT = B * Fl * Q; let a1 = new Float64Array(TOT).fill(INF), a2 = new Float64Array(TOT).fill(INF), suo = new Float64Array(K), l1 = new Int32Array(TOT), l2 = new Int32Array(TOT), n1 = 0, n2 = 0; const dove = new Int32Array(TOT * n), pz = new Float64Array(n), minW = new Float64Array(n);
     const metti2 = (md, id, c, prima) => { if (c < a2[id]) { if (a2[id] === INF) l2[n2++] = id; a2[id] = c; dove[md * TOT + id] = prima; } };
     const orePer = emps.map((e, i) => { let a = 0, b = 0; for (let md = 0; md < n; md++) for (let t = 0; t < S; t++) if (can[i][md * S + t]) { a += need[md][t] * hr[t]; b += need[md][t]; } return b ? a / b : 8; });
     const T2 = emps.map((e, i) => Math.max(0, Math.min(32, hasH[i] ? Math.min(TT[e], Math.round(hoursT[e] / orePer[i])) : TT[e])));
@@ -482,16 +489,18 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
       const lk = lock[i], p = puo[i], mio = pr[i], sf = soft[i], pw = 2 * kC[S] * (val[i][S] - sx[S] / K), pf = 2 * kC[S + 1] * (val[i][S + 1] - sx[S + 1] / K);
       for (let md = 0; md < n; md++) { const k = h[md] - mio[md]; let c = costoG(md, k + 1) - costoG(md, k) + (R() - 0.5) * rumore; for (const x of gruppi) if (x.t[i][md] && x.h[md] - mio[md] < x.serve[md]) c -= TIDY.scoperto; if (we[md]) c += pw; if (fest[md]) c += pf;
         if (sf) { let mn = INF; for (let t = 0; t < S; t++) if (can[i][md * S + t]) mn = Math.min(mn, sf[md * (S + 1) + t]); if (mn < INF) c += mn; } pz[md] = c; }
+      // giorni di lavoro minimi già fatti a ogni punto del mese: sotto, al contratto mancherebbero più di quattro giorni e il conto non serve
+      { let k = 0, tutti = 0; for (let md = 0; md < n; md++) if (p[md] !== 2) tutti++; const giu = Math.min(T2[i], tutti) - 4; for (let md = n - 1; md >= 0; md--) { if (p[md] !== 2) k++; minW[md] = giu - Math.min(k, Math.ceil(((n - md) * exC) / (exC + 1))); } }
       for (let j = 0; j < n1; j++) a1[l1[j]] = INF; n1 = 0;
-      { const s = q[i]; let b; if (!P) b = exC + 2; else if (s[P - 1] >= 0) { let r = 1; while (r < P && s[P - 1 - r] >= 0) r++; b = Math.min(r, exC) - 1; } else { let l = 1; while (l < P && s[P - 1 - l] < 0) l++; b = exC + Math.min(l, 4) - 1; } a1[b] = 0; l1[n1++] = b; }
+      { const s = q[i]; let b; if (!P) b = exC + 2; else if (s[P - 1] >= 0) { let r = 1; while (r < P && s[P - 1 - r] >= 0) r++; b = r <= DOPO && r < P - 1 && s[P - 2 - r] >= 0 ? SG + r - 1 : Math.min(r, exC) - 1; } else { let l = 1; while (l < P && s[P - 1 - l] < 0) l++; b = exC + Math.min(l, 4) - 1; } a1[b] = 0; l1[n1++] = b; }
       for (let md = 0; md < n; md++) { const dom = gs[md] === 0 && md > 0, vuoto = !(md > 0 && lk[md - 1]); n2 = 0;
-        for (let j = 0; j < n1; j++) { const id = l1[j], c0 = a1[id]; a1[id] = INF; const b = id % B, z = (id - b) / B, f = z % Fl, w = (z - f) / Fl, lav = b < exC;
-          if (p[md] !== 3) { let c = c0, l = 1, f2 = f; if (lav) { if (b === 0) c += md > 0 && vuoto ? kIso : 0; else if (b < 3) c += (b === 1 ? 18 : 6) * wc; } else { l = Math.min(4, b - exC + 2); if (l === 4 && !lk[md]) c += 45; }
+        for (let j = 0; j < n1; j++) { const id = l1[j], c0 = a1[id]; a1[id] = INF; const b = id % B, z = (id - b) / B, f = z % Fl, w = (z - f) / Fl, seg = b >= SG, lav = b < exC || seg, rr = seg ? b - SG : b; if (w < minW[md]) continue;
+          if (p[md] !== 3) { let c = c0, l = 1, f2 = f; if (lav) { if (rr === 0) c += md > 0 && vuoto ? kIso : 0; else if (rr < 3) c += (rr === 1 ? 18 : 6) * wc; } else { l = Math.min(4, b - exC + 2); if (l === 4 && !lk[md]) c += 45; }
             if (nBl && !(f2 & 1) && l >= Math.min(4, nBl)) { f2 |= 1; c -= kBl; } if (dom && l > 1 && f2 >> 1 < nW) { f2 += 2; c -= premioWe(i, f2 >> 1); } metti2(md, exC + l - 1 + B * (f2 + Fl * w), c, id); }
-          if ((p[md] === 1 || p[md] === 3) && w < 32) { let c = c0 + (p[md] === 1 ? pz[md] : 0), r = 0; if (lav) { r = b + 1; if (r >= exC) { if (p[md] === 1) continue; r = exC - 1; c += TIDY.legge; } if (r >= rules.maxConsec) c += kSei; } else if (b === exC && vuoto) c += kSolo[i]; metti2(md, r + B * (f + Fl * (w + 1)), c, id); } }
+          if ((p[md] === 1 || p[md] === 3) && w < 32) { let c = c0 + (p[md] === 1 ? pz[md] : 0), r = 0, sg = seg; if (lav) { r = rr + 1; if (r >= exC) { if (p[md] === 1) continue; r = exC - 1; c += TIDY.legge; } if (r >= rules.maxConsec) c += kSei; } else if (b === exC && vuoto) { c += kLieve[i]; sg = true; } if (sg && r >= DOPO - 1) { if (r === DOPO - 1) c += kMedio[i] - kLieve[i]; else { c += kSolo[i] - kMedio[i]; sg = false; } } metti2(md, (sg ? SG : 0) + r + B * (f + Fl * (w + 1)), c, id); } }
         if (!n2) { n1 = 0; return; } let z = a1; a1 = a2; a2 = z; z = l1; l1 = l2; l2 = z; n1 = n2; }
-      let fin = -1, cf = INF; for (let j = 0; j < n1; j++) { const id = l1[j], b = id % B, w = Math.floor(id / B / Fl), g = T2[i] - w; let c = a1[id] + (g > 0 ? (full ? Math.min(1, g) * TIDY.contratto[0] + Math.max(0, g - 1) ** 2 * TIDY.contratto[1] : g * g * 5) : 0) + Math.max(0, w - Math.min(32, capD[i])) * TIDY.legge; if (!lk[n - 1]) { if (b === exC) c += 0.4 * kSolo[i]; else if (b === 0) c += 0.4 * kIso; } if (c < cf) { cf = c; fin = id; } }
-      for (let md = n - 1, id = fin; md >= 0; md--) { const v = id % B < exC ? 1 : 0; if (v && p[md] === 1) cf -= pz[md]; if (v !== mio[md]) { const k = v ? 1 : -1; mio[md] = v; h[md] += k; for (const x of gruppi) x.h[md] += k * x.t[i][md]; if (we[md]) piu(i, S, k); if (fest[md]) piu(i, S + 1, k); } id = dove[md * TOT + id]; } suo[i] = cf; };
+      let fin = -1, cf = INF; for (let j = 0; j < n1; j++) { const id = l1[j], b = id % B, w = Math.floor(id / B / Fl), g = T2[i] - w; let c = a1[id] + (g > 0 ? (full ? Math.min(1, g) * TIDY.contratto[0] + Math.max(0, g - 1) ** 2 * TIDY.contratto[1] : g * g * 5) : 0) + Math.max(0, w - Math.min(32, capD[i])) * TIDY.legge; if (!lk[n - 1]) { if (b === exC) c += kLieve[i]; else if (b === 0 || b === SG) c += 0.4 * kIso; } if (c < cf) { cf = c; fin = id; } }
+      for (let md = n - 1, id = fin; md >= 0; md--) { const v = id % B < exC || id % B >= SG ? 1 : 0; if (v && p[md] === 1) cf -= pz[md]; if (v !== mio[md]) { const k = v ? 1 : -1; mio[md] = v; h[md] += k; for (const x of gruppi) x.h[md] += k * x.t[i][md]; if (we[md]) piu(i, S, k); if (fest[md]) piu(i, S + 1, k); } id = dove[md * TOT + id]; } suo[i] = cf; };
     // a ogni giro meno caso; si tiene il giro migliore (costo di ognuno + copertura dei giorni)
     let meglio = null, minimo = Infinity;
     for (let v = 0; v < giri; v++) { const o = ri(K), f = 1 - v / giri; for (let j = 0; j < K; j++) nuovo((j + o) % K, 790 * f * f);
@@ -517,8 +526,8 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
     if (nl) decidi(T);
   }
   if (!bq || best > tot0 - 0.5) return false;
-  // controllo finale: nessuna regola e nessun sesto giorno in più rispetto al mese di partenza
-  let peggio = 0; for (let i = 0; i < K; i++) { q[i].set(bq[i]); persona(i); peggio += Math.max(0, out.legge - inizio[i].legge); } if (peggio) return false;
+  // controllo finale: nessuna regola rotta in più rispetto al mese di partenza
+  let peggio = 0; for (let i = 0; i < K; i++) { q[i].set(bq[i]); persona(i); peggio += Math.max(0, regole - inizio[i]); } if (peggio) return false;
   emps.forEach((e, i) => { for (let md = 0; md < n; md++) if (!lock[i][md]) { seq[e][md + P] = bq[i][md + P] < 0 ? 'R' : shifts[bq[i][md + P]].code; sk[e][md] = null; } });
   // mansioni: per ogni posto che la chiede, chi la sa fare (prima chi ha meno mansioni)
   let scoperti = 0; const raro = (s) => emps.filter((e) => (skills[e] || []).includes(s)).length;
@@ -527,11 +536,12 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
     for (const x of posti) for (; x.need > 0; x.need--) { const e = emps.filter((e, i) => !lock[i][md] && !usati.has(e) && seq[e][md + P] === x.code && (!x.skill || (skills[e] || []).includes(x.skill))).sort((a, b) => (skills[a] || []).length - (skills[b] || []).length)[0]; if (!e) { scoperti += x.need; break; } usati.add(e); sk[e][md] = x.skill || null; } });
   return { scoperti };
 }
-// riposi da soli tra due giorni di lavoro (anche a cavallo del mese prima); i giorni liberi fissati (ferie, richieste) non contano
-export function singleRests(seq, pre = [], fixedOff = () => false) {
-  const all = [...pre, ...seq], P = pre.length; let k = 0;
-  for (let i = Math.max(1, P - 1); i < all.length - 1; i++) if (all[i] === 'R' && all[i - 1] !== 'R' && all[i + 1] !== 'R' && !(i >= P && fixedOff(i - P))) k++;
-  return k;
+// riposi scomodi: un solo giorno libero e poi almeno DOPO giorni di lavoro di fila. Ritorna i giorni del mese (negativi = mese prima); i
+// giorni liberi fissati (ferie, richieste, caselle bloccate) non contano
+export function shortRests(seq, pre = [], fixedOff = () => false) {
+  const all = [...pre, ...seq], P = pre.length, lavora = (i) => i >= 0 && i < all.length && all[i] !== 'R', out = [];
+  for (let i = Math.max(1, P - DOPO); i < all.length; i++) { if (all[i] !== 'R' || !lavora(i - 1) || (i >= P && fixedOff(i - P))) continue; let r = 0; while (r < DOPO && lavora(i + 1 + r)) r++; if (r === DOPO) out.push(i - P); }
+  return out;
 }
 
 // Genera i turni di un reparto per un mese. Ritorna { seq, skillSeq, score, uncovered, exceptions, isolated }
@@ -895,12 +905,12 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const tidied = refine > 0 && rpw0 >= 2 && pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRules, skills, prefs, TT, capOf, hoursT, hw, hrOf, hv, weights: refineWeights, conds, pairs, trainees, langs, langRules, current, slotsOf: SLOT, frozen: (e) => !!lastResort[e], evWeek, extraCap, SPL, OPT, nights, kN, RHM, RW, RK, PW, F, R, iters: refine });
   if (tidied) { unc = tidied.scoperti;
     emps.forEach((e) => { w[e] = 0; hw[e] = 0; wkw[e] = new Set(); for (const c of Object.keys(cnt[e])) cnt[e][c] = 0; for (let md = 0; md < n; md++) { const c = seq[e][md + P]; if (c === 'R') continue; w[e]++; hw[e] += hrOf(c); cnt[e][c] = (cnt[e][c] || 0) + 1; if (md in weekIdx) wkw[e].add(weekIdx[md]); } }); }
-  let exc = 0, soft = 0, iso = 0, comfort = 0, cWe = 0, cBl = 0, single = 0;
+  let exc = 0, soft = 0, iso = 0, comfort = 0, cWe = 0, cBl = 0, short = 0; const shortBy = {};
   emps.forEach((e) => {
     exc += softFlags(seq[e], rules).slice(P).filter(Boolean).length;
     const tail = seq[e].slice(0, P);
     seq[e] = seq[e].slice(P);
-    if (rpw0 >= 2) single += singleRests(seq[e], tail, (md) => fx(e, md) !== undefined); // con un riposo a settimana sono tutti da soli
+    if (rpw0 >= 2) { const x = shortRests(seq[e], tail, (md) => fx(e, md) !== undefined); if (x.length) { short += x.length; shortBy[e] = x; } } // con un riposo a settimana sono tutti da soli
     soft += seqSoft(seq[e], memberRules[e] || [], dow);
     if (prefs[e]) soft += prefSeqCost(prefs[e], seq[e]);
     if (known) { iso += comfortStats(seq[e], dow, tail).isolated; const cs = comfortSplit(seq[e], rules, dow, tail); cWe += cs.weekend; cBl += cs.block; comfort += cs.weekend + cs.block; }
@@ -943,13 +953,13 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const strict = { ...rules, maxConsec: exCap(rules) };
   let flexUsed = 0; if (FLEX_KEYS.some((k) => F[k] < 100)) emps.forEach((e) => { flexUsed += violations(seq[e], shifts, strict); });
   const rhy = RHM === 'off' ? 0 : emps.reduce((a, e) => a + rhythmCost(seq[e], shifts).cost * RW(e), 0) * RK;
-  const parts = { unc, exc, soft, iso, single, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed, rhy };
-  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, singles: single, comfortMisses: comfort, changes, teamIssues, flexUsed, over };
+  const parts = { unc, exc, soft, iso, short, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed, rhy };
+  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, shortRests: shortBy, comfortMisses: comfort, changes, teamIssues, flexUsed, over };
 }
 export function scoreOf(p, weights = {}) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const pw = p.pw, fx = p.fx || {}, fk = (k) => (fx[k] ?? 100) / 100;
-  const sg = (p.single || 0) * SINGLE_COST * wc; // riposi da soli tra due giorni di lavoro
+  const sg = (p.short || 0) * SHORT_COST * wc; // riposi scomodi
   const flexCost = (p.flexUsed || 0) * 30 * Math.max(fk('minRest'), fk('maxConsec'), fk('restAfterNight'));
   if (p.fx) p = { ...p, cWe: (p.cWe || 0) * fk('weekend'), cBl: (p.cBl || 0) * fk('block'), iso: p.iso * fk('isolated'), comfort: (p.cWe || 0) * fk('weekend') + (p.cBl || 0) * fk('block'), base: p.base + flexCost };
   if (pw && p.fairWE != null) {
@@ -1008,7 +1018,7 @@ export function planMetrics(r, ids, shifts, dow, holidays = [], history = {}) {
   const spread = (a) => (a.length ? Math.max(...a) - Math.min(...a) : 0);
   return {
     rhythmJumps: ids.reduce((a, e) => a + rhythmCost(r.seq[e], shifts).jumps, 0), rhythmMix: ids.reduce((a, e) => a + rhythmCost(r.seq[e], shifts).mix, 0),
-    uncovered: r.uncovered, isolated: r.isolated, singles: r.singles || 0, comfortMisses: r.comfortMisses, exceptions: r.exceptions, changes: r.changes || 0, teamIssues: r.teamIssues || 0, flexUsed: r.flexUsed || 0,
+    uncovered: r.uncovered, isolated: r.isolated, shortRests: Object.values(r.shortRests || {}).reduce((a, x) => a + x.length, 0), comfortMisses: r.comfortMisses, exceptions: r.exceptions, changes: r.changes || 0, teamIssues: r.teamIssues || 0, flexUsed: r.flexUsed || 0,
     nightsSpread: spread(cnt((c) => nights.has(c), 'nights')), weekendSpread: spread(cnt((c, d) => dow(d) === 0 || dow(d) === 6, 'weekends')), holidaySpread: spread(cnt((c, d) => hol.has(d), 'holidays')),
   };
 }
