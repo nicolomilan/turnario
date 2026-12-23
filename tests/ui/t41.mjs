@@ -14,7 +14,8 @@ let bad=0;const ok=(t,c,x)=>{console.log(`  ${c?'✓':'✗'} ${t}`,c?'':x);if(!c
  let t=w.document.querySelector('main').textContent;ok('calcola tutte le opzioni di contratto',w.eval("window.__c.filter(x=>x.a==='generate').length")===6);
  ok('tabella con scoperti e costo',/Tempo pieno/.test(t)&&/Costo\/mese/.test(t)&&/€/.test(t),t.slice(0,300));ok('consiglio del contratto migliore',/copre meglio spendendo meno/.test(t));
  ok('calendario della persona nuova',w.document.querySelectorAll('.hmini div.w').length>0);
- w.eval("A.hsjob('call')");await new Promise(r=>setTimeout(r,200));ok('dall\'assunzione all\'annuncio precompilato',/chiamata/.test((w.document.getElementById('j-t')||{}).value||''),(w.document.getElementById('j-t')||{}).value);
+ w.eval("A.hsjob('call')");for(let i=0;i<60&&w.document.querySelectorAll('#jq-list [data-act=jqdel]').length<3;i++)await new Promise(r=>setTimeout(r,50)); // il modulo si apre e si riempie in due tempi: fino a 3 secondi, poi le verifiche dicono che cosa manca
+ ok('dall\'assunzione all\'annuncio precompilato',/chiamata/.test((w.document.getElementById('j-t')||{}).value||''),(w.document.getElementById('j-t')||{}).value);
  ok('domande precompilate nella lista',w.eval("ui.jq.length>2")&&w.document.querySelectorAll('#jq-list [data-act=jqdel]').length>2);
  w.document.getElementById('jq-new').value='Hai intenzione di avere figli?';await click('jqaddown');ok('domanda vietata bloccata',/non si può fare/.test(w.document.getElementById('jq-err').textContent));
  w.document.getElementById('jq-new').value='Che turno preferisci?';await click('jqaddown');ok('domanda propria aggiunta',w.eval("ui.jq.includes('Che turno preferisci?')"));

@@ -1,6 +1,7 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, mixShares, restRuns, flowPeaks, flowWindows, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
+import { leaveCount, balance, queueAfterYearEnd, previewAfterYearEnd, DEFAULT_CONTRACT } from './ferie.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -37,13 +38,6 @@ async function leaveDays(b: string, from: string, to: string) {
   const out = new Map<string, string>();
   for (const l of rows) for (let d = l.date_from < from ? from : l.date_from; d <= l.date_to && d <= to; d = addDays(d, 1)) out.set(`${l.member_id}|${d}`, l.kind);
   return out;
-}
-// giorni di ferie che si scalano dal saldo: esclusi domeniche e festivi
-// giorni di ferie: lun-sab (contratto a 6 giorni) oppure lun-ven (5 giorni o meno)
-function leaveCount(from: string, to: string, dpw = 6) {
-  let k = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)) { const wd = new Date(d + 'T12:00:00Z').getUTCDay(); if (wd !== 0 && !(dpw <= 5 && wd === 6) && !italianHolidays(Number(d.slice(0, 4)))[d.slice(5)]) k++; }
-  return k;
 }
 // Codici dei giorni [from..to] per ogni persona (R se nessun turno): serve a collegare i mesi.
 async function ctxDays(b: string, from: string, to: string, ids: string[]) {
@@ -256,6 +250,7 @@ const rangeIdx = (from: string, to: string) => { const a: number[] = []; for (le
 // chi accetta una richiesta mentre è in ferie rientra solo per quel giorno: le ferie di quel giorno si tolgono (il resto resta)
 async function leaveOffDay(b: string, memberId: string, day: string) {
   const ls = await q(db.from('leaves').select('*').eq('member_id', memberId).eq('status', 'approved').lte('date_from', day).gte('date_to', day)) as any[];
+  if (!ls.length) return;
   for (const l of ls) {
     const note = `${l.note ? l.note + ' · ' : ''}rientrato il ${fmt(day)} per un cambio turno`.slice(0, 300);
     if (l.date_from === day && l.date_to === day) { await q(db.from('leaves').update({ status: 'cancelled', note }).eq('id', l.id)); continue; }
@@ -637,6 +632,7 @@ H.generate = async (me, p) => {
     if (used.length) { const names = [...new Set(used.map((u: any) => (depts.find((d: any) => d.id === u.department_id) || {}).name).filter(Boolean))].join(', ');
       fail(402, `Con il piano Gratis hai 3 versioni dei turni al mese per team${names ? ` e per ${names} le hai già usate` : ''}. Puoi ancora modificare le caselle a mano; per calcolarne altre passa al piano Turni (ora con lo sconto del 50%).`); }
   }
+  if (p.simulate?.contract && JOB_LOCKED_PLANS.includes(biz.plan)) fail(402, "Valuta un'assunzione è disponibile con i piani Completo e Senza limiti.");
   let members = allMembers.filter((m: any) => depts.some((d: any) => d.id === m.department_id));
   // simulatore: "se X va via" / "se arrivano N persone" (nessun salvataggio)
   if (p.simulate) {
@@ -801,6 +797,8 @@ H.generate = async (me, p) => {
       if (!t.metrics) t.metrics = m;
       else for (const key of Object.keys(m)) t.metrics[key] = /Spread$/.test(key) ? Math.max(t.metrics[key], (m as any)[key]) : t.metrics[key] + (m as any)[key];
       for (const id of ids) v.result.seq[id].forEach((c: string, d: number) => { if (c !== 'R') t.rows.push([id, d, c, v.result.skillSeq[id][d]]); });
+      // chi ha il turno in più in questa versione (ore oltre il monte o giorni oltre il contratto): i team si uniscono per persona
+      t.over ||= {}; Object.assign(t.over, v.result.over || {});
       // quanto la versione rispetta le preferenze di ognuno (dipendente) e le indicazioni del responsabile
       t.prefs ||= [];
       for (const id of ids) { const pf = prefs[id]; if (!pf) continue; const sq = v.result.seq[id];
@@ -817,7 +815,7 @@ H.generate = async (me, p) => {
   if (freeRuns) await q(db.from('plan_runs').insert(depts.map((d: any) => ({ business_id: b, department_id: d.id, month: first0, created_by: me.id }))));
   const pubs = await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', scope.depts)) as any[];
   return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), courseWarnings: courseWarnAll, locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
-    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [] })) };
+    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [], over: v.over || {} })) };
 };
 
 // Applica la versione scelta: cambia solo le celle diverse, le registra nello storico, avvisa chi è toccato se il mese è pubblicato
@@ -1118,6 +1116,21 @@ H.save_settings = async (me, p) => {
   return { ok: true };
 };
 
+// gestionale (PMS) da cui si importa l'occupazione: lo sceglie la direzione o chi fa i turni di un team
+H.save_pms = async (me, p) => {
+  needMember(me);
+  if (me.role !== 'manager') {
+    const dps = await q(db.from('departments').select('*').eq('business_id', me.business_id)) as any[];
+    if (!dps.some((dp: any) => schedulesDept(me, dp))) fail(403, 'Il gestionale lo sceglie la direzione o chi prepara i turni.');
+  }
+  const pms = String(p.pms ?? '').trim().slice(0, 40);
+  const rules = { ...(((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {}) };
+  if (pms) rules.pms = pms; else delete rules.pms;
+  await q(db.from('businesses').update({ rules }).eq('id', me.business_id));
+  await log(me.business_id, pms ? `${me.name} ha scelto il gestionale ${pms}.` : `${me.name} ha tolto il gestionale.`);
+  return { ok: true, pms: pms || null };
+};
+
 // regole flessibili: quanto rispettare ogni regola (100 = sempre, 0 = si può ignorare) e i limiti di emergenza
 H.save_flex = async (me, p) => {
   needManager(me);
@@ -1386,13 +1399,24 @@ async function ratingOf(b: string) {
 const FORBIDDEN = /(incint|gravid|matern|figli|bambin|sposat|matrimon|fidanzat|convivent|separat|divorz|religio|chiesa|moschea|preghier|fede\b|politic|partito|vot[io]\b|sindacat|orientament|sessual|omosess|etero|razz|etnia|etnic|colore della pelle|origin[ei] etnic|malatt|disabil|invalid|handicap|salute|farmac|psicolog|depress|peso\b|altezza|aspetto fisico|bell[ao]\b|età\b|quanti anni|anno di nascita|patrimon|debit|precedenti penali|casellario)/i;
 const badQuestion = (t: string) => FORBIDDEN.test(t);
 const cleanQ = (qs: any) => (Array.isArray(qs) ? qs : []).slice(0, 15).map((x: any) => ({ q: String(x.q || x || '').slice(0, 200), type: ['text', 'yesno', 'choice'].includes(x.type) ? x.type : 'text', options: Array.isArray(x.options) ? x.options.slice(0, 8).map((o: any) => String(o).slice(0, 60)) : undefined })).filter((x: any) => x.q);
+// piani senza il portale lavoro (gli hotel senza piano, quelli di prima, lo tengono)
+const JOB_LOCKED_PLANS = ['free', 'turni'];
+// hotel che oggi hanno il portale: gli annunci degli altri (per esempio passati a Gratis o Turni dopo averli pubblicati)
+// non si vedono in pubblico e non ricevono candidature, perché nell'app la pagina degli annunci è chiusa e nessuno le leggerebbe
+const jobOpenBiz = async (ids: string[]) => {
+  if (!ids.length) return new Set<string>();
+  const bs = await q(db.from('businesses').select('id,plan').in('id', ids)) as any[];
+  return new Set(bs.filter((b: any) => !JOB_LOCKED_PLANS.includes(b.plan)).map((b: any) => b.id as string));
+};
 H.job_save = async (me, p) => {
   needManager(me);
   const title = String(p.title || '').trim().slice(0, 120); if (!title) fail(400, 'Scrivi il titolo dell\'annuncio.');
   const kind = JOB_KINDS[p.kind] ? p.kind : 'junior';
   const bad = cleanQ(p.questions).find((x: any) => badQuestion(x.q));
   if (bad) fail(400, `Questa domanda non si può fare a chi si candida (riguarda la vita privata, la salute, la famiglia, l'età, le opinioni o l'origine): "${bad.q}". Toglila o riformulala sul lavoro.`);
-  const biz = await q(db.from('businesses').select('name,rules').eq('id', me.business_id).single()) as any;
+  const biz = await q(db.from('businesses').select('name,rules,plan').eq('id', me.business_id).single()) as any;
+  // annunci nuovi solo con Completo e Senza limiti; quelli già pubblicati si possono ancora modificare e chiudere
+  if (!p.id && JOB_LOCKED_PLANS.includes(biz.plan)) fail(402, 'Cerca personale è disponibile con i piani Completo e Senza limiti.');
   // la città è quella dell'hotel: se manca, la prima che scrive la direzione resta salvata nell'hotel
   if (!biz.rules?.city && String(p.city || '').trim()) { biz.rules = { ...(biz.rules || {}), city: String(p.city).trim().slice(0, 80) }; await q(db.from('businesses').update({ rules: biz.rules }).eq('id', me.business_id)); }
   const row = { title, kind, role: String(p.role || '').slice(0, 80) || null, description: String(p.description || '').slice(0, 3000), hours: String(p.hours || '').slice(0, 120) || null, period: String(p.period || '').slice(0, 120) || null, city: String(biz.rules?.city || p.city || '').slice(0, 80) || null, questions: cleanQ(p.questions), updated_at: new Date().toISOString() };
@@ -1419,7 +1443,9 @@ H.job_app_status = async (me, p) => {
 // pubblico (senza login): elenco annunci aperti con la valutazione di chi ci ha lavorato
 H.jobs_list = async (_me, p) => {
   // ANONIMO: chi guarda da fuori vede solo quanti hotel cercano in una città e che cosa, mai quale hotel
-  const posts = await q(db.from('job_posts').select('id,business_id,kind,role,hours,period,city,questions,created_at').eq('status', 'open').order('created_at', { ascending: false }).limit(300)) as any[];
+  const open = await q(db.from('job_posts').select('id,business_id,kind,role,hours,period,city,questions,created_at').eq('status', 'open').order('created_at', { ascending: false }).limit(300)) as any[];
+  const okBiz = await jobOpenBiz([...new Set(open.map((x: any) => x.business_id as string))]);
+  const posts = open.filter((x: any) => okBiz.has(x.business_id));
   const byCity: Record<string, any> = {};
   for (const x of posts) { const c = (x.city || 'Altre zone').trim(); const e = byCity[c] ||= { city: c, hotels: new Set(), kinds: {} as Record<string, number> }; e.hotels.add(x.business_id); e.kinds[x.kind] = (e.kinds[x.kind] || 0) + 1; }
   return { kinds: JOB_KINDS, cities: Object.values(byCity).map((e: any) => ({ city: e.city, hotels: e.hotels.size, kinds: e.kinds })).sort((a, b) => b.hotels - a.hotels),
@@ -1427,7 +1453,7 @@ H.jobs_list = async (_me, p) => {
 };
 H.job_apply = async (_me, p) => {
   const post = (await q(db.from('job_posts').select('*').eq('id', String(p.post_id || '')).eq('status', 'open')) as any[])[0];
-  if (!post) fail(404, 'Annuncio non più disponibile.');
+  if (!post || !(await jobOpenBiz([post.business_id])).has(post.business_id)) fail(404, 'Annuncio non più disponibile.');
   const name = String(p.name || '').trim().slice(0, 80), contact = String(p.contact || '').trim().slice(0, 120);
   if (name.length < 2) fail(400, 'Scrivi il tuo nome.');
   if (!validEmail(cleanEmail(contact))) fail(400, 'Scrivi un’email valida: l’hotel ti risponde lì.');
@@ -3527,7 +3553,8 @@ H.decide_leave = async (me, p) => {
   const l = (await q(db.from('leaves').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
   if (!l || l.status !== 'pending') fail(409, 'Richiesta già gestita.');
   const m = await q(db.from('members').select('*').eq('id', l.member_id).single()) as Member;
-  await needMemberEditor(me, m);
+  // le ferie di chi guida il reparto le decide la direzione, anche se i turni del reparto li prepara solo lui (dirEditsAll spento)
+  if (!(me.role === 'manager' && (await deptRow(me, m.department_id))?.scheduler_id === m.id)) await needMemberEditor(me, m);
   if (m.id === me.id && me.role !== 'manager') fail(403, 'Le tue ferie le approva la direzione.');
   const ok = !!p.approve;
   await q(db.from('leaves').update({ status: ok ? 'approved' : 'rejected', decided_by: me.id, decided_at: new Date().toISOString() }).eq('id', l.id));
@@ -3585,61 +3612,61 @@ H.set_balance = async (me, p) => {
   await needMemberEditor(me, m);
   const year = Math.round(Number(p.year)), num = (v: any, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(99, Math.max(0, Math.round(x * 2) / 2)) : d; };
   if (!(year >= 2020 && year <= 2100)) fail(400, 'Anno non valido.');
-  await q(db.from('leave_balances').upsert({ member_id: m.id, business_id: me.business_id, year, entitled: num(p.entitled, 26), carried: num(p.carried, 0) }));
+  // il residuo può essere sotto zero (ferie anticipate) e avere i centesimi, come quello calcolato
+  const carried = Math.min(99, Math.max(-99, Math.round((Number(p.carried) || 0) * 100) / 100));
+  // una riga scritta ferma il riporto automatico: chi l'ha cambiato a mano manda `hand`. Le pagine aperte prima della v153 non lo
+  // mandano e rispediscono sempre il valore che mostrano (0 o quello calcolato): se la riga non c'è, quello non si scrive.
+  if (!p.hand) {
+    const F = await ferieData([m.id], year), b = balance(year, F.of(m.id), F.today);
+    if (b.carriedAuto && (carried === 0 || Math.abs(carried - b.carried) < 0.01)) return { ok: true };
+  } else if (String(p.carried ?? '').trim() === '') { // campo svuotato: si torna al riporto automatico
+    await q(db.from('leave_balances').delete().eq('member_id', m.id).eq('year', year));
+    return { ok: true };
+  }
+  await q(db.from('leave_balances').upsert({ member_id: m.id, business_id: me.business_id, year, entitled: num(p.entitled, 26), carried }));
   return { ok: true };
 };
+// dati per il saldo ferie (ferie.js) di alcune persone: anno `year` e quelli prima, da quando la prima di loro è in Turnario (per
+// il riporto). Più anni insieme possono superare le 1000 righe che il database dà per volta: si legge a pezzi (qAll)
+async function ferieData(ids: string[], year: number) {
+  const since: Record<string, string> = {};
+  (await q(db.from('members').select('id,created_at').in('id', ids)) as any[]).forEach((x: any) => (since[x.id] = String(x.created_at).slice(0, 7)));
+  const fromY = Math.min(year, ...Object.values(since).map((x) => Number(x.slice(0, 4)))) - 1; // anche l'anno prima dell'ingresso: può esserci la sua busta paga
+  const [rows, lv, cts, slips] = await Promise.all([
+    qAll(() => db.from('leave_balances').select('*').in('member_id', ids).gte('year', fromY).lte('year', year).order('member_id').order('year')),
+    qAll(() => db.from('leaves').select('*').in('member_id', ids).lte('date_from', `${year}-12-31`).gte('date_to', `${fromY}-01-01`).order('created_at').order('id')),
+    qAll(() => db.from('contracts').select('*').in('member_id', ids).order('member_id')),
+    qAll(() => db.from('payslip_readings').select('*').in('member_id', ids).gte('period', `${fromY}-01-01`).lte('period', `${year}-12-01`).order('id')),
+  ]);
+  const now = new Date(), today = { y: now.getFullYear(), m: now.getMonth() + 1 };
+  const of = (id: string) => ({ contract: cts.find((x: any) => x.member_id === id) || null, rows: rows.filter((x: any) => x.member_id === id),
+    leaves: lv.filter((x: any) => x.member_id === id), slips: slips.filter((x: any) => x.member_id === id), since: since[id] });
+  return { lv, of, today };
+}
 // Panoramica ferie: saldo per persona e richieste in coda ordinate per priorità (estate: chi ne ha avute meno l'anno prima)
 H.leaves_overview = async (me, p) => {
   needMember(me);
   const year = Math.round(Number(p.year)) || new Date().getFullYear();
+  if (!(year >= 2020 && year <= 2100)) fail(400, 'Anno non valido.'); // il riporto risale anno per anno fino all'ingresso in Turnario
   const ds = await q(db.from('departments').select('*').eq('business_id', me.business_id)) as any[];
   const mine = ds.filter((d: any) => me.role === 'manager' || schedulesDept(me, d)).map((d: any) => d.id);
   const ms = (await q(db.from('members').select('id,name,department_id').eq('business_id', me.business_id).eq('active', true)) as any[])
     .filter((m: any) => m.id === me.id || mine.includes(m.department_id));
   const ids = ms.map((m: any) => m.id);
-  const [bal, lv, lvPrev, cts, slips] = await Promise.all([
-    q(db.from('leave_balances').select('*').in('member_id', ids).eq('year', year)),
-    q(db.from('leaves').select('*').in('member_id', ids).lte('date_from', `${year}-12-31`).gte('date_to', `${year}-01-01`).order('created_at')),
+  const [F, lvPrev] = await Promise.all([
+    ferieData(ids, year),
     q(db.from('leaves').select('member_id,date_from,date_to,kind').in('member_id', ids).eq('status', 'approved').eq('kind', 'ferie').gte('date_from', `${year - 1}-06-01`).lte('date_from', `${year - 1}-09-30`)),
-    q(db.from('contracts').select('*').in('member_id', ids)),
-    q(db.from('payslip_readings').select('*').in('member_id', ids).gte('period', `${year}-01-01`).lte('period', `${year}-12-01`).order('period', { ascending: false })),
   ]) as any[];
+  const lv = F.lv.filter((l: any) => l.date_from <= `${year}-12-31` && l.date_to >= `${year}-01-01`);
+  const bal: Record<string, any> = {}, ct: Record<string, any> = {};
+  for (const m of ms) { const d = F.of(m.id); ct[m.id] = d.contract || DEFAULT_CONTRACT; bal[m.id] = balance(year, d, F.today); }
   const summerPrev: Record<string, number> = {};
   lvPrev.forEach((l: any) => (summerPrev[l.member_id] = (summerPrev[l.member_id] || 0) + leaveCount(l.date_from, l.date_to)));
-  // mesi maturati nell'anno fino a oggi (dal mese di assunzione se è di quest'anno)
-  const now = new Date(), curY = now.getFullYear(), curM = now.getMonth() + 1;
-  const monthsTo = (fromM: number) => (year < curY ? 12 : year > curY ? 0 : curM) - fromM + 1;
-  const r2 = (x: number) => Math.round(x * 100) / 100;
   const people = ms.map((m: any) => {
-    const c = cts.find((x: any) => x.member_id === m.id) || { kind: 'full', weekly_hours: 40, days_per_week: 5, leave_days_year: 26, rol_hours_year: 104, start_date: null, part_days: null };
-    const b = bal.find((x: any) => x.member_id === m.id) || { carried: 0 };
-    const annual = Number(c.leave_days_year), rolAnnual = Number(c.rol_hours_year), hpd = Number(c.weekly_hours) / Number(c.days_per_week);
-    const startM = c.start_date && Number(c.start_date.slice(0, 4)) === year ? Number(c.start_date.slice(5, 7)) : 1;
-    const mineL = lv.filter((l: any) => l.member_id === m.id);
-    const fer = mineL.filter((l: any) => l.kind === 'ferie'), per = mineL.filter((l: any) => l.kind === 'permesso');
-    const days = (l: any) => Number(l.days), hrs = (l: any) => l.hours != null ? Number(l.hours) : Number(l.days) * hpd;
-    const used = fer.filter((l: any) => l.status === 'approved').reduce((a: number, l: any) => a + days(l), 0);
-    const pend = fer.filter((l: any) => l.status === 'pending').reduce((a: number, l: any) => a + days(l), 0);
-    const rolUsed = per.filter((l: any) => l.status === 'approved').reduce((a: number, l: any) => a + hrs(l), 0);
-    const accrued = r2((annual / 12) * Math.max(0, monthsTo(startM)));
-    const rolAccrued = r2((rolAnnual / 12) * Math.max(0, monthsTo(startM)));
-    // se c'è una busta paga letta, i suoi residui sono il punto di partenza
-    const sl = slips.find((x: any) => x.member_id === m.id && x.period.slice(0, 7) <= `${curY}-${pad(curM)}`);
-    let left: number, rolLeft: number;
-    if (sl) {
-      const pm = Number(sl.period.slice(5, 7)), after = Math.max(0, (year < curY ? 12 : curM) - pm);
-      const pEnd = addDays(`${sl.period.slice(0, 7)}-01`, daysIn(sl.period.slice(0, 7)) - 1);
-      const usedAfter = fer.filter((l: any) => l.status === 'approved' && l.date_from > pEnd).reduce((a: number, l: any) => a + days(l), 0);
-      const rolAfter = per.filter((l: any) => l.status === 'approved' && l.date_from > pEnd).reduce((a: number, l: any) => a + hrs(l), 0);
-      left = r2(Number(sl.leave_left ?? 0) + (annual / 12) * after - usedAfter);
-      rolLeft = r2(Number(sl.rol_left_hours ?? 0) + (rolAnnual / 12) * after - rolAfter);
-    } else {
-      left = r2(Number(b.carried) + accrued - used);
-      rolLeft = r2(rolAccrued - rolUsed);
-    }
-    const toCome = r2((annual / 12) * Math.max(0, (year === curY ? 12 - curM : year > curY ? 12 - startM + 1 : 0)));
-    return { id: m.id, name: m.name, department_id: m.department_id, contract: c, entitled: annual, carried: Number(b.carried), accrued, used, pending: pend,
-      left, leftYearEnd: r2(left + toCome), rolLeft, rolAnnual, payslip: sl ? { period: sl.period, leave_left: sl.leave_left, rol_left_hours: sl.rol_left_hours } : null, summerPrev: summerPrev[m.id] || 0 };
+    const b = bal[m.id], sl = b.payslip;
+    return { id: m.id, name: m.name, department_id: m.department_id, contract: ct[m.id], entitled: b.annual, carried: b.carried, carriedAuto: b.carriedAuto, carriedSince: b.carriedSince,
+      accrued: b.accrued, used: b.used, pending: b.pending, left: b.left, leftYearEnd: b.leftYearEnd, rolLeft: b.rolLeft, rolYearEnd: b.rolYearEnd, rolAnnual: b.rolAnnual,
+      payslip: sl ? { period: sl.period, leave_left: sl.leave_left, rol_left_hours: sl.rol_left_hours } : null, summerPrev: summerPrev[m.id] || 0 };
   });
   const isSummer = (l: any) => Number(l.date_from.slice(5, 7)) >= 6 && Number(l.date_from.slice(5, 7)) <= 9;
   const pending = lv.filter((l: any) => l.status === 'pending' && l.member_id !== me.id || (l.status === 'pending' && me.role === 'manager'))
@@ -3655,7 +3682,20 @@ H.leaves_overview = async (me, p) => {
     })
     .sort((a: any, b: any) => (a.summer && b.summer ? a.summerPrev - b.summerPrev : 0) || a.created_at.localeCompare(b.created_at));
   pending.forEach((l: any, i: number) => (l.priority = i + 1));
+  // avviso per chi approva: saldo a fine anno se si approva anche questa (cumulativo per persona, nell'ordine della coda)
+  queueAfterYearEnd(pending, (id: string) => bal[id]);
   return { year, people, pending, mine: lv.filter((l: any) => l.member_id === me.id), canDecide: mine.length > 0 };
+};
+// Avviso per chi chiede, prima di inviare: saldo a fine anno se la richiesta fosse approvata.
+// Sola lettura: stesso conto dei giorni di request_leave e stesso saldo di leaves_overview.
+H.leave_preview = async (me, p) => {
+  needMember(me);
+  if (!isDate(p.from) || !isDate(p.to) || p.to < p.from || (Date.parse(p.to) - Date.parse(p.from)) / 864e5 > 31) return { ok: false };
+  const kind = p.kind === 'permesso' ? 'permesso' : 'ferie', year = Number(p.from.slice(0, 4));
+  if (!(year >= 2020 && year <= 2100)) return { ok: false };
+  const F = await ferieData([me.id], year), b = balance(year, F.of(me.id), F.today);
+  const hours = kind === 'permesso' && Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : null;
+  return { ok: true, year, unit: kind === 'permesso' ? 'ore' : 'giorni', afterYearEnd: previewAfterYearEnd(b, { kind, date_from: p.from, date_to: p.to, days: leaveCount(p.from, p.to), hours }) };
 };
 // Malattia improvvisa: segna l'assenza e chiede subito ai colleghi che possono davvero coprire
 H.report_absence = async (me, p) => {

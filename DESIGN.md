@@ -3,17 +3,23 @@
 Riferimento scelto dal titolare: livello di cura di Apple, struttura classica dei siti software.
 
 ## Colori
-- Chiaro: fondo #ffffff, tessere #f5f5f7, testo #1d1d1f, secondario #6e6e73, linee #d2d2d7.
-- Scuro: fondo #000000, tessere #161617 / #1d1d1f, testo #f5f5f7, secondario #a1a1a6.
-- Un solo accento: blu del logo #0A66C2 (pulsanti, tessera "occupazione", bordo del piano Completo). Link su scuro #5AABFF.
+- Chiaro (dal 19/12/2026, proposta C del titolare): fondo #ffffff, tessere #f5f5f7, testo #1d1d1f, secondario #6e6e73, linee #d2d2d7. Tinta unita con un alone blu leggerissimo in cima; luci e sfumature solo nei blu dell'app, niente ambra, rosa o viola.
+- Scuro (dal 19/12/2026, B · Nero): fondo #000000, tessere #121214 / #18191C, testo #F2F3F5, secondario #9EA3AB, linee #2A2C31. Luci e sfumature solo in blu (#0A66C2, #1A73D9, #3D8BEB, #6CB4FF), anche la pillola delle novità.
+- Accento: blu del logo #0A66C2 (pulsanti, tessera "occupazione", bordo del piano Completo). Link su scuro #6CB4FF.
+- Sfumatura del marchio (`--grad`) per i dettagli che devono brillare (titolo d'apertura, numeri, barre, bordi luminosi), solo nei blu: chiaro #004F9E → #0A66C2 → #3D8BEB; scuro, più luminosa, #B9DAFF → #6CB4FF → #1A73D9. Mai sul testo lungo.
 - Colori dei turni presi dai reparti dell'app (mattina ambra, pomeriggio blu, notte viola).
+
+## App (index.html), stesso stile dal 19/12/2026 (v153)
+- Accento #0A66C2 (testo blu #0A5DB0; su scuro #1A73D9, testo #6CB4FF). Fondo chiaro #F2F2F7 in tinta unita con un alone blu leggerissimo in cima (niente luci colorate); scuro nero #000000 con tessere #121214, solo blu. Pagina di accesso nel tema scuro: per ora restano le luci calde di prima.
+- La sfumatura del marchio (solo blu, come nel sito) va su barra di caricamento, cifre grandi, titolo della pagina di accesso e anello della scheda attiva nella barra in basso; un pallino colorato per ogni gruppo del menu.
+- Con "riduci animazioni" tutto fermo; con i colori forzati del sistema si torna ai colori pieni.
 
 ## Caratteri
 Caratteri di sistema (SF su iPhone e Mac). Titoli 700 con interlinea stretta e tracking negativo (-0.03/-0.035em); testo 17px.
 
 ## Forme e ritmo
 - Tessere con angoli 28px, pulsanti a pillola, nessuna ombra tranne sotto i telefoni.
-- Sezioni alternate: bianco, grigio #f5f5f7, una sezione nera a tutta pagina.
+- Sezioni alternate: bianco, grigio #f5f5f7, una sezione scura a tutta pagina (nera in tinta unita nel tema chiaro; nera con un alone blu nel tema scuro).
 - Spazio verticale delle sezioni 88–140px; titoli centrati di due righe brevi.
 
 ## Movimento

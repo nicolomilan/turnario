@@ -347,6 +347,14 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   // monte ore: ore nette di ogni turno; chi ha un monte ore riceve turni finché le ore non sono finite
   const HR = Object.fromEntries(shifts.map((s) => [s.code, netMinutes(s) / 60])), hrOf = (c) => (c && c !== 'R' ? HR[c] || 0 : 0);
   const hw = Object.fromEntries(emps.map((e) => [e, 0])), hasH = (e) => hoursT[e] != null && hoursT[e] > 0;
+  const capOf = (e) => (caps[e] != null ? caps[e] : TT[e]); // giorni del contratto (a chiamata: il massimo)
+  // scambi di comodità (giorni o riposi isolati): chi riceve il turno resta nel suo contratto. Con il monte ore contano le ore
+  // (fino a 1 ora in più; i giorni restano quelli di prima, al massimo uno oltre l'obiettivo dei riposi), senza monte ore i giorni
+  const comfortRoom = (f, c) => (hasH(f) ? w[f] < TT[f] + 1 && hw[f] + hrOf(c) <= hoursT[f] + 1 : w[f] < TT[f]);
+  // celle fisse ancora da mettere nel mese: contano già nei limiti di giorni e ore (regola del 19/12/2026: al massimo un turno
+  // in più, solo per coprire un buco), così chi ha turni fissati a fine mese non riceve prima anche il giorno o le ore in più
+  const fixD = {}, fixH = {};
+  emps.forEach((e) => { fixD[e] = 0; fixH[e] = 0; for (let md = 0; md < n; md++) { const f = fx(e, md); if (f && f.code !== 'R') { fixD[e]++; fixH[e] += hrOf(f.code); } } });
   const SPL = new Set(shifts.filter((s) => s.start2 && s.end2).map((s) => s.code)); // spezzati
   const OPT = new Set(shifts.filter((s) => s.optional).map((s) => s.code)); // se mancano persone resta scoperto questo, non mattina, pomeriggio o notte
   const RHM = rhythmMode(rules), RW = (e) => rhythmWeight(prefs[e]); // ritmo sonno-veglia
@@ -423,7 +431,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     for (const e of emps) {
       const f = fx(e, md); if (!f) continue;
       used.add(e); if (f.code === 'R') continue;
-      seq[e][d] = f.code; sk[e][md] = f.skill || null; w[e]++; hw[e] += hrOf(f.code); cnt[e][f.code] = (cnt[e][f.code] || 0) + 1; if (md in weekIdx) wkw[e].add(weekIdx[md]);
+      seq[e][d] = f.code; sk[e][md] = f.skill || null; w[e]++; hw[e] += hrOf(f.code); fixD[e]--; fixH[e] -= hrOf(f.code); cnt[e][f.code] = (cnt[e][f.code] || 0) + 1; if (md in weekIdx) wkw[e].add(weekIdx[md]);
       const sl = slots.find((x) => x.need > 0 && x.code === f.code && (x.skill || null) === (f.skill || null)) || slots.find((x) => x.need > 0 && x.code === f.code && (!x.skill || !f.skill));
       if (sl) sl.need--;
     }
@@ -445,8 +453,9 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
           for (const e of emps) {
             if (lastResort[e] && ti < tiers.length - 1) continue; // a chiamata "solo se serve": solo se nessun altro può coprire
             if (OPT.has(sl.code) && (ti > 0 || w[e] + 1 > (TT[e] * (md + 1)) / n + 0.5)) continue; // turno facoltativo: solo a chi ha giorni in avanzo, mai con eccezioni
-            if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] >= (caps[e] != null ? caps[e] : TT[e] + extra)) continue;
-            if (hasH(e) && hw[e] + hrOf(sl.code) > hoursT[e] + (extra ? 9 : 1)) continue; // oltre il monte ore solo come giorno in più
+            if (used.has(e) || !has(e, sl.skill) || consec[e] >= cap || w[e] + fixD[e] >= (caps[e] != null ? caps[e] : TT[e] + extra)) continue;
+            // oltre il monte ore solo come turno in più, uno al mese: chi è già oltre non ne riceve un altro, neanche se è corto
+            if (hasH(e)) { const h0 = hw[e] + fixH[e], h1 = h0 + hrOf(sl.code), T1 = hoursT[e] + 1; if (h1 > T1 && !(extra && h0 <= T1 && h1 <= T1 + 8)) continue; }
             const prev = seq[e][d - 1], prev2 = seq[e][d - 2];
             let bend = 0; // regole flessibili piegate per questa scelta
             // ritmo sonno-veglia: niente salti all'indietro (es. pomeriggio → mattina) né giorno → notte; solo come ultimissima risorsa
@@ -524,14 +533,14 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       const order = slack <= NEEDAFTER[md] * 0.12 ? [] : emps.filter((e) => !used.has(e) && !lastResort[e] && !fx(e, md) && !prot[e].has(md)).map((e) => [e, (TT[e] * (md + 1)) / n - w[e]]).sort((a, b) => b[1] - a[1] || R() - 0.5);
       for (const [e, behind] of order) {
         const prev = seq[e][d - 1], prev2 = seq[e][d - 2], cap = caps[e] != null ? caps[e] : TT[e];
-        if (w[e] >= cap || consec[e] >= rules.maxConsec) continue;
+        if (w[e] + fixD[e] >= cap || consec[e] >= rules.maxConsec) continue;
         if (prev !== 'R' ? consec[e] > 1 && behind < -0.4 : (prev2 !== 'R' || behind < 1.2)) continue; // un giorno da solo no: chi ha appena iniziato continua
         if (!weekRoom(e, md) || evWeek(md) || evTight(e, md, consec[e])) continue; // prima di un evento i rinforzi aspettano: servono tutti all'evento
         let pick = null;
         for (const sh of shifts) {
           const c = sh.code, nd = (DN[md] || {})[c] || 0; if (!nd || nights.has(c)) continue;
           const o = on(c); if (o >= nd + extraCap(c, nd)) continue;
-          if (hasH(e) && hw[e] + hrOf(c) > hoursT[e] + 1) continue;
+          if (hasH(e) && hw[e] + fixH[e] + hrOf(c) > hoursT[e] + 1) continue;
           if (prev !== 'R' && (!gapOk(shifts, prev, c, rules) || !rhythmOk(shifts, prev, c, rules) || (RHM !== 'off' && rhythmJump(shifts, prev, c)))) continue;
           if (kN > 0 && !nightRestOk(seq[e], d, c, nights, kN)) continue;
           if (!hardOk(e, c, md)) continue;
@@ -554,7 +563,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       for (const f of emps) {
         if (f === e || seq[f][d] !== 'R' || !has(f, sk[e][md]) || prot[f].has(md) || fx(f, md)) continue;
         if (!(seq[f][d - 1] !== 'R' || (d + 1 < P + n && seq[f][d + 1] !== 'R'))) continue; // deve allungare una serie
-        if (w[f] >= TT[f] + 1 || lastResort[f]) continue;
+        if (!comfortRoom(f, c) || lastResort[f]) continue; // comodità, non copertura: niente turno in più a chi riceve
         const save = [...seq[f]]; seq[f][d] = c;
         const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && runLen(f, d) <= (PW && PW.isolated > PW.sixth ? exCap(rules) : rules.maxConsec) && hardOk(f, c, md)
           && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0;
@@ -577,7 +586,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
         if (x < P || x >= P + n) continue;
         const c = seq[e][x], mx = x - P; if (c === 'R' || fx(e, mx) || eventDay(mx)) continue;
         for (const f of emps) {
-          if (f === e || seq[f][x] !== 'R' || !has(f, sk[e][mx]) || prot[f].has(mx) || fx(f, mx) || w[f] >= TT[f] + 1 || lastResort[f]) continue;
+          if (f === e || seq[f][x] !== 'R' || !has(f, sk[e][mx]) || prot[f].has(mx) || fx(f, mx) || !comfortRoom(f, c) || lastResort[f]) continue;
           if (!(seq[f][x - 1] !== 'R' || (x + 1 < P + n && seq[f][x + 1] !== 'R'))) continue;
           const save = [...seq[f]]; seq[f][x] = c;
           const ok = violations(seq[f], shifts, rules) <= violations(save, shifts, rules) && hardOk(f, c, mx) && ruleViolations(seq[f].slice(P), memberRules[f] || [], dow) === 0
@@ -673,6 +682,12 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     if (prefs[e]) soft += prefSeqCost(prefs[e], seq[e]);
     if (known) { iso += comfortStats(seq[e], dow, tail).isolated; const cs = comfortSplit(seq[e], rules, dow, tail); cWe += cs.weekend; cBl += cs.block; comfort += cs.weekend + cs.block; }
   });
+  // chi ha un turno in più: ore oltre il monte (oltre la tolleranza di 1 ora) o, senza monte ore, giorni oltre il contratto
+  const over = {};
+  emps.forEach((e) => {
+    if (hasH(e)) { const x = Math.round((seq[e].reduce((a, c) => a + hrOf(c), 0) - hoursT[e]) * 2) / 2; if (x > 1) over[e] = { hours: x }; }
+    else { const x = seq[e].filter((c) => c !== 'R').length - capOf(e); if (x >= 1) over[e] = { days: x }; }
+  });
   let changes = 0;
   if (current) emps.forEach((e) => { if (current[e]) seq[e].forEach((c, d) => { if ((current[e][d] || 'R') !== c) changes++; }); });
   // equità: weekend e festivi lavorati, sommati allo storico; poi turni dello stesso tipo
@@ -706,7 +721,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   let flexUsed = 0; if (FLEX_KEYS.some((k) => F[k] < 100)) emps.forEach((e) => { flexUsed += violations(seq[e], shifts, strict); });
   const rhy = RHM === 'off' ? 0 : emps.reduce((a, e) => a + rhythmCost(seq[e], shifts).cost * RW(e), 0) * RK;
   const parts = { unc, exc, soft, iso, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed, rhy };
-  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues, flexUsed };
+  return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, comfortMisses: comfort, changes, teamIssues, flexUsed, over };
 }
 export function scoreOf(p, weights = {}) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;

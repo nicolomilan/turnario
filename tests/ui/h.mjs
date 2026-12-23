@@ -4,7 +4,12 @@ import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 import fs from 'fs';
 import {planVariants,bestSchedule} from '../../supabase/functions/api/logic.js';
-export async function boot({role='manager',published=true,month='2026-12'}={}){
+// Orologio della finestra che parte da `now` e poi scorre normalmente. Di base è un giorno di dicembre 2026, il mese dei dati finti:
+// così le prove danno lo stesso risultato in qualsiasi giorno girino (con la data vera, dal 1° gennaio 2027 sarebbero fallite). boot({now:null}) = data vera.
+function clockAt(w,now){const RD=w.Date,off=new RD(now).getTime()-RD.now();
+  function FD(...a){if(!new.target)return new RD(RD.now()+off).toString();return a.length?new RD(...a):new RD(RD.now()+off)}
+  FD.prototype=RD.prototype;FD.now=()=>RD.now()+off;FD.UTC=RD.UTC;FD.parse=RD.parse;w.Date=FD}
+export async function boot({role='manager',published=true,month='2026-12',now='2026-12-19T10:00:00'}={}){
 let html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8').replace(/<script src=[^>]*><\/script>/g,'').replace(/<link[^>]*leaflet[^>]*>/g,'');
 const B='b1',DEP='d1',sh=[{id:'s1',business_id:B,department_id:DEP,code:'M',name:'Mattina',start_time:'07:00',end_time:'15:00',need:2,color:'#D97706',position:0},{id:'s2',business_id:B,department_id:DEP,code:'P',name:'Pomeriggio',start_time:'15:00',end_time:'23:00',need:1,color:'#2563EB',position:1},{id:'s3',business_id:B,department_id:DEP,code:'N',name:'Notte',start_time:'23:00',end_time:'07:00',need:1,color:'#4C1D95',position:2}];
 const rules={totalRooms:160,maxConsec:5,maxConsecEx:6,minRest:11,restPerWeek:2,restAfterNight:2,restBlock:3,freeWeekends:1,noSingleDays:true,sendTo:3};
@@ -18,7 +23,7 @@ const calls=[];
 const q=(t)=>{const o={_t:t,_single:false,f:[]};const ch=new Proxy(o,{get(x,k){if(k==='then')return (res,rej)=>{let rows=(T[t]||[]).filter(r=>x.f.every(([a,b])=>r[a]===undefined||r[a]===b));return Promise.resolve({data:x._single?rows[0]:rows,error:null}).then(res,rej)};
   if(k==='single'||k==='maybeSingle')return()=>{x._single=true;return ch};if(k==='eq')return(a,b)=>{if(typeof b!=='object')x.f.push([a,b]);return ch};return()=>ch}});return ch};
 const sb={rpc:async(n)=>({data:n==='my_sessions'?[{id:'s1',user_agent:'Mozilla/5.0 (iPhone) Safari',updated_at:new Date().toISOString(),current:true},{id:'s2',user_agent:'Windows Chrome',updated_at:new Date().toISOString(),current:false}]:null,error:null}),auth:{signOut:async()=>({error:null}),getSession:async()=>({data:{session:{user:{id:'u1'},access_token:'t'}}}),onAuthStateChange:(cb)=>{const S={user:{id:'u1'},access_token:'t'};setTimeout(()=>{if(process.env.ORDER){cb('TOKEN_REFRESHED',S);cb('INITIAL_SESSION',S)}else cb('SIGNED_IN',S)},0);return{data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({}),signInWithPasskey:async()=>({error:null}),registerPasskey:async()=>({error:null})},from:q,channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){}};
-const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/turnario/',pretendToBeVisual:true,beforeParse(w){
+const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/turnario/',pretendToBeVisual:true,beforeParse(w){if(now)clockAt(w,now);
   w.supabase={createClient:()=>sb};if(!process.env.TOUR)['emp','lead','dir'].forEach(k=>w.localStorage.setItem('turnario:tour:'+k,'1'));w.PublicKeyCredential=function(){};w.print=()=>{w.__printed=true};w.URL.createObjectURL=()=>'blob:x';w.URL.revokeObjectURL=()=>{};w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});
   w.fetch=async(url,opt)=>{const b=JSON.parse(opt.body);calls.push(b);let res={ok:true};
     if(b.action==='dev_status')res={dev:false};
@@ -50,7 +55,7 @@ const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/turnario/
     if(b.action==='export_data')res={format:'turnario-backup-1'};
     if(b.action==='apply_plan')res={ok:true,changed:12};
     if(b.action==='swap_options')res={options:[{to:'m3',name:'Persona 3',day2:month+'-20',s2:'M'}]};
-    if(b.action==='leaves_overview')res={year:2026,canDecide:role!=='emp',people:[{id:'boss',name:'Giorgio Bellini',department_id:DEP,entitled:26,carried:2,accrued:23.83,used:5,pending:3,left:20.83,leftYearEnd:23,rolLeft:80.5,contract:{kind:'full',weekly_hours:40,days_per_week:5},payslip:null,summerPrev:0},{id:'m2',name:'Persona 2',department_id:DEP,entitled:26,carried:0,accrued:23.83,used:3,pending:0,left:20.83,leftYearEnd:23,rolLeft:50,contract:{kind:'part',weekly_hours:24,days_per_week:3,part_days:[1,3,5]},payslip:{period:'2026-10-01',leave_left:15.67,rol_left_hours:44}}],pending:[{id:'l2',member_id:'m3',name:'Persona 3',kind:'ferie',date_from:'2027-07-01',date_to:'2027-07-10',days:8,overlap:1,summer:true,summerPrev:4,left:20,priority:1,created_at:new Date().toISOString()}],mine:[{id:'l3',member_id:'boss',kind:'ferie',status:'pending',date_from:'2027-01-10',date_to:'2027-01-12',days:3,created_at:new Date().toISOString()}]};
+    if(b.action==='leaves_overview')res={year:b.year||2026,canDecide:role!=='emp',people:[{id:'boss',name:'Giorgio Bellini',department_id:DEP,entitled:26,carried:2,accrued:23.83,used:5,pending:3,left:20.83,leftYearEnd:23,rolLeft:80.5,contract:{kind:'full',weekly_hours:40,days_per_week:5},payslip:null,summerPrev:0},{id:'m2',name:'Persona 2',department_id:DEP,entitled:26,carried:0,accrued:23.83,used:3,pending:0,left:20.83,leftYearEnd:23,rolLeft:50,contract:{kind:'part',weekly_hours:24,days_per_week:3,part_days:[1,3,5]},payslip:{period:'2026-10-01',leave_left:15.67,rol_left_hours:44}}],pending:[{id:'l2',member_id:'m3',name:'Persona 3',kind:'ferie',date_from:'2027-07-01',date_to:'2027-07-10',days:8,overlap:1,summer:true,summerPrev:4,left:20,priority:1,created_at:new Date().toISOString()}],mine:[{id:'l3',member_id:'boss',kind:'ferie',status:'pending',date_from:'2027-01-10',date_to:'2027-01-12',days:3,created_at:new Date().toISOString()}]};
     return{ok:true,status:200,json:async()=>res}};
 }});
 const w=dom.window,errs=[];w.addEventListener('error',e=>errs.push(e.message));
