@@ -1,0 +1,51 @@
+✓ iPhone 15 light: niente scorrimento di lato ne "I miei turni"
+✓ iPhone 15 dark: niente scorrimento di lato ne "I miei turni"
+✓ iPhone 15 dark: la finestra dice come diventa il turno
+✓ iPhone 15 dark: finestra: tutto dentro lo schermo e facile da toccare
+✓ iPhone 15 light: la finestra dice come diventa il turno
+✓ iPhone 15 light: finestra: tutto dentro lo schermo e facile da toccare
+✓ iPhone 15 dark: richiesta inviata, si vede in attesa
+✓ iPhone 15 dark: Ferie e permessi: giorno e ore dentro il riquadro, niente scorrimento
+✓ iPhone 15 light: richiesta inviata, si vede in attesa
+✓ iPhone 15 light: Ferie e permessi: giorno e ore dentro il riquadro, niente scorrimento
+✓ iPhone 15 dark: il capo ha tre strade, nessuna già scelta
+✓ iPhone 15 dark: finestra del capo: tutto dentro lo schermo
+✓ iPhone 15 dark: approvato: due pezzi di turno e due ore
+✓ iPhone 15 light: il capo ha tre strade, nessuna già scelta
+✓ iPhone 15 light: finestra del capo: tutto dentro lo schermo
+✓ iPhone 15 dark: sotto la griglia: orario nuovo e permesso
+✓ iPhone 15 dark: Planning: niente scorrimento di lato
+✓ iPhone 15 light: approvato: due pezzi di turno e due ore
+✓ iPhone 15 light: sotto la griglia: orario nuovo e permesso
+✓ iPhone 15 light: Planning: niente scorrimento di lato
+✗ giro 2 interrotto: TimeoutError: locator.waitFor: Timeout 8000ms exceeded.
+Call log:
+  - waiting for locator('[data-act="cellhrs"][data-v="sara|24"]:visible').first() to be visible
+
+✗ giro 1 interrotto: TimeoutError: locator.waitFor: Timeout 8000ms exceeded.
+Call log:
+  - waiting for locator('[data-act="cellhrs"][data-v="giulia|24"]:visible').first() to be visible
+
+✓ iPhone SE (3rd gen) light: niente scorrimento di lato ne "I miei turni"
+✓ iPhone SE (3rd gen) light, direzione: persone del piano
+✓ iPhone SE (3rd gen) light, direzione: registro chiuso, con i piani giusti
+✓ iPhone SE (3rd gen) light, direzione: può preparare i turni di un reparto con un capo
+✓ iPhone SE (3rd gen) light, direzione: niente scorrimento di lato
+✓ iPhone SE (3rd gen) light, direzione: nessun errore (sara)
+✓ iPhone SE (3rd gen) light: la finestra dice come diventa il turno
+✓ iPhone SE (3rd gen) light: finestra: tutto dentro lo schermo e facile da toccare
+✓ iPhone SE (3rd gen) light, direzione: nessun errore (giorgia)
+✓ iPhone SE (3rd gen) light, direzione: barra in basso: nessuna etichetta tocca il bordo, in dieci lingue
+✓ iPhone SE (3rd gen) light: richiesta inviata, si vede in attesa
+✓ iPhone SE (3rd gen) light: Ferie e permessi: giorno e ore dentro il riquadro, niente scorrimento
+✓ iPhone SE (3rd gen) light: il capo ha tre strade, nessuna già scelta
+✓ iPhone SE (3rd gen) light: finestra del capo: tutto dentro lo schermo
+✓ iPhone SE (3rd gen) light: approvato: due pezzi di turno e due ore
+✓ iPhone SE (3rd gen) light: sotto la griglia: orario nuovo e permesso
+✓ iPhone SE (3rd gen) light: Planning: niente scorrimento di lato
+✗ giro 3 interrotto: TimeoutError: locator.waitFor: Timeout 8000ms exceeded.
+Call log:
+  - waiting for locator('[data-act="cellhrs"][data-v="marco|25"]:visible').first() to be visible
+
+✓ iPhone 15, sito: "15 persone, direzione compresa" nella sua scheda in dieci lingue
+3 PROBLEMI
