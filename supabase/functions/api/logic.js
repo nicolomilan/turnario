@@ -508,7 +508,9 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
     return meglio; };
   { const pr = riposi(GIRI); for (const c of [S, S + 1]) for (let i = 0; i < K; i++) { let v = hv(emps[i], c === S ? 'weekends' : 'holidays'); for (let md = 0; md < n; md++) if (pr[i][md] && (c === S ? we[md] : fest[md])) v++; piu(i, c, v - val[i][c]); }
     for (let i = 0; i < K; i++) { for (let md = 0; md < n; md++) if (!lock[i][md]) { const d = md + P, o = q[i][d]; if (o >= 0 && o < S) piu(i, o, -1); q[i][d] = pr[i][md] ? S : -1; } }
-    for (let v = 0; v < 5; v++) for (let i = 0; i < K; i++) { if (mese(i, 60 * (1 - v / 5), true) < 0) continue; for (let md = 0; md < n; md++) if (!lock[i][md]) muovi(i, md + P, proposta[md]); }
+    // se con quei riposi non c'è un mese possibile (massimo di giorni a settimana, riposo dopo le notti del mese prima) si rifà tutto il mese di quella
+    // persona, riposi compresi: con i riposi liberi un mese c'è sempre, quindi nessuna casella resta con il segnaposto S
+    for (let v = 0; v < 5; v++) for (let i = 0; i < K; i++) { const r = 60 * (1 - v / 5); if (mese(i, r, true) < 0) mese(i, r); for (let md = 0; md < n; md++) if (!lock[i][md]) muovi(i, md + P, proposta[md]); }
     for (let i = 0; i < K; i++) cP[i] = persona(i); for (let md = 0; md < n; md++) cG[md] = giorno(md); ce = equi(); tot = cP.reduce((a, x) => a + x, 0) + cG.reduce((a, x) => a + x, 0) + ce;
     if (tot < best) { best = tot; bq = q.map((x) => x.slice()); } }
   for (; g < iters; g++) {

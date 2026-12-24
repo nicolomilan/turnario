@@ -44,6 +44,15 @@ console.log('Quando non si fa');
  const ore=Object.fromEntries(ids.map(e=>[e,Math.round(40*n/7)]));ore.p10=Math.round(20*n/7);const H=Object.fromEntries(turni.map(s=>[s.code,netMinutes(s)/60]));let troppe=0;
  for(const v of planVariants({shifts:turni,memberIds:ids,n,dow:dow(1),rules:{...REGOLE,maxWeekHours:40},hoursT:ore,seedBase:5},4,12000))for(const e of ids)if(v.result.seq[e].reduce((a,c)=>a+(H[c]||0),0)>ore[e]+1.01&&!(v.result.over||{})[e])troppe++;
  ok('monte ore: nessuno supera le ore del contratto, part time compreso',!troppe,troppe)}
+// Value: protects=il calcolo dei turni arriva sempre in fondo; fails_when=con i riposi scelti una persona non ha un mese possibile (a chiamata con un massimo a
+//   settimana, notti a fine mese prima, una persona in più) e una sua casella resta senza turno; why_new=errore della v155 (v156); seam=motore e server veri; no_claim=quanto è comodo il mese
+console.log('Quando i riposi scelti non vanno bene per qualcuno');
+{const codici=new Set([...T4.map(s=>s.code),'R']),notti=['M','M','R','R','N','N','N'];let fermi=0,strani=0,troppi=0,k=0;
+ for(const [,o] of[['a chiamata',{memberIds:persone(10),memberRules:{p8:[{kind:'max_per_week',value:2}],p9:[{kind:'max_per_week',value:3}]},caps:{p8:9,p9:13},targetAdj:{p8:21,p9:17}}],
+  ['a chiamata con un minimo',{memberIds:persone(10),memberRules:{p8:[{kind:'max_per_week',value:2}],p9:[{kind:'max_per_week',value:3}]},caps:{p8:9,p9:13},targetAdj:{p8:13,p9:9}}],['notti a fine mese',{memberIds:persone(10),pre:{p0:notti,p1:notti,p2:['R','R','N','N','N','N','R']}}]])
+  for(const m of[2,5,8,11]){k++;try{for(const v of planVariants(mese(m,o),2,3000))for(const e of o.memberIds){const q=v.result.seq[e];if(q.length!==gg(m)||q.some(c=>!codici.has(c)))strani++;
+    if(ruleViolations(q,(o.memberRules||{})[e]||[],dow(m)))troppi++}}catch(x){fermi++}}
+ ok(`a chiamata e notti a fine mese: ${k} mesi calcolati, nessuno interrotto`,!fermi,fermi);ok('ogni casella è un turno o un riposo',!strani,strani);ok('chi ha un massimo di giorni a settimana non lo supera',!troppi,troppi)}
 console.log('Dal server alla pagina');
 {const {T,chiama}=await avvia('2026-12-22T10:00:00Z');const P=(id,role,department_id)=>({id,user_id:id,business_id:'h',department_id,name:id,email:'',role,active:true,skills:[],created_at:'2026-01-10T09:00:00+00:00'});
  T.businesses=[{id:'h',name:'Hotel finto',plan:'illimitato',rules:REGOLE,created_at:'2026-12-20T00:00:00Z'}];T.departments=[{id:'r',business_id:'h',name:'Reception',scheduler_id:null,deputy_id:null}];
@@ -53,7 +62,11 @@ console.log('Dal server alla pagina');
  const r=await chiama('direttore','generate',{month:'2027-01',department_id:'r'});Math.random=caso;
  ok('tre versioni, ognuna con il numero dei riposi scomodi e chi li ha',r.stato===200&&r.variants.length===3&&r.variants.every(v=>v.metrics.shortRests<=2&&Object.values(v.shortRests).flat().length===v.metrics.shortRests),r.variants?r.variants.map(v=>[v.metrics.shortRests,v.shortRests]):r);
  ok('la casella bloccata resta com\'era in tutte',r.stato===200&&r.variants.every(v=>v.rows.some(x=>x[0]==='p0'&&x[1]===9&&x[2]==='M')));
- ok('niente salvato nei turni finché non si applica',T.assignments.length===1)}
+ ok('niente salvato nei turni finché non si applica',T.assignments.length===1);
+ T.contracts=[{business_id:'h',member_id:'p6',kind:'call',hours_week:0,days_per_week:2,min_week:0,max_week:2,only_if_needed:false}];
+ const g=await chiama('direttore','generate',{month:'2027-02',department_id:'r'});ok('con una persona a chiamata le versioni arrivano',g.stato===200&&g.variants.length===3,g.error);
+ const contratti=[{days_per_week:5},{days_per_week:3,part_days:[5,6,0]},{days_per_week:2}],R=[];for(const contract of contratti)R.push(await chiama('direttore','generate',{month:'2027-02',department_id:'r',simulate:{exclude:[],extra:1,contract}}));
+ ok('"Valuta un\'assunzione": tempo pieno, solo fine settimana e a chiamata si calcolano',R.every(x=>x.stato===200&&x.variants[0].rows.length>0&&x.variants[0].rows.every(y=>['M','P','N'].includes(y[2]))),R.map(x=>[x.stato,x.error]))}
 for(const [rpw,vede] of[[2,true],[1,false]]){const {w,text,errs}=await boot({published:false});w.eval(`ui.month='2026-12';ui.dept='d1';D.business.rules.restPerWeek=${rpw}`);
  w.eval("(()=>{const f=api;api=async(a,p)=>{const r=await f(a,p);if(a==='generate'&&r.variants)r.variants.forEach((v,i)=>{v.metrics.shortRests=i+1;v.shortRests={[ui.dept==='d1'?D.members.find(m=>m.department_id==='d1').id:'x']:[-1,8].slice(0,i+1)}});return r}})();computePlan({})");await wait(500);
  const D=w.document,celle=[...D.querySelectorAll('#modal .mets>div')].filter(x=>/riposi scomodi/.test(x.textContent));ok(`${rpw} riposi a settimana: il numero ${vede?'si vede in ogni versione':'non c\'è'}`,celle.length===(vede?3:0),celle.length);
