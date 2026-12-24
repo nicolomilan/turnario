@@ -4810,5 +4810,8 @@
 "{0} si sono proposti ({1}) · servono {2}":"{0} {0:persona apuntada|personas apuntadas} ({1}) · hacen falta {2}",
 "Hai già votato il {0}.":"Ya votaste el {0}.",
 "ecco il tuo accesso ai turni.":"aquí tienes tu acceso a los turnos.",
-"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Hace falta {1} persona: si quieres trabajar, toca «Me ofrezco» en Mi mes."
+"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Hace falta {1} persona: si quieres trabajar, toca «Me ofrezco» en Mi mes.",
+"Sostituzione di una persona assente":"Sustitución de una persona ausente",
+"Es. Anna ha chiesto di fare il pomeriggio":"Ej. Anna ha pedido hacer la tarde",
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"No escribas motivos personales ni de salud: los leería todo el equipo."
 }}

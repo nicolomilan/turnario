@@ -19,6 +19,9 @@ for(const[nome,role,tutto,vede]of[['dipendente, il database nasconde il motivo',
  if(role==='emp'){w.eval("ui.tab='richiedi';ui.draft={from:19,to:19,note:'',k:2};render()");await wait(120);const o=[...d.querySelectorAll('#f-dir option')].map(e=>e.textContent).find(x=>/Persona 4/.test(x));
   if(o!==undefined)ok(nome+': chiedendo un cambio legge "'+o+'"',/assente/.test(o)&&!MOTIVO.test(o),o);
   ok(nome+': il motivo non è nella pagina',!/malatt|medico/i.test(JSON.stringify(JSON.parse(w.eval('JSON.stringify(D.leaves)')))));}
+ // il commento a una modifica finisce nello Storico calendario, che legge tutto il team: né i motivi pronti né l'esempio parlano di salute
+ if(vede){w.eval("closeModal();clearTimeout(CNQ);askChangeNote('m4','2026-12-20')");await wait(480);const M=d.getElementById('modal'),pronti=[...M.querySelectorAll('[data-act="cnpick"]')].map(e=>e.textContent),es=(d.getElementById('cn-t')||{}).placeholder||'';
+  ok(nome+': commentando un cambio i motivi pronti non dicono malattia o visita, e c\'è l\'avviso',pronti.length>=4&&!/malatt|medic|visita|salute|ferie/i.test(pronti.join('|')+es)&&/Non scrivere motivi personali o di salute/.test(M.textContent),{pronti,es})}
  ok(nome+': nessun errore',!errs.length,errs)}
 
 console.log('Server');

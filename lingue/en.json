@@ -4685,5 +4685,8 @@
 "{0} si sono proposti ({1}) · servono {2}":"{0} have offered ({1}) · {2} needed",
 "Hai già votato il {0}.":"You already voted on {0}.",
 "ecco il tuo accesso ai turni.":"here is your sign-in for your shifts.",
-"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} {1} person needed: if you want to work, tap \"I'm in\" in My month."
+"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} {1} person needed: if you want to work, tap \"I'm in\" in My month.",
+"Sostituzione di una persona assente":"Cover for someone who is absent",
+"Es. Anna ha chiesto di fare il pomeriggio":"E.g. Anna asked to work the afternoon shift",
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Don’t write personal or health reasons: the whole team would read them."
 }}

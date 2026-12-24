@@ -77,7 +77,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;letter
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:12px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--hair);border-radius:var(--r-sm);padding:12px 14px;background:var(--glass-strong);width:100%;min-height:46px;transition:border-color .2s,box-shadow .2s;-webkit-appearance:none;appearance:none}
-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238E8E93' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238E8E93' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;max-width:100%}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
 h1,h2,h3{margin:0;color:var(--ink)}
 h2{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.025em;margin:8px 0 18px}
@@ -541,7 +541,7 @@ const LINGUE={it:'Italiano',en:'English',de:'Deutsch',fr:'Français',es:'Españo
 const LOCI={it:'it-IT',en:'en-GB',de:'de-DE',fr:'fr-FR',es:'es-ES',pt:'pt-PT',nl:'nl-NL',pl:'pl-PL',el:'el-GR',hr:'hr-HR'};
 const TRAD={},LINP={};
 // con ?lang=de si guarda l'app in una lingua senza cambiare il profilo
-const LQ=(()=>{try{const q=new URLSearchParams(location.search).get('lang');return LINGUE[q]?q:null}catch(_){return null}})();
+const LQ=(()=>{try{const q=new URLSearchParams(location.search).get('lang');return/^[a-z]{2}$/.test(q||'')&&LINGUE[q]?q:null}catch(_){return null}})();
 // prima di entrare: la lingua scelta nella pagina di accesso o nel menu del sito
 const linguaFuori=()=>{let l='it';try{l=String(localStorage.getItem('turnario-lingua')||'it').slice(0,2)}catch(_){}return LINGUE[l]?l:'it'};
 const linguaVoluta=()=>/^dev/.test(ui.view)?'it':LQ||(D&&D.me?(LINGUE[D.me.lang]?D.me.lang:'it'):linguaFuori());
@@ -1962,7 +1962,7 @@ Object.assign(A,{
 .grid td.c span em.lv{font-style:normal;font-size:10px;font-weight:700;color:var(--info);opacity:1}
 .grid td.c.R span:has(em.lv){opacity:1;background:var(--info-soft)}
 .bal{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 12px}
-.bal div{background:var(--accent-soft);border-radius:14px;padding:10px 8px;text-align:center;font-size:12px;color:var(--muted)}
+.bal div{background:var(--accent-soft);border-radius:14px;padding:10px 4px;text-align:center;font-size:12px;color:var(--muted)}
 .bal div b{display:block;font-size:22px;color:var(--text,inherit)}
 .lvrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
 .lvrow:last-child{border:0}.lvrow small{color:var(--muted)}
@@ -2743,7 +2743,7 @@ function wzPeople(t,depts){return String(t||'').split(/\n+/).map(l=>l.trim()).fi
   const nm=rest[0]||'',low=l.toLowerCase(),dep=depts.find(d=>rest.slice(1).some(x=>x.toLowerCase().includes(d.name.toLowerCase().slice(0,5))||d.name.toLowerCase().includes(x.toLowerCase().slice(0,5))&&x.length>3));
   const job=rest.slice(1).find(x=>!dep||!(x.toLowerCase().includes(dep.name.toLowerCase().slice(0,5))||dep.name.toLowerCase().includes(x.toLowerCase().slice(0,5))))||'';
   const pt=low.match(/(?:part[\s-]?time|teilzeit|temps partiel|tiempo parcial|media jornada|tempo parcial|deeltijd|część etatu|niepełny etat|pół etatu|μερική(?: απασχόληση)?|nepuno(?: radno vrijeme)?)\s*(\d+)?/);
-  return{key:'p'+i,name:nm,email:em,job,dept:dep?dep.key:(/direttor|vice/.test(low)&&depts.find(d=>d.key==='dir')?'dir':null),manager:/\bdirettore\b|general manager/.test(low)&&!/vice/.test(low),part:!!pt,weekly_hours:pt&&pt[1]?+pt[1]:undefined,days_per_week:pt?3:undefined}}).filter(x=>x.name)}
+  return{key:'p'+i,name:nm,email:em,job,dept:dep?dep.key:(/direttor|direttrice|vice/.test(low)&&depts.find(d=>d.key==='dir')?'dir':null),manager:/\bdirett(?:ore|rice)\b|general manager/.test(low)&&!/vice/.test(low),part:!!pt,weekly_hours:pt&&pt[1]?+pt[1]:undefined,days_per_week:pt?3:undefined}}).filter(x=>x.name)}
 function wzDemoPeople(depts){const N=['Giorgio Bellini','Federica Neri','Alessandro Riva','Marta Conti','Luca Ferri','Sara Gallo','Paolo Greco','Elena Bassi','Davide Rizzi','Chiara Moretti','Marco Esposito','Giulia Romano','Andrea Colombo','Francesca Ricci','Simone Marino','Laura Costa','Matteo Bruno','Valentina Galli','Stefano Lombardi','Alice Barbieri','Nicola Fontana','Silvia Caruso','Roberto Mancini','Anna Villa'];let k=0;const out=[];
   depts.forEach(d=>{const n=d.key==='dir'?3:Math.max(3,Math.ceil((d.shifts||[]).reduce((a,s)=>a+Math.max(s.need,s.needWeekend||0),0)*1.6));for(let i=0;i<n&&k<N.length*3;i++){const nm=N[k%N.length]+(k>=N.length?' '+(Math.floor(k/N.length)+1):'');out.push({key:'p'+k,name:nm,email:'',job:d.key==='dir'?['Direttore','Vice direttore','Front Office manager'][i]||'Responsabile':i===0?`Responsabile ${d.name.toLowerCase()}`:'',dept:d.key,manager:d.key==='dir'&&i===0});k++}});return out}
 function wzState(){return ui.wz||(ui.wz={i:0,ans:{},ai:null})}
@@ -2830,7 +2830,7 @@ function wzRender(){const W=wzState(),S=wzSteps();if(W.i>=S.length)W.i=S.length-
    <h2>${h(s.q)}</h2><p class="hint">${h(s.hint||'')}</p>${body}</div>
    <div class="nav"><div class="in2">${W.i?'<button class="ghost" data-act="wzback">Indietro</button>':''}<button class="primary" data-act="${s.type==='summary'?'wzinstall':'wznext'}">${s.type==='summary'?'Installa':'Avanti'}</button></div></div>`;
   el.scrollTop=keepY;W._li=W.i}
-function wzGuessOrg(P,dp){const o={},f=re=>(P.find(p=>re.test((p.job||'').toLowerCase()))||{}).key;o.director=(P.find(p=>p.manager)||{}).key||f(/direttor(e|ice)(?! di)/);o.vice=f(/vice/);
+function wzGuessOrg(P,dp){const o={},f=re=>(P.find(p=>re.test((p.job||'').toLowerCase()))||{}).key;o.director=(P.find(p=>p.manager)||{}).key||f(/dirett(ore|rice)(?! di)/);o.vice=f(/vice/);
   dp.forEach(d=>{const inD=P.filter(p=>p.dept===d.key);o['s_'+d.key]=d.key==='dir'?o.director:(inD.find(p=>/manager|responsabil|capo|maître|chef|governant/i.test(p.job||''))||{}).key;o['d_'+d.key]=(inD.find(p=>/assistant|sostitut|vice|second/i.test(p.job||'')&&p.key!==o['s_'+d.key])||{}).key});return o}
 function wzSave(){const W=wzState(),s=wzSteps()[W.i],A=wzA(s.id),g=id=>{const e=document.getElementById(id);return e?e.value:undefined};
   const o=g('wz-o');if(o!==undefined)A.other=o.trim();
@@ -2863,7 +2863,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
     directorReport:{fields:(rp.multi||[0,1,4,5,9,10,14,19]).map(i=>WZREP[+i]),notify:rp.rn!==false},createAccounts:wzA('accounts').choice!=='no'}}
 async function wzAI(s,A){if(!ui.wzAI||!A.other||!s.aiSchema)return;try{const r=await api('dev_setup_ai',{question:s.q,answer:A.other,schema:s.aiSchema});
   if(r.data&&r.data.shifts)A.aiShifts=r.data.shifts.map(x=>({...x,need:+x.need||1,needWeekend:+(x.needWeekend??x.need)||1}));
-  if(r.data&&r.data.people){const dp=wzDepts();A.aiPeople=r.data.people.map((p,i)=>({key:'p'+i,name:p.name,email:p.email||'',job:p.job||'',dept:(dp.find(d=>d.name.toLowerCase().includes(String(p.dept||'').toLowerCase().slice(0,5)))||{}).key||null,manager:/^direttore$/i.test(p.job||''),part:!!p.part,weekly_hours:p.weekly_hours}))}}catch(_){}}
+  if(r.data&&r.data.people){const dp=wzDepts();A.aiPeople=r.data.people.map((p,i)=>({key:'p'+i,name:p.name,email:p.email||'',job:p.job||'',dept:(dp.find(d=>d.name.toLowerCase().includes(String(p.dept||'').toLowerCase().slice(0,5)))||{}).key||null,manager:/^dirett(ore|rice)$/i.test(p.job||''),part:!!p.part,weekly_hours:p.weekly_hours}))}}catch(_){}}
 document.addEventListener('input',e=>{if(e.target.id!=='wz-o'||!ui.wz)return;const st=wzSteps()[ui.wz.i];if(!st||st.id!=='depts')return;wzA('depts').other=e.target.value;const el=document.getElementById('wz-dprev');
   if(el)el.innerHTML=`<b>Reparti che creo</b><div>${wzRawDepts().map(d=>h(d.name)+(d.custom?' <span class="muted">(ti chiedo il tipo)</span>':'')).join(', ')||'—'}</div>`});
 A.wzstart=function(v){const[la,lo]=String(v||'').split(',').map(Number);const nm=(document.getElementById('nh-name')||{}).value,ad=(document.getElementById('nh-addr')||{}).value,dn=(document.getElementById('nh-dir')||{checked:true}).checked,ds=!!(document.getElementById('nh-shifts')||{}).checked;ui.wzFiles=[...((document.getElementById('nh-plan')||{}).files||[])];closeModal();wzOpen({name:nm,address:ad,lat:la,lng:lo,dirNoLimit:dn,demoShifts:ds})};
@@ -3524,7 +3524,7 @@ A.profile=function(){_profS.apply(this,arguments);const box=document.querySelect
   const lab=box.querySelector('label.f:last-of-type');(lab||box.lastElementChild).before(el);
   sb.rpc('my_sessions').then(({data,error})=>{const t=document.getElementById('ses-list');if(!t)return;if(error||!data){t.textContent='Non disponibile';return}
     const dev=ua=>{ua=ua||'';const d=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Macintosh/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':'Dispositivo';return d+(/(CriOS|Chrome)/.test(ua)?' · Chrome':/Safari/.test(ua)?' · Safari':/Firefox/.test(ua)?' · Firefox':'')};
-    t.innerHTML=data.map(s=>`<div class="bprow"><div style="flex:1">${dev(s.user_agent)}${s.current?' <b>· questo</b>':''}<br><small>ultimo uso ${dl(new Date(s.updated_at).toLocaleString(loc(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></div></div>`).join('')+(data.length>1?'<button class="ghost sm danger" style="margin-top:6px" data-act="sesothers">Esci da tutti gli altri dispositivi</button>':'')})};
+    t.innerHTML=data.map(s=>`<div class="bprow"><div style="flex:1">${dev(s.user_agent)}${s.current?' <b>· questo</b>':''}<br><small>ultimo uso ${dl(new Date(s.updated_at).toLocaleString(loc(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></div></div>`).join('')+(data.length>1?'<button class="ghost sm danger" style="margin-top:6px;white-space:normal" data-act="sesothers">Esci da tutti gli altri dispositivi</button>':'')})};
 A.sesothers=async function(){const{error}=await sb.auth.signOut({scope:'others'});if(error)return toast(error.message);toast('Fatto: resti collegato solo qui');A.profile()};
 /* --- 48 controlli automatici prima di pubblicare --- */
 const CKI={ok:'✅',warn:'⚠️',error:'⛔'};
@@ -5242,8 +5242,9 @@ const _asRenderB=asRender;asRender=function(){_asRenderB.apply(this,arguments);c
 // commento alla modifica: si chiede subito dopo, con risposte pronte (si può saltare, ma nello storico resta "senza commento")
 let CNQ=null;function askChangeNote(id,ds){clearTimeout(CNQ);CNQ=setTimeout(()=>{if(document.querySelector('#modal .box'))return toast('Salvato · avviso inviato');
   modal(`<h3>Perché è cambiato?</h3><p class="muted" style="margin-top:0">${h(first(id))} · ${fmtS(ds)}. I turni sono già pubblicati: la modifica finisce nello <b>Storico calendario</b>, che vede tutto il team. Un commento breve lo rende chiaro a tutti.</p>
-   <div class="row" style="gap:6px;flex-wrap:wrap">${['Richiesta della persona','Sostituzione per malattia','Esigenze di servizio','Cambio concordato tra colleghi','Correzione di un errore'].map(t=>`<button class="chip" data-act="cnpick" data-v="${h(t)}">${h(t)}</button>`).join('')}</div>
-   <label class="f" style="margin-top:8px">Commento<input id="cn-t" maxlength="300" placeholder="Es. Anna ha chiesto il pomeriggio per una visita"></label>`,
+   <div class="row" style="gap:6px;flex-wrap:wrap">${['Richiesta della persona','Sostituzione di una persona assente','Esigenze di servizio','Cambio concordato tra colleghi','Correzione di un errore'].map(t=>`<button class="chip" data-act="cnpick" data-v="${h(t)}">${h(t)}</button>`).join('')}</div>
+   <label class="f" style="margin-top:8px">Commento<input id="cn-t" maxlength="300" placeholder="Es. Anna ha chiesto di fare il pomeriggio"></label>
+   <p class="muted" style="margin:8px 0 0;font-size:12.5px">Non scrivere motivi personali o di salute: li leggerebbe tutto il team.</p>`,
    `<button class="ghost" data-act="mclose">Salta</button><button class="primary" data-act="cnsave" data-v="${id}|${ds}">Salva il commento</button>`)},400)}
 Object.assign(A,{cnpick(v){const i=document.getElementById('cn-t');if(i)i.value=v},
   async cnsave(v){const[id,ds]=v.split('|'),t=(document.getElementById('cn-t')||{}).value||'';if(!t.trim())return toast('Scrivi o scegli un motivo');
@@ -5551,7 +5552,7 @@ const _rd=renderDev;renderDev=function(){_rd.apply(this,arguments);try{
 <script>
 /* --- v117 preferenze a sezioni: dipendente e responsabile, con percentuali --- */
 (function(){
-const st=document.createElement('style');st.textContent=`.pfrow{display:grid;grid-template-columns:auto minmax(70px,1fr) minmax(90px,2fr) 44px;gap:8px;align-items:center;padding:6px 0}
+const st=document.createElement('style');st.textContent=`.pfrow{display:grid;grid-template-columns:auto minmax(84px,1fr) minmax(60px,2fr) 44px;gap:8px;align-items:center;padding:6px 0}
 .pfrow input[type=range]{width:100%;min-height:0;padding:0;border:0;background:none;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}
 .pfp{text-align:right;font-variant-numeric:tabular-nums}.pfn{font-size:14px}.pfsec{padding:12px 0;border-top:1px solid var(--hair)}.pfsec:first-of-type{border-top:0}
 .pfsum{font-size:13px;margin:2px 0 6px;color:var(--muted)}.pfsum b{color:inherit}.pfwarn{padding:10px 12px;border-radius:12px;background:var(--todo);font-size:13px;margin:8px 0}

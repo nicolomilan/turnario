@@ -4814,5 +4814,8 @@
 "{0} si sono proposti ({1}) · servono {2}":"javilo se: {0} ({1}) · potrebno: {2}",
 "Hai già votato il {0}.":"Ocjena je već dana {0}.",
 "ecco il tuo accesso ai turni.":"evo tvog pristupa rasporedu.",
-"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Potrebna je {1} osoba: ako želiš raditi, dodirni „Javljam se” u „Moj mjesec”."
+"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Potrebna je {1} osoba: ako želiš raditi, dodirni „Javljam se” u „Moj mjesec”.",
+"Sostituzione di una persona assente":"Zamjena za odsutnu osobu",
+"Es. Anna ha chiesto di fare il pomeriggio":"Npr. Anna je tražila popodnevnu smjenu",
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Ne piši osobne ni zdravstvene razloge: pročitao bi ih cijeli tim."
 }}

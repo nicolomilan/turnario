@@ -4804,5 +4804,8 @@
 "{0} si sono proposti ({1}) · servono {2}":"{0} aangemeld ({1}) · nodig: {2}",
 "Hai già votato il {0}.":"Je hebt al gestemd op {0}.",
 "ecco il tuo accesso ai turni.":"hier is je toegang tot het rooster.",
-"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Er is {1} persoon nodig: wil je werken, tik dan op \"Ik meld me aan\" in Mijn maand."
+"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Er is {1} persoon nodig: wil je werken, tik dan op \"Ik meld me aan\" in Mijn maand.",
+"Sostituzione di una persona assente":"Vervanging van iemand die afwezig is",
+"Es. Anna ha chiesto di fare il pomeriggio":"Bijv. Anna wilde graag de middagdienst",
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Schrijf geen persoonlijke redenen of gezondheidsredenen: het hele team zou ze lezen."
 }}

@@ -43,4 +43,9 @@ for(const l of['el','fr','it']){const {w,errs}=await boot({role:'manager'}),d=w.
  try{P=JSON.parse(w.eval('JSON.stringify(wzDepts())'))}catch(e){P=String(e)}
  const turni=Array.isArray(P)?P.flatMap(r=>r.shifts||[]):[],codici=turni.map(s=>s.code);
  ok(l+': domande senza italiano',!no.length,no.slice(0,6));ok(l+': reparti e turni con nomi della lingua e codici di lettere latine',turni.length>3&&codici.every(c=>/^[A-Z]{1,2}$/.test(c)&&c!=='R')&&(l==='it'?turni.some(s=>s.name==='Mattina'):turni.every(s=>!resta(s.name).length)&&P.every(r=>!resta(r.name).length)),[P&&P.map?P.map(r=>[r.name,(r.shifts||[]).map(s=>s.code+' '+s.name)]):P]);ok(l+': nessun errore',!errs.length,errs.slice(0,3))}
+// Value: protects=il link con ?lang= apre l'app in quella lingua senza cambiare il profilo, e uno scritto male non la rompe; fails_when=si accetta come lingua una parola
+//   che esiste in ogni oggetto (constructor), e la pagina cerca un dizionario che non c'è; why_new=il link lo può scrivere chiunque; seam=finto server
+console.log('Link con la lingua');
+for(const[q,l]of[['de','de'],['constructor','it'],['toString','it'],['xx','it']]){const {w,errs}=await boot({role:'emp',published:true,coda:'?lang='+q}),d=w.document;for(let i=0;i<60&&!(w.eval('!!(D&&D.me)')&&w.eval('lingua()')===l);i++)await wait(50);await wait(150);
+ const v=flat(d.querySelector('nav .on, .tabbar .on, #app nav'))||flat(d.querySelector('#app'));ok('?lang='+q+': pagina in '+l+', profilo italiano',w.eval('lingua()')===l&&w.eval('D.me.lang||"it"')==='it'&&d.documentElement.lang===l&&v.length>3&&!errs.length,[w.eval('lingua()'),d.documentElement.lang,v.slice(0,60),errs.slice(0,2)])}
 console.log(bad?`LINGUE: ${bad} PROBLEMI`:'LINGUE: TUTTO OK');process.exit(bad?1:0);

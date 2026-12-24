@@ -5,7 +5,7 @@ import {build} from 'esbuild';
 import path from 'node:path';import {fileURLToPath} from 'node:url';
 const API=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../supabase/functions/api/main.ts');
 const MAX=1000; // come il database vero: al massimo 1000 righe per lettura
-const CHIAVI={leave_balances:['member_id','year'],contracts:['member_id'],assignments:['member_id','day']};
+const CHIAVI={leave_balances:['member_id','year'],contracts:['member_id'],assignments:['member_id','day'],punches:['member_id','day']};
 const BASE={leaves:{status:'pending',days:0,hours:null,note:null},board_posts:{status:'open'},offers:{status:'pending'},holiday_polls:{status:'open'}}; // valori predefiniti delle colonne, come nel database vero
 const T={},EMAIL=[],PUSH=[];
 const righe=t=>T[t]||=[];
