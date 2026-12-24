@@ -1,0 +1,7 @@
+emp:hr: 17 pagine, 168 schermate, lingua hr, 2 da guardare, 17 foto, 31 s
+manager:el: 31 pagine, 339 schermate, lingua el, 5 da guardare, 31 foto, 56 s, note: ! preferenze: bozza: null is not an object (evaluating 'document.getElementById('pref-text').value='Preferisco le mattine. Il sabato non posso. Al massimo 3 notti al mese. Meglio non il lunedi.'') / ! preferenze: niente regole: null is not an object (evaluating 'document.getElementById('pref-text').value='Bla bla.'')
+head:it: 24 pagine, 302 schermate, lingua it, 3 da guardare, 24 foto, 48 s
+emp:de: 17 pagine, 153 schermate, lingua de, 2 da guardare, 17 foto, 31 s
+manager:en: 31 pagine, 339 schermate, lingua en, 2 da guardare, 31 foto, 57 s, note: ! preferenze: bozza: null is not an object (evaluating 'document.getElementById('pref-text').value='Preferisco le mattine. Il sabato non posso. Al massimo 3 notti al mese. Meglio non il lunedi.'') / ! preferenze: niente regole: null is not an object (evaluating 'document.getElementById('pref-text').value='Bla bla.'')
+head:fr: 24 pagine, 302 schermate, lingua fr, 2 da guardare, 24 foto, 47 s
+finito in 166 s
