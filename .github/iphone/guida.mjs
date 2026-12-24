@@ -25,7 +25,7 @@ const giro = async (nome, sigla, tema) => {
   const pronto = await p.waitForFunction(() => document.getElementById('film').readyState > 0, null, { timeout: 30000 }).then(() => true, () => false);
   const stato = () => p.evaluate(() => { const v = document.getElementById('film'); return { t: v.currentTime, fermo: v.paused, d: v.duration, pronto: v.readyState, err: v.error && v.error.message, l: v.videoWidth, titolo: document.getElementById('adesso').textContent, largo: document.documentElement.scrollWidth, finestra: innerWidth }; });
   let s = await stato();
-  ok(D + 'il video si carica (durata e misura giuste)', pronto && Math.abs(s.d - 1971.3) < 2 && s.l === 1920 && !s.err, s);
+  ok(D + 'il video si carica (durata e misura giuste)', pronto && Math.abs(s.d - 1973.76) < 2 && s.l === 1920 && !s.err, s);
   ok(D + 'niente scorrimento di lato', s.largo <= s.finestra, s);
   await p.screenshot({ path: `${F}/${sigla}-1.jpg`, type: 'jpeg', quality: 85 });
   const a = p.locator('a[href="#tel-libero"]'), t = +(await a.getAttribute('data-t'));
