@@ -4815,5 +4815,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Χρειάζεται {1} άτομο: αν θέλεις να δουλέψεις, πάτα «Προσφέρομαι» στο «Ο μήνας μου».",
 "Sostituzione di una persona assente":"Αντικατάσταση ατόμου που απουσιάζει",
 "Es. Anna ha chiesto di fare il pomeriggio":"Π.χ. Η Άννα ζήτησε να κάνει το απόγευμα",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Μη γράφεις προσωπικούς λόγους ή λόγους υγείας: θα τους διάβαζε όλη η ομάδα."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Μη γράφεις προσωπικούς λόγους ή λόγους υγείας: θα τους διάβαζε όλη η ομάδα.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Κανόνες άνεσης: τουλάχιστον {0} συνεχόμενα ρεπό, τουλάχιστον {1} {1:ελεύθερο Σαββατοκύριακο|ελεύθερα Σαββατοκύριακα}, χωρίς μεμονωμένες μέρες, έως {2} συνεχόμενες μέρες ({3} μόνο σε εξαιρετικές περιπτώσεις).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Κανόνες άνεσης: τουλάχιστον {0} {0:ελεύθερο Σαββατοκύριακο|ελεύθερα Σαββατοκύριακα}, χωρίς μεμονωμένες μέρες, έως {1} συνεχόμενες μέρες ({2} μόνο σε εξαιρετικές περιπτώσεις).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Κανόνες άνεσης: τουλάχιστον {0} {0:ελεύθερο Σαββατοκύριακο|ελεύθερα Σαββατοκύριακα}, χωρίς μεμονωμένες μέρες, έως {1} συνεχόμενες μέρες ({2} μόνο σε εξαιρετικές περιπτώσεις).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Κανόνες άνεσης: τουλάχιστον {0} συνεχόμενα ρεπό, χωρίς μεμονωμένες μέρες, έως {1} συνεχόμενες μέρες ({2} μόνο σε εξαιρετικές περιπτώσεις).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Κανόνες άνεσης: χωρίς μεμονωμένες μέρες, έως {0} συνεχόμενες μέρες ({1} μόνο σε εξαιρετικές περιπτώσεις).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Ώρες βαρδιών × κόστος σύμβασης. Όποιος δεν έχει κόστος στη σύμβαση δεν υπολογίζεται: δήλωσε το ωριαίο κόστος στις ρυθμίσεις της αναφοράς"
 }}

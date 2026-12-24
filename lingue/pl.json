@@ -4813,5 +4813,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Potrzebna {1} osoba. Jeśli chcesz pracować, dotknij „Zgłaszam się” w „Mój miesiąc”.",
 "Sostituzione di una persona assente":"Zastępstwo za nieobecną osobę",
 "Es. Anna ha chiesto di fare il pomeriggio":"Np. Anna prosi o zmianę popołudniową",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Nie wpisuj powodów osobistych ani zdrowotnych: przeczytałby je cały zespół."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Nie wpisuj powodów osobistych ani zdrowotnych: przeczytałby je cały zespół.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Zasady wygody: co najmniej {0} {0:wolny dzień|wolne dni|wolnych dni} z rzędu, co najmniej {1} {1:wolny weekend|wolne weekendy|wolnych weekendów}, bez pojedynczych dni pracy, maksymalnie {2} {2:dzień|dni|dni} z rzędu ({3} tylko w wyjątkowych przypadkach).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Zasady wygody: co najmniej {0} {0:wolny weekend|wolne weekendy|wolnych weekendów}, bez pojedynczych dni pracy, maksymalnie {1} {1:dzień|dni|dni} z rzędu ({2} tylko w wyjątkowych przypadkach).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Zasady wygody: co najmniej {0} {0:wolny weekend|wolne weekendy|wolnych weekendów}, bez pojedynczych dni pracy, maksymalnie {1} {1:dzień|dni|dni} z rzędu ({2} tylko w wyjątkowych przypadkach).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Zasady wygody: co najmniej {0} {0:wolny dzień|wolne dni|wolnych dni} z rzędu, bez pojedynczych dni pracy, maksymalnie {1} {1:dzień|dni|dni} z rzędu ({2} tylko w wyjątkowych przypadkach).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Zasady wygody: bez pojedynczych dni pracy, maksymalnie {0} {0:dzień|dni|dni} z rzędu ({1} tylko w wyjątkowych przypadkach).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Godziny zmian × koszt z umowy. Osoby bez kosztu w umowie nie są liczone: podaj koszt godziny w ustawieniach raportu"
 }}

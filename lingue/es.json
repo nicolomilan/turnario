@@ -4813,5 +4813,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Hace falta {1} persona: si quieres trabajar, toca «Me ofrezco» en Mi mes.",
 "Sostituzione di una persona assente":"Sustitución de una persona ausente",
 "Es. Anna ha chiesto di fare il pomeriggio":"Ej. Anna ha pedido hacer la tarde",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"No escribas motivos personales ni de salud: los leería todo el equipo."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"No escribas motivos personales ni de salud: los leería todo el equipo.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Reglas de comodidad: al menos {0} {0:descanso seguido|descansos seguidos}, al menos {1} {1:fin de semana libre|fines de semana libres}, sin días aislados, máximo {2} días seguidos ({3} solo en casos excepcionales).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Reglas de comodidad: al menos {0} {0:fin de semana libre|fines de semana libres}, sin días aislados, máximo {1} días seguidos ({2} solo en casos excepcionales).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Reglas de comodidad: al menos {0} {0:fin de semana libre|fines de semana libres}, sin días aislados, máximo {1} días seguidos ({2} solo en casos excepcionales).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Reglas de comodidad: al menos {0} {0:descanso seguido|descansos seguidos}, sin días aislados, máximo {1} días seguidos ({2} solo en casos excepcionales).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Reglas de comodidad: sin días aislados, máximo {0} días seguidos ({1} solo en casos excepcionales).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Horas de los turnos × coste del contrato. Quien no tiene un coste en el contrato no se cuenta: indica el coste por hora en los ajustes del informe"
 }}
