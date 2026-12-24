@@ -203,10 +203,11 @@ footer a{color:var(--ink2)}
   function salta(n){var i=punti.indexOf(qui());if(n<0&&v.currentTime-punti[i].dataset.t>4)n=0;var a=punti[Math.max(0,Math.min(punti.length-1,i+n))];vai(+a.dataset.t,!v.paused)}
   document.getElementById('prima').addEventListener('click',function(){salta(-1)});document.getElementById('dopo').addEventListener('click',function(){salta(1)});
   v.addEventListener('timeupdate',function(){if(v.currentTime>0||ora)segna()});
-  var salvato=0;v.addEventListener('timeupdate',function(){if(Math.abs(v.currentTime-salvato)<5)return;salvato=v.currentTime;try{localStorage.setItem(K,String(Math.round(salvato)))}catch(e){}});
-  // si riparte dal link (…#argomento) o, se si era già cominciato, da dove si era arrivati
+  var salvato=0;v.addEventListener('timeupdate',function(){if(v.paused||Math.abs(v.currentTime-salvato)<5)return;salvato=v.currentTime;try{localStorage.setItem(K,String(Math.round(salvato)))}catch(e){}});
+  // il link (…#argomento) apre quel punto; se si era già cominciato si può sempre riprendere da dove si era arrivati (l'iPhone ricarica spesso le pagine lasciate in sottofondo)
   var id=decodeURIComponent(location.hash.slice(1)),D=id&&L.filter(function(a){return a.getAttribute('href')==='#'+id})[0];
-  if(D)vai(+D.dataset.t,false);else{var p=0;try{p=+localStorage.getItem(K)||0}catch(e){}if(p>30&&p<1971-30){R.textContent='Riprendi da '+mm(p);R.hidden=false;R.addEventListener('click',function(){vai(p,true)})}}
+  var p=0;try{p=+localStorage.getItem(K)||0}catch(e){}if(D)vai(+D.dataset.t,false);
+  if(p>30&&p<1971-30&&!(D&&Math.abs(p-D.dataset.t)<15)){R.textContent='Riprendi da '+mm(p);R.hidden=false;R.addEventListener('click',function(){vai(p,true)})}
   var d=document.documentElement,b=document.querySelector('.theme'),m=document.querySelector('meta[name=theme-color]');
   function tema(t){if(t==='dark')d.dataset.theme='dark';else delete d.dataset.theme;var on=t==='dark';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Modalità giorno':'Modalità notte');b.title=b.getAttribute('aria-label');m.content=on?'#000000':'#ffffff'}
   tema(d.dataset.theme==='dark'?'dark':'light');b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'dark';tema(t);try{sessionStorage.setItem('turnario-tema-sito',t)}catch(e){}});

@@ -42,9 +42,9 @@ const giro = async (nome, sigla, tema) => {
   const bassi = await p.evaluate(() => [...document.querySelectorAll('.capitoli a,.b,.theme,.login,.brand')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 39.5).map(e => e.textContent.trim().slice(0, 30)));
   ok(D + 'righe e pulsanti facili da toccare', !bassi.length, bassi);
   await p.tap('#dopo'); await p.waitForTimeout(900); s = await stato(); ok(D + '«Dopo» passa all’argomento seguente', !/Chiedere un giorno libero/.test(s.titolo), s);
-  await p.evaluate(() => { const v = document.getElementById('film'); v.pause(); v.currentTime = 760; }); await p.waitForTimeout(1500);
+  await p.evaluate(() => { const v = document.getElementById('film'); v.currentTime = 760; return v.play().catch(() => {}); }); await p.waitForTimeout(2500);
   await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(800);
-  ok(D + 'la volta dopo offre di riprendere', /Riprendi da 12:4/.test(await p.textContent('#riprendi')) && !(await p.evaluate(() => document.getElementById('riprendi').hidden)), await p.textContent('#riprendi'));
+  ok(D + 'ricaricata su un argomento, offre di riprendere', /#tel-/.test(p.url()) && /Riprendi da 12:4/.test(await p.textContent('#riprendi')) && !(await p.evaluate(() => document.getElementById('riprendi').hidden)), await p.textContent('#riprendi'));
   await p.goto('about:blank'); await p.goto(U + '#conviene', { waitUntil: 'load' });
   await p.waitForFunction(() => /Conviene assumere/.test(document.getElementById('adesso').textContent), null, { timeout: 20000 }).catch(() => {}); s = await stato();
   ok(D + 'il link a un argomento apre quello', /Conviene assumere/.test(s.titolo) && s.fermo, s);
