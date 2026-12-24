@@ -1,0 +1,58 @@
+✓ iPhone 15 light, demo: 4 schermate: niente fuori posto
+✓ iPhone 15 light, demo: nessun errore
+✓ iPhone 15 dark, demo: 4 schermate: niente fuori posto
+✓ iPhone 15 dark, demo: nessun errore
+  iPhone 15 light, Tre passi: arrivo   {"classi":"pinm pinf pinv lockt pinl hint","y":2024,"corsia":"-3/6659","scena":0,"passo":1,"p":"1.000  ","titolo":"Una volta Carichi il planning che usi oggi Excel, PDF o anch"}
+✓ iPhone 15 light, Tre passi: arrivando la sezione si ferma
+✓ iPhone 15 light, Tre passi: da ferma non trema
+  iPhone 15 light, Tre passi: posizione della scena in 1,2 secondi: 0 … 0
+✓ iPhone SE (3rd gen) light, demo: 4 schermate: niente fuori posto
+✓ iPhone SE (3rd gen) light, demo: nessun errore
+  iPhone 15 light, Tre passi: passo 1  {"classi":"pinm pinf pinv lockt hint","y":2024,"corsia":"-3/1450","scena":0,"passo":1,"p":"1.000  ","titolo":"Una volta Carichi il planning che usi oggi Excel, PDF o anch"}
+✓ iPhone 15 light, Tre passi: si vede il passo 1, finito e al suo posto
+  iPhone 15 light, Tre passi: passo 2  {"classi":"pinm pinf pinv lockt hint","y":2024,"corsia":"-3/1450","scena":0,"passo":2,"p":"1.000 1.000 ","titolo":"Ogni mese Calcola tutte le versioni che vuoi Più comoda, equ"}
+✓ iPhone 15 light, Tre passi: si vede il passo 2, finito e al suo posto
+  iPhone 15 light, Tre passi: passo 3  {"classi":"pinm pinf pinv lockt hint","y":2024,"corsia":"-3/1450","scena":0,"passo":3,"p":"1.000 1.000 1.000","titolo":"Prima di pubblicare Controlli e pubblichi Turnario controlla"}
+✓ iPhone 15 light, Tre passi: si vede il passo 3, finito e al suo posto
+  iPhone 15 light, Tre passi: uscita   {"classi":"pinm pinf pinv pinz","y":2351,"corsia":"-330/659","scena":-329.7,"passo":3,"p":"1.000 1.000 1.000","titolo":"Prima di pubblicare Controlli e pubblichi Turnario controlla"}
+✓ iPhone 15 light, Tre passi: dopo il terzo la pagina prosegue
+✓ iPhone 15 light, Tre passi: poi si scorre in basso
+✓ iPhone 15 light, Tre passi: e si torna in alto
+✓ iPhone 15 light, Tre passi: nessun errore
+  iPhone 15 dark, Tre passi: arrivo   {"classi":"pinm pinf pinv lockt pinl hint","y":2024,"corsia":"-3/6659","scena":0,"passo":1,"p":"1.000  ","titolo":"Una volta Carichi il planning che usi oggi Excel, PDF o anch"}
+✓ iPhone 15 dark, Tre passi: arrivando la sezione si ferma
+✓ iPhone 15 dark, Tre passi: da ferma non trema
+  iPhone 15 dark, Tre passi: posizione della scena in 1,2 secondi: 0 … 0
+  iPhone 15 dark, Tre passi: passo 1  {"classi":"pinm pinf pinv lockt hint","y":2024,"corsia":"-3/1450","scena":0,"passo":1,"p":"1.000  ","titolo":"Una volta Carichi il planning che usi oggi Excel, PDF o anch"}
+✓ iPhone 15 dark, Tre passi: si vede il passo 1, finito e al suo posto
+  iPhone 15 dark, Tre passi: passo 2  {"classi":"pinm pinf pinv lockt hint","y":2024,"corsia":"-3/1450","scena":0,"passo":2,"p":"1.000 1.000 ","titolo":"Ogni mese Calcola tutte le versioni che vuoi Più comoda, equ"}
+✓ iPhone 15 dark, Tre passi: si vede il passo 2, finito e al suo posto
+✓ iPhone 15 light: sito, 28 schermate: niente fuori posto
+✓ iPhone 15 light: sito: nessun errore
+  iPhone 15 dark, Tre passi: passo 3  {"classi":"pinm pinf pinv lockt hint","y":2024,"corsia":"-3/1450","scena":0,"passo":3,"p":"1.000 1.000 1.000","titolo":"Prima di pubblicare Controlli e pubblichi Turnario controlla"}
+✓ iPhone 15 dark, Tre passi: si vede il passo 3, finito e al suo posto
+  iPhone 15 dark, Tre passi: uscita   {"classi":"pinm pinf pinv pinz","y":2351,"corsia":"-330/659","scena":-329.7,"passo":3,"p":"1.000 1.000 1.000","titolo":"Prima di pubblicare Controlli e pubblichi Turnario controlla"}
+✓ iPhone 15 dark, Tre passi: dopo il terzo la pagina prosegue
+✓ iPhone 15 dark, Tre passi: poi si scorre in basso
+✓ iPhone 15 dark, Tre passi: e si torna in alto
+✓ iPhone 15 dark, Tre passi: nessun errore
+  iPhone SE (3rd gen) light, Tre passi: arrivo   {"classi":"pinm pinf pinv lockt pinl","y":2014,"corsia":"-3/6667","scena":0,"passo":1,"p":"0.997  ","titolo":"Una volta Carichi il planning che usi oggi Excel, PDF o anch"}
+✓ iPhone SE (3rd gen) light, Tre passi: arrivando la sezione si ferma
+✓ iPhone SE (3rd gen) light, Tre passi: da ferma non trema
+  iPhone SE (3rd gen) light, Tre passi: posizione della scena in 1,2 secondi: 0 … 0
+  iPhone SE (3rd gen) light, Tre passi: passo 1  {"classi":"pinm pinf pinv lockt hint ivon","y":2014,"corsia":"-3/1467","scena":0,"passo":1,"p":"1.000  ","titolo":"Una volta Carichi il planning che usi oggi Excel, PDF o anch"}
+✓ iPhone SE (3rd gen) light, Tre passi: si vede il passo 1, finito e al suo posto
+  iPhone SE (3rd gen) light, Tre passi: passo 2  {"classi":"pinm pinf pinv lockt hint","y":2014,"corsia":"-3/1467","scena":0,"passo":2,"p":"1.000 1.000 ","titolo":"Ogni mese Calcola tutte le versioni che vuoi Più comoda, equ"}
+✓ iPhone SE (3rd gen) light, Tre passi: si vede il passo 2, finito e al suo posto
+  iPhone SE (3rd gen) light, Tre passi: passo 3  {"classi":"pinm pinf pinv lockt hint","y":2014,"corsia":"-3/1467","scena":0,"passo":3,"p":"1.000 1.000 1.000","titolo":"Prima di pubblicare Controlli e pubblichi Turnario controlla"}
+✓ iPhone SE (3rd gen) light, Tre passi: si vede il passo 3, finito e al suo posto
+  iPhone SE (3rd gen) light, Tre passi: uscita   {"classi":"pinm pinf pinv pinz","y":2345,"corsia":"-334/667","scena":-333.8,"passo":3,"p":"1.000 1.000 1.000","titolo":"Prima di pubblicare Controlli e pubblichi Turnario controlla"}
+✓ iPhone SE (3rd gen) light, Tre passi: dopo il terzo la pagina prosegue
+✓ iPhone SE (3rd gen) light, Tre passi: poi si scorre in basso
+✓ iPhone SE (3rd gen) light, Tre passi: e si torna in alto
+✓ iPhone SE (3rd gen) light, Tre passi: nessun errore
+✓ iPhone 15 dark: sito, 28 schermate: niente fuori posto
+✓ iPhone 15 dark: sito: nessun errore
+✓ iPhone SE (3rd gen) light: sito, 28 schermate: niente fuori posto
+✓ iPhone SE (3rd gen) light: sito: nessun errore
+SITO SU IPHONE: TUTTO OK
