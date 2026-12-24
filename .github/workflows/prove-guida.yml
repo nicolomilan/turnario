@@ -8,7 +8,10 @@ permissions:
   contents: write
 jobs:
   permessi:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-26, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,4 +27,4 @@ jobs:
         if: always()
         run: |
           git checkout -q --orphan prove-guida-foto && git rm -rfq . && cp /tmp/foto/* . && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Permessi su iPhone: dati finti" && git push -q origin HEAD:refs/heads/prove-guida-foto-${{ github.run_number }}
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Permessi su iPhone: dati finti" && git push -q origin HEAD:refs/heads/prove-guida-foto-${{ github.run_number }}-${{ matrix.os }}
