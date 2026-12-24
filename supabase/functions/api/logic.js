@@ -1014,11 +1014,16 @@ export function planVariants(opts, tries = 40, refine = 9000, tempo = Infinity) 
   // un'unica raccolta di piani (generati con i tre pesi), poi ogni versione sceglie il migliore secondo i suoi pesi
   const pool = [];
   for (let s = 1; s <= tries; s++) V.forEach((v, i) => { if (!pool.length || !(resta() < tempo * 0.6)) pool.push(generateDept({ ...opts, weights: v.weights, seed: s * 7919 + (opts.seedBase || 0) + i * 101 })); });
-  // il piano scelto, rifinito con i pesi della versione: si tiene solo se è davvero migliore e non lascia niente di più scoperto
+  // il piano scelto, rifinito con i pesi della versione: si tiene solo se è davvero migliore, non lascia niente di più scoperto e non aggiunge sesti
+  // giorni di fila. Se non va bene si riprova (quando c'è tempo) facendo pesare meno le comodità, prima di rinunciare a tutti i riposi sistemati
   const rif = (opts.rules.restPerWeek ?? 2) >= 2 ? refine : 0;
   let mancano = V.length, durata = 0; // versioni ancora da rifinire e tempo dell'ultima rifinitura
-  const tidy = (r, weights) => { const a = resta(), b = rif > 0 && r.rifinisci(rif, weights, Math.max(1, a / Math.max(1, mancano))), bad = (x) => x.uncovered + x.exceptions + x.teamIssues + x.flexUsed;
-    durata = a - resta(); return b && scoreOf(b.parts, weights) < scoreOf(r.parts, weights) && b.uncovered <= r.uncovered && bad(b) <= bad(r) ? b : r; };
+  const bad = (x) => x.uncovered + x.exceptions + x.teamIssues + x.flexUsed;
+  const tidy = (r, weights) => { if (rif > 0) for (const f of [1, 0.4, 0.15]) {
+      if (f < 1 && resta() < durata * (mancano + 0.5)) break;
+      const a = resta(), b = r.rifinisci(rif, { ...weights, fair: weights.fair * f, comfort: weights.comfort * f }, Math.max(1, a / Math.max(1, mancano))); durata = a - resta();
+      if (b && scoreOf(b.parts, weights) < scoreOf(r.parts, weights) && b.uncovered <= r.uncovered && bad(b) <= bad(r)) return b; }
+    return r; };
   const taken = new Set();
   const out = [];
   // prima le versioni "specializzate", poi l'equilibrata: così ognuna ha davvero il suo piano migliore

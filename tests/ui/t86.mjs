@@ -14,7 +14,8 @@ const PERSONALI={p3:[{kind:'only_shifts',shift_codes:['M','P']}],p4:[{kind:'max_
 const PROVE=[['reception, 8 persone',m=>mese(m)],['celle fisse, ferie e mese prima',m=>mese(m,{fixed:FISSE,pre:PRIMA,targetAdj:{p0:5}})],['regole personali',m=>mese(m,{memberIds:persone(9),memberRules:PERSONALI})],
  ['pulizie, 12 persone',m=>mese(m,{memberIds:persone(12),shifts:[{code:'M',start_time:'08:00',end_time:'16:00',need:5,break_min:30},{code:'P',start_time:'14:00',end_time:'22:00',need:2,break_min:30}]})]];
 // Value: protects=riposi comodi senza toccare legge, copertura, contratto, celle fisse e regole di ognuno; fails_when=la rifinitura lascia le settimane 5-1-5 o, per toglierle,
-//   scopre un turno, toglie giorni del contratto, sposta le ferie o fa lavorare troppo; why_new=richiesta del titolare; seam=motore vero; no_claim=quanti ne restano in un mese preciso
+//   scopre un turno, toglie giorni del contratto, sposta le ferie o fa lavorare troppo; why_new=richiesta del titolare; seam=motore vero, con i numeri che usa il server (2 piani, 8000
+//   mosse); no_claim=quanti ne restano in un mese preciso
 console.log('Il mese con i riposi sistemati, contro lo stesso mese senza');
 const daSoli=(q,pre)=>{const a=[...pre,...q];let k=0;for(let i=Math.max(1,pre.length);i<a.length-1;i++)if(a[i]==='R'&&a[i-1]!=='R'&&a[i+1]!=='R')k++;return k};
 let soli=0,soliPrima=0,scop=0,scopPrima=0,piani=0,uno=0,unoPrima=0,manca=0,mancaPrima=0;
@@ -22,7 +23,7 @@ for(const [nome,f] of PROVE){let viol=0,fisse=0,oltre=0,sotto=0,conta=0,s=0,s0=0
  for(const m of[1,3,6]){const o=f(m);
   const conto=V=>V.reduce((a,v)=>a+o.memberIds.reduce((b,e)=>b+shortRests(v.result.seq[e],(o.pre||{})[e]||[],d=>!!((o.fixed||{})[e]||{})[d]).length,0),0);
   const ognuno=(V,g)=>V.reduce((a,v)=>a+o.memberIds.reduce((b,e)=>b+g(v.result.seq[e],e),0),0),persi=(q,e)=>Math.max(0,targetDays(o.n,o.rules)-((o.targetAdj||{})[e]||0)-q.filter(x=>x!=='R').length);
-  const senza=planVariants(o,5,0),con=planVariants(o,5,12000);s0+=conto(senza);s+=conto(con);unoPrima+=ognuno(senza,(q,e)=>daSoli(q,(o.pre||{})[e]||[]));uno+=ognuno(con,(q,e)=>daSoli(q,(o.pre||{})[e]||[]));mancaPrima+=ognuno(senza,persi);manca+=ognuno(con,persi);scopPrima+=senza.reduce((a,v)=>a+v.result.uncovered,0);scop+=con.reduce((a,v)=>a+v.result.uncovered,0);piani+=con.length;
+  const senza=planVariants(o,2,0),con=planVariants(o,2,8000);s0+=conto(senza);s+=conto(con);unoPrima+=ognuno(senza,(q,e)=>daSoli(q,(o.pre||{})[e]||[]));uno+=ognuno(con,(q,e)=>daSoli(q,(o.pre||{})[e]||[]));mancaPrima+=ognuno(senza,persi);manca+=ognuno(con,persi);scopPrima+=senza.reduce((a,v)=>a+v.result.uncovered,0);scop+=con.reduce((a,v)=>a+v.result.uncovered,0);piani+=con.length;
   for(const v of con){const R=v.result;conta+=Math.abs(planMetrics(R,o.memberIds,o.shifts,o.dow).shortRests-conto([v]));
    for(const e of o.memberIds){const q=R.seq[e],w=q.filter(c=>c!=='R').length,T=targetDays(o.n,o.rules)-((o.targetAdj||{})[e]||0);
     viol+=violations([...((o.pre||{})[e]||[]),...q],o.shifts,{...o.rules,maxConsec:exCap(o.rules)})+ruleViolations(q,(o.memberRules||{})[e]||[],o.dow);
@@ -53,6 +54,11 @@ console.log('Quando i riposi scelti non vanno bene per qualcuno');
   for(const m of[2,5,8,11]){k++;try{for(const v of planVariants(mese(m,o),2,3000))for(const e of o.memberIds){const q=v.result.seq[e];if(q.length!==gg(m)||q.some(c=>!codici.has(c)))strani++;
     if(ruleViolations(q,(o.memberRules||{})[e]||[],dow(m)))troppi++}}catch(x){fermi++}}
  ok(`a chiamata e notti a fine mese: ${k} mesi calcolati, nessuno interrotto`,!fermi,fermi);ok('ogni casella è un turno o un riposo',!strani,strani);ok('chi ha un massimo di giorni a settimana non lo supera',!troppi,troppi)}
+// Value: protects=i riposi si sistemano anche quando la prima strada costa un sesto giorno di fila: se ne cerca un'altra; fails_when=la sistemazione scartata riporta il mese di prima con
+//   tutti i suoi riposi da soli (da 21 a 25 in una versione); why_new=visto con numeri di partenza diversi, su Linux (v157); seam=motore vero; no_claim=quanti riposi da soli restano in un mese preciso
+console.log('Quando la prima sistemazione non si può tenere');
+{let peggio=0,k=0;for(let m=1;m<=12;m++)for(const v of planVariants(mese(m,{memberIds:persone(12),shifts:[['M','07:00','15:00',4],['P','15:00','23:00',3],['N','23:00','07:00',1]].map(([code,start_time,end_time,need])=>({code,start_time,end_time,need,break_min:30}))}),2,8000)){k++;peggio=Math.max(peggio,v.result.parts.short)}
+ ok(`12 persone con il personale contato: ${k} versioni, mai più di un riposo scomodo a testa (al massimo ${peggio} in 12)`,k===36&&peggio<=12,peggio)}
 // Value: protects=dopo le notti i riposi della regola, sempre; fails_when=l'ultimo passo del calcolo toglie una notte in mezzo a una serie per dividere meglio i giorni ("notte, riposo, notte");
 //   why_new=difetto vecchio, visto provando reparti grandi (v157); seam=motore vero; no_claim=ritmo sonno-veglia, che si piega solo se un turno resterebbe scoperto
 console.log('Riposi dopo le notti');
