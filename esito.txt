@@ -1,0 +1,40 @@
+✓ iPhone 15 dark: il video si carica (durata e misura giuste)
+✓ iPhone 15 dark: niente scorrimento di lato
+✓ iPhone 15 light: il video si carica (durata e misura giuste)
+✓ iPhone 15 light: niente scorrimento di lato
+✓ iPhone 15 dark: un tocco su un argomento porta il video lì
+✓ iPhone 15 light: un tocco su un argomento porta il video lì
+✓ iPhone 15 dark: il video va avanti da solo dopo il tocco
+✓ iPhone 15 dark: il video resta in alto mentre si scorre
+✓ iPhone 15 dark: righe e pulsanti facili da toccare
+✓ iPhone 15 dark: «Dopo» passa all’argomento seguente
+✓ iPhone 15 light: il video va avanti da solo dopo il tocco
+✓ iPhone 15 light: il video resta in alto mentre si scorre
+✓ iPhone 15 light: righe e pulsanti facili da toccare
+✓ iPhone 15 light: «Dopo» passa all’argomento seguente
+✓ iPhone 15 dark: ricaricata su un argomento, offre di riprendere
+✓ iPhone 15 dark: il link a un argomento apre quello
+✓ iPhone 15 dark: nessun errore
+✓ iPhone 15 light: ricaricata su un argomento, offre di riprendere
+✓ iPhone 15 light: il link a un argomento apre quello
+✓ iPhone 15 light: nessun errore
+✓ iPhone SE (3rd gen) light: il video si carica (durata e misura giuste)
+✓ iPhone SE (3rd gen) light: niente scorrimento di lato
+✓ iPhone 15 landscape dark: il video si carica (durata e misura giuste)
+✓ iPhone 15 landscape dark: niente scorrimento di lato
+✓ iPhone SE (3rd gen) light: un tocco su un argomento porta il video lì
+✓ iPhone 15 landscape dark: un tocco su un argomento porta il video lì
+✓ iPhone SE (3rd gen) light: il video va avanti da solo dopo il tocco
+✓ iPhone 15 landscape dark: il video va avanti da solo dopo il tocco
+✓ iPhone 15 landscape dark: righe e pulsanti facili da toccare
+✓ iPhone SE (3rd gen) light: il video resta in alto mentre si scorre
+✓ iPhone SE (3rd gen) light: righe e pulsanti facili da toccare
+✓ iPhone 15 landscape dark: «Dopo» passa all’argomento seguente
+✓ iPhone SE (3rd gen) light: «Dopo» passa all’argomento seguente
+✓ iPhone 15 landscape dark: ricaricata su un argomento, offre di riprendere
+✓ iPhone 15 landscape dark: il link a un argomento apre quello
+✓ iPhone 15 landscape dark: nessun errore
+✓ iPhone SE (3rd gen) light: ricaricata su un argomento, offre di riprendere
+✓ iPhone SE (3rd gen) light: il link a un argomento apre quello
+✓ iPhone SE (3rd gen) light: nessun errore
+GUIDA SU IPHONE: TUTTO OK
