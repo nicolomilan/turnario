@@ -263,7 +263,7 @@ async function afterOfferClosed(c: Ctx, dayId: string) {
   if (day.status !== 'pending') return;
   const pend = await q(db.from('offers').select('id').eq('request_day_id', dayId).eq('status', 'pending')) as any[];
   if (pend.length) return;
-  const req = await q(db.from('requests').select('*').eq('id', day.request_id).single()) as any;
+  const req = await withReason(await q(db.from('requests').select('*').eq('id', day.request_id).single()));
   const A = c.byId.get(req.member_id)!;
   // richiesta a un collega preciso: se dice di no non si chiede ad altri da soli
   const dir = await q(db.from('offers').select('to_member').eq('request_day_id', dayId).eq('direct', true)) as any[];
@@ -291,6 +291,13 @@ async function afterOfferClosed(c: Ctx, dayId: string) {
 }
 const rangeIdx = (from: string, to: string) => { const a: number[] = []; for (let d = idxOf(from); d <= idxOf(to); d++) a.push(d); return a; };
 
+// le richieste le leggono tutti nell'hotel: per la malattia non si scrive il motivo. Chi le gestisce lo ricava dall'assenza registrata nello stesso momento
+const isSickReq = (r: any, lv: any[]) => r.kind === 'malattia' || lv.some((l: any) => l.kind === 'malattia' && l.member_id === r.member_id && l.date_from <= r.date_from && l.date_to >= r.date_from && Math.abs(Date.parse(l.created_at) - Date.parse(r.created_at)) < 3e5);
+async function withReason(r: any) {
+  if (!r?.member_id || r.kind === 'scambio') return r;
+  const lv = await q(db.from('leaves').select('member_id,kind,date_from,date_to,created_at').eq('member_id', r.member_id).eq('kind', 'malattia').lte('date_from', r.date_from).gte('date_to', r.date_from)) as any[];
+  return isSickReq(r, lv) ? { ...r, kind: 'malattia' } : r;
+}
 // chi accetta una richiesta mentre è in ferie rientra solo per quel giorno: le ferie di quel giorno si tolgono (il resto resta)
 async function leaveOffDay(b: string, memberId: string, day: string) {
   const ls = await q(db.from('leaves').select('*').eq('member_id', memberId).eq('status', 'approved').lte('date_from', day).gte('date_to', day)) as any[];
@@ -313,11 +320,10 @@ async function directOffer(c: any, A: any, toId: string, day: string) {
   if (!code || code === 'R') fail(400, 'Quel giorno sei già a riposo.');
   if (c.seqs[B.id][d] !== 'R') fail(409, `${first(B)} lavora già quel giorno: non può prendere anche il tuo turno.`);
   const lv = (await leaveDays(c.biz.id, day, day)).get(`${B.id}|${day}`);
-  const LKN: Record<string, string> = { ferie: 'in ferie', permesso: 'in permesso', malattia: 'in malattia' };
-  if (lv === 'malattia') fail(409, `${first(B)} è in malattia quel giorno: non si può chiedere.`);
-  if (lv && c.rules?.leaveSwap === false) fail(409, `${first(B)} è ${lv === 'permesso' ? 'in permesso' : 'in ferie'} quel giorno e in questa struttura chi è in ferie non riceve richieste di cambio.`);
+  // a un collega si dice solo che è assente, mai il motivo
+  if (lv === 'malattia' || (lv && c.rules?.leaveSwap === false)) fail(409, `${first(B)} è assente quel giorno: non si può chiedere.`);
   const warns: string[] = [];
-  if (lv) warns.push(`${first(B)} è ${LKN[lv] || 'assente'} quel giorno`);
+  if (lv) warns.push(`${first(B)} è assente quel giorno`);
   const dc = deptCtx(c, A.department_id);
   const nice = lv ? null : findOffers(dc, A.id, d, [d]).find((o: any) => o.to === B.id);
   if (nice) return { to: B.id, type: nice.type, d2: nice.d2, s2: nice.s2, score: nice.score, forced: false, warn: null, warns };
@@ -1677,7 +1683,7 @@ H.accept_offer = async (me, p) => {
     await q(db.from('offers').update({ status: 'accepted' }).eq('id', o.id));
     const others = await q(db.from('offers').update({ status: 'superseded' }).eq('request_day_id', o.request_day_id).eq('status', 'pending').select()) as any[];
     for (const x of others) await notify(c.byId.get(x.to_member), [`La richiesta di ${first(A)} per ${fmt(o.day)} è già stata coperta da ${first(me)}.`, `${first(me)} has already covered ${first(A)}'s request for ${fmtE(o.day)}.`]);
-    const rq = (await q(db.from('requests').select('kind').eq('id', o.request_id)) as any[])[0] || {};
+    const rq = await withReason((await q(db.from('requests').select('kind,member_id,date_from,created_at').eq('id', o.request_id)) as any[])[0] || {});
     // modalità dei cambi scelta dall'hotel: "approve" = serve l'ok del capo reparto, "notify" = si applica subito e il capo riceve solo un avviso
     // (senza scelta esplicita: come prima, scambio diretto con ok e copertura secondo managerApproval). Malattia: niente attese
     const mode = c.rules.swapMode || (rq.kind === 'scambio' || c.rules.managerApproval ? 'approve' : 'auto');
@@ -1763,7 +1769,7 @@ H.reject_day = async (me, p) => {
 H.retry_day = async (me, p) => {
   const day = await dayForManager(me, p.request_day_id);
   if (day.status !== 'failed') fail(409, 'Questa richiesta non è senza copertura.');
-  const req = await q(db.from('requests').select('*').eq('id', day.request_id).single()) as any;
+  const req = await withReason(await q(db.from('requests').select('*').eq('id', day.request_id).single()));
   const c = await loadMonth(me.business_id, monthOf(day.day));
   const A = c.byId.get(day.member_id)!;
   const offs = findOffers(deptCtx(c, A.department_id), A.id, idxOf(day.day), rangeIdx(req.date_from, req.date_to)).slice(0, 6);
@@ -2047,7 +2053,7 @@ async function habitsFor(b: string, months = 6, only?: string) {
     qAll(() => own(db.from('availability').select('member_id,kind,late,ask_answer,day').eq('business_id', b).gte('day', since)).order('day').order('member_id')),
     qAll(() => db.from('publications').select('department_id,month,published_at').eq('business_id', b).order('month').order('department_id')),
   ]) as any[];
-  return { months, since, rows: habitsRows({ members, reqs, rds, offs, lvs, av, pubs, only: only || null }) };
+  return { months, since, rows: habitsRows({ members, reqs: reqs.map((r: any) => (isSickReq(r, lvs) ? { ...r, kind: 'malattia' } : r)), rds, offs, lvs, av, pubs, only: only || null }) };
 }
 H.people_habits = async (me, p) => {
   await needDirection(me);
@@ -2587,7 +2593,7 @@ H.meet_list = async (me) => {
       author: ms.find((x: any) => x.id === m.created_by)?.name || '', answer: my ? my.answer : null, guest: !!my, count: G.length, yes: G.filter((g: any) => g.answer === 'yes').length };
     if (own) r.guests = G.map((g: any) => { const p = ms.find((x: any) => x.id === g.member_id); if (!p) return null;
       const a = asg.find((x: any) => x.member_id === g.member_id && x.day === m.day), off = lv.some((l: any) => l.member_id === g.member_id && l.date_from <= m.day && l.date_to >= m.day);
-      return { id: p.id, name: p.name, department_id: p.department_id, answer: g.answer, shift: off ? 'FERIE' : a ? a.code : null }; }).filter(Boolean);
+      return { id: p.id, name: p.name, department_id: p.department_id, answer: g.answer, shift: off ? 'ASSENTE' : a ? a.code : null }; }).filter(Boolean);
     return r; });
   return { meetings: out, canNew, people: canNew ? ms : [] };
 };
@@ -2957,7 +2963,7 @@ H.week_view = async (me, p) => {
     comments: cm.filter((c: any) => !c.department_id || tids.includes(c.department_id)).map((c: any) => ({ ...c, author_name: names.get(c.author) || '' })),
     teams: teams.map((d: any) => ({ id: d.id, name: d.name, members: ms.filter((m: any) => m.department_id === d.id).map((m: any) => ({ id: m.id, name: m.name, job: m.job,
       cells: days.map((day) => { if (!editable.has(d.id) && !isPub(d.id, day)) return { code: '' };
-        const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day); if (l) return { code: l.kind === 'permesso' ? 'PE' : 'FE' };
+        const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day); if (l) return { code: !editable.has(d.id) && m.id !== me.id ? 'AS' : l.kind === 'permesso' ? 'PE' : 'FE' };
         const a = asg.find((x: any) => x.member_id === m.id && x.day === day); return a ? { code: a.code, t: a.custom_start ? `${a.custom_start}-${a.custom_end}` : null } : { code: 'R' }; }) })) })) };
 };
 H.day_comment = async (me, p) => {
@@ -3785,13 +3791,13 @@ H.report_absence = async (me, p) => {
     const a = from > dateOf(m0, 0) ? from : dateOf(m0, 0), z = to < dateOf(m0, daysIn(m0) - 1) ? to : dateOf(m0, daysIn(m0) - 1);
     const ex = rangeIdx(a, z), work = ex.filter((d) => c.seqs[target.id][d] !== 'R' && dateOf(m0, d) >= today);
     if (!work.length) continue;
-    const req = await q(db.from('requests').insert({ business_id: me.business_id, member_id: target.id, date_from: a, date_to: z, kind: 'malattia', note: 'Malattia' }).select().single()) as any;
+    const req = await q(db.from('requests').insert({ business_id: me.business_id, member_id: target.id, date_from: a, date_to: z }).select().single()) as any; // senza motivo: la leggono anche i colleghi
     // la persona malata non va bloccata sui suoi stessi giorni da coprire
     const dc = { ...deptCtx(c, target.department_id), locked: (id: string, d: number) => (id === target.id && ex.includes(d) ? false : c.locked(id, d)) };
     for (const d of work) {
       const day = await q(db.from('request_days').insert({ business_id: me.business_id, request_id: req.id, member_id: target.id, day: dateOf(m0, d), shift_code: c.seqs[target.id][d], status: 'pending' }).select().single()) as any;
       const offs = findOffers(dc, target.id, d, ex).slice(0, Math.max(4, c.rules.sendTo * 2));
-      if (offs.length) { await sendOffers(c, req, day, offs); sent += offs.length; }
+      if (offs.length) { await sendOffers(c, { ...req, kind: 'malattia' }, day, offs); sent += offs.length; }
       else { uncovered++; await q(db.from('request_days').update({ status: 'failed' }).eq('id', day.id)); }
     }
   }

@@ -683,9 +683,12 @@ const winOpen=w=>w&&!w.closed_at&&!w.applied_at&&Date.parse(w.closes_at)>Date.no
 const winOf=depId=>(D.rwins||[]).find(w=>w.department_id===depId&&!w.applied_at);
 const keepOf=(id,d)=>(D.keeps||[]).find(k=>k.member_id===id&&k.day===(typeof d==='number'?dateOf(d):d)&&(D.rwins||[]).some(w=>w.id===k.window_id&&!w.applied_at));
 // ferie, permessi e malattia approvati
-const LVL={ferie:['Fe','Ferie'],permesso:['Pe','Permesso'],malattia:['Ma','Malattia']};
+const LVL={ferie:['Fe','Ferie'],permesso:['Pe','Permesso'],malattia:['Ma','Malattia'],assente:['As','Assente']};
 // sigla nelle caselle del calendario: in inglese quelle che si usano nei turni (annual leave, time off, sick leave)
-const lvCode=k=>IE(TR(LVL[k][0]),{ferie:'AL',permesso:'TO',malattia:'SL'}[k]);
+const lvCode=k=>IE(TR(LVL[k][0]),{ferie:'AL',permesso:'TO',malattia:'SL',assente:'AB'}[k]);
+// il motivo di un'assenza lo vedono la persona, chi fa i turni del suo team e la direzione; agli altri solo "Assente"
+const seesWhy=id=>id===D.me.id||isMgr()||myTeams().some(d=>d.id===(mem(id)||{}).department_id);
+const hideWhy=(lv,abs)=>{const k=new Set(lv.map(l=>l.id));return lv.concat((abs||[]).filter(a=>!k.has(a.id)).map(a=>({...a,status:'approved',kind:'assente',note:null}))).map(l=>seesWhy(l.member_id)?l:{...l,kind:'assente',note:null})};
 const leaveOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).find(l=>l.member_id===id&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
 const initials=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
 const AVC=['#0B3763','#0A66C2','#3F5B78','#1A6FCF','#4A5564','#285E94','#2F3E50','#5A6B80'];
@@ -715,7 +718,7 @@ function swapSet(){const r=rules(),mode=r.swapMode||(r.managerApproval?'approve'
   <div class="seg" style="margin-top:6px">${[['straordinario','Conta come straordinario'],['recupero','Lo recupera il mese dopo']].map(([k,l])=>`<button class="${ex===k?'on':''}" data-act="swset" data-v="swapExtra|${k}">${l}</button>`).join('')}</div>
   <b style="font-size:14px;display:block;margin-top:12px">Cambi chiesti a un collega in ferie</b>
   <div class="seg" style="margin-top:6px">${[['yes','Sì, con un avviso'],['no','No, mai']].map(([k,l])=>`<button class="${(r.leaveSwap===false?'no':'yes')===k?'on':''}" data-act="swset" data-v="leaveSwap|${k}">${l}</button>`).join('')}</div>
-  <p class="muted" style="font-size:13px;margin:6px 0 10px">${r.leaveSwap===false?'Chi è in ferie non riceve richieste di cambio.':'Chi chiede vede prima "è in ferie, vuoi continuare?". Se il collega accetta rientra solo per quel giorno e tu sei avvisato.'}</p>
+  <p class="muted" style="font-size:13px;margin:6px 0 10px">${r.leaveSwap===false?'Chi è in ferie non riceve richieste di cambio.':'Chi chiede vede prima "è assente, vuoi continuare?": il motivo non lo vede. Se il collega accetta rientra solo per quel giorno e tu sei avvisato.'}</p>
   <p class="muted" style="font-size:13px;margin:6px 0 0">${ex==='recupero'?'Il mese dopo chi ha coperto ha un giorno libero in più e chi è stato coperto un giorno di lavoro in più: il generatore lo fa da solo.':'Il giorno in più resta nelle ore del mese: lo vedi nel saldo ore e nel foglio per il consulente.'}</p></div>`}
 /* ===== rete ===== */
 // nuovo turno: la sigla segue il nome (Mattina → M, Colazione → C) finché non la scrivi tu
@@ -783,7 +786,7 @@ async function loadAll(){
     // si parte sempre dal mese reale di oggi (anche se non ha ancora turni)
     if(!ui.month)ui.month=todayStr().slice(0,7);
     const from=`${ui.month}-01`,to=`${ui.month}-${pad(new Date(+ui.month.slice(0,4),+ui.month.slice(5,7),0).getDate())}`;
-    const [assignments0,days,offers,notifs,log,events,pubs,locks,leaves,occ,snotes,rwins,keeps,snaps,acks,seasons]=await Promise.all([
+    const [assignments0,days,offers,notifs,log,events,pubs,locks,leaves,abs,occ,snotes,rwins,keeps,snaps,acks,seasons]=await Promise.all([
       sel(sb.from('assignments').select('member_id,day,code,skill,custom_start,custom_end').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7))),
       sel(sb.from('request_days').select('*').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('offers').select('*').eq('business_id',b).or(`and(day.gte.${from},day.lte.${to}),status.eq.pending`)),
@@ -793,6 +796,7 @@ async function loadAll(){
       sel(sb.from('publications').select('department_id,month').eq('business_id',b)),
       sel(sb.from('cell_locks').select('member_id,day').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('leaves').select('*').eq('business_id',b).lte('date_from',to).gte('date_to',from)),
+      me.role==='manager'?[]:sel(sb.rpc('team_absences',{b,a:from,z:to})).catch(()=>[]),
       sel(sb.from('occupancy').select('day,rooms,arrivals,departures').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('shift_notes').select('*').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7)).order('created_at',{ascending:false})),
       sel(sb.from('rework_windows').select('*').eq('business_id',b).eq('month',ui.month+'-01').order('created_at',{ascending:false})),
@@ -803,7 +807,7 @@ async function loadAll(){
     const reqIds=[...new Set(days.map(x=>x.request_id).concat(offers.map(o=>o.request_id)))];
     const requests=reqIds.length?await sel(sb.from('requests').select('*').in('id',reqIds).order('created_at',{ascending:false})):[];
     toniTurni(shifts);
-    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),occx:new Map(occ.map(o=>[o.day,o])),snotes,rwins,keeps,snaps,acks,seasons,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};
+    D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),occx:new Map(occ.map(o=>[o.day,o])),snotes,rwins,keeps,snaps,acks,seasons,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};D.leaves=hideWhy(leaves,abs);
     // (serve per "Vedi come": il server già nasconde le bozze a chi non fa i turni)
     D.assignments=assignments0.filter(a=>{const m=mem(a.member_id);return !m||canEditTeam(m.department_id)||isPublished(m.department_id,a.day.slice(0,7))});
     if(ui.preview&&ui.preview.month!==ui.month)ui.preview=null;
@@ -992,9 +996,9 @@ V.richiedi=()=>{
   <button class="primary" data-act="calc">Calcola proposte</button></div>${pv}
   ${(()=>{/* segue subito i menu "Dal" e "Al" (vedi il cambio su #f-from/#f-to): stato dei colleghi del giorno scelto */
     const d0=Dr.from,one=Dr.from===Dr.to,col=employees(me.department_id).filter(e=>e.id!==me.id&&e.active!==false);if(!col.length)return'';
-    const st=e=>{const l=typeof leaveOn==='function'&&leaveOn(e.id,d0);if(l)return l.kind==='malattia'?'in malattia':l.kind==='permesso'?'in permesso':'in ferie';return seqOf(e.id)[d0]!=='R'?'lavora quel giorno':'libero quel giorno'};
-    // come nel server: chi lavora già quel giorno o è in malattia non può prenderlo; in ferie solo se la struttura lo permette
-    const no=e=>{const s=st(e);return s==='lavora quel giorno'||s==='in malattia'||(rules().leaveSwap===false&&/^in (ferie|permesso)/.test(s))};
+    const st=e=>{const l=typeof leaveOn==='function'&&leaveOn(e.id,d0);if(l)return'assente';return seqOf(e.id)[d0]!=='R'?'lavora quel giorno':'libero quel giorno'};
+    // come nel server: chi lavora già quel giorno non può prenderlo; chi è assente solo se la struttura lo permette
+    const no=e=>{const s=st(e);return s==='lavora quel giorno'||(rules().leaveSwap===false&&s==='assente')};
     const free=col.filter(e=>!no(e)),rest=seq[d0]==='R';
     const why=!one?'A un collega preciso si chiede un giorno alla volta: scegli lo stesso giorno in "Dal" e "Al"':rest?'Quel giorno sei già a riposo: scegli un giorno in cui lavori.':!free.length?'Quel giorno nessun collega può prenderlo: lavorano tutti o sono assenti.':'';
     return`<div class="card" id="dirbox"><h3>Oppure chiedi a un collega preciso</h3>${one?`<p class="muted" style="margin-top:0">Per un giorno alla volta: ${fmt(d0)}. Se il collega è in ferie o il cambio supera qualche limite, te lo dico prima di inviare.</p>`:''}
@@ -1007,8 +1011,8 @@ function offerCard(o){
   return`<div class="card"><div class="ohead">${av(o.from_member)}<div><b>${IE(`${h(A.name)} ti chiede un cambio`,`<span data-notr>${h(A.name)} is asking you for a swap</span>`)}</b><small>${ago(o.created_at)}${req&&req.note?` · <span data-notr>${h(req.note)}</span>`:''}</small></div></div>
   <div class="impact"><div class="imp plus"><small>Lavori tu</small><b>${fmtS(o.day)}</b><span>${h(s.name)} ${shTimes(s)}</span></div>
   ${o.type==='swap'?`<div class="imp minus"><small>In cambio sei libero/a</small><b>${fmtS(o.day2)}</b><span>${IE(`${h(first(o.from_member))} fa il tuo ${h((sdef(A.department_id,o.shift2_code)||{}).name||o.shift2_code)}`,`<span data-notr>${h(first(o.from_member))} works your ${h(TR((sdef(A.department_id,o.shift2_code)||{}).name||o.shift2_code))} shift</span>`)}</span></div>`:`<div class="imp minus"><small>Copertura</small><b>Nessuno scambio</b><span>Recuperi un giorno sul tuo monte</span></div>`}</div>
-  ${o.forced?`<div class="check" style="color:var(--warn)">${IE(`⚠️ ${h(o.warn||'Cambio fuori dalle regole')}. ${/ferie|permesso/.test(o.warn||'')?'Se accetti, rientri solo per questo giorno: le ferie di quel giorno vengono tolte.':'Il responsabile ne è informato.'}`,
-    `<span data-notr>⚠️ ${h(warnE(o.warn||'Cambio fuori dalle regole'))}. ${/ferie|permesso/.test(o.warn||'')?'If you accept, you come back just for this day: your leave for that day is removed.':'Your manager has been told.'}</span>`)}</div>`:`<div class="check">${IE(`✓ Rispetta le regole: ${rules().minRest}h di riposo, max ${exCap()} giorni di fila, ${restN()} liberi dopo le notti`,`✓ Follows the rules: ${rules().minRest}h rest, max ${exCap()} days in a row, ${restN()} days off after nights`)}</div>`}
+  ${o.forced?`<div class="check" style="color:var(--warn)">${IE(`⚠️ ${h(o.warn||'Cambio fuori dalle regole')}. ${/ferie|permesso|assente/.test(o.warn||'')?'Se accetti, rientri solo per questo giorno: le ferie di quel giorno vengono tolte.':'Il responsabile ne è informato.'}`,
+    `<span data-notr>⚠️ ${h(warnE(o.warn||'Cambio fuori dalle regole'))}. ${/ferie|permesso|assente/.test(o.warn||'')?'If you accept, you come back just for this day: your leave for that day is removed.':'Your manager has been told.'}</span>`)}</div>`:`<div class="check">${IE(`✓ Rispetta le regole: ${rules().minRest}h di riposo, max ${exCap()} giorni di fila, ${restN()} liberi dopo le notti`,`✓ Follows the rules: ${rules().minRest}h rest, max ${exCap()} days in a row, ${restN()} days off after nights`)}</div>`}
   ${others.length?`<p class="muted">${IE(`Chiesto anche a ${h(others.join(', '))}: il primo che accetta ottiene il cambio.`,`<span data-notr>Also asked: ${h(others.join(', '))}. The first to accept gets the swap.</span>`)}</p>`:''}
   <div class="row"><button class="primary grow" data-act="accept" data-v="${o.id}">Accetta</button><button class="ghost grow" data-act="decline" data-v="${o.id}">Rifiuta</button></div></div>`;
 }
@@ -1022,7 +1026,7 @@ function reqCard(r,manager){
     return`<div class="rq-day"><div><b>${fmtS(x.day)}</b> ${x.shift_code!=='R'?`<small>· ${h((sdef(A.department_id,x.shift_code)||{}).name||x.shift_code)}</small>`:''}
     ${offs.length?`<div class="asked">${offs.map(o=>`<span data-notr>${h(first(o.to_member))}</span> <span>${OST[o.status]||o.status}</span>`).join(' · ')}</div>`:''}${act}</div><span class="tag ${st[1]}">${st[0]}</span></div>`}).join('');
   const canCancel=!manager&&days.some(x=>x.status==='pending');
-  return`<div class="card"><div class="ohead">${av(r.member_id)}<div><b>${manager?h(name(r.member_id))+' · ':''}${r.date_from===r.date_to?fmtS(r.date_from):fmtS(r.date_from)+' → '+fmtS(r.date_to)}</b><small>${r.kind==='scambio'?'Scambio diretto · ':r.kind==='malattia'?'Malattia · ':''}${ago(r.created_at)}${r.note&&r.note!=='Malattia'?` · <span data-notr>${h(r.note)}</span>`:''}</small></div></div>${rows}
+  return`<div class="card"><div class="ohead">${av(r.member_id)}<div><b>${manager?h(name(r.member_id))+' · ':''}${r.date_from===r.date_to?fmtS(r.date_from):fmtS(r.date_from)+' → '+fmtS(r.date_to)}</b><small>${r.kind==='scambio'?'Scambio diretto · ':r.kind==='malattia'||((l=>l&&l.kind==='malattia'&&Math.abs(new Date(l.created_at)-new Date(r.created_at))<3e5)(leaveOn(r.member_id,r.date_from)))?'Malattia · ':''}${ago(r.created_at)}${r.note&&r.note!=='Malattia'?` · <span data-notr>${h(r.note)}</span>`:''}</small></div></div>${rows}
   ${canCancel?`<button class="link danger" style="padding-left:0" data-act="cancelreq" data-v="${r.id}">Annulla richiesta</button>`:''}</div>`;
 }
 function notifList(){
@@ -1756,7 +1760,7 @@ V.oggi=()=>{
   ${D.departments.map(dp=>{const sh=shiftsOf(dp.id),list=teamOnDay(dp.id,d);
     return`<div class="card"><h3>${h(dp.name)}</h3>${sh.map(s=>{const p=list.filter(x=>x.c===s.code);return`<div class="shiftblock"><span class="pill" style="${fondoT(s)}">${h(s.name)}</span> <small>${shTimes(s)} · ${p.length}</small>
       <div class="who2">${p.map(x=>`<span class="person">${av(x.e.id)}${h(x.e.name)}${x.a&&x.a.skill?` <small>${h(x.a.skill)}</small>`:''}${canEditTeam(dp.id)&&dateOf(d)>=addD(todayStr(),-1)?` <button class="link danger" style="padding:0 0 0 6px" data-act="absent" data-v="${x.e.id}|${d}">Assente</button>`:''}</span>`).join('')||'<small class="muted">Nessuno</small>'}</div></div>`}).join('')}
-      ${(()=>{const off=(D.leaves||[]).filter(l=>l.status==='approved'&&l.date_from<=dateOf(d)&&l.date_to>=dateOf(d)&&(mem(l.member_id)||{}).department_id===dp.id);return off.length?`<p class="muted" style="font-size:13px;margin:8px 0 0">Assenti: ${off.map(l=>`${h(name(l.member_id))} (${LVL[l.kind][1].toLowerCase()})`).join(', ')}</p>`:''})()}</div>`}).join('')}`;
+      ${(()=>{const off=(D.leaves||[]).filter(l=>l.status==='approved'&&l.date_from<=dateOf(d)&&l.date_to>=dateOf(d)&&(mem(l.member_id)||{}).department_id===dp.id);return off.length?`<p class="muted" style="font-size:13px;margin:8px 0 0">Assenti: ${off.map(l=>`${h(name(l.member_id))}${l.kind==='assente'?'':` (${LVL[l.kind][1].toLowerCase()})`}`).join(', ')}</p>`:''})()}</div>`}).join('')}`;
 };
 
 /* ----- Calendario struttura (Property Calendar) ----- */
@@ -2153,7 +2157,7 @@ Object.assign(A,{
   print(){const teams=(ui.tab==='turni'?editableTeams():D.departments.filter(dp=>dp.id===D.me.department_id));const n=daysIn(),days=[...Array(n).keys()];
     const tbl=dp=>{const emps=employees(dp.id);return`<h2>${h(dp.name)}</h2><table><thead><tr><th class="n">${monthLabel(ui.month)}</th>${days.map(d=>`<th class="${isWe(d)||isHol(d)?'we':''}">${iniG(dow(d))}<br>${d+1}</th>`).join('')}<th>Gg</th></tr></thead><tbody>
       ${emps.map(e=>{const s=seqOf(e.id);return`<tr><td class="n">${h(e.name)}</td>${s.map((c,d)=>{const lv=c==='R'&&leaveOn(e.id,d);return`<td class="${c==='R'?'R':''}">${c==='R'?(lv?lvCode(lv.kind):'·'):h(c)}</td>`}).join('')}<td>${s.filter(x=>x!=='R').length}</td></tr>`}).join('')}</tbody></table>
-      <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span>· ${IE('riposo','day off')}</span><span>${IE(['ferie','permesso','malattia'].map(k=>lvCode(k)+' '+TR(k)).join(' · '),'AL leave · TO time off · SL sick leave')}</span></div>`};
+      <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span>· ${IE('riposo','day off')}</span><span>${IE(['ferie','permesso','malattia'].map(k=>lvCode(k)+' '+TR(k)).join(' · '),'AL leave · TO time off · SL sick leave')}${(D.leaves||[]).some(l=>l.kind==='assente')?` · ${lvCode('assente')} ${TR('assente')}`:''}</span></div>`};
     document.getElementById('print').innerHTML=`<h1><span data-notr>${h(D.business.name)}</span> · ${IE('Turni','Shifts for')} ${monthLabel(ui.month)}</h1><div>${isPublished(teams[0]&&teams[0].id)?IE('Pubblicati','Published'):IE('Bozza','Draft')} · ${IE('stampato il','printed on')} ${new Date().toLocaleDateString(loc())}</div>${teams.map(tbl).join('')}`;
     setTimeout(()=>window.print(),50)},
   async snadd(v){const dep=(document.getElementById('sn-dept')||{}).value||v,text=document.getElementById('sn-text').value.trim();if(!text)return toast('Scrivi la consegna');
@@ -3149,13 +3153,13 @@ function loadWeek(){const f=ui.wkFrom||(ui.wkFrom=wkMon(todayStr()));if(ui.wk&&u
 V.settimana=()=>{loadWeek();const W=ui.wk&&ui.wk.from===ui.wkFrom?ui.wk:null,f=ui.wkFrom,to=wkAdd(f,6),today=todayStr();
   const head=`<h2>Settimana di tutti i team</h2><div class="toolbar"><button class="ghost sm" data-act="wkgo" data-v="-7">‹</button><b style="padding:0 8px">${Number(f.slice(8))} ${MESI[+f.slice(5,7)-1].slice(0,3).toLowerCase()} – ${Number(to.slice(8))} ${MESI[+to.slice(5,7)-1].slice(0,3).toLowerCase()} ${to.slice(0,4)}</b><button class="ghost sm" data-act="wkgo" data-v="7">›</button><button class="ghost sm" data-act="wkgo" data-v="0">Oggi</button></div>`;
   if(!W)return head+'<div class="card empty">Caricamento…</div>';if(W.error)return head+`<div class="card empty">${h(W.error)}</div>`;
-  const col=(dep,c)=>fondoT(c==='FE'||c==='PE'?null:sdef(dep,c));
+  const col=(dep,c)=>fondoT(['FE','PE','AS'].includes(c)?null:sdef(dep,c));
   const cm=d=>W.comments.filter(c=>c.day===d);
   const th=`<tr><th class="wn"></th>${W.days.map(d=>{const dw=new Date(d+'T12:00:00').getDay(),o=W.occupancy[d];return`<th class="${d===today?'wt':''} ${dw===0||dw===6?'we':''}" data-act="wkday" data-v="${d}"><div>${wkGG[dw]} ${Number(d.slice(8))}</div>${o!=null?`<small>${o} cam.</small>`:''}${cm(d).length?`<span class="wc">💬${cm(d).length}</span>`:''}</th>`}).join('')}</tr>`;
-  const body=W.teams.map(t=>`<tr class="wteam"><td colspan="8">${h(t.name)} <small class="muted">· ${t.members.length} persone</small></td></tr>${t.members.map(m=>`<tr><td class="wn">${h(m.name)}${m.job?`<br><small class="muted">${h(m.job)}</small>`:''}</td>${m.cells.map(c=>c.code===''?'<td class="wx">·</td>':c.code==='R'?'<td class="wr">R</td>':`<td><span class="code" style="${col(t.id,c.code)}">${h(IE(c.code,{FE:'AL',PE:'TO'}[c.code]||c.code))}</span>${c.t?`<br><small>${h(c.t)}</small>`:''}</td>`).join('')}</tr>`).join('')}
-    <tr class="wsum"><td class="wn">In turno</td>${W.days.map((d,i)=>`<td>${t.members.filter(m=>m.cells[i].code&&!['R','FE','PE'].includes(m.cells[i].code)).length}</td>`).join('')}</tr>`).join('');
+  const body=W.teams.map(t=>`<tr class="wteam"><td colspan="8">${h(t.name)} <small class="muted">· ${t.members.length} persone</small></td></tr>${t.members.map(m=>`<tr><td class="wn">${h(m.name)}${m.job?`<br><small class="muted">${h(m.job)}</small>`:''}</td>${m.cells.map(c=>c.code===''?'<td class="wx">·</td>':c.code==='R'?'<td class="wr">R</td>':`<td><span class="code" style="${col(t.id,c.code)}">${h(IE(c.code,{FE:'AL',PE:'TO',AS:'AB'}[c.code]||c.code))}</span>${c.t?`<br><small>${h(c.t)}</small>`:''}</td>`).join('')}</tr>`).join('')}
+    <tr class="wsum"><td class="wn">In turno</td>${W.days.map((d,i)=>`<td>${t.members.filter(m=>m.cells[i].code&&!['R','FE','PE','AS'].includes(m.cells[i].code)).length}</td>`).join('')}</tr>`).join('');
   const cms=W.comments.length?`<div class="card"><h3>Commenti dei responsabili</h3><p class="muted" style="font-size:12px;margin-top:0">Li vedono solo la direzione e chi fa i turni.</p>${W.comments.map(c=>`<div class="bprow"><div style="flex:1"><b>${fmtS(c.day)}</b>${c.department_id?` · ${h((dept(c.department_id)||{}).name||'')}`:' · tutti'}<br><span data-notr>${h(c.text)}</span><br><small class="muted">${h(c.author_name)}</small></div>${c.author===D.me.id||isMgr()?`<button class="ghost sm" data-act="dcdel" data-v="${c.id}">✕</button>`:''}</div>`).join('')}</div>`:'';
-  return head+`<div class="card" style="overflow-x:auto;padding:8px"><table class="wk">${th}${body}</table><p class="muted" style="font-size:12px;margin:8px 4px 0">Tocca un giorno per aggiungere un commento riservato ai responsabili. FE = ferie, PE = permesso, · = turni non ancora pubblicati.</p></div>${cms}`};
+  return head+`<div class="card" style="overflow-x:auto;padding:8px"><table class="wk">${th}${body}</table><p class="muted" style="font-size:12px;margin:8px 4px 0">Tocca un giorno per aggiungere un commento riservato ai responsabili. FE = ferie, PE = permesso, · = turni non ancora pubblicati.${W.teams.some(t=>t.members.some(m=>m.cells.some(c=>c.code==='AS')))?' <span>AS = assente.</span>':''}</p></div>${cms}`};
 /* costi e personale per camera occupata */
 function loadKpi(){const m=ui.kpiM||(ui.kpiM=todayStr().slice(0,7));if(ui.kpi&&ui.kpi.month===m)return;if(ui.kpiBusy===m)return;ui.kpiBusy=m;
   api('staff_kpi',{month:m}).then(r=>{ui.kpi={...r,month:m};ui.kpiBusy=null;render()}).catch(e=>{ui.kpiBusy=null;ui.kpi={month:m,error:e.message};render()})}
@@ -5660,7 +5664,7 @@ const ANS={yes:['Ci sono',"I'll be there",'Coming'],maybe:['Forse','Maybe','Mayb
 const hrs=m=>m.time_from?(m.time_to?`${m.time_from}–${m.time_to}`:IE(`alle ${m.time_from}`,`at ${m.time_from}`)):'';
 function loadMeet(force){if(ui.mtBusy||(ui.mt&&!force))return;ui.mtBusy=true;api('meet_list').then(r=>{ui.mt={meetings:(r&&r.meetings)||[],canNew:!!(r&&r.canNew),people:(r&&r.people)||[]};ui.mtBusy=false;render()}).catch(()=>{ui.mt={meetings:[],canNew:false,people:[]};ui.mtBusy=false})}
 const upcoming=()=>((ui.mt||{}).meetings||[]).filter(m=>m.day>=todayStr());
-const shiftLbl=g=>!g.shift||g.shift==='R'?`<span class="mt-warn">${IE('di riposo','day off')}</span>`:g.shift==='FERIE'?`<span class="mt-warn">${IE('in ferie','on leave')}</span>`:IE('in turno ','on shift ')+h(g.shift);
+const shiftLbl=g=>!g.shift||g.shift==='R'?`<span class="mt-warn">${IE('di riposo','day off')}</span>`:g.shift==='ASSENTE'||g.shift==='FERIE'?`<span class="mt-warn">${TR('assente')}</span>`:IE('in turno ','on shift ')+h(g.shift);
 function card(m){const d=new Date(m.day+'T12:00:00'),past=m.day<todayStr();
   const ans=m.guest&&!past?`<div class="mt-a">${['yes','maybe','no'].map(a=>`<button class="ghost sm ${m.answer===a?'on':''}" data-act="mtans" data-v="${m.id}|${a}">${IE(ANS[a][0],ANS[a][1])}</button>`).join('')}</div>`:'';
   const nr=m.guests?m.guests.filter(g=>!g.answer).length:0;

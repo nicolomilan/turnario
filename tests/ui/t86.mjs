@@ -49,7 +49,8 @@ console.log('Dal server alla pagina');
  T.businesses=[{id:'h',name:'Hotel finto',plan:'illimitato',rules:REGOLE,created_at:'2026-12-20T00:00:00Z'}];T.departments=[{id:'r',business_id:'h',name:'Reception',scheduler_id:null,deputy_id:null}];
  T.members=[P('direttore','manager',null),...persone(7).map(x=>P(x,'employee','r'))];T.shift_types=T4.filter(s=>s.code!=='C').map(s=>({...s,business_id:'h',department_id:'r',color:'#fff'}));
  T.cell_locks=[{business_id:'h',member_id:'p0',day:'2027-01-10'}];T.assignments=[{business_id:'h',member_id:'p0',day:'2027-01-10',code:'M',skill:null}];
- const r=await chiama('direttore','generate',{month:'2027-01',department_id:'r'});
+ const caso=Math.random;Math.random=()=>0.5; // il server parte ogni volta da un numero a caso: qui sempre dallo stesso, così l'esito non cambia da una volta all'altra
+ const r=await chiama('direttore','generate',{month:'2027-01',department_id:'r'});Math.random=caso;
  ok('tre versioni, ognuna con il numero dei riposi scomodi e chi li ha',r.stato===200&&r.variants.length===3&&r.variants.every(v=>v.metrics.shortRests<=2&&Object.values(v.shortRests).flat().length===v.metrics.shortRests),r.variants?r.variants.map(v=>[v.metrics.shortRests,v.shortRests]):r);
  ok('la casella bloccata resta com\'era in tutte',r.stato===200&&r.variants.every(v=>v.rows.some(x=>x[0]==='p0'&&x[1]===9&&x[2]==='M')));
  ok('niente salvato nei turni finché non si applica',T.assignments.length===1)}
