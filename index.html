@@ -146,7 +146,7 @@ label.f>input,label.f>select,label.f>textarea{margin-top:7px;font-weight:400}
 
 /* floating tab bar */
 nav.bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:2px;width:min(460px,calc(100% - 24px));padding:6px;border-radius:999px;box-shadow:0 12px 40px rgba(0,0,0,.18),inset 0 1px 0 var(--edge)}
-nav.bottom button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:4px 2px;font-size:11px;font-weight:600;color:var(--muted);position:relative;border-radius:999px;transition:color .25s,background .3s var(--ease),transform .15s var(--ease)}
+nav.bottom button{flex:1 1 auto;min-width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:5px 6px;font-size:11px;line-height:1.2;text-align:center;font-weight:600;color:var(--muted);position:relative;border-radius:24px;transition:color .25s,background .3s var(--ease),transform .15s var(--ease)}
 nav.bottom button.on{color:var(--accent);background:var(--glass-strong);box-shadow:inset 0 1px 0 var(--edge),0 2px 8px rgba(0,0,0,.06)}
 nav.bottom svg{width:24px;height:24px;stroke-width:1.8}
 nav.bottom .badge{position:absolute;top:2px;left:calc(50% + 6px)}
@@ -507,7 +507,7 @@ let D=null; // dati caricati
 let session=null, channel=null;
 
 /* ===== helper sui dati ===== */
-const daysIn=()=>{const[y,m]=ui.month.split('-').map(Number);return new Date(y,m,0).getDate()};
+const daysIn=(mese=ui.month)=>{const[y,m]=mese.split('-').map(Number);return new Date(y,m,0).getDate()};
 const dateOf=d=>`${ui.month}-${pad(d+1)}`;
 const idxOf=s=>Number(s.slice(8,10))-1;
 const inMonth=s=>s&&s.slice(0,7)===ui.month;
@@ -746,7 +746,8 @@ async function apiCall(action,payload={}){
     let r;
     for(let i=0;;i++){
       const ac=typeof AbortController!=='undefined'?new AbortController():null;const to=ac?setTimeout(()=>ac.abort(),/^(generate|dev_setup|att_import|payroll_export|export_data|apply_plan|dev_create_hotel)/.test(action)?150000:45000):null;
-      try{r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body,...(ac?{signal:ac.signal}:{})});break}
+      try{r=await fetch(`${SUPABASE_URL}/functions/v1/api`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,...(s?{Authorization:'Bearer '+s.access_token}:{})},body,...(ac?{signal:ac.signal}:{})});
+        if(r.status===546&&i<1&&(read||action==='generate')){await new Promise(z=>setTimeout(z,1000));continue}break} // 546: il server ha finito il tempo di calcolo; un calcolo non salva niente finché non è finito, quindi si può ripetere
       catch(e){
         if(read&&i<1&&e.name!=='AbortError'){await new Promise(z=>setTimeout(z,1200));continue}
         if(e.name==='AbortError')throw new Error('Il server non risponde: riprova tra poco.');
@@ -755,7 +756,7 @@ async function apiCall(action,payload={}){
       }finally{if(to)clearTimeout(to)}
     }
     const j=await r.json().catch(()=>({error:'Risposta non valida dal server.'}));
-    if(!r.ok)throw new Error(j.error||'Errore '+r.status);
+    if(!r.ok)throw new Error(j.error||(r.status===546?'Il server non risponde: riprova tra poco.':'Errore '+r.status));
     return j;
   }finally{if(!bg)busy(false)}
 }
@@ -1787,7 +1788,7 @@ V.report=()=>{
   if(notGenerated())return`<h2>Report</h2><div class="card empty">Turni di ${monthLabel(ui.month)} non ancora generati.</div>`;
   const rows=comfortRows(),R0=rules();
   return`<h2>Report turni</h2><div class="toolbar">${monthPicker('f-month',monthsAround())}</div>
-  <p class="muted">Regole di comodità: almeno ${R0.restBlock??3} riposi di fila, almeno ${R0.freeWeekends??1} weekend libero, niente giorni isolati, massimo ${R0.maxConsec} giorni di fila (${exCap()} solo in casi eccezionali).</p>
+  <p class="muted">Regole di comodità: ${(R0.restBlock??3)>1?`almeno ${R0.restBlock??3} riposi di fila, `:''}${(n=>n>0?`almeno ${n} weekend ${n===1?'libero':'liberi'}, `:'')(R0.freeWeekends??1)}niente giorni isolati, massimo ${R0.maxConsec} giorni di fila (${exCap()} solo in casi eccezionali).</p>
   ${editableTeams().map(dp=>`<div class="card" style="overflow-x:auto"><h3>${h(dp.name)}</h3><table class="rep"><thead><tr><th>Persona</th><th>Giorni</th><th>Notti</th><th>Weekend lav.</th><th>Weekend liberi</th><th>Riposo max</th><th>Isolati</th><th>6° di fila</th></tr></thead><tbody>
   ${rows.filter(r=>r.dp.id===dp.id).map(r=>`<tr><td>${h(r.e.name)}</td><td>${r.days}</td><td>${r.nights}</td><td>${r.workW}</td><td class="${r.badWk?'bad':'good'}">${r.freeW}</td><td class="${r.badBlock?'bad':'good'}">${r.maxRest}</td><td class="${r.isolated?'bad':''}">${r.isolated}</td><td class="${r.six?'bad':''}">${r.six}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
 };
@@ -2918,7 +2919,7 @@ const tr=(a,b2,cls='')=>`<tr><td>${a}</td><td class="${cls}">${b2}</td></tr>`;
 const delta=(a,b2)=>b2?`${a>=b2?'+':''}${Math.round((a-b2)/b2*100)}%`:'—';
 function drCard(f,S){const c=(t,body)=>`<div class="card drc"><h3>${h(t)}</h3>${body}</div>`;switch(f){
  case 'Giorni lavorati per team':return c(f,`<table>${S.worked.map(x=>tr(h(x.team),`<b>${x.days}</b> <small class="muted">mese prima ${delta(x.days,x.prev)} · anno prima ${delta(x.days,x.lastYear)}</small>`)).join('')}</table>`);
- case 'Costo del personale stimato':return c(f,`<div class="big">${eur(S.cost.total)}</div><div class="sub">${S.cost.hourly?`Ore dei turni × costo del contratto o ${eur(S.cost.hourly)}/ora (stessa base della pagina Costi)`:'Costo orario non impostato: indicalo nelle impostazioni del report o nella pagina Costi'}</div><table>${S.cost.teams.map(x=>tr(h(x.team),`${x.hours} h · ${eur(x.cost)}`)).join('')}</table>`);
+ case 'Costo del personale stimato':return c(f,`<div class="big">${eur(S.cost.total)}</div><div class="sub">${S.cost.hourly?`Ore dei turni × costo del contratto o ${eur(S.cost.hourly)}/ora (stessa base della pagina Costi)`:S.cost.total?'Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report':'Costo orario non impostato: indicalo nelle impostazioni del report o nella pagina Costi'}</div><table>${S.cost.teams.map(x=>tr(h(x.team),`${x.hours} h · ${eur(x.cost)}`)).join('')}</table>`);
  case 'Personale per camera occupata':return c(f,S.perRoom.hasOcc?`<div class="big">${dec(S.perRoom.avg)}</div><div class="sub">persone in turno per camera occupata (media)</div><table>${S.perRoom.peaks.map(x=>tr(fmtS(x.day),`${x.staff} persone · ${x.rooms} camere`)).join('')}</table>`:`<div class="sub">Serve l'occupazione prevista: in Planning → Occupazione incolla i dati del PMS.</div>`);
  case 'Giorni sopra o sotto organico':return c(f,`<table>${tr('Giorni sotto organico',`<b class="${S.staffing.under?'up':'ok'}">${S.staffing.under}</b>`)}${tr('Giorni sopra organico',S.staffing.over)}</table>${S.staffing.days.length?`<div class="sub">${S.staffing.days.slice(0,5).map(x=>`${fmtS(x.day)} ${h(x.team)} −${x.missing}`).join(' · ')}</div>`:''}`);
  case 'Turni scoperti e chi li ha coperti':return c(f,`<div class="big ${S.uncovered.slots?'up':'ok'}">${S.uncovered.slots}</div><div class="sub">posti scoperti nel mese</div>${S.uncovered.coveredByColleagues.length?`<table>${S.uncovered.coveredByColleagues.map(x=>tr(h(x.name),`${x.count} coperture`)).join('')}</table>`:'<div class="sub">Nessuna copertura tra colleghi</div>'}`);
@@ -3590,7 +3591,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v156';
+const APP_V='v157';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4601,9 +4602,9 @@ V.assumi=()=>{if(!isMgr())return'<h2>Valuta un\'assunzione</h2><div class="card 
   const team=S.dept||(teams[0]||{}).id,month=S.month||nextMonth();
   return`<h2>Valuta un'assunzione</h2><p class="muted">Prova come sarebbero i turni con una persona in più, quanto costerebbe e quale contratto copre meglio. Non cambia nulla: è solo una simulazione.</p>
   <div class="card"><div class="two"><label class="f">Team<select id="hs-d">${teams.map(d=>`<option value="${d.id}" ${d.id===team?'selected':''}>${h(d.name)}</option>`).join('')}</select></label><label class="f">Mese<input type="month" id="hs-m" value="${month}"></label></div>
-   <div class="two"><label class="f">Paga oraria lorda (€)<input id="hs-c" type="number" min="0" step="0.5" inputmode="decimal" value="${S.hourly??''}" placeholder="es. 10"></label><label class="f">Quanto costa in più all'azienda<select id="hs-k">${[[1.3,'+30% (stima bassa)'],[1.4,'+40% (stima media, consigliata)'],[1.5,'+50% (stima alta)']].map(([v,l])=>`<option value="${v}" ${(S.factor||1.4)==v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+   <div class="two"><label class="f">Paga oraria lorda (€)<input id="hs-c" type="number" min="0" step="0.5" inputmode="decimal" value="${S.hourly||''}" placeholder="es. 10"></label><label class="f">Quanto costa in più all'azienda<select id="hs-k">${[[1.3,'+30% (stima bassa)'],[1.4,'+40% (stima media, consigliata)'],[1.5,'+50% (stima alta)']].map(([v,l])=>`<option value="${v}" ${(S.factor||1.4)==v?'selected':''}>${l}</option>`).join('')}</select></label></div>
    <small class="muted">Oltre alla paga lorda l'azienda paga contributi, TFR, tredicesima e ferie: di solito circa il 40% in più. Esempio: 10 € lordi l'ora costano all'azienda circa 14 €. Per il dato preciso chiedi al consulente del lavoro.</small>
-   <div style="margin-top:10px"><button class="primary" style="white-space:normal" data-act="hsrun" ${S.busy?'disabled':''}>${S.busy?'Provo i turni con una persona in più… (circa '+OPTS.length*5+' secondi)':'Calcola'}</button></div></div>
+   <div style="margin-top:10px"><button class="primary" style="white-space:normal" data-act="hsrun" ${S.busy?'disabled':''}>${S.busy?'Provo i turni con una persona in più… (circa '+OPTS.length*2+' secondi)':'Calcola'}</button></div></div>
   <div id="hs-res">${S.err?`<div class="card"><b>Il calcolo non è riuscito.</b><p class="muted" style="margin:6px 0 0">${h(S.err)}</p><small class="muted">Di solito succede se il team non ha ancora turni o persone per quel mese: controlla in Turni e riprova.</small></div>`:S.res?result(S):''}</div>`};
 function hoursOf(rows,shifts){let m=0;for(const[,,c]of rows){const s=shifts.find(x=>x.code===c);if(s)m+=netMin(s)}return m/60}
 function result(S){const R=S.res,base=R.base;if(!base)return'';const rows=OPTS.slice(1).filter(([k])=>R[k]).map(([k,l])=>{const r=R[k],hrs=hoursOf(r.rows,R.shifts),cost=hrs*(S.hourly||0)*(S.factor||1.4),gain=base.uncovered-r.uncovered,days=new Set(r.rows.map(x=>x[1])).size;return{k,l,r,hrs,cost,gain,days,per:gain>0&&cost>0?cost/gain:null}});
@@ -4621,7 +4622,7 @@ function result(S){const R=S.res,base=R.base;if(!base)return'';const rows=OPTS.s
 Object.assign(A,{
  async hsrun(){const g=k=>(document.getElementById(k)||{}).value;if(ui.hs&&ui.hs.busy)return;const S=ui.hs=Object.assign(ui.hs||{},{dept:g('hs-d'),month:g('hs-m'),hourly:Number(g('hs-c'))||0,factor:Number(g('hs-k'))||1.4,busy:true,res:null,sel:null,err:''});render();
    try{const call=c=>api('generate',{month:S.month,department_id:S.dept,simulate:{exclude:[],extra:c?1:0,contract:c||undefined}});const res={};
-     const out=await Promise.all(OPTS.map(([,,c])=>call(c).catch(e=>({error:e.message}))));
+     const out=[];for(let i=0;i<OPTS.length;i+=2)out.push(...await Promise.all(OPTS.slice(i,i+2).map(([,,c])=>call(c).catch(e=>({error:e.message}))))); // due alla volta: insieme supererebbero il tempo del server
      OPTS.forEach(([k],i)=>{const o=out[i];if(o&&o.variants&&o.variants[0]){res[k]={...o.variants[0].metrics,rows:o.variants[0].rows||[]};res.shifts=res.shifts||o.shifts;if(!S.hourly&&o.hourlyCost)S.hourly=o.hourlyCost}});
      if(!res.base||!OPTS.slice(1).some(([k])=>res[k]))throw new Error((out.find(o=>o&&o.error)||{}).error||'Calcolo non riuscito');res.no=OPTS.flatMap(([k,l],i)=>res[k]?[]:[[l,(out[i]||{}).error||'Calcolo non riuscito']]);S.res=res}catch(e){S.err=e.message}S.busy=false;render();setTimeout(()=>{const r=document.getElementById('hs-res');if(r&&r.firstElementChild&&r.scrollIntoView)r.scrollIntoView({behavior:'smooth',block:'start'})},60)},
  hssel(k){ui.hs.sel=k;render()},
@@ -5558,7 +5559,7 @@ const st=document.createElement('style');st.textContent=`.pfrow{display:grid;gri
 .pfsum{font-size:13px;margin:2px 0 6px;color:var(--muted)}.pfsum b{color:inherit}.pfwarn{padding:10px 12px;border-radius:12px;background:var(--todo);font-size:13px;margin:8px 0}
 .pfseg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pfseg button{min-height:40px}.pfseg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}`;document.head.appendChild(st);
 const PF=window.PF={};
-const shOf=dep=>shiftsOf(dep).filter(s=>s.code!=='R');
+const shOf=dep=>shiftsOf(dep).filter(s=>s.code!=='R'&&!s.is_course);
 const shares=mix=>{const t=Object.values(mix||{}).reduce((a,x)=>a+Math.max(0,+x||0),0);return t?Object.fromEntries(Object.entries(mix).map(([k,x])=>[k,Math.round(Math.max(0,+x||0)*100/t)])):null};
 const nm=(dep,c)=>(sdef(dep,c)||{}).name||c;
 const mixTxt=(dep,mix)=>{const S=shares(mix);return S?Object.entries(S).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${h(TR(nm(dep,k)))} ${v}%`).join(' · '):''};

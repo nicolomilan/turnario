@@ -4809,5 +4809,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Es wird {1} Person gebraucht: Wenn du arbeiten willst, tippe unter „Mein Monat“ auf „Ich melde mich“.",
 "Sostituzione di una persona assente":"Vertretung für eine abwesende Person",
 "Es. Anna ha chiesto di fare il pomeriggio":"z. B. Anna wollte die Spätschicht",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Schreib keine persönlichen oder gesundheitlichen Gründe: Das ganze Team würde sie lesen."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Schreib keine persönlichen oder gesundheitlichen Gründe: Das ganze Team würde sie lesen.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Komfortregeln: mindestens {0} freie Tage am Stück, mindestens {1} {1:freies Wochenende|freie Wochenenden}, keine einzelnen Arbeitstage, höchstens {2} Tage am Stück ({3} nur in Ausnahmefällen).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Komfortregeln: mindestens {0} {0:freies Wochenende|freie Wochenenden}, keine einzelnen Arbeitstage, höchstens {1} Tage am Stück ({2} nur in Ausnahmefällen).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Komfortregeln: mindestens {0} {0:freies Wochenende|freie Wochenenden}, keine einzelnen Arbeitstage, höchstens {1} Tage am Stück ({2} nur in Ausnahmefällen).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Komfortregeln: mindestens {0} freie Tage am Stück, keine einzelnen Arbeitstage, höchstens {1} Tage am Stück ({2} nur in Ausnahmefällen).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Komfortregeln: keine einzelnen Arbeitstage, höchstens {0} Tage am Stück ({1} nur in Ausnahmefällen).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Schichtstunden × Vertragskosten. Wer keine Kosten im Vertrag hat, wird nicht mitgezählt: Trag den Stundensatz in den Berichtseinstellungen ein"
 }}

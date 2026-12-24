@@ -4688,5 +4688,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} {1} person needed: if you want to work, tap \"I'm in\" in My month.",
 "Sostituzione di una persona assente":"Cover for someone who is absent",
 "Es. Anna ha chiesto di fare il pomeriggio":"E.g. Anna asked to work the afternoon shift",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Don’t write personal or health reasons: the whole team would read them."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Don’t write personal or health reasons: the whole team would read them.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Comfort rules: at least {0} days off in a row, at least {1} free {1:weekend|weekends}, no isolated days, at most {2} days in a row ({3} only in exceptional cases).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfort rules: at least {0} free {0:weekend|weekends}, no isolated days, at most {1} days in a row ({2} only in exceptional cases).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfort rules: at least {0} free {0:weekend|weekends}, no isolated days, at most {1} days in a row ({2} only in exceptional cases).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfort rules: at least {0} days off in a row, no isolated days, at most {1} days in a row ({2} only in exceptional cases).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Comfort rules: no isolated days, at most {0} days in a row ({1} only in exceptional cases).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Shift hours × contract cost. People with no cost in their contract are not counted: enter the hourly cost in the report settings"
 }}

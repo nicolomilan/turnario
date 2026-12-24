@@ -4812,5 +4812,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Il faut {1} personne : si vous voulez travailler, touchez « Je me propose » dans Mon mois.",
 "Sostituzione di una persona assente":"Remplacement d’une personne absente",
 "Es. Anna ha chiesto di fare il pomeriggio":"Ex. Anna a demandé à faire l’après-midi",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"N’écrivez pas de raisons personnelles ou de santé : toute l’équipe les lirait."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"N’écrivez pas de raisons personnelles ou de santé : toute l’équipe les lirait.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Règles de confort : au moins {0} repos d’affilée, au moins {1} week-ends libres, pas de jours isolés, {2} jours d’affilée au maximum ({3} seulement à titre exceptionnel).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Règles de confort : au moins {0} week-end libre, pas de jours isolés, {1} jours d’affilée au maximum ({2} seulement à titre exceptionnel).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Règles de confort : au moins {0} week-ends libres, pas de jours isolés, {1} jours d’affilée au maximum ({2} seulement à titre exceptionnel).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Règles de confort : au moins {0} repos d’affilée, pas de jours isolés, {1} jours d’affilée au maximum ({2} seulement à titre exceptionnel).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Règles de confort : pas de jours isolés, {0} jours d’affilée au maximum ({1} seulement à titre exceptionnel).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Heures des postes × coût du contrat. Les personnes sans coût dans leur contrat ne sont pas comptées : indiquez le coût horaire dans les réglages du rapport"
 }}

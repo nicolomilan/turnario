@@ -4812,5 +4812,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} É necessária {1} pessoa: se quiser trabalhar, toque em \"Ofereço-me\" em O meu mês.",
 "Sostituzione di una persona assente":"Substituição de uma pessoa ausente",
 "Es. Anna ha chiesto di fare il pomeriggio":"Ex. A Anna pediu para fazer a tarde",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Não escreva motivos pessoais ou de saúde: toda a equipa os leria."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Não escreva motivos pessoais ou de saúde: toda a equipa os leria.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Regras de conforto: pelo menos {0} folgas seguidas, pelo menos {1} fins de semana livres, sem dias isolados, no máximo {2} dias seguidos ({3} só em casos excecionais).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Regras de conforto: pelo menos {0} fim de semana livre, sem dias isolados, no máximo {1} dias seguidos ({2} só em casos excecionais).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Regras de conforto: pelo menos {0} fins de semana livres, sem dias isolados, no máximo {1} dias seguidos ({2} só em casos excecionais).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Regras de conforto: pelo menos {0} folgas seguidas, sem dias isolados, no máximo {1} dias seguidos ({2} só em casos excecionais).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Regras de conforto: sem dias isolados, no máximo {0} dias seguidos ({1} só em casos excecionais).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Horas dos turnos × custo do contrato. Quem não tem um custo no contrato não é contado: indique o custo por hora nas definições do relatório"
 }}
