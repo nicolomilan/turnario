@@ -690,6 +690,8 @@ const lvCode=k=>IE(TR(LVL[k][0]),{ferie:'AL',permesso:'TO',malattia:'SL',assente
 const seesWhy=id=>id===D.me.id||isMgr()||myTeams().some(d=>d.id===(mem(id)||{}).department_id);
 const hideWhy=(lv,abs)=>{const k=new Set(lv.map(l=>l.id));return lv.concat((abs||[]).filter(a=>!k.has(a.id)).map(a=>({...a,status:'approved',kind:'assente',note:null}))).map(l=>seesWhy(l.member_id)?l:{...l,kind:'assente',note:null})};
 const leaveOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).find(l=>l.member_id===id&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
+// chi è malato non copre il turno che resta scritto sul suo nome finché un collega non lo prende. Ferie e permessi no: lì ha un turno solo chi ha accettato di rientrare quel giorno
+const inMalattia=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).some(l=>l.member_id===id&&l.kind==='malattia'&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
 const initials=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
 const AVC=['#0B3763','#0A66C2','#3F5B78','#1A6FCF','#4A5564','#285E94','#2F3E50','#5A6B80'];
 const avColor=id=>{let x=0;for(const c of String(id))x=(x*31+c.charCodeAt(0))|0;return AVC[Math.abs(x)%AVC.length]};
@@ -1079,7 +1081,7 @@ function baseSlots(depId,d){const out=[],wd=dow(d),spc=isHol(d)?7:(d+1<daysIn()&
   Object.entries(by).forEach(([k,need])=>{if(need>0)out.push({code:sh.code,skill:k||null,need})})}return out}
 function covRows(depId,emps,days){const keys=new Map();days.forEach(d=>slotsForDay(depId,d).forEach(sl=>keys.set(sl.code+'|'+(sl.skill||''),sl)));
   return[...keys.values()].map(k=>({label:k.code+(k.skill?' · '+k.skill:' · copertura'),cells:days.map(d=>{const sl=slotsForDay(depId,d).find(x=>x.code===k.code&&(x.skill||'')===(k.skill||''));if(!sl)return null;
-    const kk=emps.filter(e=>{const a=D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));return a&&a.code===k.code&&(!k.skill||a.skill===k.skill||(!a.skill&&(e.skills||[]).includes(k.skill)))}).length;return{k:kk,need:sl.need}})}))}
+    const kk=emps.filter(e=>{const a=D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));return a&&a.code===k.code&&!inMalattia(e.id,d)&&(!k.skill||a.skill===k.skill||(!a.skill&&(e.skills||[]).includes(k.skill)))}).length;return{k:kk,need:sl.need}})}))}
 V.reparto=()=>{const me=D.me;if(!me.department_id)return'<div class="card empty">Nessun reparto</div>';
   if(notGenerated())return`<h2>${(n=>IE('Turni '+n,n+' shifts'))(h(dept(me.department_id).name))}</h2><div class="card empty">Turni non ancora pubblicati.</div>`;
   return`<h2>${(n=>IE('Turni '+n,n+' shifts'))(h(dept(me.department_id).name))}</h2><p class="muted">${monthLabel(ui.month)} · scorri a destra per vedere tutto il mese.</p>${grid(me.department_id,{meId:me.id})}`};
@@ -1101,7 +1103,7 @@ V.turni=()=>{
   <p class="muted">Tocca una cella per cambiare il turno. Bordo rosso = regola violata. Bordo arancio = 6° giorno di fila, ammesso solo in casi eccezionali.</p>
   ${grid(depId,{editable:true})}
   ${eventsCard(true)}
-  <div class="issues">${unc?`<span class="tag bad">${unc} turni scoperti</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`;
+  <div class="issues">${unc?`<span class="tag bad">${unc===1?'1 turno scoperto':unc+' turni scoperti'}</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`;
 };
 V.mrich=()=>{
   const todoIds=new Set(D.days.filter(x=>x.status==='awaiting_manager'||x.status==='failed').map(x=>x.request_id));
@@ -1731,7 +1733,7 @@ document.addEventListener('keydown',e=>{if(e.key==='F2'&&D&&ui.view==='app'){e.p
 
 /* ----- Dashboard a riquadri ----- */
 function todayIdx(){const t=todayStr();return t.slice(0,7)===ui.month?Number(t.slice(8,10))-1:-1}
-function teamOnDay(depId,d){return employees(depId).map(e=>({e,c:seqOf(e.id)[d],a:D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d))})).filter(x=>x.c!=='R')}
+function teamOnDay(depId,d){return employees(depId).map(e=>({e,c:seqOf(e.id)[d],a:D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d))})).filter(x=>x.c!=='R'&&!inMalattia(x.e.id,d))}
 V.dashboard=()=>{
   const me=D.me,ti=todayIdx(),E=editableTeams(),tiles=[];
   if(me.department_id&&!notGenerated()){const seq=seqOf(me.id),today=todayStr(),nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&sdef(me.department_id,seq[nx]);
@@ -1741,7 +1743,7 @@ V.dashboard=()=>{
   const Q=reqQueue(),todo=Q.todo.length,po=Q.po.length,lvn=Q.lv.length;
   tiles.push(`<div class="tile card" data-act="tab" data-v="richieste"><h4>Richieste in coda</h4><div class="big">${Q.n}</div><ul>${E.length?`<li>${todo} da gestire nel team</li>`:''}${ui.lvp&&ui.lvp.err&&!lvn?'<li>Ferie in attesa: non caricate</li>':lvn||lvApprover()?`<li>${lvn} ferie e permessi da approvare</li>`:''}${me.department_id?`<li>${po} proposte di cambio per te</li>`:''}</ul></div>`);
   if(E.length&&!notGenerated()){const start=Math.max(0,ti),end=Math.min(daysIn(),start+7);let unc=0;E.forEach(dp=>covRows(dp.id,employees(dp.id),[...Array(end-start).keys()].map(i=>i+start)).forEach(r=>r.cells.forEach(c=>{if(c)unc+=Math.max(0,c.need-c.k)})));
-    tiles.push(`<div class="tile card" data-act="tab" data-v="turni"><h4>Copertura prossimi 7 giorni</h4><div class="big" style="color:${unc?'var(--bad)':'var(--ok)'}">${unc?unc+' scoperti':'OK'}</div><div class="muted" style="margin:6px 0 0">${E.map(d=>h(d.name)).join(' · ')}</div></div>`)}
+    tiles.push(`<div class="tile card" data-act="tab" data-v="turni"><h4>Copertura prossimi 7 giorni</h4><div class="big" style="color:${unc?'var(--bad)':'var(--ok)'}">${unc?unc===1?'1 scoperto':unc+' scoperti':'OK'}</div><div class="muted" style="margin:6px 0 0">${E.map(d=>h(d.name)).join(' · ')}</div></div>`)}
   const today=todayStr(),evs=(D.events||[]).filter(e=>e.date_to>=today).slice(0,4);
   tiles.push(`<div class="tile card" data-act="tab" data-v="calendario"><h4>Calendario struttura</h4>${evs.length?`<ul>${evs.map(e=>`<li><span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span> <small>${fmtRange(e)}</small></li>`).join('')}</ul>`:'<div class="muted">Nessun evento in arrivo</div>'}</div>`);
   if(E.length&&!notGenerated()){const r=comfortRows();const bad=r.filter(x=>x.badWk||x.badBlock).length,iso=r.reduce((a,x)=>a+x.isolated,0);
@@ -1869,7 +1871,7 @@ V.turni=()=>{
     ${grid(depId,{editable:!P})}
     ${hol.length?`<p class="muted" style="font-size:13px">Festivi: ${h(hol.join(' · '))}</p>`:''}
     ${P?'':eventsCard(true)}
-    <div class="issues">${unc?`<span class="tag bad">${unc} turni scoperti</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`});
+    <div class="issues">${unc?`<span class="tag bad">${unc===1?'1 turno scoperto':unc+' turni scoperti'}</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`});
 };
 
 // chi ha il turno in più in una versione (regola del 19/12/2026: al massimo uno al mese, solo per coprire un buco). Server vecchio: niente riga
@@ -2098,7 +2100,7 @@ function myWeekCard(){
   const days=[...Array(7).keys()].map(k=>addD(t,k));
   const codeOf=(id,ds)=>{const a=D.assignments.find(x=>x.member_id===id&&x.day===ds);return a?a.code:'R'};
   const rows=days.map(ds=>{const c=codeOf(me.id,ds),s=sdef(me.department_id,c),lv=leaveOn(me.id,ds),hn=TR(holidayName(ds));
-    const mates=c==='R'?[]:employees(me.department_id).filter(e=>e.id!==me.id&&codeOf(e.id,ds)===c).map(e=>e.name.split(' ')[0]);
+    const mates=c==='R'?[]:employees(me.department_id).filter(e=>e.id!==me.id&&codeOf(e.id,ds)===c&&!inMalattia(e.id,ds)).map(e=>e.name.split(' ')[0]);
     const ev=(D.events||[]).filter(e=>e.date_from<=ds&&e.date_to>=ds);
     return`<div class="d"><div class="dd"><small>${GG[dowOf(ds)]}</small><b>${+ds.slice(8)}</b></div><div class="grow">${s?`<span class="pill" style="${fondoT(s)}">${h(s.name)} ${shTimes(s)}</span>`:`<span class="tag">${lv?LVL[lv.kind][1]:'Riposo'}</span>`}${hn?` <span class="tag bad">${h(hn)}</span>`:''}${ev.map(e=>` <span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span>`).join('')}
       ${mates.length?`<div class="who">Con te: ${h(mates.join(', '))}</div>`:c!=='R'?'<div class="who">Da solo/a in questo turno</div>':''}</div></div>`}).join('');
@@ -2922,7 +2924,7 @@ function drCard(f,S){const c=(t,body)=>`<div class="card drc"><h3>${h(t)}</h3>${
  case 'Costo del personale stimato':return c(f,`<div class="big">${eur(S.cost.total)}</div><div class="sub">${S.cost.hourly?`Ore dei turni × costo del contratto o ${eur(S.cost.hourly)}/ora (stessa base della pagina Costi)`:S.cost.total?'Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report':'Costo orario non impostato: indicalo nelle impostazioni del report o nella pagina Costi'}</div><table>${S.cost.teams.map(x=>tr(h(x.team),`${x.hours} h · ${eur(x.cost)}`)).join('')}</table>`);
  case 'Personale per camera occupata':return c(f,S.perRoom.hasOcc?`<div class="big">${dec(S.perRoom.avg)}</div><div class="sub">persone in turno per camera occupata (media)</div><table>${S.perRoom.peaks.map(x=>tr(fmtS(x.day),`${x.staff} persone · ${x.rooms} camere`)).join('')}</table>`:`<div class="sub">Serve l'occupazione prevista: in Planning → Occupazione incolla i dati del PMS.</div>`);
  case 'Giorni sopra o sotto organico':return c(f,`<table>${tr('Giorni sotto organico',`<b class="${S.staffing.under?'up':'ok'}">${S.staffing.under}</b>`)}${tr('Giorni sopra organico',S.staffing.over)}</table>${S.staffing.days.length?`<div class="sub">${S.staffing.days.slice(0,5).map(x=>`${fmtS(x.day)} ${h(x.team)} −${x.missing}`).join(' · ')}</div>`:''}`);
- case 'Turni scoperti e chi li ha coperti':return c(f,`<div class="big ${S.uncovered.slots?'up':'ok'}">${S.uncovered.slots}</div><div class="sub">posti scoperti nel mese</div>${S.uncovered.coveredByColleagues.length?`<table>${S.uncovered.coveredByColleagues.map(x=>tr(h(x.name),`${x.count} coperture`)).join('')}</table>`:'<div class="sub">Nessuna copertura tra colleghi</div>'}`);
+ case 'Turni scoperti e chi li ha coperti':return c(f,`<div class="big ${S.uncovered.slots?'up':'ok'}">${S.uncovered.slots}</div><div class="sub">${S.uncovered.slots===1?'posto scoperto nel mese':'posti scoperti nel mese'}</div>${S.uncovered.coveredByColleagues.length?`<table>${S.uncovered.coveredByColleagues.map(x=>tr(h(x.name),`${x.count} coperture`)).join('')}</table>`:'<div class="sub">Nessuna copertura tra colleghi</div>'}`);
  case 'Ferie non godute per team':return c(f,`<table>${S.leaveLeft.teams.map(x=>tr(h(x.team),`${fmtN(x.left)} gg`)).join('')}</table><div class="sub">Chi rischia di arrivare a fine anno con più giorni:</div><table>${S.leaveLeft.top.map(x=>tr(h(x.name),`${fmtN(x.yearEnd)} gg a fine anno`)).join('')}</table>`);
  case 'Ferie estive':return c(f,`<table>${tr('Periodi approvati',S.summer.approved)}${tr('Giorni approvati',S.summer.days)}${tr('Richieste in attesa',`<b class="${S.summer.pending?'up':''}">${S.summer.pending}</b>`)}</table>`);
  case 'Malattie del mese':return c(f,`<div class="big">${S.sick.days}</div><div class="sub">giorni di malattia · ${S.sick.people} persone · mese prima ${S.sick.prev}</div><div class="sub">Solo i giorni: nessuna informazione sanitaria.</div>`);
@@ -3591,7 +3593,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v157';
+const APP_V='v158';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4366,7 +4368,7 @@ const st=document.createElement('style');st.textContent=`.inc{cursor:pointer}.in
 .vsnap{padding:12px 0;border-top:1px solid var(--hair)}.vsnap:first-of-type{border-top:0}.vsnap .vh{font-size:14px;margin-bottom:6px}.vsnap .vh small{display:block;color:var(--muted)}
 .vsnap dl{display:grid;grid-template-columns:minmax(90px,34%) 1fr;gap:4px 10px;margin:0;font-size:14px}.vsnap dt{color:var(--muted)}.vsnap dd{margin:0;min-width:0;overflow-wrap:anywhere}.vsnap dd details summary{cursor:pointer}
 .vsnap .chg{background:rgba(255,204,0,.22);border-radius:6px;padding:0 4px}.vsnap.hi{outline:2px solid var(--accent);border-radius:12px;padding:12px 8px}
-.costcorner{position:absolute;top:12px;right:12px;width:116px;padding:8px 10px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.14));border:1px solid var(--hair);text-align:right;cursor:pointer;line-height:1.2}.costcorner small{display:block;font-size:11px;color:var(--muted);margin-top:2px}.costcorner b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.costcorner .pot{color:var(--warn)}.costcorner .cn{text-align:left;margin-top:6px;font-size:11px;line-height:1.3}
+.costcorner{float:right;margin:-6px -6px 10px 14px;width:116px;padding:8px 10px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.14));border:1px solid var(--hair);text-align:right;cursor:pointer;line-height:1.2}.costcorner small{display:block;font-size:11px;color:var(--muted);margin-top:2px}.costcorner b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.costcorner .pot{color:var(--warn)}.costcorner .cn{text-align:left;margin-top:6px;font-size:11px;line-height:1.3}
 .costbox{padding:10px 12px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.1));margin:6px 0}
 .met label{display:block;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;margin:6px 0}.met label small{display:block}`;document.head.appendChild(st);
 const allowed=()=>D&&isMgr();
@@ -4436,8 +4438,8 @@ function detail(x){const s=ST[x.status],m=D.members.find(y=>y.id===x.member_id)|
   const proofs=x.files.filter(f=>f.kind!=='notifica'),nfiles=x.files.filter(f=>f.kind==='notifica');
   const fb=f=>`<button class="ghost sm" data-act="incview" data-v="${f.id}" title="SHA-256 ${f.sha256||''}">${/^image/.test(f.mime)?'🖼':'📄'} ${h(f.name)}${f.after_contest&&f.kind!=='notifica'?' (dopo)':''}${f.shared||f.kind==='notifica'?'':' 🔒'}</button>`;
   return`<button class="link backlink" data-act="incback">‹ Registro provvedimenti</button><h2 style="font-size:26px">${h(x.title)}</h2>
-  <div class="card" style="position:relative"><div class="costcorner" data-act="incedit" data-v="${x.id}" title="Modifica i costi"><small>È costato</small><b>${eur(x.cost_eur)}</b><small>Poteva costare</small><b class="pot">${eur(x.cost_potential_eur)}</b>${x.cost_note?`<small class="cn">${h(x.cost_note)}</small>`:''}</div>
-   <div style="padding-right:128px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${h(m.name)}</b><span style="color:${s[1]};font-weight:700">${s[0]}</span></div>
+  <div class="card" style="display:flow-root"><div class="costcorner" data-act="incedit" data-v="${x.id}" title="Modifica i costi"><small>È costato</small><b>${eur(x.cost_eur)}</b><small>Poteva costare</small><b class="pot">${eur(x.cost_potential_eur)}</b>${x.cost_note?`<small class="cn">${h(x.cost_note)}</small>`:''}</div>
+   <div><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${h(m.name)}</b><span style="color:${s[1]};font-weight:700">${s[0]}</span></div>
    <small>${dt(x.occurred_at)} · ${CAT[x.category]||x.category}</small></div>${x.status==='void'?`<p><b>Annullato:</b> ${h(x.void_reason||'')}</p>`:''}
    <p style="white-space:pre-wrap">${h(x.description||'')}</p>${x.witnesses?`<small>Testimoni: ${h(x.witnesses)}</small>`:''}
    <div class="incf">${proofs.map(fb).join('')}</div>

@@ -24,6 +24,19 @@ for(const[nome,role,tutto,vede]of[['dipendente, il database nasconde il motivo',
   ok(nome+': commentando un cambio i motivi pronti non dicono malattia o visita, e c\'è l\'avviso',pronti.length>=4&&!/malatt|medic|visita|salute|ferie/i.test(pronti.join('|')+es)&&/Non scrivere motivi personali o di salute/.test(M.textContent),{pronti,es})}
  ok(nome+': nessun errore',!errs.length,errs)}
 
+console.log('Chi è malato non copre il suo turno');
+// Value: protects=il capo e la direzione vedono subito che manca una persona; fails_when=la copertura, In turno, la scheda dei prossimi 7 giorni o "Con te" contano ancora chi è malato
+//   (o smettono di contare chi rientra per un giorno dalle ferie); why_new=il turno resta scritto sul suo nome finché un collega non lo prende; seam=finto server; no_claim=cosa legge chi non conosce il motivo
+for(const role of['fom','manager']){globalThis.ABS=[];const {w,errs,T}=await boot({role,published:true}),d=w.document;await wait(200);const G='2026-12-20';
+ T.assignments.splice(0,T.assignments.length,...T.assignments.filter(a=>!(a.day===G&&['m1','m4'].includes(a.member_id))));for(const id of['m1','m4'])T.assignments.push({business_id:'b1',member_id:id,day:G,code:'M',skill:null});
+ const vedi=async kind=>{T.leaves.length=0;if(kind)T.leaves.push({...structuredClone(MALATO),kind});w.eval("closeModal();ui.month='2026-12';ui.oggiD=19;ui.tab='oggi';loadAll().then(()=>render())");await wait(260);
+  const inTurno=[...d.querySelectorAll('#app .who2 .person')].map(e=>e.textContent).some(x=>/Persona 4/.test(x)),k=w.eval("covRows('d1',employees('d1'),[19]).filter(r=>/^M · /.test(r.label)).reduce((a,r)=>a+r.cells[0].k,0)");return{inTurno,k}};
+ const sano=await vedi(''),malata=await vedi('malattia'),rientra=await vedi('ferie');
+ ok(role+': con la malattia la copertura del turno scende di uno ('+sano.k+' → '+malata.k+')',sano.k>=1&&malata.k===sano.k-1,[sano,malata]);
+ ok(role+': In turno non mostra più la persona malata',sano.inTurno&&!malata.inTurno,[sano,malata]);
+ ok(role+': chi rientra per un giorno dalle ferie conta come sempre',rientra.inTurno&&rientra.k===sano.k,[sano,rientra]);
+ ok(role+': nessun errore',!errs.length,errs)}
+
 console.log('Server');
 // Value: protects=stessa regola nelle risposte e in quello che resta scritto; fails_when=un rifiuto, un avviso, la settimana dei team o la richiesta di sostituzione
 //   (che l'hotel intero può leggere) dicono "malattia" a un collega; why_new=il motivo passava anche da qui; seam=database finto; no_claim=RLS
