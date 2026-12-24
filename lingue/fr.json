@@ -4809,5 +4809,8 @@
 "{0} si sono proposti ({1}) · servono {2}":"{0} volontaires ({1}) · il en faut {2}",
 "Hai già votato il {0}.":"Vous avez déjà voté le {0}.",
 "ecco il tuo accesso ai turni.":"voici votre accès au planning.",
-"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Il faut {1} personne : si vous voulez travailler, touchez « Je me propose » dans Mon mois."
+"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Il faut {1} personne : si vous voulez travailler, touchez « Je me propose » dans Mon mois.",
+"Sostituzione di una persona assente":"Remplacement d’une personne absente",
+"Es. Anna ha chiesto di fare il pomeriggio":"Ex. Anna a demandé à faire l’après-midi",
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"N’écrivez pas de raisons personnelles ou de santé : toute l’équipe les lirait."
 }}

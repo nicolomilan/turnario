@@ -59,7 +59,7 @@ let br, telefono = null;
 if (motore === 'tel') { const T = await import(pathToFileURL(QUI + '/../../pw/tel.mjs').href); telefono = { T, ...(await T.collegaTelefono()) }; br = telefono.browser; }
 else br = motore === 'wk' ? await pw.webkit.launch({ headless: true }) : await pw.chromium.launch({ channel: process.env.CANALE || 'msedge', headless: true });
 const CTX = { locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' };
-const opz = (tema) => largo === 'iphone' ? { ...pw.devices['iPhone 15'], ...CTX, colorScheme: tema } : { viewport: { width: +largo, height: +process.env.ALTO || 800 }, deviceScaleFactor: 1, ...CTX, colorScheme: tema };
+const opz = (tema) => largo === 'iphone' ? { ...pw.devices[process.env.IPHONE || 'iPhone 15'], ...CTX, colorScheme: tema } : { viewport: { width: +largo, height: +process.env.ALTO || 800 }, deviceScaleFactor: 1, ...CTX, colorScheme: tema };
 const NOMI = ['Chiara Lombardi', 'Marco Esposito', 'Youssef Benali', 'Francesca Romano', 'Alessandro Ferraris', 'Elena Conti', 'Davide Marchetti'];
 let presa = ''; const fatti = [], t0 = Date.now(), JSONL = (l) => fs.readFileSync(path.join(cart, 'lingue', l + '.json'), 'utf8');
 

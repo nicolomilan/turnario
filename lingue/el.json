@@ -4812,5 +4812,8 @@
 "{0} si sono proposti ({1}) · servono {2}":"{0} προσφέρθηκαν ({1}) · χρειάζονται {2}",
 "Hai già votato il {0}.":"Ψήφισες ήδη στις {0}.",
 "ecco il tuo accesso ai turni.":"να η πρόσβασή σου στις βάρδιες.",
-"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Χρειάζεται {1} άτομο: αν θέλεις να δουλέψεις, πάτα «Προσφέρομαι» στο «Ο μήνας μου»."
+"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Χρειάζεται {1} άτομο: αν θέλεις να δουλέψεις, πάτα «Προσφέρομαι» στο «Ο μήνας μου».",
+"Sostituzione di una persona assente":"Αντικατάσταση ατόμου που απουσιάζει",
+"Es. Anna ha chiesto di fare il pomeriggio":"Π.χ. Η Άννα ζήτησε να κάνει το απόγευμα",
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Μη γράφεις προσωπικούς λόγους ή λόγους υγείας: θα τους διάβαζε όλη η ομάδα."
 }}

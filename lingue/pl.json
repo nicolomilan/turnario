@@ -4810,5 +4810,8 @@
 "{0} si sono proposti ({1}) · servono {2}":"Zgłoszenia: {0} ({1}) · potrzeba: {2}",
 "Hai già votato il {0}.":"Ocena wystawiona: {0}.",
 "ecco il tuo accesso ai turni.":"oto Twój dostęp do grafiku.",
-"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Potrzebna {1} osoba. Jeśli chcesz pracować, dotknij „Zgłaszam się” w „Mój miesiąc”."
+"{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Potrzebna {1} osoba. Jeśli chcesz pracować, dotknij „Zgłaszam się” w „Mój miesiąc”.",
+"Sostituzione di una persona assente":"Zastępstwo za nieobecną osobę",
+"Es. Anna ha chiesto di fare il pomeriggio":"Np. Anna prosi o zmianę popołudniową",
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Nie wpisuj powodów osobistych ani zdrowotnych: przeczytałby je cały zespół."
 }}
