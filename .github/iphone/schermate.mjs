@@ -112,10 +112,12 @@ async function caso(c) {
 const coda = [...casi]; let ko = 0;
 if (telefono) {
   let guardo = false;
+  // la prima scheda dell'elenco di Chrome è quella che si vede: deve essere la mia (la pagina, se glielo chiedo, dice sempre di essere visibile)
+  const davanti = async () => { for (let k = 0; k < 2; k++) try { const l = (await (await fetch('http://127.0.0.1:9222/json/list', { signal: AbortSignal.timeout(2500) })).json()).filter((t) => t.type === 'page'); return !!l[0] && /(?:nicolomilan\.github\.io|prova\.test)\/turnario\/(?!sito)/.test(l[0].url); } catch (_) {} return false; };
   telefono.controlla = async () => {
     if (presa) throw new Error(presa);
-    const r = telefono.T.telefonoPronto(), mia = r.chrome && r.sveglio && await Promise.race([telefono.page.evaluate(() => document.visibilityState === 'visible').catch(() => null), new Promise((k) => setTimeout(k, 4000, false))]);
-    if (mia || mia === null) return; // null = la pagina si sta ricaricando: decide il controllo dopo
+    const r = telefono.T.telefonoPronto(), mia = r.chrome && r.sveglio && await davanti();
+    if (mia) return;
     presa = 'TELEFONO PRESO DA UN ALTRO LAVORO (' + (r.chrome ? 'in Chrome c\'è un\'altra pagina' : (r.top.match(/ u\d+ ([^ }]+)/) || [])[1] || r.err || r.top) + ')';
     telefono.T.cedi(); coda.length = 0;
     telefono.page.goto('https://nicolomilan.github.io/turnario/', { waitUntil: 'commit', timeout: 15000 }).catch(() => {}); // ferma il giro nella mia scheda, che resta nascosta
