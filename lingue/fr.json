@@ -4818,5 +4818,7 @@
 "Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Règles de confort : au moins {0} week-ends libres, pas de jours isolés, {1} jours d’affilée au maximum ({2} seulement à titre exceptionnel).",
 "Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Règles de confort : au moins {0} repos d’affilée, pas de jours isolés, {1} jours d’affilée au maximum ({2} seulement à titre exceptionnel).",
 "Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Règles de confort : pas de jours isolés, {0} jours d’affilée au maximum ({1} seulement à titre exceptionnel).",
-"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Heures des postes × coût du contrat. Les personnes sans coût dans leur contrat ne sont pas comptées : indiquez le coût horaire dans les réglages du rapport"
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Heures des postes × coût du contrat. Les personnes sans coût dans leur contrat ne sont pas comptées : indiquez le coût horaire dans les réglages du rapport",
+"{0} turno scoperto":"{0} poste non couvert",
+"posto scoperto nel mese":"place non couverte dans le mois"
 }}

@@ -454,13 +454,9 @@ nav.bottom .rocket::before{display:none}
 /* riquadri grandi solo in blu: da fare (todo) e fatto (done). Rosso, ambra e verde restano nelle etichette piccole, dove dicono uno stato */
 :root{--todo:rgba(10,102,194,.11);--done:rgba(10,102,194,.055)}
 @media (prefers-color-scheme:dark){:root{--todo:rgba(26,115,217,.24);--done:rgba(26,115,217,.13)}}
-/* turni in gradazioni di blu: fondo (tn), scritta (ti) e puntino (td); 1-3 chiari, 4 il blu dell'app, 5-6 scuri, 7-8 grigi */
-:root{--tn1:#DCEBFF;--tn2:#B5D6FF;--tn3:#7DB8FB;--tn4:#1A73D9;--tn5:#0A4C94;--tn6:#0B3763;--tn7:#E3E6EB;--tn8:#6B7787;
-  --ti1:#0A4C94;--ti2:#083F7C;--ti3:#04203F;--ti4:#fff;--ti5:#fff;--ti6:#fff;--ti7:#2F3B4A;--ti8:#fff;
-  --td1:#9CCBFF;--td2:#79B6FA;--td3:#5AA2F0;--td4:#1A73D9;--td5:#0A4C94;--td6:#0B3763;--td7:#A9B2BE;--td8:#6B7787}
-@media (prefers-color-scheme:dark){:root{--tn1:#8FC3FF;--tn2:#5FA6F2;--tn3:#3D8BEB;--tn4:#1A5FB4;--tn5:#1D3F66;--tn6:#1B2A3D;--tn7:#3A3F47;--tn8:#23272E;
-  --ti1:#05264A;--ti2:#04203F;--ti3:#031B36;--ti4:#fff;--ti5:#CFE5FF;--ti6:#9CCBFF;--ti7:#E3E6EB;--ti8:#C5CBD4;
-  --td1:#B9DAFF;--td2:#8FC3FF;--td3:#6CB4FF;--td4:#1A73D9;--td5:#2F6DB0;--td6:#2C4E78;--td7:#7C8592;--td8:#565E6B}}
+/* eventi e giorni preferiti in gradazioni di blu: fondo (tn) e scritta (ti). I turni hanno ognuno il suo colore: vedi coloraTurni */
+:root{--tn1:#DCEBFF;--tn2:#B5D6FF;--tn5:#0A4C94;--tn7:#E3E6EB;--ti1:#0A4C94;--ti2:#083F7C;--ti5:#fff;--ti7:#2F3B4A}
+@media (prefers-color-scheme:dark){:root{--tn1:#8FC3FF;--tn2:#5FA6F2;--tn5:#1D3F66;--tn7:#3A3F47;--ti1:#05264A;--ti2:#04203F;--ti5:#CFE5FF;--ti7:#E3E6EB}}
 </style>
 </head>
 <body>
@@ -690,6 +686,8 @@ const lvCode=k=>IE(TR(LVL[k][0]),{ferie:'AL',permesso:'TO',malattia:'SL',assente
 const seesWhy=id=>id===D.me.id||isMgr()||myTeams().some(d=>d.id===(mem(id)||{}).department_id);
 const hideWhy=(lv,abs)=>{const k=new Set(lv.map(l=>l.id));return lv.concat((abs||[]).filter(a=>!k.has(a.id)).map(a=>({...a,status:'approved',kind:'assente',note:null}))).map(l=>seesWhy(l.member_id)?l:{...l,kind:'assente',note:null})};
 const leaveOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).find(l=>l.member_id===id&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
+// chi è malato non copre il turno che resta scritto sul suo nome finché un collega non lo prende. Ferie e permessi no: lì ha un turno solo chi ha accettato di rientrare quel giorno
+const inMalattia=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).some(l=>l.member_id===id&&l.kind==='malattia'&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
 const initials=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
 const AVC=['#0B3763','#0A66C2','#3F5B78','#1A6FCF','#4A5564','#285E94','#2F3E50','#5A6B80'];
 const avColor=id=>{let x=0;for(const c of String(id))x=(x*31+c.charCodeAt(0))|0;return AVC[Math.abs(x)%AVC.length]};
@@ -807,7 +805,7 @@ async function loadAll(){
       sel(sb.from('seasons').select('*').eq('business_id',b).order('from_md'))]);
     const reqIds=[...new Set(days.map(x=>x.request_id).concat(offers.map(o=>o.request_id)))];
     const requests=reqIds.length?await sel(sb.from('requests').select('*').in('id',reqIds).order('created_at',{ascending:false})):[];
-    toniTurni(shifts);
+    coloraTurni(shifts);
     D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),occx:new Map(occ.map(o=>[o.day,o])),snotes,rwins,keeps,snaps,acks,seasons,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};D.leaves=hideWhy(leaves,abs);
     // (serve per "Vedi come": il server già nasconde le bozze a chi non fa i turni)
     D.assignments=assignments0.filter(a=>{const m=mem(a.member_id);return !m||canEditTeam(m.department_id)||isPublished(m.department_id,a.day.slice(0,7))});
@@ -853,14 +851,14 @@ const OST={pending:'in attesa',accepted:'ha accettato ✓',declined:'ha rifiutat
 
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('on'),3200)}
 function modal(html,actions,keep){const M=document.getElementById('modal'),box=keep&&M.querySelector('.box');if(box){const y=box.scrollTop;box.innerHTML=`<button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div>`;box.scrollTop=y;return}M.innerHTML=`<div class="back"><div class="box"><button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div></div></div>`}
-// gradazione di ogni turno del reparto, in ordine di orario: 1-4 di giorno, 6 la notte (5 la seconda notte), 8 i corsi
-const toniTurni=L=>{const per={};L.forEach(s=>{if(s.is_course)s.tono=8;else(per[s.department_id]=per[s.department_id]||[]).push(s)});
-  const notte=s=>s.start_time>='20:30'||(s.end_time<s.start_time&&s.end_time>'03:00');
-  Object.values(per).forEach(g=>{const o=g.slice().sort((a,b)=>a.start_time<b.start_time?-1:a.start_time>b.start_time?1:(a.position||0)-(b.position||0)),gg=o.filter(s=>!notte(s)),T=[[],[4],[1,4],[1,2,4],[1,2,3,4]][gg.length]||[1,2,3,4,5,7,8];
-    gg.forEach((s,i)=>{s.tono=T[i%T.length]});o.filter(notte).forEach((s,i)=>{s.tono=i?5:6})});
-  L.forEach(s=>{s.color=`var(--tn${s.tono})`;s.ink=`var(--ti${s.tono})`;s.dot=`var(--td${s.tono})`});return L};
-const fondoT=s=>s&&s.color?`background:${s.color};color:${s.ink||'#fff'};text-shadow:none`:'background:#8E8E93';
-const chiaroT=s=>s.tono?s.tono<4||s.tono===7:lightCol(s.color);
+// ogni turno ha il suo colore, quello salvato per l'hotel; se in un reparto due turni hanno lo stesso, il secondo ne prende uno che lì non usa nessuno
+const TINTE=['#D97706','#2563EB','#4C1D95','#0F9F6E','#BE123C','#0E7490','#A21CAF'];
+const coloraTurni=L=>{const rep={},hex=s=>/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color.toUpperCase():'';L.forEach(s=>(rep[s.department_id]=rep[s.department_id]||[]).push(s));
+  Object.values(rep).forEach(g=>{const salvati=new Set(g.map(hex)),usati=new Set(),libero=()=>TINTE.find(x=>!usati.has(x)&&!salvati.has(x))||TINTE.find(x=>!usati.has(x));
+    g.sort((a,b)=>(a.position||0)-(b.position||0)||(a.start_time<b.start_time?-1:a.start_time>b.start_time?1:0)||(a.code<b.code?-1:1)).forEach(s=>{const c=hex(s);
+      s.color=c&&!usati.has(c)?c:libero()||c||TINTE[0];usati.add(s.color);s.ink=lightCol(s.color)?'#1D1D1F':'#fff';s.dot=s.color})});return L};
+const fondoT=s=>s&&s.color?`background:${s.color};color:${s.ink||'#fff'}`:'background:#8E8E93';
+const chiaroT=s=>lightCol(s.color);
 function lightCol(c){const m=/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(c||'').trim());if(!m)return false;let x=m[1];if(x.length===3)x=x.split('').map(k=>k+k).join('');const[r,g,b]=[0,2,4].map(i=>parseInt(x.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.45}
 function confirmBox(text,ok,fn,danger){modal(`<p>${text}</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mok" ${danger?'style="background:#B91C1C"':''}>${h(ok)}</button>`);confirmBox._fn=fn}
 const closeModal=()=>document.getElementById('modal').innerHTML='';
@@ -1079,7 +1077,7 @@ function baseSlots(depId,d){const out=[],wd=dow(d),spc=isHol(d)?7:(d+1<daysIn()&
   Object.entries(by).forEach(([k,need])=>{if(need>0)out.push({code:sh.code,skill:k||null,need})})}return out}
 function covRows(depId,emps,days){const keys=new Map();days.forEach(d=>slotsForDay(depId,d).forEach(sl=>keys.set(sl.code+'|'+(sl.skill||''),sl)));
   return[...keys.values()].map(k=>({label:k.code+(k.skill?' · '+k.skill:' · copertura'),cells:days.map(d=>{const sl=slotsForDay(depId,d).find(x=>x.code===k.code&&(x.skill||'')===(k.skill||''));if(!sl)return null;
-    const kk=emps.filter(e=>{const a=D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));return a&&a.code===k.code&&(!k.skill||a.skill===k.skill||(!a.skill&&(e.skills||[]).includes(k.skill)))}).length;return{k:kk,need:sl.need}})}))}
+    const kk=emps.filter(e=>{const a=D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));return a&&a.code===k.code&&!inMalattia(e.id,d)&&(!k.skill||a.skill===k.skill||(!a.skill&&(e.skills||[]).includes(k.skill)))}).length;return{k:kk,need:sl.need}})}))}
 V.reparto=()=>{const me=D.me;if(!me.department_id)return'<div class="card empty">Nessun reparto</div>';
   if(notGenerated())return`<h2>${(n=>IE('Turni '+n,n+' shifts'))(h(dept(me.department_id).name))}</h2><div class="card empty">Turni non ancora pubblicati.</div>`;
   return`<h2>${(n=>IE('Turni '+n,n+' shifts'))(h(dept(me.department_id).name))}</h2><p class="muted">${monthLabel(ui.month)} · scorri a destra per vedere tutto il mese.</p>${grid(me.department_id,{meId:me.id})}`};
@@ -1101,7 +1099,7 @@ V.turni=()=>{
   <p class="muted">Tocca una cella per cambiare il turno. Bordo rosso = regola violata. Bordo arancio = 6° giorno di fila, ammesso solo in casi eccezionali.</p>
   ${grid(depId,{editable:true})}
   ${eventsCard(true)}
-  <div class="issues">${unc?`<span class="tag bad">${unc} turni scoperti</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`;
+  <div class="issues">${unc?`<span class="tag bad">${unc===1?'1 turno scoperto':unc+' turni scoperti'}</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`;
 };
 V.mrich=()=>{
   const todoIds=new Set(D.days.filter(x=>x.status==='awaiting_manager'||x.status==='failed').map(x=>x.request_id));
@@ -1731,7 +1729,7 @@ document.addEventListener('keydown',e=>{if(e.key==='F2'&&D&&ui.view==='app'){e.p
 
 /* ----- Dashboard a riquadri ----- */
 function todayIdx(){const t=todayStr();return t.slice(0,7)===ui.month?Number(t.slice(8,10))-1:-1}
-function teamOnDay(depId,d){return employees(depId).map(e=>({e,c:seqOf(e.id)[d],a:D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d))})).filter(x=>x.c!=='R')}
+function teamOnDay(depId,d){return employees(depId).map(e=>({e,c:seqOf(e.id)[d],a:D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d))})).filter(x=>x.c!=='R'&&!inMalattia(x.e.id,d))}
 V.dashboard=()=>{
   const me=D.me,ti=todayIdx(),E=editableTeams(),tiles=[];
   if(me.department_id&&!notGenerated()){const seq=seqOf(me.id),today=todayStr(),nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&sdef(me.department_id,seq[nx]);
@@ -1741,7 +1739,7 @@ V.dashboard=()=>{
   const Q=reqQueue(),todo=Q.todo.length,po=Q.po.length,lvn=Q.lv.length;
   tiles.push(`<div class="tile card" data-act="tab" data-v="richieste"><h4>Richieste in coda</h4><div class="big">${Q.n}</div><ul>${E.length?`<li>${todo} da gestire nel team</li>`:''}${ui.lvp&&ui.lvp.err&&!lvn?'<li>Ferie in attesa: non caricate</li>':lvn||lvApprover()?`<li>${lvn} ferie e permessi da approvare</li>`:''}${me.department_id?`<li>${po} proposte di cambio per te</li>`:''}</ul></div>`);
   if(E.length&&!notGenerated()){const start=Math.max(0,ti),end=Math.min(daysIn(),start+7);let unc=0;E.forEach(dp=>covRows(dp.id,employees(dp.id),[...Array(end-start).keys()].map(i=>i+start)).forEach(r=>r.cells.forEach(c=>{if(c)unc+=Math.max(0,c.need-c.k)})));
-    tiles.push(`<div class="tile card" data-act="tab" data-v="turni"><h4>Copertura prossimi 7 giorni</h4><div class="big" style="color:${unc?'var(--bad)':'var(--ok)'}">${unc?unc+' scoperti':'OK'}</div><div class="muted" style="margin:6px 0 0">${E.map(d=>h(d.name)).join(' · ')}</div></div>`)}
+    tiles.push(`<div class="tile card" data-act="tab" data-v="turni"><h4>Copertura prossimi 7 giorni</h4><div class="big" style="color:${unc?'var(--bad)':'var(--ok)'}">${unc?unc===1?'1 scoperto':unc+' scoperti':'OK'}</div><div class="muted" style="margin:6px 0 0">${E.map(d=>h(d.name)).join(' · ')}</div></div>`)}
   const today=todayStr(),evs=(D.events||[]).filter(e=>e.date_to>=today).slice(0,4);
   tiles.push(`<div class="tile card" data-act="tab" data-v="calendario"><h4>Calendario struttura</h4>${evs.length?`<ul>${evs.map(e=>`<li><span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span> <small>${fmtRange(e)}</small></li>`).join('')}</ul>`:'<div class="muted">Nessun evento in arrivo</div>'}</div>`);
   if(E.length&&!notGenerated()){const r=comfortRows();const bad=r.filter(x=>x.badWk||x.badBlock).length,iso=r.reduce((a,x)=>a+x.isolated,0);
@@ -1869,7 +1867,7 @@ V.turni=()=>{
     ${grid(depId,{editable:!P})}
     ${hol.length?`<p class="muted" style="font-size:13px">Festivi: ${h(hol.join(' · '))}</p>`:''}
     ${P?'':eventsCard(true)}
-    <div class="issues">${unc?`<span class="tag bad">${unc} turni scoperti</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`});
+    <div class="issues">${unc?`<span class="tag bad">${unc===1?'1 turno scoperto':unc+' turni scoperti'}</span>`:'<span class="tag ok">Copertura completa</span>'} ${v?`<span class="tag bad">${v} violazioni</span>`:'<span class="tag ok">Nessuna violazione</span>'} ${x?`<span class="tag warn">${x} giorni eccezionali (6° di fila)</span>`:''} <span class="tag">Monte giorni: ${target()}</span></div>`});
 };
 
 // chi ha il turno in più in una versione (regola del 19/12/2026: al massimo uno al mese, solo per coprire un buco). Server vecchio: niente riga
@@ -2098,7 +2096,7 @@ function myWeekCard(){
   const days=[...Array(7).keys()].map(k=>addD(t,k));
   const codeOf=(id,ds)=>{const a=D.assignments.find(x=>x.member_id===id&&x.day===ds);return a?a.code:'R'};
   const rows=days.map(ds=>{const c=codeOf(me.id,ds),s=sdef(me.department_id,c),lv=leaveOn(me.id,ds),hn=TR(holidayName(ds));
-    const mates=c==='R'?[]:employees(me.department_id).filter(e=>e.id!==me.id&&codeOf(e.id,ds)===c).map(e=>e.name.split(' ')[0]);
+    const mates=c==='R'?[]:employees(me.department_id).filter(e=>e.id!==me.id&&codeOf(e.id,ds)===c&&!inMalattia(e.id,ds)).map(e=>e.name.split(' ')[0]);
     const ev=(D.events||[]).filter(e=>e.date_from<=ds&&e.date_to>=ds);
     return`<div class="d"><div class="dd"><small>${GG[dowOf(ds)]}</small><b>${+ds.slice(8)}</b></div><div class="grow">${s?`<span class="pill" style="${fondoT(s)}">${h(s.name)} ${shTimes(s)}</span>`:`<span class="tag">${lv?LVL[lv.kind][1]:'Riposo'}</span>`}${hn?` <span class="tag bad">${h(hn)}</span>`:''}${ev.map(e=>` <span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span>`).join('')}
       ${mates.length?`<div class="who">Con te: ${h(mates.join(', '))}</div>`:c!=='R'?'<div class="who">Da solo/a in questo turno</div>':''}</div></div>`}).join('');
@@ -2922,7 +2920,7 @@ function drCard(f,S){const c=(t,body)=>`<div class="card drc"><h3>${h(t)}</h3>${
  case 'Costo del personale stimato':return c(f,`<div class="big">${eur(S.cost.total)}</div><div class="sub">${S.cost.hourly?`Ore dei turni × costo del contratto o ${eur(S.cost.hourly)}/ora (stessa base della pagina Costi)`:S.cost.total?'Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report':'Costo orario non impostato: indicalo nelle impostazioni del report o nella pagina Costi'}</div><table>${S.cost.teams.map(x=>tr(h(x.team),`${x.hours} h · ${eur(x.cost)}`)).join('')}</table>`);
  case 'Personale per camera occupata':return c(f,S.perRoom.hasOcc?`<div class="big">${dec(S.perRoom.avg)}</div><div class="sub">persone in turno per camera occupata (media)</div><table>${S.perRoom.peaks.map(x=>tr(fmtS(x.day),`${x.staff} persone · ${x.rooms} camere`)).join('')}</table>`:`<div class="sub">Serve l'occupazione prevista: in Planning → Occupazione incolla i dati del PMS.</div>`);
  case 'Giorni sopra o sotto organico':return c(f,`<table>${tr('Giorni sotto organico',`<b class="${S.staffing.under?'up':'ok'}">${S.staffing.under}</b>`)}${tr('Giorni sopra organico',S.staffing.over)}</table>${S.staffing.days.length?`<div class="sub">${S.staffing.days.slice(0,5).map(x=>`${fmtS(x.day)} ${h(x.team)} −${x.missing}`).join(' · ')}</div>`:''}`);
- case 'Turni scoperti e chi li ha coperti':return c(f,`<div class="big ${S.uncovered.slots?'up':'ok'}">${S.uncovered.slots}</div><div class="sub">posti scoperti nel mese</div>${S.uncovered.coveredByColleagues.length?`<table>${S.uncovered.coveredByColleagues.map(x=>tr(h(x.name),`${x.count} coperture`)).join('')}</table>`:'<div class="sub">Nessuna copertura tra colleghi</div>'}`);
+ case 'Turni scoperti e chi li ha coperti':return c(f,`<div class="big ${S.uncovered.slots?'up':'ok'}">${S.uncovered.slots}</div><div class="sub">${S.uncovered.slots===1?'posto scoperto nel mese':'posti scoperti nel mese'}</div>${S.uncovered.coveredByColleagues.length?`<table>${S.uncovered.coveredByColleagues.map(x=>tr(h(x.name),`${x.count} coperture`)).join('')}</table>`:'<div class="sub">Nessuna copertura tra colleghi</div>'}`);
  case 'Ferie non godute per team':return c(f,`<table>${S.leaveLeft.teams.map(x=>tr(h(x.team),`${fmtN(x.left)} gg`)).join('')}</table><div class="sub">Chi rischia di arrivare a fine anno con più giorni:</div><table>${S.leaveLeft.top.map(x=>tr(h(x.name),`${fmtN(x.yearEnd)} gg a fine anno`)).join('')}</table>`);
  case 'Ferie estive':return c(f,`<table>${tr('Periodi approvati',S.summer.approved)}${tr('Giorni approvati',S.summer.days)}${tr('Richieste in attesa',`<b class="${S.summer.pending?'up':''}">${S.summer.pending}</b>`)}</table>`);
  case 'Malattie del mese':return c(f,`<div class="big">${S.sick.days}</div><div class="sub">giorni di malattia · ${S.sick.people} persone · mese prima ${S.sick.prev}</div><div class="sub">Solo i giorni: nessuna informazione sanitaria.</div>`);
@@ -3591,7 +3589,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v157';
+const APP_V='v158';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4366,7 +4364,7 @@ const st=document.createElement('style');st.textContent=`.inc{cursor:pointer}.in
 .vsnap{padding:12px 0;border-top:1px solid var(--hair)}.vsnap:first-of-type{border-top:0}.vsnap .vh{font-size:14px;margin-bottom:6px}.vsnap .vh small{display:block;color:var(--muted)}
 .vsnap dl{display:grid;grid-template-columns:minmax(90px,34%) 1fr;gap:4px 10px;margin:0;font-size:14px}.vsnap dt{color:var(--muted)}.vsnap dd{margin:0;min-width:0;overflow-wrap:anywhere}.vsnap dd details summary{cursor:pointer}
 .vsnap .chg{background:rgba(255,204,0,.22);border-radius:6px;padding:0 4px}.vsnap.hi{outline:2px solid var(--accent);border-radius:12px;padding:12px 8px}
-.costcorner{position:absolute;top:12px;right:12px;width:116px;padding:8px 10px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.14));border:1px solid var(--hair);text-align:right;cursor:pointer;line-height:1.2}.costcorner small{display:block;font-size:11px;color:var(--muted);margin-top:2px}.costcorner b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.costcorner .pot{color:var(--warn)}.costcorner .cn{text-align:left;margin-top:6px;font-size:11px;line-height:1.3}
+.costcorner{float:right;margin:-6px -6px 10px 14px;width:116px;padding:8px 10px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.14));border:1px solid var(--hair);text-align:right;cursor:pointer;line-height:1.2}.costcorner small{display:block;font-size:11px;color:var(--muted);margin-top:2px}.costcorner b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.costcorner .pot{color:var(--warn)}.costcorner .cn{text-align:left;margin-top:6px;font-size:11px;line-height:1.3}
 .costbox{padding:10px 12px;border-radius:14px;background:var(--glass-soft,rgba(127,127,127,.1));margin:6px 0}
 .met label{display:block;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;margin:6px 0}.met label small{display:block}`;document.head.appendChild(st);
 const allowed=()=>D&&isMgr();
@@ -4436,8 +4434,8 @@ function detail(x){const s=ST[x.status],m=D.members.find(y=>y.id===x.member_id)|
   const proofs=x.files.filter(f=>f.kind!=='notifica'),nfiles=x.files.filter(f=>f.kind==='notifica');
   const fb=f=>`<button class="ghost sm" data-act="incview" data-v="${f.id}" title="SHA-256 ${f.sha256||''}">${/^image/.test(f.mime)?'🖼':'📄'} ${h(f.name)}${f.after_contest&&f.kind!=='notifica'?' (dopo)':''}${f.shared||f.kind==='notifica'?'':' 🔒'}</button>`;
   return`<button class="link backlink" data-act="incback">‹ Registro provvedimenti</button><h2 style="font-size:26px">${h(x.title)}</h2>
-  <div class="card" style="position:relative"><div class="costcorner" data-act="incedit" data-v="${x.id}" title="Modifica i costi"><small>È costato</small><b>${eur(x.cost_eur)}</b><small>Poteva costare</small><b class="pot">${eur(x.cost_potential_eur)}</b>${x.cost_note?`<small class="cn">${h(x.cost_note)}</small>`:''}</div>
-   <div style="padding-right:128px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${h(m.name)}</b><span style="color:${s[1]};font-weight:700">${s[0]}</span></div>
+  <div class="card" style="display:flow-root"><div class="costcorner" data-act="incedit" data-v="${x.id}" title="Modifica i costi"><small>È costato</small><b>${eur(x.cost_eur)}</b><small>Poteva costare</small><b class="pot">${eur(x.cost_potential_eur)}</b>${x.cost_note?`<small class="cn">${h(x.cost_note)}</small>`:''}</div>
+   <div><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${h(m.name)}</b><span style="color:${s[1]};font-weight:700">${s[0]}</span></div>
    <small>${dt(x.occurred_at)} · ${CAT[x.category]||x.category}</small></div>${x.status==='void'?`<p><b>Annullato:</b> ${h(x.void_reason||'')}</p>`:''}
    <p style="white-space:pre-wrap">${h(x.description||'')}</p>${x.witnesses?`<small>Testimoni: ${h(x.witnesses)}</small>`:''}
    <div class="incf">${proofs.map(fb).join('')}</div>
@@ -5405,7 +5403,7 @@ A.tbdnew=async function(dep){const used=new Set(shiftsOf(dep).map(s=>s.code));co
 .prbig{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.prbig button{flex:1 1 180px;min-height:64px;border-radius:16px;font-size:15px}.prmeta{font-size:12px}`;document.head.appendChild(st)})();
 const prDate=x=>x?dl(new Date(x).toLocaleDateString(loc(),{day:'numeric',month:'long',year:'numeric'})):'';
 function prColorize(){const P=document.getElementById('print');if(!P)return;let dp=null;P.querySelectorAll('h2,table').forEach(el=>{if(el.tagName==='H2'){dp=D.departments.find(d=>d.name===el.textContent)||null;return}
-  if(!dp)return;el.querySelectorAll('tbody td:not(.n)').forEach(td=>{const s=sdef(dp.id,td.textContent.trim());if(s&&s.color){td.style.background=`color-mix(in srgb,${s.dot||s.color} 28%,transparent)`;td.style.fontWeight='600'}})})}
+  if(!dp)return;el.querySelectorAll('tbody td:not(.n)').forEach(td=>{const s=sdef(dp.id,td.textContent.trim());if(s&&s.color){td.style.background=`color-mix(in srgb,${s.dot||s.color} 20%,transparent)`;td.style.fontWeight='600'}})})}
 const _print88=A.print;
 A.print=function(mode){if(mode!=='col'&&mode!=='bw')return modal(`<h3>Come vuoi stampare?</h3><p class="muted">I turni di ${monthLabel(ui.month)}. Puoi anche salvare in PDF dalla finestra di stampa.</p><div class="prbig"><button class="primary" data-act="print" data-v="col">🎨 A colori</button><button class="ghost" data-act="print" data-v="bw">⚫ Bianco e nero</button></div>`,`<button class="ghost" data-act="mclose">Annulla</button>`);
   closeModal();const t=ui.tab;if(t==='stampa'&&(isMgr()||editableTeams().length))ui.tab='turni';try{_print88.call(this)}finally{ui.tab=t}

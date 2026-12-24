@@ -4819,5 +4819,7 @@
 "Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Reglas de comodidad: al menos {0} {0:fin de semana libre|fines de semana libres}, sin días aislados, máximo {1} días seguidos ({2} solo en casos excepcionales).",
 "Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Reglas de comodidad: al menos {0} {0:descanso seguido|descansos seguidos}, sin días aislados, máximo {1} días seguidos ({2} solo en casos excepcionales).",
 "Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Reglas de comodidad: sin días aislados, máximo {0} días seguidos ({1} solo en casos excepcionales).",
-"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Horas de los turnos × coste del contrato. Quien no tiene un coste en el contrato no se cuenta: indica el coste por hora en los ajustes del informe"
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Horas de los turnos × coste del contrato. Quien no tiene un coste en el contrato no se cuenta: indica el coste por hora en los ajustes del informe",
+"{0} turno scoperto":"{0} turno sin cubrir",
+"posto scoperto nel mese":"puesto sin cubrir en el mes"
 }}

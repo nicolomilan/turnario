@@ -4823,5 +4823,7 @@
 "Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Pravila udobnosti: slobodni vikendi najmanje {0}, bez izoliranih dana, najviše {1} {1:dan|dana|dana} zaredom ({2} samo iznimno).",
 "Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Pravila udobnosti: slobodni dani zaredom najmanje {0}, bez izoliranih dana, najviše {1} {1:dan|dana|dana} zaredom ({2} samo iznimno).",
 "Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Pravila udobnosti: bez izoliranih dana, najviše {0} {0:dan|dana|dana} zaredom ({1} samo iznimno).",
-"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Sati smjena × trošak iz ugovora. Tko nema trošak u ugovoru, ne računa se: upiši trošak sata u postavkama izvješća"
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Sati smjena × trošak iz ugovora. Tko nema trošak u ugovoru, ne računa se: upiši trošak sata u postavkama izvješća",
+"{0} turno scoperto":"{0} nepokrivena smjena",
+"posto scoperto nel mese":"nepopunjeno mjesto u mjesecu"
 }}

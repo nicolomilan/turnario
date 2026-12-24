@@ -4813,5 +4813,7 @@
 "Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfortregels: minstens {0} {0:vrij weekend|vrije weekenden}, geen losse dagen, maximaal {1} dagen achter elkaar ({2} alleen in uitzonderingen).",
 "Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfortregels: minstens {0} vrije dagen achter elkaar, geen losse dagen, maximaal {1} dagen achter elkaar ({2} alleen in uitzonderingen).",
 "Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Comfortregels: geen losse dagen, maximaal {0} dagen achter elkaar ({1} alleen in uitzonderingen).",
-"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Uren van diensten × contractkosten. Wie geen kosten in het contract heeft, telt niet mee: vul de uurkosten in bij de rapportinstellingen"
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Uren van diensten × contractkosten. Wie geen kosten in het contract heeft, telt niet mee: vul de uurkosten in bij de rapportinstellingen",
+"{0} turno scoperto":"{0} onbezette dienst",
+"posto scoperto nel mese":"onbezette plek in de maand"
 }}
