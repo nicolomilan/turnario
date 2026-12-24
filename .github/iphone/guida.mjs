@@ -1,57 +1,77 @@
-// La pagina del video per chi installa, con il motore di Safari e lo schermo di un iPhone. Uso: node guida.mjs <cartella dell'app> <cartella delle foto>
+// Il sito di presentazione online, con il motore di Safari e gli schermi dell'iPhone. Sola lettura: foto e misure.
+// Uso: node guida.mjs <ignorata> <cartella delle foto>   (MOTORE=edge per provare lo strumento sul computer)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
 const pw = createRequire(process.env.PW || import.meta.url)('playwright');
-const [,, A, F] = process.argv; fs.mkdirSync(F, { recursive: true });
-const tipi = { '.html': 'text/html; charset=utf-8', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.js': 'text/javascript' };
-const srv = http.createServer((q, r) => {
-  const f = path.join(A, decodeURIComponent(q.url.split('?')[0]));
-  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
-  const N = fs.statSync(f).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), a = m ? +m[1] : 0, z = m && m[2] ? Math.min(+m[2], N - 1) : N - 1;
-  r.writeHead(m ? 206 : 200, { 'content-type': tipi[path.extname(f)] || 'application/octet-stream', 'accept-ranges': 'bytes', 'content-length': z - a + 1, ...(m ? { 'content-range': `bytes ${a}-${z}/${N}` } : {}) });
-  fs.createReadStream(f, { start: a, end: z }).on('error', () => {}).pipe(r);
-}).listen(0);
-await new Promise(r => srv.on('listening', r));
-const U = 'http://127.0.0.1:' + srv.address().port + '/installatore.html';
-const b = await pw.webkit.launch(); let ko = 0; const righe = [];
+const F = process.argv[3]; fs.mkdirSync(F, { recursive: true });
+const SITO = process.env.SITO || 'https://nicolomilan.github.io/turnario/';
+const b = process.env.MOTORE === 'edge' ? await pw.chromium.launch({ channel: 'msedge' }) : await pw.webkit.launch();
+const righe = []; let ko = 0;
 const di = t => { righe.push(t); console.log(t); };
 const ok = (n, c, x) => { if (!c) ko++; di((c ? '✓ ' : '✗ ') + n + (c ? '' : ' → ' + JSON.stringify(x))); };
-const giro = async (nome, sigla, tema) => {
-  const c = await b.newContext({ ...pw.devices[nome], colorScheme: tema, locale: 'it-IT' }), p = await c.newPage(), err = [], D = nome + ' ' + tema + ': ';
+const foto = (p, n) => p.screenshot({ path: F + '/' + n + '.jpg', type: 'jpeg', quality: 78, scale: 'css' });
+
+const nuova = async (nome, tema, url, visti) => {
+  const c = await b.newContext({ ...pw.devices[nome], colorScheme: tema, locale: 'it-IT' });
+  await c.addInitScript(v => { window.__COLLAUDO = 1; try { if (v) sessionStorage.setItem('turnario-trepassi', '{"far":3,"done":true}'); } catch (_) {} }, visti);
+  const p = await c.newPage(), err = [];
   p.on('pageerror', e => err.push(String(e))); p.on('console', m => m.type() === 'error' && err.push(m.text()));
-  await p.goto(U, { waitUntil: 'load' });
-  const pronto = await p.waitForFunction(() => document.getElementById('film').readyState > 0, null, { timeout: 30000 }).then(() => true, () => false);
-  const stato = () => p.evaluate(() => { const v = document.getElementById('film'); return { t: v.currentTime, fermo: v.paused, d: v.duration, pronto: v.readyState, err: v.error && v.error.message, l: v.videoWidth, titolo: document.getElementById('adesso').textContent, largo: document.documentElement.scrollWidth, finestra: innerWidth }; });
-  let s = await stato();
-  ok(D + 'il video si carica (durata e misura giuste)', pronto && Math.abs(s.d - 1973.76) < 2 && s.l === 1920 && !s.err, s);
-  ok(D + 'niente scorrimento di lato', s.largo <= s.finestra, s);
-  await p.screenshot({ path: `${F}/${sigla}-1.jpg`, type: 'jpeg', quality: 85 });
-  const a = p.locator('a[href="#tel-libero"]'), t = +(await a.getAttribute('data-t'));
-  await a.scrollIntoViewIfNeeded(); await a.tap(); await p.waitForTimeout(3500); s = await stato();
-  ok(D + 'un tocco su un argomento porta il video lì', Math.abs(s.t - t) < 6 && /Chiedere un giorno libero/.test(s.titolo), { t, s });
-  const prima = s.t; await p.waitForTimeout(2500); s = await stato();
-  ok(D + 'il video va avanti da solo dopo il tocco', !s.fermo && s.t > prima + 1, { prima, s });
-  await p.screenshot({ path: `${F}/${sigla}-2.jpg`, type: 'jpeg', quality: 85 });
-  if (!/landscape/.test(nome)) {
-    await p.evaluate(() => window.scrollTo(0, 1500)); await p.waitForTimeout(500);
-    ok(D + 'il video resta in alto mentre si scorre', await p.evaluate(() => { const r = document.getElementById('film').getBoundingClientRect(); return r.top >= -1 && r.bottom < innerHeight / 2 + 40; }), await p.evaluate(() => document.getElementById('film').getBoundingClientRect().toJSON()));
-    await p.screenshot({ path: `${F}/${sigla}-3.jpg`, type: 'jpeg', quality: 85 });
-  }
-  const bassi = await p.evaluate(() => [...document.querySelectorAll('.capitoli a,.b,.theme,.login,.brand')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 39.5).map(e => e.textContent.trim().slice(0, 30)));
-  ok(D + 'righe e pulsanti facili da toccare', !bassi.length, bassi);
-  await p.tap('#dopo'); await p.waitForTimeout(900); s = await stato(); ok(D + '«Dopo» passa all’argomento seguente', !/Chiedere un giorno libero/.test(s.titolo), s);
-  await p.evaluate(() => { const v = document.getElementById('film'); v.currentTime = 760; return v.play().catch(() => {}); }); await p.waitForTimeout(2500);
-  await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(800);
-  ok(D + 'ricaricata su un argomento, offre di riprendere', /#tel-/.test(p.url()) && /Riprendi da 12:4/.test(await p.textContent('#riprendi')) && !(await p.evaluate(() => document.getElementById('riprendi').hidden)), await p.textContent('#riprendi'));
-  await p.goto('about:blank'); await p.goto(U + '#conviene', { waitUntil: 'load' });
-  await p.waitForFunction(() => /Conviene assumere/.test(document.getElementById('adesso').textContent), null, { timeout: 20000 }).catch(() => {}); s = await stato();
-  ok(D + 'il link a un argomento apre quello', /Conviene assumere/.test(s.titolo) && s.fermo, s);
-  ok(D + 'nessun errore', !err.length, err); await c.close();
+  await p.goto(SITO + url, { waitUntil: 'load', timeout: 45000 }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900);
+  return { c, p, err };
 };
-const lavori = [['iPhone 15', 'i15', 'light'], ['iPhone 15', 'i15-scuro', 'dark'], ['iPhone SE (3rd gen)', 'se', 'light'], ['iPhone 15 landscape', 'i15-lato', 'dark']];
-for (let i = 0; i < lavori.length; i += 2) await Promise.all(lavori.slice(i, i + 2).map(x => giro(...x).catch(e => { ko++; di('✗ ' + x[1] + ' ' + String(e).slice(0, 400)); })));
-await b.close(); srv.close(); di(ko ? ko + ' PROBLEMI' : 'GUIDA SU IPHONE: TUTTO OK');
-console.log('::notice title=guida::' + righe.join('\n').replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A'));
-fs.writeFileSync(F + '/esito.txt', righe.join('\n') + '\n'); process.exit(ko ? 1 : 0);
+const scorri = (p, y, passo = 90) => p.evaluate(([y, passo]) => new Promise(r => { const da = scrollY, d = y - da, n = Math.max(1, Math.ceil(Math.abs(d) / passo)); let i = 0; (function f() { i++; scrollTo({ top: da + d * i / n, behavior: 'instant' }); if (i < n) requestAnimationFrame(f); else setTimeout(r, 300); })(); }), [y, passo]);
+const misura = p => p.evaluate(() => {
+  const W = innerWidth, male = [];
+  const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && +s.opacity > .05 && r.bottom > 0 && r.top < innerHeight; };
+  const tag = e => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' "' + (e.textContent || '').trim().slice(0, 34).replace(/\s+/g, ' ') + '"';
+  const chiuso = e => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(x).overflowX)) return true; return false; };
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.children.length || !vis(e) || !(e.textContent || '').trim()) continue;
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if ((r.right > W + 1 || r.left < -1) && !chiuso(e)) male.push('esce di lato: ' + tag(e) + ' ' + Math.round(r.left) + '…' + Math.round(r.right));
+    if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && s.overflowX !== 'visible') male.push('tagliato: ' + tag(e));
+  }
+  return { largo: document.documentElement.scrollWidth - W, male: [...new Set(male)].slice(0, 8) };
+});
+const stato = p => p.evaluate(() => {
+  const d = document.documentElement, pin = document.getElementById('pin'), r = pin.getBoundingClientRect(), q = pin.querySelector('.pin-in').getBoundingClientRect(), on = document.querySelector('#pin .steps>div.on');
+  return { classi: [...d.classList].filter(x => /^(lockt|pin|hint|iv)/.test(x)).join(' '), y: Math.round(scrollY), corsia: Math.round(r.top) + '/' + Math.round(r.height), scena: +q.top.toFixed(1), passo: [...document.querySelectorAll('#pin .steps>div')].indexOf(on) + 1, p: [...document.querySelectorAll('.sc')].map(x => x.style.getPropertyValue('--p')).join(' '), titolo: on ? on.innerText.replace(/\s+/g, ' ').slice(0, 60) : '' };
+});
+const dito = (p, dy) => p.evaluate(dy => new Promise(r => {
+  const X = innerWidth / 2, Y = innerHeight * .7, T = document.querySelector('#pin .scene') || document.body;
+  const manda = (t, y, su) => { const e = new Event(t, { bubbles: true, cancelable: true }); Object.defineProperty(e, 'touches', { value: su ? [] : [{ clientX: X, clientY: y }] }); T.dispatchEvent(e); };
+  manda('touchstart', Y); let i = 0; (function f() { i++; manda('touchmove', Y + dy * i / 10); if (i < 10) requestAnimationFrame(f); else { manda('touchend', Y + dy, true); r(); } })();
+}), dy);
+const trema = p => p.evaluate(() => new Promise(r => { const q = document.querySelector('#pin .pin-in'), t0 = performance.now(), v = []; (function f() { v.push(q.getBoundingClientRect().top); if (performance.now() - t0 < 1200) requestAnimationFrame(f); else r([Math.min(...v), Math.max(...v)].map(x => +x.toFixed(1))); })(); }));
+
+const sezioni = async (nome, sigla, tema) => {
+  const { c, p, err } = await nuova(nome, tema, 'sito.html?lang=it', true), D = nome + ' ' + tema + ': ';
+  const fine = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), passo = await p.evaluate(() => Math.round(innerHeight * .8)); let n = 0; const tutti = [];
+  for (let y = 0; y <= fine + passo; y += passo) { await scorri(p, Math.min(y, fine)); await p.waitForTimeout(650); const m = await misura(p); if (m.largo > 0) tutti.push('la pagina scorre di lato di ' + m.largo); tutti.push(...m.male); await foto(p, sigla + '-' + tema + '-' + String(++n).padStart(2, '0')); if (n > 34) break; }
+  ok(D + 'sito, ' + n + ' schermate: niente fuori posto', !tutti.length, [...new Set(tutti)].slice(0, 14)); ok(D + 'sito: nessun errore', !err.length, err.slice(0, 4)); await c.close();
+};
+const passi = async (nome, sigla, tema) => {
+  const { c, p, err } = await nuova(nome, tema, 'sito.html?lang=it', false), D = nome + ' ' + tema + ', Tre passi: ';
+  const top = await p.evaluate(() => document.getElementById('pin').getBoundingClientRect().top + scrollY), H = await p.evaluate(() => innerHeight);
+  await scorri(p, top - H); await scorri(p, top + 30, 28); const S = [await stato(p)];
+  di('  ' + D + 'arrivo   ' + JSON.stringify(S[0])); ok(D + 'arrivando la sezione si ferma', /lockt/.test(S[0].classi), S[0]);
+  const t = await trema(p); ok(D + 'da ferma non trema', t[1] - t[0] <= 2 || Math.abs(t[0]) > 40, t); di('  ' + D + 'posizione della scena in 1,2 secondi: ' + t.join(' … ')); await p.waitForTimeout(2600);
+  for (let i = 1; i <= 3; i++) {
+    const s = await stato(p); di('  ' + D + 'passo ' + i + '  ' + JSON.stringify(s)); await foto(p, sigla + '-' + tema + '-passo' + i);
+    ok(D + 'si vede il passo ' + i + ', finito e al suo posto', s.passo === i && +s.p.split(' ')[i - 1] > .98 && Math.abs(s.scena) < 3, s);
+    await dito(p, -170); await p.waitForTimeout(i < 3 ? 3600 : 1800);
+  }
+  const f = await stato(p); di('  ' + D + 'uscita   ' + JSON.stringify(f)); await foto(p, sigla + '-' + tema + '-passo4-uscita'); ok(D + 'dopo il terzo la pagina prosegue', !/lockt/.test(f.classi) && f.scena < -40, f);
+  const y1 = await p.evaluate(() => scrollY); await scorri(p, y1 + H); const y2 = await p.evaluate(() => scrollY); ok(D + 'poi si scorre in basso', y2 > y1 + H * .8, { y1, y2 });
+  await scorri(p, y2 - H * 2); const y3 = await p.evaluate(() => scrollY); ok(D + 'e si torna in alto', y3 < y2 - H, { y2, y3 }); ok(D + 'nessun errore', !err.length, err.slice(0, 4)); await c.close();
+};
+const demo = async (nome, sigla, tema) => {
+  const { c, p, err } = await nuova(nome, tema, 'demo.html?lang=it', true), D = nome + ' ' + tema + ', demo: ', tutti = [];
+  const fine = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), passo = await p.evaluate(() => Math.round(innerHeight * .85)); let n = 0;
+  for (let y = 0; y <= fine + passo; y += passo) { await scorri(p, Math.min(y, fine)); await p.waitForTimeout(450); const m = await misura(p); if (m.largo > 0) tutti.push('la pagina scorre di lato di ' + m.largo); tutti.push(...m.male); await foto(p, sigla + '-' + tema + '-demo' + (++n)); if (n > 9) break; }
+  ok(D + n + ' schermate: niente fuori posto', !tutti.length, [...new Set(tutti)].slice(0, 10)); ok(D + 'nessun errore', !err.length, err.slice(0, 4)); await c.close();
+};
+const giri = [];
+for (const [nome, sigla] of [['iPhone 15', 'i15'], ['iPhone SE (3rd gen)', 'se']]) for (const tema of sigla === 'i15' ? ['light', 'dark'] : ['light']) giri.push([sezioni, nome, sigla, tema], [passi, nome, sigla, tema], [demo, nome, sigla, tema]);
+await Promise.all([0, 1, 2].map(async k => { for (const [i, [f, ...x]] of giri.entries()) if (i % 3 === k) try { await f(...x); } catch (e) { ko++; di('✗ ' + f.name + ' ' + x.join(' ') + ' interrotto: ' + String(e).slice(0, 300)); } }));
+di(ko ? ko + ' COSE DA GUARDARE' : 'SITO SU IPHONE: TUTTO OK'); fs.writeFileSync(F + '/esito.txt', righe.join('\n') + '\n'); await b.close(); process.exit(0);
