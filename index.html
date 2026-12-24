@@ -454,13 +454,9 @@ nav.bottom .rocket::before{display:none}
 /* riquadri grandi solo in blu: da fare (todo) e fatto (done). Rosso, ambra e verde restano nelle etichette piccole, dove dicono uno stato */
 :root{--todo:rgba(10,102,194,.11);--done:rgba(10,102,194,.055)}
 @media (prefers-color-scheme:dark){:root{--todo:rgba(26,115,217,.24);--done:rgba(26,115,217,.13)}}
-/* turni in gradazioni di blu: fondo (tn), scritta (ti) e puntino (td); 1-3 chiari, 4 il blu dell'app, 5-6 scuri, 7-8 grigi */
-:root{--tn1:#DCEBFF;--tn2:#B5D6FF;--tn3:#7DB8FB;--tn4:#1A73D9;--tn5:#0A4C94;--tn6:#0B3763;--tn7:#E3E6EB;--tn8:#6B7787;
-  --ti1:#0A4C94;--ti2:#083F7C;--ti3:#04203F;--ti4:#fff;--ti5:#fff;--ti6:#fff;--ti7:#2F3B4A;--ti8:#fff;
-  --td1:#9CCBFF;--td2:#79B6FA;--td3:#5AA2F0;--td4:#1A73D9;--td5:#0A4C94;--td6:#0B3763;--td7:#A9B2BE;--td8:#6B7787}
-@media (prefers-color-scheme:dark){:root{--tn1:#8FC3FF;--tn2:#5FA6F2;--tn3:#3D8BEB;--tn4:#1A5FB4;--tn5:#1D3F66;--tn6:#1B2A3D;--tn7:#3A3F47;--tn8:#23272E;
-  --ti1:#05264A;--ti2:#04203F;--ti3:#031B36;--ti4:#fff;--ti5:#CFE5FF;--ti6:#9CCBFF;--ti7:#E3E6EB;--ti8:#C5CBD4;
-  --td1:#B9DAFF;--td2:#8FC3FF;--td3:#6CB4FF;--td4:#1A73D9;--td5:#2F6DB0;--td6:#2C4E78;--td7:#7C8592;--td8:#565E6B}}
+/* eventi e giorni preferiti in gradazioni di blu: fondo (tn) e scritta (ti). I turni hanno ognuno il suo colore: vedi coloraTurni */
+:root{--tn1:#DCEBFF;--tn2:#B5D6FF;--tn5:#0A4C94;--tn7:#E3E6EB;--ti1:#0A4C94;--ti2:#083F7C;--ti5:#fff;--ti7:#2F3B4A}
+@media (prefers-color-scheme:dark){:root{--tn1:#8FC3FF;--tn2:#5FA6F2;--tn5:#1D3F66;--tn7:#3A3F47;--ti1:#05264A;--ti2:#04203F;--ti5:#CFE5FF;--ti7:#E3E6EB}}
 </style>
 </head>
 <body>
@@ -809,7 +805,7 @@ async function loadAll(){
       sel(sb.from('seasons').select('*').eq('business_id',b).order('from_md'))]);
     const reqIds=[...new Set(days.map(x=>x.request_id).concat(offers.map(o=>o.request_id)))];
     const requests=reqIds.length?await sel(sb.from('requests').select('*').in('id',reqIds).order('created_at',{ascending:false})):[];
-    toniTurni(shifts);
+    coloraTurni(shifts);
     D={me,business,departments,shifts,members,months:ms,assignments:assignments0,days,offers,notifs,log,requests,needs,events,pubs,leaves,occ:new Map(occ.map(o=>[o.day,o.rooms])),occx:new Map(occ.map(o=>[o.day,o])),snotes,rwins,keeps,snaps,acks,seasons,locks:new Set(locks.map(l=>l.member_id+'|'+l.day))};D.leaves=hideWhy(leaves,abs);
     // (serve per "Vedi come": il server già nasconde le bozze a chi non fa i turni)
     D.assignments=assignments0.filter(a=>{const m=mem(a.member_id);return !m||canEditTeam(m.department_id)||isPublished(m.department_id,a.day.slice(0,7))});
@@ -855,14 +851,14 @@ const OST={pending:'in attesa',accepted:'ha accettato ✓',declined:'ha rifiutat
 
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('on'),3200)}
 function modal(html,actions,keep){const M=document.getElementById('modal'),box=keep&&M.querySelector('.box');if(box){const y=box.scrollTop;box.innerHTML=`<button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div>`;box.scrollTop=y;return}M.innerHTML=`<div class="back"><div class="box"><button class="mx" data-act="mclose" aria-label="Chiudi">✕</button>${html}<div class="row" style="justify-content:flex-end;margin-top:6px">${actions}</div></div></div>`}
-// gradazione di ogni turno del reparto, in ordine di orario: 1-4 di giorno, 6 la notte (5 la seconda notte), 8 i corsi
-const toniTurni=L=>{const per={};L.forEach(s=>{if(s.is_course)s.tono=8;else(per[s.department_id]=per[s.department_id]||[]).push(s)});
-  const notte=s=>s.start_time>='20:30'||(s.end_time<s.start_time&&s.end_time>'03:00');
-  Object.values(per).forEach(g=>{const o=g.slice().sort((a,b)=>a.start_time<b.start_time?-1:a.start_time>b.start_time?1:(a.position||0)-(b.position||0)),gg=o.filter(s=>!notte(s)),T=[[],[4],[1,4],[1,2,4],[1,2,3,4]][gg.length]||[1,2,3,4,5,7,8];
-    gg.forEach((s,i)=>{s.tono=T[i%T.length]});o.filter(notte).forEach((s,i)=>{s.tono=i?5:6})});
-  L.forEach(s=>{s.color=`var(--tn${s.tono})`;s.ink=`var(--ti${s.tono})`;s.dot=`var(--td${s.tono})`});return L};
-const fondoT=s=>s&&s.color?`background:${s.color};color:${s.ink||'#fff'};text-shadow:none`:'background:#8E8E93';
-const chiaroT=s=>s.tono?s.tono<4||s.tono===7:lightCol(s.color);
+// ogni turno ha il suo colore, quello salvato per l'hotel; se in un reparto due turni hanno lo stesso, il secondo ne prende uno che lì non usa nessuno
+const TINTE=['#D97706','#2563EB','#4C1D95','#0F9F6E','#BE123C','#0E7490','#A21CAF'];
+const coloraTurni=L=>{const rep={},hex=s=>/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color.toUpperCase():'';L.forEach(s=>(rep[s.department_id]=rep[s.department_id]||[]).push(s));
+  Object.values(rep).forEach(g=>{const salvati=new Set(g.map(hex)),usati=new Set(),libero=()=>TINTE.find(x=>!usati.has(x)&&!salvati.has(x))||TINTE.find(x=>!usati.has(x));
+    g.sort((a,b)=>(a.position||0)-(b.position||0)||(a.start_time<b.start_time?-1:a.start_time>b.start_time?1:0)||(a.code<b.code?-1:1)).forEach(s=>{const c=hex(s);
+      s.color=c&&!usati.has(c)?c:libero()||c||TINTE[0];usati.add(s.color);s.ink=lightCol(s.color)?'#1D1D1F':'#fff';s.dot=s.color})});return L};
+const fondoT=s=>s&&s.color?`background:${s.color};color:${s.ink||'#fff'}`:'background:#8E8E93';
+const chiaroT=s=>lightCol(s.color);
 function lightCol(c){const m=/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(c||'').trim());if(!m)return false;let x=m[1];if(x.length===3)x=x.split('').map(k=>k+k).join('');const[r,g,b]=[0,2,4].map(i=>parseInt(x.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.45}
 function confirmBox(text,ok,fn,danger){modal(`<p>${text}</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mok" ${danger?'style="background:#B91C1C"':''}>${h(ok)}</button>`);confirmBox._fn=fn}
 const closeModal=()=>document.getElementById('modal').innerHTML='';
@@ -5407,7 +5403,7 @@ A.tbdnew=async function(dep){const used=new Set(shiftsOf(dep).map(s=>s.code));co
 .prbig{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.prbig button{flex:1 1 180px;min-height:64px;border-radius:16px;font-size:15px}.prmeta{font-size:12px}`;document.head.appendChild(st)})();
 const prDate=x=>x?dl(new Date(x).toLocaleDateString(loc(),{day:'numeric',month:'long',year:'numeric'})):'';
 function prColorize(){const P=document.getElementById('print');if(!P)return;let dp=null;P.querySelectorAll('h2,table').forEach(el=>{if(el.tagName==='H2'){dp=D.departments.find(d=>d.name===el.textContent)||null;return}
-  if(!dp)return;el.querySelectorAll('tbody td:not(.n)').forEach(td=>{const s=sdef(dp.id,td.textContent.trim());if(s&&s.color){td.style.background=`color-mix(in srgb,${s.dot||s.color} 28%,transparent)`;td.style.fontWeight='600'}})})}
+  if(!dp)return;el.querySelectorAll('tbody td:not(.n)').forEach(td=>{const s=sdef(dp.id,td.textContent.trim());if(s&&s.color){td.style.background=`color-mix(in srgb,${s.dot||s.color} 20%,transparent)`;td.style.fontWeight='600'}})})}
 const _print88=A.print;
 A.print=function(mode){if(mode!=='col'&&mode!=='bw')return modal(`<h3>Come vuoi stampare?</h3><p class="muted">I turni di ${monthLabel(ui.month)}. Puoi anche salvare in PDF dalla finestra di stampa.</p><div class="prbig"><button class="primary" data-act="print" data-v="col">🎨 A colori</button><button class="ghost" data-act="print" data-v="bw">⚫ Bianco e nero</button></div>`,`<button class="ghost" data-act="mclose">Annulla</button>`);
   closeModal();const t=ui.tab;if(t==='stampa'&&(isMgr()||editableTeams().length))ui.tab='turni';try{_print88.call(this)}finally{ui.tab=t}

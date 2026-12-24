@@ -135,4 +135,10 @@ T.leaves=[ferie('m','sara','2027-01-05','2027-01-06',0,{kind:'malattia',status:'
 ok('due giorni di malattia: due posti scoperti',r.scoperti===2,r);ok('… l\'organico previsto e il voto del reparto restano quelli',r.sotto===0&&r.voto===prima.voto,{prima,r});
 T.assignments.find(a=>a.day==='2027-01-05').member_id='capo';r=await report();ok('un collega prende il primo: ne resta uno',r.scoperti===1,r);
 T.leaves[0].kind='ferie';r=await report();ok('in ferie con un turno accettato: il posto è coperto',r.scoperti===0,r);
+console.log('Un turno nuovo ha un colore suo');
+// Value: protects=un turno aggiunto a mano si distingue dagli altri del suo reparto; fails_when=il colore torna a caso o ripete uno già usato mentre ce ne sono
+//   di liberi; why_new=prima usciva a caso; seam=database finto; no_claim=il colore scelto quando i sette sono tutti usati
+hotel();{const turno=(k,color,dep=SALA)=>({id:'tt'+k,business_id:B,department_id:dep,code:'T'+k,name:'Turno '+k,start_time:'07:00',end_time:'15:00',color,position:k,need:1});
+T.shift_types=[turno(1,'#d97706'),turno(2,'#2563EB'),turno(3,'#4C1D95','altro')];const nuovo=async code=>{const x=await chiama('direttore','add_shift',{department_id:SALA,code,name:'Turno '+code,start_time:'09:00',end_time:'17:00',break_min:30}),s=T.shift_types.find(y=>y.code===code);return{stato:x.stato,colore:s&&s.color,errore:x.stato===200?undefined:x}};
+const a=await nuovo('G');ok('prende il primo colore che il reparto non usa',a.stato===200&&a.colore==='#4C1D95',a);const b=await nuovo('H');ok('il successivo ne prende un altro ancora',b.stato===200&&b.colore==='#0F9F6E',b);}
 console.log(bad?`SERVER: ${bad} PROBLEMI`:'SERVER: TUTTO OK');process.exit(bad?1:0);

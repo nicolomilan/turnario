@@ -1585,8 +1585,11 @@ H.add_shift = async (me, p) => {
   const code = String(p.code || '').trim().toUpperCase();
   if (!/^[A-Z]{1,2}$/.test(code) || code === 'R') fail(400, 'Sigla: 1-2 lettere, diversa da R.');
   if (!/^\d\d:\d\d$/.test(p.start_time) || !/^\d\d:\d\d$/.test(p.end_time)) fail(400, 'Orari non validi.');
+  // ogni turno ha il suo colore: il primo che nel reparto non c'è ancora, così non se ne confondono due
   const colors = ['#D97706', '#2563EB', '#4C1D95', '#0F9F6E', '#BE123C', '#0E7490', '#A21CAF'];
-  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, break_min: breakCheck({ ...p, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null }), name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
+  const usati = ((await q(db.from('shift_types').select('color').eq('department_id', p.department_id))) || []).map((s: any) => String(s.color || '').toUpperCase());
+  const color = colors.find((c) => !usati.includes(c)) || colors[usati.length % colors.length];
+  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, break_min: breakCheck({ ...p, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null }), name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color, position: 99 });
   if (error) fail(400, /duplicate/.test(error.message) ? 'Sigla già usata in questo reparto.' : error.message);
   return { ok: true };
 };
