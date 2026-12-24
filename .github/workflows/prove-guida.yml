@@ -1,0 +1,26 @@
+# Ramo di prova: la pagina del video per chi installa, con il motore di Safari. Nessuna password, nessun dato, main non si tocca.
+name: Guida su iPhone
+on:
+  push:
+    branches: [prove-guida]
+permissions:
+  contents: write
+jobs:
+  guida:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Strumenti
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter > /tmp/caratteri.txt 2>&1
+          cd .github/iphone && npm install --no-audit --no-fund --silent && npx playwright install --with-deps webkit > /tmp/installa.txt 2>&1 || { tail -20 /tmp/installa.txt; exit 1; }
+      - name: Prova
+        run: PW="$PWD/.github/iphone/package.json" node .github/iphone/guida.mjs "$PWD" /tmp/foto
+      - name: Foto su un ramo a parte (prove-guida-foto-numero)
+        if: always()
+        run: |
+          git checkout -q --orphan prove-guida-foto && git rm -rfq . && cp /tmp/foto/* . && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Guida su iPhone: dati finti" && git push -q origin HEAD:refs/heads/prove-guida-foto-${{ github.run_number }}
