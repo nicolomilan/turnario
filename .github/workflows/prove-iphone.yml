@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: /tmp/fogli, merge-multiple: true }
-      - name: Risultati su un ramo a parte (prove-iphone-foto)
+      - name: Risultati su un ramo a parte (prove-iphone-foto-numero)
         run: |
           git checkout -q --orphan prove-iphone-foto && git rm -rfq . && cp /tmp/fogli/* . && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Schermate iPhone: dati finti" && git push -q -f origin prove-iphone-foto
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Schermate iPhone: dati finti" && git push -q origin HEAD:refs/heads/prove-iphone-foto-${{ github.run_number }}
