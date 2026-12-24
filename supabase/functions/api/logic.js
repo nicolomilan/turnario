@@ -559,7 +559,8 @@ export function shortRests(seq, pre = [], fixedOff = () => false) {
 // fixed: { id: { giorno: {code, skill} } } celle che non si toccano (bloccate, già passate, altre persone)
 // history: { id: {nights, weekends, holidays} } lavorati negli ultimi 12 mesi → equità nel tempo
 // holidays: giorni festivi del mese; current: turni attuali (per "meno cambi"); weights: {fair, comfort, stable}
-export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {}, hoursT = {}, peaks = [], dayPeaks = () => [] }) {
+// from: primo giorno da preparare (0 = tutto il mese); quelli prima sono celle fisse
+export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skills = {}, needs = [], memberRules = {}, dow = () => -1, dayAdjust = () => [], fixed = {}, history = {}, holidays = [], current = null, weights = {}, targetAdj = {}, team = {}, prefs = {}, caps = {}, lastResort = {}, hoursT = {}, peaks = [], dayPeaks = () => [], from = 0 }) {
   const wf = weights.fair ?? 1, wc = weights.comfort ?? 1, ws = weights.stable ?? 0;
   const hol = new Set(holidays);
   const isWE = (md) => dow(md) === 0 || dow(md) === 6;
@@ -674,6 +675,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       const sl = slots.find((x) => x.need > 0 && x.code === f.code && (x.skill || null) === (f.skill || null)) || slots.find((x) => x.need > 0 && x.code === f.code && (!x.skill || !f.skill));
       if (sl) sl.need--;
     }
+    // giorni prima dell'inizio (passati o non richiesti): non si coprono più, quindi i posti rimasti vuoti non sono turni scoperti di questo piano
+    if (md < from) { SLOT[md] = SLOT[md].map((x, i) => ({ ...x, need: x.need - slots[i].need })); for (const x of slots) x.need = 0; }
     for (const sl of slots) {
       const avg = emps.reduce((a, x) => a + cnt[x][sl.code], 0) / (emps.length || 1);
       for (let k = 0; k < sl.need; k++) {
@@ -967,6 +970,18 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
     const parts = { unc, exc, soft, iso, short, comfort, cWe, cBl, changes, fair, fairWE, fairN, fairO, base, team: teamIssues, pw: priorityWeights(rules), fx: F, flexUsed, rhy };
     return { seq, skillSeq: sk, score: scoreOf(parts, weights), parts, uncovered: unc, exceptions: exc, isolated: iso, shortRests: shortBy, comfortMisses: comfort, changes, teamIssues, flexUsed, over };
   };
+  // posti vuoti a mese finito: un rinforzo può averne coperto uno che durante il calcolo era stato contato come scoperto
+  if (unc) {
+    let vuoti = 0;
+    for (let md = from; md < n; md++) {
+      const posti = SLOT[md].filter((x) => x.need > 0).map((x) => ({ ...x })), presi = new Set();
+      const siede = (va) => { for (const x of posti) for (const e of emps) if (x.need > 0 && seq[e][md + P] === x.code && !presi.has(e) && va(e, x)) { presi.add(e); x.need--; if (!fx(e, md)) sk[e][md] = x.skill || null; } };
+      siede((e, x) => (sk[e][md] || null) === (x.skill || null)); // chi ha già quella mansione
+      siede((e, x) => (fx(e, md) ? !x.skill || !sk[e][md] : !sk[e][md] && has(e, x.skill))); // celle fisse e rinforzi
+      vuoti += posti.reduce((a, x) => a + x.need, 0);
+    }
+    unc = Math.min(unc, vuoti);
+  }
   const r = conta(seq, sk, unc);
   // rifinitura: riposi di almeno due giorni di fila (solo sui piani già scelti, vedi planVariants). Parte da questo piano; null se non trova di meglio
   const rifinisci = (iters, pesi, ms) => { const mesi = Object.fromEntries(emps.map((e) => [e, seq[e].slice()])), man = Object.fromEntries(emps.map((e) => [e, sk[e].slice()]));
