@@ -36,23 +36,28 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   ok('nessun errore (responsabile di team)',!errs.length,errs.join(' | '));
 }
 
-// 1b) direzione con "ogni capo prepara i turni del suo reparto": in "Da gestire" solo quello che può decidere lei
-// Value: protects=il numero su Richieste non promette richieste che il server rifiuta, e quelle del capo reparto arrivano alla direzione;
-//   fails_when=lvMay non segue più decide_leave; why_new=le altre prove hanno la direzione che decide tutto; seam=finto server; no_claim=il server vero è in t81
+// 1b) direzione in un hotel con i capi reparto: decide tutto anche lei, e la vecchia scelta "ogni capo il suo reparto" non conta più
+// Value: protects=la direzione vede e decide le ferie di tutti anche dove c'è un capo, e "Approva tutte" non decide i permessi di poche ore, dove serve una scelta;
+//   fails_when=un reparto con il capo torna chiuso alla direzione, o "Approva tutte" prende anche un permesso a ore; why_new=le altre prove non hanno capi reparto; seam=finto server; no_claim=il server vero è in t81 e t98
 {const {w,click,errs,calls}=await boot({role:'manager',published:true,now:NOW});const D=w.document;await wait(300);
-  w.eval(`D.business.rules={...D.business.rules,dirEditsAll:false};D.departments[0].scheduler_id='m2';
+  // la scelta di prima può essere ancora scritta nelle regole dell'hotel: non cambia più niente
+  w.eval(`D.business.rules={...D.business.rules,dirEditsAll:false};D.departments[0].scheduler_id='m2';window.__ore=false;
    window.__ko=false;const _o=api;api=async(a,p)=>{if(a!=='leaves_overview')return _o(a,p);window.__n=(window.__n||0)+1;if(window.__ko)throw new Error('rete');
     const P=(id,member_id)=>({id,member_id,kind:'ferie',status:'pending',date_from:'2026-12-28',date_to:'2026-12-29',days:2,name:'Persona '+member_id,left:9,afterYearEnd:9,unit:'giorni',created_at:'2026-12-18T10:00:00Z'});
-    return{year:p.year,canDecide:true,mine:[],people:[{id:'m2',name:'Persona m2',department_id:'d1'},{id:'m3',name:'Persona m3',department_id:'d1'}],pending:p.year===2026?[P('capo','m2'),P('altro','m3')]:[]}};
+    return{year:p.year,canDecide:true,mine:[],people:[{id:'m2',name:'Persona m2',department_id:'d1'},{id:'m3',name:'Persona m3',department_id:'d1'}],pending:p.year===2026?[P('capo','m2'),P('altro','m3'),...(window.__ore?[{...P('ore','m3'),kind:'permesso',date_from:'2026-12-22',date_to:'2026-12-22',time_from:'07:00',time_to:'09:00',back:true,days:0,hours:2,unit:'ore',permit:{made:true,hours:2,shifts:[{day:'2026-12-22',code:'M',name:'Mattina',before:'07:00–15:00',after:'09:00–15:00'}],noBack:null}}]:[])]:[]}};
    ui.lvp=null;ui.tab='richieste';render();lvpLoad()`);await wait(200);
   const txt=()=>D.querySelector('#app main').textContent.replace(/\s+/g,' ');
-  ok('la richiesta del capo reparto si vede, quella del suo team no',!!D.querySelector('#app [data-act="lvok"][data-v="capo"]')&&!D.querySelector('#app [data-act="lvok"][data-v="altro"]')&&w.eval('reqQueue().lv.length')===1,txt().slice(0,300));
+  ok('la direzione vede e può decidere sia la richiesta del capo reparto sia quella del suo team',!!D.querySelector('#app [data-act="lvok"][data-v="capo"]')&&!!D.querySelector('#app [data-act="lvok"][data-v="altro"]')&&w.eval('reqQueue().lv.length')===2,txt().slice(0,300));
   // la stessa regola nella pagina Ferie e permessi, e in "Approva tutte" che raccoglie i suoi pulsanti
   const ferie=async()=>{w.eval("ui.lv=null;ui.lvYear=2026;ui.tab='ferie';render()");await wait(200);return{si:[...D.querySelectorAll('#app [data-act="lvok"]')].map(b=>b.dataset.v).join(),no:[...D.querySelectorAll('#app [data-act="lvno"]')].map(b=>b.dataset.v).join(),tutte:/Approva tutte/.test(txt()),chi:(txt().match(/La decide il capo reparto\./g)||[]).length}};
-  {const f=await ferie();ok('Ferie e permessi: pulsanti solo dove decide la direzione, sull\'altra c\'è scritto chi decide',f.si==='capo'&&f.no==='capo'&&!f.tutte&&f.chi===1,f)}
-  w.eval("ui.dev=false;D.business.rules={...D.business.rules,dirEditsAll:true};lvpStale();lvpLoad()");await wait(200);
-  {const f=await ferie();ok('… se prepara i turni di tutti, li ha su tutte e due, con "Approva tutte"',f.si==='capo,altro'&&f.no==='capo,altro'&&f.tutte&&f.chi===0,f);w.eval("ui.tab='richieste';render()")}
-  ok('se la direzione prepara i turni di tutti, li vede tutti e due',w.eval('reqQueue().lv.length')===2,w.eval('JSON.stringify(ui.lvp)'));
+  {const f=await ferie();ok('Ferie e permessi: pulsanti su tutte e due, con "Approva tutte"',f.si==='capo,altro'&&f.no==='capo,altro'&&f.tutte&&f.chi===0,f)}
+  // un permesso di poche ore si decide aprendolo (turno più corto o giorno libero?): non ha "Approva" a un tocco e "Approva tutte" lo lascia stare
+  w.eval("window.__ore=true;lvpStale();lvpLoad()");await wait(200);
+  {const f=await ferie();ok('un permesso di poche ore in attesa ha "Decidi", non "Approva"',f.si==='capo,altro'&&!!D.querySelector('#app [data-act="permok"][data-v="ore"]'),[f,txt().slice(0,400)]);
+   const prima=calls.length;await click('bulk','lvok');await click('mok');await wait(400);
+   const dec=calls.slice(prima).filter(c=>c.action==='decide_leave').map(c=>c.id);ok('"Approva tutte" decide le due ferie e non il permesso di poche ore',dec.join()==='capo,altro',dec)}
+  w.eval("window.__ore=false;closeModal();lvpStale();lvpLoad();ui.tab='richieste';render()");await wait(200);
+  ok('in Da gestire il conto è lo stesso',w.eval('reqQueue().lv.length')===2,w.eval('JSON.stringify(ui.lvp)'));
   // lettura non riuscita: si dice, non "Niente da gestire"
   w.eval("window.__ko=true;ui.lvp=null;render();lvpLoad()");await wait(200);
   ok('errore di caricamento: si dice e c\'è "Riprova", niente "Niente da gestire"',/Non riesco a caricare le ferie in attesa\. Riprova/.test(txt())&&!/Niente da gestire/.test(txt()),txt().slice(0,300));
@@ -60,7 +65,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   ok('… e la tessera in Home dice "non caricate", non "0 ferie e permessi da approvare"',/Ferie in attesa: non caricate/.test(txt())&&!/0 ferie e permessi da approvare/.test(txt()),txt().slice(0,400));w.eval('D.offers=[]');
   w.eval("window.__ko=false;ui.tab='richieste';render()");await click('lvpretry');await wait(200);
   ok('"Riprova" le carica',w.eval('reqQueue().lv.length')===2&&!/Non riesco a caricare/.test(txt()),txt().slice(0,300));
-  ok('nessun errore (direzione, ogni capo il suo reparto)',!errs.length,errs.join(' | '));
+  ok('nessun errore (direzione, hotel con i capi reparto)',!errs.length,errs.join(' | '));
 }
 
 // 2) dipendente: nessuna chiamata in più; "chiedi a un collega" segue subito Dal/Al; ferie dell'anno prossimo; settimana con il mese; inglese

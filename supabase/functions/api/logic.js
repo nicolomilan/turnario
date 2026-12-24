@@ -330,6 +330,8 @@ const GIRI = 14, OGNI = 100, CALDO = 65; // giri del passo 1; ogni quante mosse 
 // Un riposo da solo va bene se dopo si lavora poco. È scomodo quando dopo ci sono almeno DOPO giorni di lavoro di fila; il caso da evitare
 // è 5 giorni, un riposo, altri 5 (decisione del titolare, 23/12/2026)
 export const DOPO = 4, SHORT_COST = 30; // SHORT_COST: punteggio di un riposo scomodo in scoreOf (un giorno di lavoro isolato pesa 25)
+// con un solo riposo a settimana il riposo da solo è la regola: non costa. Costa ogni giorno di fila oltre il quinto, così le serie vengono pari (5 e 5, non 6 e 2)
+const SERIE = 5, LUNGA = { rifinitura: 600, scelta: 0.15 };
 // quanto costa ogni difetto (scelti provando 57 mesi tipo). Un riposo da solo: poco se dopo si lavorano 1-3 giorni (lieve), meno di un
 // giorno in meno del contratto se sono 4 (medio), di più se sono 5 o più (solo)
 const TIDY = { legge: 6000, scoperto: 3000, facoltativo: 700, sesto: 1100, solo: 900, medio: 300, lieve: 100, isolato: 560, weekend: 1870, blocco: 1040, contratto: [450, 1200], settimana: 120, equita: 7.4, ritmo: 15 };
@@ -365,10 +367,11 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
   // la scala di priorità del responsabile sposta i pesi della comodità; chi sta bene con un giorno libero da solo lo può avere
   const sc = (k, base) => (PW ? PW[k] * 8 : base), kSei = sc('sixth', TIDY.sesto), kIso = sc('isolated', TIDY.isolato) * wc * (F.isolated / 100), kWe = sc('weekend', TIDY.weekend) * wc * (F.weekend / 100), kBl = sc('block', TIDY.blocco) * wc * (F.block / 100), kRit = RHM === 'off' ? 0 : TIDY.ritmo * RK * wc;
   const gusto = emps.map((e) => { const pf = prefs[e]; return pf && pf.mgr && pf.mgr.single ? pf.mgr.single : pf && pf.emp && pf.emp.w > 0 ? pf.emp.single : null; });
-  const kUno = (k, no) => gusto.map((v) => k * wc * (v === 'ok' ? 0.15 : v === 'no' ? no : 1)), kSolo = kUno(TIDY.solo, 1.4), kMedio = kUno(TIDY.medio, 3), kLieve = kUno(TIDY.lieve, 6);
+  const kUno = (k, no) => gusto.map((v) => (rpw < 2 ? 0 : k * wc * (v === 'ok' ? 0.15 : v === 'no' ? no : 1))), kSolo = kUno(TIDY.solo, 1.4), kMedio = kUno(TIDY.medio, 3), kLieve = kUno(TIDY.lieve, 6);
   const nWe = known && (rules.freeWeekends || 0) > 0 && wkEnds.length >= rules.freeWeekends ? rules.freeWeekends : 0, nBl = known && (rules.restBlock || 0) > 1 ? rules.restBlock : 0, exC = exCap(rules);
   const hasH = emps.map((e) => hoursT[e] != null && hoursT[e] > 0), wd0 = q.map((s) => { let w = 0; for (let d = P; d < L; d++) if (s[d] >= 0) w++; return w; });
   const capD = emps.map((e, i) => Math.max(wd0[i], capOf(e))), capH = emps.map((e, i) => (hasH[i] ? Math.max(hw[e], hoursT[e] + 1) : Infinity));
+  const lungaDa = rpw < 2 ? Math.min(SERIE, rules.maxConsec) : Infinity, kLunga = LUNGA.rifinitura * wc; // dopo quanti giorni di fila costa il giorno in più
   let regole = 0; // regole rotte nell'ultima persona contata
   const persona = (i) => {
     const e = emps[i], s = q[i], pf = prefs[e], D = lim[i], sf = soft[i], cn = curN ? curN[i] : null, lk = lock[i];
@@ -380,7 +383,7 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
       if (rest) { dopo = rest === 1 && (d - 1 < P || !lk[md - 1]); if (dopo) c += kLieve[i]; }
       const pr = rest === 0 && d ? s[d - 1] : -1; run++; rest = 0;
       if (dopo && run >= DOPO) { if (run === DOPO) c += kMedio[i] - kLieve[i]; else { c += kSolo[i] - kMedio[i]; dopo = false; } }
-      if (run > rules.maxConsec) { if (run > exC) bad++; else if (md >= 0) sei++; }
+      if (run > rules.maxConsec) { if (run > exC) bad++; else if (md >= 0) sei++; } else if (run > lungaDa && md >= 0) c += kLunga;
       if (pr >= 0 && t < S && pr < S) { const g = pr * (S + 1) + t; if (vietato[g]) bad++; if (md > 0) { if (salto[g]) sal++; else if (pr !== t) cam++; } }
       if (kN > 0) for (let j = 1; j <= kN && d - j >= 0; j++) { const y = s[d - j]; if (y >= 0) { if (isN[y] && !(j === 1 && isN[t])) bad++; break; } }
       if (md >= 0) { wd++; h += hr[t]; if (sf) c += sf[md * (S + 1) + t]; if (isN[t]) { nN++; serieN++; } else { serieN = 0; if (pres[t]) nM++; } const w = wkOf[md]; wW[w]++; if (D) { wH[w] += hr[t]; if (spl[t]) wS[w]++; cT[t]++; } }
@@ -459,7 +462,7 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
           vai(md, RIP + l2 - 1 + (n2 ? 4 : 0) + NB * (w + 8 * f2), c, id); }
         if (soloTurni && !lk[md] ? s[d] >= 0 : fisso !== -1) for (let x = fisso < 0 ? 0 : fisso; x <= (fisso < 0 ? S - 1 : fisso); x++) { // lavoro
           if (fisso < 0 && !can[i][md * S + x]) continue; let c = c0 + (fisso < 0 ? cc[k + x] : 0), r2 = 1, no = 0, sg = seg;
-          if (lav) { r2 = r + 1; if (r2 > exC) no = 1; else if (r2 > rules.maxConsec) c += kSei; if (x < S && t < S) { const g = t * (S + 1) + x; if (vietato[g]) no = 1; if (md > 0) c += (salto[g] ? 12 : t !== x ? 1 : 0) * rw; } if (ultN[t] && !isN[x]) no = 1; }
+          if (lav) { r2 = r + 1; if (r2 > exC) no = 1; else if (r2 > rules.maxConsec) c += kSei; else if (r2 > lungaDa) c += kLunga; if (x < S && t < S) { const g = t * (S + 1) + x; if (vietato[g]) no = 1; if (md > 0) c += (salto[g] ? 12 : t !== x ? 1 : 0) * rw; } if (ultN[t] && !isN[x]) no = 1; }
           else { if (dn) no = 1; if (l === 1 && d > 1 && vuoto) { c += kLieve[i]; sg = true; } }
           if (sg && r2 >= DOPO) { if (r2 === DOPO) c += kMedio[i] - kLieve[i]; else { c += kSolo[i] - kMedio[i]; sg = false; } }
           const w2 = maxW ? Math.min(7, w + 1) : 0; if (w2 > maxW) no = 1;
@@ -499,7 +502,7 @@ function pairRests({ shifts, emps, n, P, seq, sk, rules, dow, hol, fx, memberRul
       for (let md = 0; md < n; md++) { const dom = gs[md] === 0 && md > 0, vuoto = !(md > 0 && lk[md - 1]), pm = p[md], lo = Math.max(0, minW[md]), hi = Math.min(32, md); o2.fill(0);
         for (let b = 0; b < B; b++) { const seg = b >= SG, lav = b < exC || seg, rr = seg ? b - SG : b;
           let cr = 0, l = 1; if (lav) { if (rr === 0) cr = md > 0 && vuoto ? kIso : 0; else if (rr < 3) cr = (rr === 1 ? 18 : 6) * wc; } else { l = Math.min(4, b - exC + 2); if (l === 4 && !lk[md]) cr = 45; } // se riposa
-          let cl = pm === 1 ? pz[md] : 0, r = 0, sg = seg, no = pm !== 1 && pm !== 3; if (lav) { r = rr + 1; if (r >= exC) { if (pm === 1) no = true; r = exC - 1; cl += TIDY.legge; } if (r >= rules.maxConsec) cl += kSei; } else if (b === exC && vuoto) { cl += kLieve[i]; sg = true; } // se lavora
+          let cl = pm === 1 ? pz[md] : 0, r = 0, sg = seg, no = pm !== 1 && pm !== 3; if (lav) { r = rr + 1; if (r >= exC) { if (pm === 1) no = true; r = exC - 1; cl += TIDY.legge; } if (r >= rules.maxConsec) cl += kSei; else if (r >= lungaDa) cl += kLunga; } else if (b === exC && vuoto) { cl += kLieve[i]; sg = true; } // se lavora
           if (sg && r >= DOPO - 1) { if (r === DOPO - 1) cl += kMedio[i] - kLieve[i]; else { cl += kSolo[i] - kMedio[i]; sg = false; } }
           for (let f = 0; f < Fl; f++) { const k = b * Fl + f; if (!o1[k]) continue;
             if (pm !== 3) { let c = cr, f2 = f; if (nBl && !(f2 & 1) && l >= Math.min(4, nBl)) { f2 |= 1; c -= kBl; } if (dom && l > 1 && f2 >> 1 < nW) { f2 += 2; c -= premioWe(i, f2 >> 1); } passa(md, k, (exC + l - 1) * Fl + f2, 0, c, lo, hi); }
@@ -925,7 +928,8 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
       exc += softFlags(mesi[e], rules).slice(P).filter(Boolean).length;
       const tail = mesi[e].slice(0, P);
       seq[e] = mesi[e].slice(P);
-      if (rpw0 >= 2) { const x = shortRests(seq[e], tail, (md) => fx(e, md) !== undefined); if (x.length) { short += x.length; shortBy[e] = x; } } // con un riposo a settimana sono tutti da soli
+      if (rpw0 >= 2) { const x = shortRests(seq[e], tail, (md) => fx(e, md) !== undefined); if (x.length) { short += x.length; shortBy[e] = x; } }
+      else { let r = 0; mesi[e].forEach((c, i) => { r = c === 'R' ? 0 : r + 1; if (i >= P && r > Math.min(SERIE, rules.maxConsec)) short += LUNGA.scelta; }); } // con un riposo a settimana sono tutti da soli: si contano i giorni oltre il quinto
       soft += seqSoft(seq[e], memberRules[e] || [], dow);
       if (prefs[e]) soft += prefSeqCost(prefs[e], seq[e]);
       if (known) { iso += comfortStats(seq[e], dow, tail).isolated; const cs = comfortSplit(seq[e], rules, dow, tail); cWe += cs.weekend; cBl += cs.block; comfort += cs.weekend + cs.block; }
@@ -985,7 +989,7 @@ export function generateDept({ shifts, memberIds, n, rules, seed, pre = {}, skil
   const r = conta(seq, sk, unc);
   // rifinitura: riposi di almeno due giorni di fila (solo sui piani già scelti, vedi planVariants). Parte da questo piano; null se non trova di meglio
   const rifinisci = (iters, pesi, ms) => { const mesi = Object.fromEntries(emps.map((e) => [e, seq[e].slice()])), man = Object.fromEntries(emps.map((e) => [e, sk[e].slice()]));
-    const x = rpw0 >= 2 && pairRests({ shifts, emps, n, P, seq: mesi, sk: man, rules, dow, hol, fx, memberRules, skills, prefs, TT, capOf, hoursT, hw, hrOf, hv, weights: pesi, conds, pairs, trainees, langs, langRules, current, slotsOf: SLOT, frozen: (e) => !!lastResort[e], evWeek, extraCap, SPL, OPT, nights, kN, RHM, RW, RK, PW, F, R, iters, ms });
+    const x = pairRests({ shifts, emps, n, P, seq: mesi, sk: man, rules, dow, hol, fx, memberRules, skills, prefs, TT, capOf, hoursT, hw, hrOf, hv, weights: pesi, conds, pairs, trainees, langs, langRules, current, slotsOf: SLOT, frozen: (e) => !!lastResort[e], evWeek, extraCap, SPL, OPT, nights, kN, RHM, RW, RK, PW, F, R, iters, ms });
     return x ? conta(mesi, man, x.scoperti) : null; };
   return Object.defineProperty(r, 'rifinisci', { value: rifinisci }); // non si vede e non si salva: serve solo a planVariants
 }
@@ -1031,7 +1035,7 @@ export function planVariants(opts, tries = 40, refine = 9000, tempo = Infinity) 
   for (let s = 1; s <= tries; s++) V.forEach((v, i) => { if (!pool.length || !(resta() < tempo * 0.6)) pool.push(generateDept({ ...opts, weights: v.weights, seed: s * 7919 + (opts.seedBase || 0) + i * 101 })); });
   // il piano scelto, rifinito con i pesi della versione: si tiene solo se è davvero migliore, non lascia niente di più scoperto e non aggiunge sesti
   // giorni di fila. Se non va bene si riprova (quando c'è tempo) facendo pesare meno le comodità, prima di rinunciare a tutti i riposi sistemati
-  const rif = (opts.rules.restPerWeek ?? 2) >= 2 ? refine : 0;
+  const rif = refine;
   let mancano = V.length, durata = 0; // versioni ancora da rifinire e tempo dell'ultima rifinitura
   const bad = (x) => x.uncovered + x.exceptions + x.teamIssues + x.flexUsed;
   const tidy = (r, weights) => { if (rif > 0) for (const f of [1, 0.4, 0.15]) {
@@ -1170,7 +1174,8 @@ export function offerValid(ctx, o) {
 export function netMinutes(s, a) {
   const m = (x) => +String(x).slice(0, 2) * 60 + +String(x).slice(3, 5);
   const one = (x, y) => { let d = m(y) - m(x); if (d <= 0) d += 1440; return d; };
-  if (a && a.custom_start && a.custom_end) return Math.max(0, one(a.custom_start, a.custom_end) - (a.custom_break != null ? Number(a.custom_break) : Number(s?.break_min) || 0));
+  // con un permesso a metà turno l'orario della cella ha due pezzi
+  if (a && a.custom_start && a.custom_end) return Math.max(0, one(a.custom_start, a.custom_end) + (a.custom_start2 && a.custom_end2 ? one(a.custom_start2, a.custom_end2) : 0) - (a.custom_break != null ? Number(a.custom_break) : Number(s?.break_min) || 0));
   if (!s) return 0;
   return Math.max(0, one(s.start_time, s.end_time) + (s.start2 && s.end2 ? one(s.start2, s.end2) : 0) - (Number(s.break_min) || 0));
 }

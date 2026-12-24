@@ -168,7 +168,8 @@ nav.bottom .badge{position:absolute;top:2px;left:calc(50% + 6px)}
 .next.lt{color:#111}.next.lt small{color:rgba(0,0,0,.72)}.next.lt span{opacity:1}
 
 /* day list */
-.days{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.days>.day{flex-wrap:wrap;min-width:0}.days>.day>.row{flex-wrap:wrap;margin-left:auto}
+.days{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.days>.day{flex-wrap:wrap;min-width:0}.days>.day>.row{flex-wrap:wrap;margin-left:auto}.days>.day>.acts{gap:0 6px}
+@media (max-width:640px){.days>.day>.acts{flex-basis:100%;margin:-10px 0 -4px 46px;gap:0 10px}}
 .wk{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 6px 2px}
 .day{display:flex;align-items:center;gap:12px;border-radius:var(--r-md);padding:10px 12px;min-height:62px;transition:transform .15s var(--ease)}
 .day.past{opacity:.5}
@@ -512,6 +513,9 @@ const dow=d=>dowOf(dateOf(d));
 const isWe=d=>{const w=dow(d);return w===0||w===6};
 // orari del turno, anche spezzato (10:00–14:00 / 18:00–22:00)
 const shTimes=s=>s?`${s.start_time}–${s.end_time}${s.start2&&s.end2?` / ${s.start2}–${s.end2}`:''}`:'';
+// l'orario vero di una casella: quello del turno, o il suo se ne ha uno (scelto a mano o accorciato da un permesso di poche ore)
+const asgOf=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return D.assignments.find(a=>a.member_id===id&&a.day===ds)};
+const effS=(s,a)=>s&&a&&a.custom_start&&a.custom_end?{...s,start_time:a.custom_start,end_time:a.custom_end,start2:a.custom_start2||null,end2:a.custom_end2||null,break_min:a.custom_break??s.break_min}:s;
 // festività italiane (Pasqua compresa): contano come weekend per l'equità
 function easterOf(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),hh=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-hh-k)%7,m=Math.floor((a+11*hh+22*l)/451);return[Math.floor((hh+l-7*m+114)/31),((hh+l-7*m+114)%31)+1]}
 const HOLC={};
@@ -668,8 +672,7 @@ const LEAD={id:'__leaders',name:'Responsabili'};
 const persoTeams=()=>myTeams().concat(leaders().length?[LEAD]:[]);
 const leadOf=id=>D.departments.filter(d=>d.scheduler_id===id||d.deputy_id===id).map(d=>(d.deputy_id===id&&d.scheduler_id!==id?'sostituto · ':'')+d.name).join(', ');
 const editableTeams=()=>isMgr()?D.departments:myTeams();
-const dirMay=d=>!d||rules().dirEditsAll!==false||!d.scheduler_id||d.scheduler_id===D.me.id||d.deputy_id===D.me.id||(d.delegate_id===D.me.id&&typeof delegOn==='function'&&delegOn(d))||!!ui.dev;
-const canEditTeam=depId=>editableTeams().some(d=>d.id===depId)&&(!isMgr()||dirMay(D.departments.find(x=>x.id===depId)));
+const canEditTeam=depId=>editableTeams().some(d=>d.id===depId);
 const canEditMember=id=>{const m=mem(id);return !!m&&canEditTeam(m.department_id)};
 // pubblicazione: un mese in bozza lo vedono solo la direzione e chi fa i turni del team
 const isPublished=(depId,month=ui.month)=>(D.pubs||[]).some(p=>p.department_id===depId&&p.month.slice(0,7)===month);
@@ -685,7 +688,10 @@ const lvCode=k=>IE(TR(LVL[k][0]),{ferie:'AL',permesso:'TO',malattia:'SL',assente
 // il motivo di un'assenza lo vedono la persona, chi fa i turni del suo team e la direzione; agli altri solo "Assente"
 const seesWhy=id=>id===D.me.id||isMgr()||myTeams().some(d=>d.id===(mem(id)||{}).department_id);
 const hideWhy=(lv,abs)=>{const k=new Set(lv.map(l=>l.id));return lv.concat((abs||[]).filter(a=>!k.has(a.id)).map(a=>({...a,status:'approved',kind:'assente',note:null}))).map(l=>seesWhy(l.member_id)?l:{...l,kind:'assente',note:null})};
-const leaveOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).find(l=>l.member_id===id&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
+const leaveOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).find(l=>l.member_id===id&&l.status==='approved'&&!l.time_from&&l.date_from<=ds&&l.date_to>=ds)};
+// permesso di poche ore (dalle–alle, in attesa o approvato): non è un'assenza, la persona lavora con l'orario accorciato
+const permitOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).find(l=>l.member_id===id&&l.time_from&&l.date_from===ds&&['pending','approved'].includes(l.status))};
+const permH=l=>`${l.time_from}–${l.time_to}`;
 // chi è malato non copre il turno che resta scritto sul suo nome finché un collega non lo prende. Ferie e permessi no: lì ha un turno solo chi ha accettato di rientrare quel giorno
 const inMalattia=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).some(l=>l.member_id===id&&l.kind==='malattia'&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
 const initials=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
@@ -705,9 +711,6 @@ function violFlagsCtx(id,depId){const pre=ctxOf(id,-1),post=ctxOf(id,1),seq=seqO
 function violFlags(seq,depId){const f=Array(seq.length).fill(false),N=nightSet(depId),k=restN();let run=0;for(let d=0;d<seq.length;d++){if(seq[d]==='R'){run=0;continue}run++;if(run>exCap())f[d]=true;if(d>0&&seq[d-1]!=='R'&&!gapOk(depId,seq[d-1],seq[d]))f[d]=true;if(k>0&&!nightRestOk(seq,d,seq[d],N,k))f[d]=true}return f}
 
 /* ===== cambi tra colleghi: come funzionano (scelta della direzione) ===== */
-function dirSet(){const on=rules().dirEditsAll!==false,led=D.departments.filter(d=>d.scheduler_id&&d.scheduler_id!==D.me.id);
-  return`<div class="card"><h3>Chi prepara i turni</h3><div class="seg"><button class="${on?'':'on'}" data-act="dirall" data-v="0">Ogni capo fa il suo reparto</button><button class="${on?'on':''}" data-act="dirall" data-v="1">Li faccio anch'io</button></div>
-  <p class="muted" style="font-size:13px;margin:6px 0 0">${on?'Puoi generare e modificare i turni di tutti i reparti, anche di quelli che hanno un capo.':`I reparti con un capo (${led.map(d=>h(d.name)).join(', ')||'nessuno per ora'}) li prepara il capo: tu li vedi, li commenti e li approvi. I reparti senza capo restano a te.`}</p></div>`}
 function swapSet(){const r=rules(),mode=r.swapMode||(r.managerApproval?'approve':'notify'),ex=r.swapExtra||'straordinario';
   return`<div class="card" style="margin-top:0"><h3>Cambi tra colleghi</h3>
   <div class="seg">${[['approve','Serve l\'ok del capo reparto'],['notify','Solo un avviso al capo reparto']].map(([k,l])=>`<button class="${mode===k?'on':''}" data-act="swset" data-v="swapMode|${k}">${l}</button>`).join('')}</div>
@@ -786,7 +789,7 @@ async function loadAll(){
     if(!ui.month)ui.month=todayStr().slice(0,7);
     const from=`${ui.month}-01`,to=`${ui.month}-${pad(new Date(+ui.month.slice(0,4),+ui.month.slice(5,7),0).getDate())}`;
     const [assignments0,days,offers,notifs,log,events,pubs,locks,leaves,abs,occ,snotes,rwins,keeps,snaps,acks,seasons]=await Promise.all([
-      sel(sb.from('assignments').select('member_id,day,code,skill,custom_start,custom_end').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7))),
+      sel(sb.from('assignments').select('member_id,day,code,skill,custom_start,custom_end,custom_start2,custom_end2,custom_break').eq('business_id',b).gte('day',addD(from,-7)).lte('day',addD(to,7))),
       sel(sb.from('request_days').select('*').eq('business_id',b).gte('day',from).lte('day',to)),
       sel(sb.from('offers').select('*').eq('business_id',b).or(`and(day.gte.${from},day.lte.${to}),status.eq.pending`)),
       sel(sb.from('notifications').select('*').eq('member_id',me.id).order('created_at',{ascending:false}).limit(30)),
@@ -868,9 +871,6 @@ function pendingOffersForMe(){return D.offers.filter(o=>o.to_member===D.me.id&&o
 // richieste del team da gestire + proposte di cambio per me + ferie e permessi da approvare.
 // Le notifiche non entrano: hanno il loro numero sulla campanella.
 function lvApprover(){return !!(D&&D.me)&&(isMgr()||editableTeams().length>0)}
-// chi può decidere questa richiesta (come decide_leave sul server): chi fa i turni del reparto; la direzione per chi non ha un
-// reparto e per chi lo guida, anche quando i turni li prepara solo il capo reparto
-function lvMay(id,dep){return dep?canEditTeam(dep)||(isMgr()&&(dept(dep)||{}).scheduler_id===id):isMgr()}
 function reqQueue(){
   const ids=new Set(D.days.filter(x=>(x.status==='awaiting_manager'||x.status==='failed')&&x.member_id!==D.me.id&&canEditMember(x.member_id)).map(x=>x.request_id));
   const todo=D.requests.filter(r=>ids.has(r.id)&&r.member_id!==D.me.id&&canEditMember(r.member_id));
@@ -881,7 +881,7 @@ function reqQueue(){
 function badge(){return reqQueue().n}
 // ferie e permessi in attesa (anno in corso e prossimo) dentro "Da gestire": stesse azioni di Ferie e permessi
 function lvQueue(L){if(!L.length)return'';
-  return`<div class="card"><h3 style="margin-top:0">Ferie e permessi da approvare</h3>${L.map(l=>`<div class="lvrow dec"><div><b>${h(l.name)}</b> · ${lvKind(l.kind)}<br><small>${fmtS(l.date_from)}${l.date_to!==l.date_from?' → '+fmtS(l.date_to):''}${l.kind==='malattia'?'':' · '+l.days+' gg'}${l.kind!=='ferie'?'':l.fut?(l.yearEnd!=null?` · a fine anno ${fmtN(l.yearEnd)}`:''):` · restano ${fmtN(l.left)}`}</small>${lvWarn(l)}${l.overlap?`<br><span class="tag warn">Negli stessi giorni ${l.overlap===1?'è via un altro collega':`sono via altri ${l.overlap}`}</span>`:''}${l.note?`<br><small data-notr>${h(l.note)}</small>`:''}</div>
+  return`<div class="card"><h3 style="margin-top:0">Ferie e permessi da approvare</h3>${L.map(l=>l.time_from?permRow(l):`<div class="lvrow dec"><div><b>${h(l.name)}</b> · ${lvKind(l.kind)}<br><small>${fmtS(l.date_from)}${l.date_to!==l.date_from?' → '+fmtS(l.date_to):''}${l.kind==='malattia'?'':' · '+l.days+' gg'}${l.kind!=='ferie'?'':l.fut?(l.yearEnd!=null?` · a fine anno ${fmtN(l.yearEnd)}`:''):` · restano ${fmtN(l.left)}`}</small>${lvWarn(l)}${l.overlap?`<br><span class="tag warn">Negli stessi giorni ${l.overlap===1?'è via un altro collega':`sono via altri ${l.overlap}`}</span>`:''}${l.note?`<br><small data-notr>${h(l.note)}</small>`:''}</div>
     <div class="row" style="flex-wrap:nowrap"><button class="ghost sm" data-act="lvno" data-v="${l.id}">No</button><button class="primary sm" data-act="lvok" data-v="${l.id}">Approva</button></div></div>`).join('')}
     <button class="link" data-act="lvyear" data-v="${L[0].date_from.slice(0,4)}">Apri Ferie e permessi</button></div>`}
 // avviso per chi approva (regola del 19/12/2026): a fine anno il saldo andrebbe sotto zero approvando anche questa richiesta.
@@ -948,7 +948,7 @@ function dayTag(id,d){
   o=D.offers.find(o=>o.to_member===id&&o.type==='swap'&&o.day2===s&&ok(o));if(o)return`<span class="tag ok">${IE(`Riposo dallo scambio con ${h(first(o.from_member))}`,`<span data-notr>Day off from the swap with ${h(first(o.from_member))}</span>`)}</span>`;
   return'';
 }
-function shiftPill(depId,c){if(c==='R')return'<span class="rest">Riposo</span>';const s=sdef(depId,c);if(!s)return`<span class="pill" style="background:#888">${h(c)}</span>`;return`<span class="pill" style="${fondoT(s)}">${h(s.name)}</span><small>${shTimes(s)}</small>`}
+function shiftPill(depId,c,a){if(c==='R')return'<span class="rest">Riposo</span>';const s=sdef(depId,c);if(!s)return`<span class="pill" style="background:#888">${h(c)}</span>`;return`<span class="pill" style="${fondoT(s)}">${h(s.name)}</span><small>${shTimes(effS(s,a))}</small>`}
 const monthsAround=()=>{const cur=todayStr().slice(0,7);return[...new Set([...D.months,cur,monthAdd(cur,1),monthAdd(cur,2)])].sort()};
 function monthPicker(id,list){return`<select id="${id}" style="width:auto">${list.map(m=>`<option value="${m}" ${m===ui.month?'selected':''}>${monthLabel(m)}${D.months.includes(m)?'':editableTeams().length?' (da generare)':' (non pubblicato)'}</option>`).join('')}</select>`}
 function notGenerated(dep){dep=dep===undefined?D.me.department_id:dep;return!D.months.includes(ui.month)||(!!dep&&!canEditTeam(dep)&&!isPublished(dep))}
@@ -959,7 +959,7 @@ V.mese=()=>{
   if(notGenerated())return`<h2>${monthLabel(ui.month)}</h2>${pick}<div class="card empty">I turni di questo mese non sono ancora stati pubblicati.</div>`;
   const seq=seqOf(me.id),n=daysIn(),w=seq.filter(x=>x!=='R').length,today=todayStr();
   const chips=shiftsOf(me.department_id).map(s=>`<span class="chip"><i style="background:${s.dot||s.color}"></i>${h(s.name)}: ${seq.filter(x=>x===s.code).length}</span>`).join('');
-  const nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&sdef(me.department_id,seq[nx]);
+  const nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&effS(sdef(me.department_id,seq[nx]),asgOf(me.id,nx));
   const hero=ns?`<div class="next${chiaroT(ns)?' lt':''}" style="--c:${ns.dot||ns.color}"><small>${dateOf(nx)===today?'Oggi':'Prossimo turno'}</small><b>${fmt(nx)}</b><span>${h(ns.name)} · ${shTimes(ns)}</span></div>`:'';
   const W=winOf(me.department_id),WO=winOpen(W),mine=W?(D.keeps||[]).filter(k=>k.window_id===W.id&&k.member_id===me.id).length:0;
   const wbar=W?`<div class="card" style="background:var(--todo)"><h3>Si rifanno i turni dal ${fmtS(W.from_day)}</h3><p class="muted" style="margin:0 0 6px">${W.reason?`<span data-notr>${h(W.reason)}</span>. `:''}${WO?`Tocca <b>Tieni</b> sui giorni (riposi o turni) che non vuoi cambiare, entro <b>${dl(new Date(W.closes_at).toLocaleString(loc(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</b>. Ferie e richieste approvate restano già bloccate.`:'La raccolta è chiusa: il responsabile sta preparando i nuovi turni.'}</p><small>Hai tenuto ${mine} ${mine===1?'giorno':'giorni'}${W.max_per_person!=null?` su ${W.max_per_person}`:''}.</small></div>`:'';
@@ -968,7 +968,7 @@ V.mese=()=>{
     const keepBtn=inW?(fixedAlready?'<span class="tag">Già bloccato</span>':kp?`<button class="primary sm" ${WO?`data-act="keep" data-v="${ds}|0"`:'disabled'}>📌 Tenuto</button>`:WO?`<button class="ghost sm" data-act="keep" data-v="${ds}|1">Tieni</button>`:''):null;
     const lv=leaveOn(me.id,d),hn=TR(holidayName(ds));
     const evt=(lv?`<span class="tag info">${LVL[lv.kind][1]}</span>`:'')+(hn?`<span class="tag bad">${h(hn)}</span>`:'')+eventsOn(ds).map(e=>`<span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span>`).join('');
-    return`${d===0||dow(d)===1?`<div class="wk">Settimana ${lingua()==='it'&&[0,7,10].includes(d)?"dell'":'del '}${d+1} ${MESI[Number(ds.slice(5,7))-1].slice(0,3).toLowerCase()}</div>`:''}<div class="day ${isWe(d)?'we':''} ${past?'past':''} ${ds===today?'today':''}"><div class="dd"><small>${GG[dow(d)]}</small><b>${d+1}</b></div><div class="ds">${shiftPill(me.department_id,c)}${tag}${evt}</div>${keepBtn!=null?keepBtn:c!=='R'&&!tag&&!past?`<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost sm" data-act="swapopt" data-v="${d}">Scambia</button><button class="ghost sm" data-act="quickreq" data-v="${d}">Chiedi libero</button></div>`:''}</div>`}).join('');
+    return`${d===0||dow(d)===1?`<div class="wk">Settimana ${lingua()==='it'&&[0,7,10].includes(d)?"dell'":'del '}${d+1} ${MESI[Number(ds.slice(5,7))-1].slice(0,3).toLowerCase()}</div>`:''}<div class="day ${isWe(d)?'we':''} ${past?'past':''} ${ds===today?'today':''}"><div class="dd"><small>${GG[dow(d)]}</small><b>${d+1}</b></div><div class="ds">${shiftPill(me.department_id,c,asgOf(me.id,d))}${tag}${permTag(me.id,d)}${evt}</div>${keepBtn!=null?keepBtn:c!=='R'&&!tag&&!past?`<div class="row acts"><button class="ghost sm" data-act="swapopt" data-v="${d}">Scambia</button><button class="ghost sm" data-act="quickreq" data-v="${d}">Chiedi libero</button>${permitOn(me.id,d)||!permSi(me.id,d)?'':`<button class="ghost sm" data-act="permask" data-v="${d}">Permesso</button>`}</div>`:''}</div>`}).join('');
   return`<h2>${monthLabel(ui.month)}</h2>${pick}${wbar}${hero}<div class="row" style="margin:0 0 12px"><button class="ghost sm" data-act="tab" data-v="ferie">Ferie e permessi</button><button class="ghost sm danger" data-act="absentme">Sono malato/a</button></div><div class="stats"><div><b>${w}</b><small>giorni di lavoro</small></div><div><b>${n-w}</b><small>riposi</small></div><div><b>${target()}</b><small>monte giorni</small></div></div><div class="chips">${chips}</div><div class="days">${rows}</div>`;
 };
 V.richiedi=()=>{
@@ -992,7 +992,7 @@ V.richiedi=()=>{
   <div class="card"><div class="two"><label class="f">Dal<select id="f-from">${opts(Dr.from)}</select></label><label class="f">Al<select id="f-to">${opts(Dr.to)}</select></label></div>
   <label class="f">Motivo (facoltativo)<input id="f-note" value="${h(Dr.note)}" maxlength="200" placeholder="Es. visita medica, evento di famiglia"></label>
   <label class="f">Quanti colleghi contattare per ogni giorno<select id="f-k">${[1,2,3,4,5].map(k=>`<option ${k===Dr.k?'selected':''}>${k}</option>`).join('')}</select></label>
-  <button class="primary" data-act="calc">Calcola proposte</button></div>${pv}
+  <button class="primary" data-act="calc">Calcola proposte</button>${permSi(me.id,Dr.from)&&!permitOn(me.id,Dr.from)?`<p class="muted" style="margin:12px 0 0">Ti bastano poche ore? <button class="link" data-act="permask" data-v="${Dr.from}">Chiedi un permesso</button></p>`:''}</div>${pv}
   ${(()=>{/* segue subito i menu "Dal" e "Al" (vedi il cambio su #f-from/#f-to): stato dei colleghi del giorno scelto */
     const d0=Dr.from,one=Dr.from===Dr.to,col=employees(me.department_id).filter(e=>e.id!==me.id&&e.active!==false);if(!col.length)return'';
     const st=e=>{const l=typeof leaveOn==='function'&&leaveOn(e.id,d0);if(l)return'assente';return seqOf(e.id)[d0]!=='R'?'lavora quel giorno':'libero quel giorno'};
@@ -1059,7 +1059,7 @@ function grid(depId,{editable=false,meId=null}={}){
     +(days.some(d=>occPct(d)!=null)?`<tr class="occrow"><td class="sticky">Occ. %</td>${days.map(d=>{const p=occPct(d);return`<td class="${p==null?'':p>=85?'hi':p<=40?'lo':''}">${p==null?'':p}</td>`}).join('')}<td></td></tr>`:'');
   const rows=emps.map(e=>{const seq=seqOf(e.id),vf=violFlagsCtx(e.id,depId),sf=softFlagsCtx(e.id);
     return`<tr class="${e.id===meId?'me':''}"><td class="sticky">${h(e.name)}</td>${seq.map((c,d)=>{const s=sdef(depId,c);
-      return`<td class="c ${c==='R'?'R':''} ${editable?'edit':''} ${vf[d]?'viol':sf[d]?'exc':''} ${c==='R'&&isWe(d)?'we':''}" ${s?`style="--c:${s.color};--ci:${s.ink||'#fff'}"`:''} ${editable?`data-act="cell" data-v="${e.id}|${d}"`:''}><span>${c==='R'?(leaveOn(e.id,d)?`<em class="lv">${lvCode(leaveOn(e.id,d).kind)}</em>`:'·'):h(c)}</span>${editable&&isLocked(e.id,d)?'<i class="lk"></i>':''}${editable&&keepOf(e.id,d)?'<i class="kp"></i>':''}${(()=>{const a=c!=='R'&&D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));return a&&a.custom_start?`<i class="cu" title="${a.custom_start}–${a.custom_end}"></i>`:''})()}</td>`}).join('')}<td><b>${seq.filter(x=>x!=='R').length}</b></td></tr>`}).join('');
+      return`<td class="c ${c==='R'?'R':''} ${editable?'edit':''} ${vf[d]?'viol':sf[d]?'exc':''} ${c==='R'&&isWe(d)?'we':''}" ${s?`style="--c:${s.color};--ci:${s.ink||'#fff'}"`:''} ${editable?`data-act="cell" data-v="${e.id}|${d}"`:''}><span>${c==='R'?(leaveOn(e.id,d)?`<em class="lv">${lvCode(leaveOn(e.id,d).kind)}</em>`:'·'):h(c)}</span>${editable&&isLocked(e.id,d)?'<i class="lk"></i>':''}${editable&&keepOf(e.id,d)?'<i class="kp"></i>':''}${(()=>{const a=c!=='R'&&asgOf(e.id,d);return a&&a.custom_start&&s?`<i class="cu" title="${shTimes(effS(s,a))}"></i>`:''})()}</td>`}).join('')}<td><b>${seq.filter(x=>x!=='R').length}</b></td></tr>`}).join('');
   const cov=covRows(depId,emps,days).map(r=>`<tr class="cov"><td class="sticky">${h(r.label)}</td>${r.cells.map(c=>c?`<td class="${c.k<c.need?'short':''}">${c.k}/${c.need}</td>`:'<td>–</td>').join('')}<td></td></tr>`).join('');
   return`<div class="gridwrap"><table class="grid"><thead>${head}</thead><tbody>${rows}${cov}</tbody></table></div>
   <div class="legend">${sh.map(s=>`<span class="chip"><i style="background:${s.dot||s.color}"></i><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span class="chip"><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--warn)"></i>6° giorno di fila</span><span class="chip"><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--bad)"></i>regola non rispettata</span><span class="chip">· Riposo</span></div>`;
@@ -1517,7 +1517,7 @@ V.regole=()=>{const M=isMgr(),teams=editableTeams();
   <h3 style="margin-top:8px">Comodità dei turni</h3>
   <div class="two"><label class="f">Riposi di fila almeno una volta al mese<input type="number" id="r-block" min="0" max="7" value="${rules().restBlock??3}"></label><label class="f">Weekend liberi al mese (almeno)<input type="number" id="r-wkfree" min="0" max="2" value="${rules().freeWeekends??1}"></label></div>
   <div class="toggle"><input type="checkbox" id="r-single" ${rules().noSingleDays!==false?'checked':''}><label for="r-single">Niente giorni di lavoro isolati (salvo eventi)</label></div>
-  ${rules().restPerWeek>=2?'<p class="muted" style="font-size:13px;margin:0 0 10px">Di solito i giorni liberi sono almeno due di fila. Un giorno libero da solo va bene se dopo si lavora poco: il generatore evita cinque giorni di lavoro, uno libero e altri cinque.</p>':''}
+  ${rules().restPerWeek>=2?'<p class="muted" style="font-size:13px;margin:0 0 10px">Di solito i giorni liberi sono almeno due di fila. Un giorno libero da solo va bene se dopo si lavora poco: il generatore evita cinque giorni di lavoro, uno libero e altri cinque.</p>':rules().restPerWeek===1?'<p class="muted" style="font-size:13px;margin:0 0 10px">Con un riposo a settimana i giorni liberi sono quasi sempre uno alla volta. Il generatore li distribuisce nel mese ed evita, quando può, più di cinque giorni di lavoro di fila.</p>':''}
   <label class="f">Tempo per rispondere a una proposta di cambio (poi passa al responsabile)<select id="r-exp">${[['auto','In base a quanto manca al turno (da 4 ore a 5 giorni)'],[6,'6 ore'],[12,'12 ore'],[24,'24 ore'],[48,'48 ore'],[72,'3 giorni'],[120,'5 giorni'],[168,'7 giorni']].map(([v,l])=>`<option value="${v}" ${(rules().offerExpiryMode==='auto'?'auto':String(rules().offerExpiryH??12))===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>
   <h4 style="margin:14px 0 2px">Disponibilità dei dipendenti</h4><p class="muted" style="font-size:13px;margin:0 0 6px">Prima di creare i turni ognuno indica i giorni in cui non può lavorare o preferirebbe essere libero.</p>
   <label class="f">Raccolta aperta fino al giorno (del mese prima)<input type="number" id="r-avdl" min="1" max="28" value="${rules().availabilityDeadline??20}"></label>
@@ -1732,7 +1732,7 @@ function todayIdx(){const t=todayStr();return t.slice(0,7)===ui.month?Number(t.s
 function teamOnDay(depId,d){return employees(depId).map(e=>({e,c:seqOf(e.id)[d],a:D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d))})).filter(x=>x.c!=='R'&&!inMalattia(x.e.id,d))}
 V.dashboard=()=>{
   const me=D.me,ti=todayIdx(),E=editableTeams(),tiles=[];
-  if(me.department_id&&!notGenerated()){const seq=seqOf(me.id),today=todayStr(),nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&sdef(me.department_id,seq[nx]);
+  if(me.department_id&&!notGenerated()){const seq=seqOf(me.id),today=todayStr(),nx=seq.findIndex((c,d)=>c!=='R'&&dateOf(d)>=today),ns=nx>=0&&effS(sdef(me.department_id,seq[nx]),asgOf(me.id,nx));
     tiles.push(`<div class="tile card" data-act="tab" data-v="mese"><h4>Il mio prossimo turno</h4>${ns?`<div class="big">${fmt(nx)}</div><div class="muted" style="margin:6px 0 0">${h(ns.name)} · ${shTimes(ns)}</div>`:'<div class="muted">Nessun turno in programma</div>'}</div>`)}
   if(ti>=0&&!notGenerated()){const teams=D.departments;let tot=0;const rows=teams.map(dp=>{const x=teamOnDay(dp.id,ti);tot+=x.length;return`<li><b>${h(dp.name)}</b> · ${x.length} in turno</li>`}).join('');
     tiles.push(`<div class="tile card" data-act="tab" data-v="oggi"><h4>In turno oggi</h4><div class="big">${tot}</div><ul>${rows}</ul></div>`)}
@@ -1758,8 +1758,8 @@ V.oggi=()=>{
   ${evs.length?`<div style="margin-bottom:10px">${evs.map(e=>`<span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span>`).join(' ')}</div>`:''}
   ${D.departments.map(dp=>{const sh=shiftsOf(dp.id),list=teamOnDay(dp.id,d);
     return`<div class="card"><h3>${h(dp.name)}</h3>${sh.map(s=>{const p=list.filter(x=>x.c===s.code);return`<div class="shiftblock"><span class="pill" style="${fondoT(s)}">${h(s.name)}</span> <small>${shTimes(s)} · ${p.length}</small>
-      <div class="who2">${p.map(x=>`<span class="person">${av(x.e.id)}${h(x.e.name)}${x.a&&x.a.skill?` <small>${h(x.a.skill)}</small>`:''}${canEditTeam(dp.id)&&dateOf(d)>=addD(todayStr(),-1)?` <button class="link danger" style="padding:0 0 0 6px" data-act="absent" data-v="${x.e.id}|${d}">Assente</button>`:''}</span>`).join('')||'<small class="muted">Nessuno</small>'}</div></div>`}).join('')}
-      ${(()=>{const off=(D.leaves||[]).filter(l=>l.status==='approved'&&l.date_from<=dateOf(d)&&l.date_to>=dateOf(d)&&(mem(l.member_id)||{}).department_id===dp.id);return off.length?`<p class="muted" style="font-size:13px;margin:8px 0 0">Assenti: ${off.map(l=>`${h(name(l.member_id))}${l.kind==='assente'?'':` (${LVL[l.kind][1].toLowerCase()})`}`).join(', ')}</p>`:''})()}</div>`}).join('')}`;
+      <div class="who2">${p.map(x=>`<span class="person">${av(x.e.id)}${h(x.e.name)}${x.a&&x.a.skill?` <small>${h(x.a.skill)}</small>`:''}${x.a&&x.a.custom_start?` <small>${shTimes(effS(s,x.a))}</small>`:''}${canEditTeam(dp.id)&&dateOf(d)>=addD(todayStr(),-1)?` <button class="link danger" style="padding:0 0 0 6px" data-act="absent" data-v="${x.e.id}|${d}">Assente</button>`:''}</span>`).join('')||'<small class="muted">Nessuno</small>'}</div></div>`}).join('')}
+      ${(()=>{const off=(D.leaves||[]).filter(l=>l.status==='approved'&&!l.time_from&&l.date_from<=dateOf(d)&&l.date_to>=dateOf(d)&&(mem(l.member_id)||{}).department_id===dp.id);return off.length?`<p class="muted" style="font-size:13px;margin:8px 0 0">Assenti: ${off.map(l=>`${h(name(l.member_id))}${l.kind==='assente'?'':` (${LVL[l.kind][1].toLowerCase()})`}`).join(', ')}</p>`:''})()}</div>`}).join('')}`;
 };
 
 /* ----- Calendario struttura (Property Calendar) ----- */
@@ -1833,7 +1833,9 @@ function teamMembersOf(depIds){return D.members.filter(m=>m.active&&depIds.inclu
 function previewAssignments(){
   const P=ui.preview,ids=new Set(P.memberIds),v=P.variants.find(x=>x.key===P.key);
   const keep=D.assignments.filter(a=>!(ids.has(a.member_id)&&inMonth(a.day)));
-  return keep.concat(v.rows.map(([id,d,c,sk])=>({member_id:id,day:dateOf(d),code:c,skill:sk})));
+  // un turno accorciato da un permesso si vede già con i suoi orari: "07:00–11:00, 13:00–15:30"
+  const corti=new Map();(v.permits||[]).forEach(p=>p.cut.forEach(x=>{if(!x.hours)return;const[a,b]=x.hours.split(', ').map(t=>t.split('–'));corti.set(p.id+'|'+x.day,{custom_start:a[0],custom_end:a[1],custom_start2:b?b[0]:null,custom_end2:b?b[1]:null})}));
+  return keep.concat(v.rows.map(([id,d,c,sk])=>({member_id:id,day:dateOf(d),code:c,skill:sk,...corti.get(id+'|'+dateOf(d))})));
 }
 function withPreview(fn){if(!ui.preview)return fn();const save=D.assignments;D.assignments=previewAssignments();try{return fn()}finally{D.assignments=save}}
 
@@ -1842,8 +1844,10 @@ V.turni=()=>{
   const cur=todayStr().slice(0,7);const list=[...new Set([...D.months,...[0,1,2,3,4,5].map(k=>monthAdd(cur,k))])].sort();
   const teams=editableTeams();if(!teams.length)return`<h2>Planning turni</h2><div class="card empty">Non gestisci i turni di nessun team.</div>`;
   if(!canEditTeam(ui.dept))ui.dept=teams[0].id;
-  const seg=teams.length>1?`<div class="seg">${teams.map(x=>`<button class="${x.id===ui.dept?'on':''}" data-act="dept" data-v="${x.id}">${h(x.name)}</button>`).join('')}</div>`:`<p class="muted" style="margin-top:-8px">${h(teams[0].name)}</p>`;
-  const depId=ui.dept,dp=dept(depId),P=ui.preview&&ui.preview.dept===depId?ui.preview:null;
+  const depId=ui.dept,dp=dept(depId),capo=mem(dp.scheduler_id);
+  // la direzione può fare tutto: una riga le ricorda chi li prepara di solito
+  const seg=(teams.length>1?`<div class="seg">${teams.map(x=>`<button class="${x.id===depId?'on':''}" data-act="dept" data-v="${x.id}">${h(x.name)}</button>`).join('')}</div>`:`<p class="muted" style="margin-top:-8px">${h(teams[0].name)}</p>`)+(isMgr()&&capo&&capo.id!==D.me.id?`<p class="muted" style="font-size:13px;margin:-4px 0 10px">Di solito li prepara ${h(capo.name)}.</p>`:'');
+  const P=ui.preview&&ui.preview.dept===depId?ui.preview:null;
   if(ui.preview&&!P)ui.preview=null;
   const noTurns=!D.months.includes(ui.month)||!D.assignments.some(a=>inMonth(a.day)&&(mem(a.member_id)||{}).department_id===depId);
   if(noTurns&&!P)return`<h2>Planning turni</h2>${seg}<div class="toolbar">${monthPicker('f-month',list)}</div>
@@ -1874,16 +1878,20 @@ V.turni=()=>{
 function overLine(v){const o=v&&v.over;if(!o)return'';
   const xs=Object.entries(o).filter(([,x])=>x&&(x.hours>0||x.days>0)).map(([id,x])=>({n:first(id),t:x.hours>0?`+${fmtN(x.hours)} h`:`+${x.days} ${x.days===1?'giorno':'giorni'}`,k:x.hours>0?x.hours/8:x.days})).sort((a,b)=>b.k-a.k||a.n.localeCompare(b.n));
   return xs.length?`<p class="muted overl" style="font-size:13px;margin:8px 0 0">Turno in più: ${xs.map(x=>`${h(x.n)} ${x.t}`).join(' · ')}</p>`:''}
+// i permessi di poche ore in una versione: turno accorciato, un altro turno (intero), riposo o giorno libero
+function permLine(v){const xs=(v&&v.permits)||[];if(!xs.length)return'';
+  const cosa=p=>{const c=p.cut.filter(x=>x.hours),s=sdef(ui.preview.dept,p.code);return c.length?c.map(x=>`${h((sdef(ui.preview.dept,x.code)||{}).name||x.code)} ${x.hours}`).join(', '):p.mode==='off'?'giorno libero':s?`${h(s.name)}, turno intero`:'riposo'};
+  return`<div class="muted overl" style="font-size:13px;margin:8px 0 10px"><b>Permessi</b>${xs.map(p=>`<div>${h(first(p.id))} · ${fmtS(p.day)}: ${cosa(p)}</div>`).join('')}</div>`}
 function versionsSheet(){
   const P=ui.preview;if(!P)return;
   const best=k=>Math.min(...P.variants.map(v=>v.metrics[k]));
   const cell=(v,k,lab,bad)=>`<div class="${bad&&v.metrics[k]>0?'bad':''} ${P.variants.length>1&&v.metrics[k]===best(k)&&new Set(P.variants.map(x=>x.metrics[k])).size>1?'best':''}"><b>${v.metrics[k]}</b>${lab}</div>`;
-  modal(`<h3>Scegli la versione</h3><p class="muted">${h(dept(P.dept).name)} · ${monthLabel(ui.month)}${P.from>0?` · dal ${fmt(P.from)}`:''}${P.locked?` · ${P.locked} celle bloccate rispettate`:''}. Le differenze contano anche gli ultimi 12 mesi.</p>
+  modal(`<h3>Scegli la versione</h3><p class="muted">${h(dept(P.dept).name)} · ${monthLabel(ui.month)}${P.from>0?` · dal ${fmt(P.from)}`:''}${P.locked?` · ${P.locked} celle bloccate rispettate`:''}. Le differenze contano anche gli ultimi 12 mesi.</p>${P.variants.some(v=>(v.permits||[]).length)&&!(D.business&&D.business.plan==='free')?'<p style="margin:0 0 10px"><button class="link" data-act="pcopen">Cambia come dare i permessi</button></p>':''}
   ${P.variants.map(v=>`<div class="vcard ${v.key===P.key?'on':''}"><h4>${h(v.label)}</h4><p>${h(v.hint)}</p><div class="mets">
    ${cell(v,'uncovered','scoperti',true)}${cell(v,'isolated','giorni isolati',true)}${cell(v,'comfortMisses','riposi mancati',true)}
    ${v.metrics&&v.metrics.shortRests!=null&&rules().restPerWeek>=2?cell(v,'shortRests','riposi scomodi',true):''}
    ${cell(v,'nightsSpread','diff. notti')}${cell(v,'weekendSpread','diff. weekend')}${cell(v,'holidaySpread','diff. festivi')}
-   ${P.hasCur?cell(v,'changes','celle cambiate'):''}${cell(v,'exceptions','6° di fila',true)}${v.metrics&&v.metrics.rhythmJumps!=null?cell(v,'rhythmJumps','salti di orario',true):''}</div>${overLine(v)}
+   ${P.hasCur?cell(v,'changes','celle cambiate'):''}${cell(v,'exceptions','6° di fila',true)}${v.metrics&&v.metrics.rhythmJumps!=null?cell(v,'rhythmJumps','salti di orario',true):''}</div>${overLine(v)}${permLine(v)}
    <div class="row"><button class="ghost sm" data-act="vprev" data-v="${v.key}">Anteprima</button><button class="primary sm" data-act="vapply" data-v="${v.key}">Applica</button></div></div>`).join('')}`,
   `<button class="ghost" data-act="vcancel">Annulla</button>${(D.business&&D.business.plan==='free')?`<a class="ghost freemore" href="https://nicolomilan.github.io/turnario/sito.html#prezzi" target="_blank" rel="noopener" title="Con il piano Gratis hai 3 versioni dei turni al mese per team">Altre versioni con il piano Turni</a>`:`<button class="ghost" data-act="vmore">Calcola altre versioni</button>`}`);
 }
@@ -1926,7 +1934,7 @@ Object.assign(A,{
     if(ids&&!ids.length)return toast('Scegli almeno una persona');
     closeModal();computePlan({from:dateOf(from),member_ids:ids})},
   vchoose:versionsSheet,
-  vmore(){const P=ui.preview;closeModal();computePlan(ui.lastGen||(P&&P.from>0?{from:dateOf(P.from)}:{}))},
+  vmore(){const P=ui.preview;closeModal();computePlan({...(ui.lastGen||(P&&P.from>0?{from:dateOf(P.from)}:{})),skipCheck:true})},
   vprev(v){ui.preview.key=v;closeModal();render();scrollTo(0,0)},
   vcancel(){ui.preview=null;closeModal();render()},
   async vapply(v){const P=ui.preview;closeModal();
@@ -1985,17 +1993,18 @@ V.ferie=()=>{
   const mine=(L.mine||[]).slice().sort((a,b)=>a.date_from<b.date_from?1:-1);
   const myCard=D.me.department_id||!isMgr()?`<div class="card"><h3>Il mio saldo ${y}</h3>${me?`${fut?`<div class="bal"><div><b>${fmtN(me.leftYearEnd)}</b>a fine anno</div><div><b>${fmtN(me.pending)}</b>in attesa</div></div><p class="muted" style="font-size:13px;margin-top:-4px">Il ${y} non è ancora cominciato: qui vedi le ferie che ti restano a fine anno.</p>`:`<div class="bal"><div><b>${fmtN(me.left)}</b>ferie oggi</div><div><b>${fmtN(me.leftYearEnd)}</b>a fine anno</div><div><b>${fmtN(me.pending)}</b>in attesa</div><div><b>${fmtN(me.rolLeft)}h</b>permessi</div></div>`}
     <p class="muted" style="font-size:13px;margin-top:-4px">${ctLabel(me.contract)} · maturate ${fmtN(me.accrued)} di ${fmtN(me.entitled)} gg, usate ${fmtN(me.used)}${me.payslip?` · ripartito dalla busta paga di ${monthLabel(me.payslip.period.slice(0,7)).toLowerCase()}`:me.carried?` · dall'anno prima ${fmtN(me.carried)}`:''}</p>`:''}
-    <div class="two"><label class="f">Tipo<select id="lv-kind" onchange="document.getElementById('lv-hwrap').style.display=this.value==='permesso'?'':'none'"><option value="ferie">Ferie</option><option value="permesso">Permesso (ROL)</option></select></label>
-    <label class="f" id="lv-hwrap" style="display:none">Ore di permesso (vuoto = giornata intera)<input type="number" id="lv-hours" min="0.5" max="24" step="0.5" placeholder="Es. 3"></label><label class="f">Nota (facoltativa)<input id="lv-note" maxlength="300" placeholder="Es. matrimonio di mia sorella"></label></div>
-    <div class="two"><label class="f">Dal<input type="date" id="lv-from" min="${today}"></label><label class="f">Al<input type="date" id="lv-to" min="${today}"></label></div>
+    <label class="f">Tipo<select id="lv-kind"><option value="ferie">Ferie</option><option value="permesso">Permesso (ROL)</option></select></label>
+    <div class="seg" id="lv-how" style="display:none"><button class="on" data-act="lvhow" data-v="ore">Solo alcune ore</button><button data-act="lvhow" data-v="day">Tutto il giorno</button></div>
+    <div class="two"><label class="f"><span id="lv-dal">Dal</span><input type="date" id="lv-from" min="${today}"></label><label class="f" id="lv-al">Al<input type="date" id="lv-to" min="${today}"></label></div>
+    <div class="ore2" id="lv-ore" style="display:none"><label class="f">Dalle<input type="time" id="lv-h1"></label><label class="f">Alle<input type="time" id="lv-h2"></label></div>
+    <label class="f">Nota (facoltativa)<input id="lv-note" maxlength="300" placeholder="Es. matrimonio di mia sorella"></label>
     <p id="lv-prev" role="status" style="margin:0 0 10px;display:none"></p>
-    <p class="muted" style="font-size:13px">Si contano i giorni esclusi domeniche e festivi. Le ferie estive (giugno–settembre) chiedile presto: a parità, passa prima chi l'anno scorso ne ha avute meno.</p>
+    <p class="muted" id="lv-np" style="font-size:13px;display:none">Un permesso di poche ore accorcia il turno: non è un giorno intero. La richiesta va solo a chi prepara i turni del tuo reparto.</p>
+    <p class="muted" id="lv-nf" style="font-size:13px">Si contano i giorni esclusi domeniche e festivi. Le ferie estive (giugno–settembre) chiedile presto: a parità, passa prima chi l'anno scorso ne ha avute meno.</p>
     <button class="primary" data-act="lvsend">Invia la richiesta</button>
-    ${mine.length?`<h3 style="margin-top:18px">Le mie richieste</h3>${mine.map(l=>`<div class="lvrow"><div><b>${lvKind(l.kind)}</b> ${fmtS(l.date_from)}${l.date_to!==l.date_from?' → '+fmtS(l.date_to):''}<br><small>${l.kind==='malattia'?'':l.days+' gg · '}${ago(l.created_at)}</small></div><div class="row"><span class="tag ${LST[l.status][1]}">${LST[l.status][0]}</span>${(l.status==='pending'||(l.status==='approved'&&l.date_from>today))&&l.kind!=='malattia'?`<button class="link danger" data-act="lvcancel" data-v="${l.id}">Annulla</button>`:''}</div></div>`).join('')}`:''}</div>`:'';
-  // stesse regole di Richieste: se i turni del reparto li decide solo il capo (dirEditsAll spento), la direzione vede la richiesta ma non i pulsanti
-  const may=l=>lvMay(l.member_id,((L.people||[]).find(p=>p.id===l.member_id)||D.members.find(m=>m.id===l.member_id)||{}).department_id);
-  const dec=L.canDecide?`<div class="card"><h3>Da approvare</h3>${(L.pending||[]).length?L.pending.map(l=>`<div class="lvrow dec"><div><span class="prio" title="Priorità">${l.priority}</span><b>${h(l.name)}</b> · ${lvKind(l.kind)}<br><small>${fmtS(l.date_from)} → ${fmtS(l.date_to)} · ${l.days} gg · ${fut?`a fine anno ${fmtN(((L.people||[]).find(p=>p.id===l.member_id)||{}).leftYearEnd)}`:`restano ${l.left}`}${l.summer?` · estate scorsa ${l.summerPrev} gg`:''}</small>${lvWarn(l)}${l.overlap?`<br><span class="tag warn">Negli stessi giorni ${l.overlap===1?'è via un altro collega':`sono via altri ${l.overlap}`}</span>`:''}${l.note?`<br><small data-notr>${h(l.note)}</small>`:''}${may(l)?'':'<br><small class="muted">La decide il capo reparto.</small>'}</div>
-      ${may(l)?`<div class="row" style="flex-wrap:nowrap"><button class="ghost sm" data-act="lvno" data-v="${l.id}">No</button><button class="primary sm" data-act="lvok" data-v="${l.id}">Approva</button></div>`:''}</div>`).join(''):'<div class="empty">Nessuna richiesta in attesa</div>'}</div>
+    ${mine.length?`<h3 style="margin-top:18px">Le mie richieste</h3>${mine.map(l=>l.time_from?permMine(l):`<div class="lvrow"><div><b>${lvKind(l.kind)}</b> ${fmtS(l.date_from)}${l.date_to!==l.date_from?' → '+fmtS(l.date_to):''}<br><small>${l.kind==='malattia'?'':l.days+' gg · '}${ago(l.created_at)}</small></div><div class="row"><span class="tag ${LST[l.status][1]}">${LST[l.status][0]}</span>${(l.status==='pending'||(l.status==='approved'&&l.date_from>today))&&l.kind!=='malattia'?`<button class="link danger" data-act="lvcancel" data-v="${l.id}">Annulla</button>`:''}</div></div>`).join('')}`:''}</div>`:'';
+  const dec=L.canDecide?`<div class="card"><h3>Da approvare</h3>${(L.pending||[]).length?L.pending.map(l=>l.time_from?permRow(l,l.priority):`<div class="lvrow dec"><div><span class="prio" title="Priorità">${l.priority}</span><b>${h(l.name)}</b> · ${lvKind(l.kind)}<br><small>${fmtS(l.date_from)} → ${fmtS(l.date_to)} · ${l.days} gg · ${fut?`a fine anno ${fmtN(((L.people||[]).find(p=>p.id===l.member_id)||{}).leftYearEnd)}`:`restano ${l.left}`}${l.summer?` · estate scorsa ${l.summerPrev} gg`:''}</small>${lvWarn(l)}${l.overlap?`<br><span class="tag warn">Negli stessi giorni ${l.overlap===1?'è via un altro collega':`sono via altri ${l.overlap}`}</span>`:''}${l.note?`<br><small data-notr>${h(l.note)}</small>`:''}</div>
+      <div class="row" style="flex-wrap:nowrap"><button class="ghost sm" data-act="lvno" data-v="${l.id}">No</button><button class="primary sm" data-act="lvok" data-v="${l.id}">Approva</button></div></div>`).join(''):'<div class="empty">Nessuna richiesta in attesa</div>'}</div>
     <div class="card" style="overflow-x:auto"><h3>Saldi del team ${y}</h3><table class="rep"><thead><tr><th>Persona</th><th>Contratto</th><th>Ferie oggi</th><th>Fine anno</th><th>In attesa</th><th>Permessi</th><th>Busta paga</th><th></th></tr></thead><tbody>
     ${L.people.filter(p=>p.id!==D.me.id||isMgr()).map(p=>`<tr><td>${h(p.name)}</td><td><small>${ctLabel(p.contract)}</small></td><td class="${p.left<0&&!fut?'bad':''}">${fut?'—':fmtN(p.left)}</td><td>${fmtN(p.leftYearEnd)}</td><td>${fmtN(p.pending)}</td><td class="${p.rolLeft<0&&!fut?'bad':''}">${fut?'—':fmtN(p.rolLeft)+'h'}</td><td><small>${p.payslip?monthLabel(p.payslip.period.slice(0,7)):'—'}</small></td><td><button class="link" data-act="lvbal" data-v="${p.id}">Modifica</button></td></tr>`).join('')}</tbody></table>
     <p class="muted" style="font-size:13px">Le ferie maturano ogni mese (CCNL Turismo: 26 giorni l'anno = 2,17 al mese; permessi ROL ed ex festività 104 ore l'anno). Con una busta paga letta, il saldo riparte dai suoi residui.</p></div>`:'';
@@ -2005,15 +2014,26 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='lv-year'){ui.
 // prima di inviare: se a fine anno il saldo andrebbe sotto zero, lo dico subito (decide comunque il responsabile).
 // Il conto lo fa il server (leave_preview): stessi giorni della richiesta e stesso saldo della pagina. Server vecchio = nessuna nota.
 let lvPrevT=0;
-document.addEventListener('change',e=>{if(e.target&&['lv-from','lv-to','lv-kind','lv-hours'].includes(e.target.id)){clearTimeout(lvPrevT);lvPrevT=setTimeout(lvPreview,250)}});
+document.addEventListener('change',e=>{if(e.target&&['lv-from','lv-to','lv-kind','lv-h1','lv-h2'].includes(e.target.id)){if(e.target.id==='lv-kind')lvForm();clearTimeout(lvPrevT);lvPrevT=setTimeout(lvPreview,250)}});
 async function lvPreview(){const g=id=>(document.getElementById(id)||{}).value||'',el=document.getElementById('lv-prev');if(!el)return;
-  const kind=g('lv-kind')||'ferie',from=g('lv-from'),to=g('lv-to')||from,hours=kind==='permesso'?g('lv-hours'):'',key=[kind,from,to,hours].join('|');el.dataset.k=key;
-  if(!from||to<from){el.style.display='none';return}
-  let r=null;try{r=await api('leave_preview',{kind,from,to,hours})}catch(_){}
-  const p=document.getElementById('lv-prev');if(!p||p.dataset.k!==key)return;
-  if(!(r&&r.ok&&r.afterYearEnd<0)){p.style.display='none';p.textContent='';return}
-  p.innerHTML=`<span class="tag warn lunga">A fine ${r.year} resteresti a ${fmtN(r.afterYearEnd).replace('-','−')} ${r.unit==='ore'?'ore':'giorni'}: decide il responsabile.</span>`;p.style.display='';
+  const kind=g('lv-kind')||'ferie',ore=lvOre(),from=g('lv-from'),to=ore?from:g('lv-to')||from,q={kind,from,to,...(ore?{time_from:g('lv-h1'),time_to:g('lv-h2')}:{})},key=JSON.stringify(q);el.dataset.k=key;
+  if(!from||to<from||(ore&&!(q.time_from&&q.time_to))){el.style.display='none';return}
+  const t=await lvEffect(q),p=document.getElementById('lv-prev');if(!p||p.dataset.k!==key)return;p.innerHTML=t;p.style.display=t?'':'none';
 }
+// che cosa succede se la richiesta viene approvata: il turno più corto e le ore di permesso (solo per poche ore), poi il saldo a fine anno
+async function lvEffect(q){let r=null;try{r=await api('leave_preview',q)}catch(e){return q.time_from?`<span class="tag warn lunga">${h(e.message)}</span>`:''}
+  if(!(r&&r.ok))return'';const v=r.permit,out=[];
+  if(v&&!v.shifts.length&&!v.hours)return'<span class="tag warn lunga">In quelle ore non sei in turno: il permesso non serve.</span>';
+  if(v&&v.shifts.length)out.push(`<span>${v.shifts.every(x=>!x.after)?'Del turno non resta niente: quel giorno sei di riposo.':`Con il permesso il tuo turno diventa ${v.shifts.filter(x=>x.after).map(x=>(v.shifts.length>1?fmtS(x.day)+' ':'')+x.after).join(', ')}.`}</span> <span>Ore di permesso: ${fmtN(v.hours)}.</span>${v.noBack?' <span>Se poi rientri lo decide il responsabile.</span>':''}`);
+  else if(q.time_from&&!v)out.push('<span class="muted">I turni di quel giorno non sono ancora pubblicati: chi li prepara ne tiene conto.</span>');
+  if(r.afterYearEnd<0)out.push(`<span class="tag warn lunga">A fine ${r.year} resteresti a ${fmtN(r.afterYearEnd).replace('-','−')} ${r.unit==='ore'?'ore':'giorni'}: decide il responsabile.</span>`);
+  return out.join('<br>')}
+// con "Permesso" si sceglie se serve per poche ore o per tutto il giorno: poche ore non diventano mai un giorno intero
+const lvOre=()=>(document.getElementById('lv-kind')||{}).value==='permesso'&&ui.lvHow!=='day';
+function lvForm(){const el=i=>document.getElementById(i),vis=(i,on)=>{el(i).style.display=on?'':'none'};if(!el('lv-kind'))return;const ore=lvOre();
+  vis('lv-how',el('lv-kind').value==='permesso');vis('lv-ore',ore);vis('lv-al',!ore);vis('lv-np',ore);vis('lv-nf',!ore);el('lv-dal').textContent=ore?'Giorno':'Dal';
+  document.querySelectorAll('#lv-how button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='ore')===(ui.lvHow!=='day')))}
+A.lvhow=v=>{ui.lvHow=v;lvForm();lvPreview()};
 
 Object.assign(A,{
   async swapopt(v){const d=+v;try{const r=await api('swap_options',{day:dateOf(d)});const my=seqOf(D.me.id)[d],sd=sdef(D.me.department_id,my);
@@ -2024,8 +2044,8 @@ Object.assign(A,{
     `<button class="ghost" data-act="mclose">Chiudi</button>`)}catch(e){toast(e.message)}},
   async swapsend(v){const[day,to,day2]=v.split('|');closeModal();await run(()=>api('propose_swap',{day,to_member:to,day2}))},
   forceoffer(v){const o=D.offers.find(x=>x.id===v);confirmBox(`Assegnare a ${h(name(o.to_member))} ${fmtS(o.day)}${o.type==='swap'?` (e lasciarlo libero ${fmtS(o.day2)})`:''}? Riceve subito una notifica.`,'Assegna',()=>run(()=>api('force_offer',{offer_id:v})))},
-  async lvsend(){const kind=document.getElementById('lv-kind').value,from=document.getElementById('lv-from').value,to=document.getElementById('lv-to').value||from,note=document.getElementById('lv-note').value.trim(),hours=(document.getElementById('lv-hours')||{}).value;
-    if(!from)return toast('Scegli le date');const r=await run(()=>api('request_leave',{kind,from,to,note,hours}));
+  async lvsend(){const g=id=>document.getElementById(id).value,ore=lvOre(),kind=g('lv-kind'),from=g('lv-from'),to=ore?from:g('lv-to')||from,note=g('lv-note').trim(),time_from=g('lv-h1'),time_to=g('lv-h2');
+    if(!from)return toast(ore?'Scegli il giorno':'Scegli le date');if(ore&&!(time_from&&time_to))return toast('Scrivi da che ora a che ora.');const r=await run(()=>api('request_leave',{kind,from,to,note,...(ore?{time_from,time_to}:{})}));
     // si apre l'anno della richiesta: la richiesta compare tra "Le mie richieste" e "in attesa" sale
     if(r){ui.lvYear=+from.slice(0,4);ui.lv=null;ui.lvMine=null;if(ui.lvp)ui.lvp.at=0;render();scrollTo(0,0)}},
   lvcancel(v){confirmBox('Annullare questa richiesta di ferie?','Annulla',async()=>{await run(()=>api('cancel_leave',{id:v}),'Annullata');ui.lv=null;render()},true)},
@@ -2042,6 +2062,79 @@ Object.assign(A,{
     <div class="two"><label class="f">Dal<input type="date" id="ab-from" value="${ds}"></label><label class="f">Al (compreso)<input type="date" id="ab-to" value="${ds}" min="${ds}"></label></div>`,
     `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" style="background:#B91C1C" data-act="absentgo" data-v="${id}">Segnala</button>`)},
 });
+</script>
+<script>
+/* ===== Permessi di poche ore: chi lavora li chiede da un turno pubblicato o da Ferie e permessi, chi prepara i turni sceglie come darli =====
+   Come cambia il turno e quante ore si scalano lo calcola il server (permessi.js); qui si mostra e si sceglie. */
+(function(){const st=document.createElement('style');st.textContent=`
+.permo{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--hair);border-radius:14px;margin:8px 0;cursor:pointer}
+.permo input{width:20px;height:20px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.permo b,.permo small{display:block}.permo small{color:var(--muted);margin-top:2px;line-height:1.4}
+.permo:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.ore2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg.tre button{padding-inline:4px;flex:1 1 auto}
+.permq{padding:10px 0;border-top:1px solid var(--hair)}.permq .seg{margin:8px 0 0}.permq small{display:block;margin-top:6px}
+`;document.head.appendChild(st)})();
+const PST={pending:['In attesa','warn'],approved:['Approvato','ok'],rejected:['Non approvato','bad'],cancelled:['Annullato','']};
+const oreTxt=x=>`${fmtN(x)} ${+x===1?'ora':'ore'}`;
+function permTag(id,d){const l=permitOn(id,d);return l?` <span class="tag ${l.status==='approved'?'ok':'warn'}">Permesso ${permH(l)}${l.status==='pending'?' · in attesa':l.mode==='off'?' · giorno libero':''}</span>`:''}
+// pezzi di lavoro di un turno, in minuti dalla mezzanotte del suo giorno: un turno di notte va oltre 1440
+function pezziT(s){const out=[];let dopo=0;for(const[a,z]of[[s.start_time,s.end_time],[s.start2,s.end2]]){if(!a||!z)continue;let x=toMin(a),y=toMin(z);while(x<dopo)x+=1440;while(y<=x)y+=1440;out.push([x,y]);dopo=y}return out}
+const oraM=x=>`${pad(Math.floor(x%1440/60))}:${pad(x%60)}`;
+// un turno del reparto potrebbe restare tagliato in due da queste ore?
+function permMezzo(dep,da,a){const A=toMin(da),Z=toMin(a)>A?toMin(a):toMin(a)+1440;return shiftsOf(dep).some(s=>{if(s.is_course)return false;const P=pezziT(s);return P.length&&[0,1440].some(k=>A+k>P[0][0]&&Z+k<P[P.length-1][1])})}
+
+/* --- le mie richieste --- */
+function permMine(l){const st=PST[l.status],ora=oraOra(),via=l.status==='pending'||(l.status==='approved'&&(l.date_from>todayStr()||(l.date_from===todayStr()&&l.time_from>ora)));
+  return`<div class="lvrow"><div><b>Permesso</b> ${fmtS(l.date_from)}, ${permH(l)}<br><small>${l.status==='approved'&&l.mode==='off'?'giorno libero':oreTxt(l.hours)} · ${ago(l.created_at)}</small></div><div class="row"><span class="tag ${st[1]}">${st[0]}</span>${via?`<button class="link danger" data-act="permdel" data-v="${l.id}">Annulla</button>`:''}</div></div>`}
+
+/* --- richiesta da un turno già pubblicato --- */
+const PHOW=[['later','Entro più tardi'],['early','Esco prima'],['out','Esco e torno']];
+const oraOra=()=>new Date().toTimeString().slice(0,5);
+// si può chiedere finché manca almeno un quarto d'ora alla fine del turno
+function permSi(id,d){const a=asgOf(id,d),s=a&&effS(sdef((mem(id)||{}).department_id,a.code),a);if(!s||s.is_course)return false;
+  const P=pezziT(s),f=P.length?P[P.length-1][1]-15:0;return!!P.length&&`${addD(a.day,Math.floor(f/1440))} ${oraM(f)}`>`${todayStr()} ${oraOra()}`}
+// dalle scelte della finestra al giorno e alle ore del permesso; niente se le ore non stanno dentro il turno
+function permRange(how,s,day,a,b){const P=pezziT(s),S=P[0][0],E=P[P.length-1][1],m=t=>{const x=toMin(t);return x<S?x+1440:x};
+  const da=how==='later'?S:a&&m(a),al=how==='early'?E:how==='later'?a&&m(a):b&&m(b);
+  return da&&al&&da<al&&al<=E?{from:addD(day,Math.floor(da/1440)),to:addD(day,Math.floor(da/1440)),time_from:oraM(da),time_to:oraM(al)}:null}
+function permForm(){const Q=ui.pq,P=pezziT(Q.s),S=P[0][0],E=P[P.length-1][1],
+  // turno di oggi già cominciato: niente "entro più tardi", e si parte dalla prossima ora intera
+  ora=Q.day===todayStr()?toMin(oraOra()):-1,su=ora>=S,poi=su?Math.min(E-15,Math.ceil((ora+1)/60)*60):S,PW=su?PHOW.slice(1):PHOW,out=su?poi:Math.min(S+120,E),t=(id,l,v)=>`<label class="f">${l}<input type="time" id="${id}" value="${oraM(v)}"></label>`;
+  modal(`<h3>Permesso di poche ore</h3><p class="muted" style="margin-top:0">${fmtS(Q.day)} · <span>${h(Q.s.name)} ${shTimes(Q.s)}</span></p>
+   <div class="seg tre">${PW.map(([k,l])=>`<button class="${Q.how===k?'on':''}" data-act="permhow" data-v="${k}">${l}</button>`).join('')}</div>
+   ${Q.how==='later'?t('pq-a','Arrivo alle',Math.min(S+60,E)):Q.how==='early'?t('pq-a','Esco alle',Math.max(E-60,poi)):`<div class="ore2">${t('pq-a','Dalle',out)}${t('pq-b','Alle',Math.min(out+120,E))}</div>`}
+   <label class="f">Nota (facoltativa)<input id="pq-n" maxlength="300" value="${h(Q.note||'')}" placeholder="Es. visita medica, evento di famiglia"></label>
+   <p id="pq-p" role="status" style="min-height:44px"></p><p class="muted" style="font-size:13px">La richiesta va solo a chi prepara i turni del tuo reparto.</p>`,
+   `<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="permsend">Invia la richiesta</button>`,true);permPreview()}
+const permQ=()=>{const Q=ui.pq,g=id=>(document.getElementById(id)||{}).value||'';return permRange(Q.how,Q.s,Q.day,g('pq-a'),g('pq-b'))};
+let permT=0;
+async function permPreview(){const p=document.getElementById('pq-p');if(!p)return;const q=permQ(),n=++permT;if(!q){p.innerHTML=`<span class="tag warn lunga">Scegli ore dentro il tuo turno: ${shTimes(ui.pq.s)}.</span>`;return}
+  const t=await lvEffect({kind:'permesso',...q});if(n===permT&&p.isConnected)p.innerHTML=t}
+document.addEventListener('change',e=>{if(e.target&&['pq-a','pq-b'].includes(e.target.id))permPreview()});
+
+/* --- decisione di chi prepara i turni --- */
+function permRow(l,prio){const v=l.permit||{shifts:[]};
+  return`<div class="lvrow dec"><div>${prio?`<span class="prio" title="Priorità">${prio}</span>`:''}<b>${h(l.name)}</b> · Permesso<br><small>${fmtS(l.date_from)}, ${permH(l)}${v.hours?' · '+oreTxt(v.hours):''}</small><br><small>${v.shifts.length?v.shifts.map(x=>`${h(x.name)} ${x.before} → ${x.after||'riposo'}`).join(' · '):v.made?'In quelle ore non lavora: il turno non cambia.':'I turni di quel giorno non ci sono ancora.'}</small>${lvWarn(l)}${l.note?`<br><small data-notr>${h(l.note)}</small>`:''}</div>
+    <div class="row" style="flex-wrap:nowrap"><button class="ghost sm" data-act="lvno" data-v="${l.id}">No</button><button class="primary sm" data-act="permok" data-v="${l.id}">Approva</button></div></div>`}
+const permFind=id=>[...((ui.lvp||{}).list||[]),...((ui.lv||{}).pending||[]),...(ui.pcPend||[])].find(l=>l.id===id);
+// [valore, titolo, spiegazione]: il turno più corto (tagliato a metà: con il rientro o senza) oppure il giorno libero
+function permScelte(l){const v=l.permit||{shifts:[]},come=x=>`<span>${x.shifts.map(s=>`${x.shifts.length>1?fmtS(s.day)+', ':''}${h(s.name)}: ${s.after||'riposo'}`).join(' · ')}.</span> <span>Ore di permesso: ${fmtN(x.hours)}.</span>`;
+  if(v.made&&!v.shifts.length)return[];const cerca='Cerco prima un turno che non tocca quelle ore. Se non c\'è, lo accorcio.';
+  const libero=['off|','Giorno libero','Quel giorno non lavora. Non si scala nessuna ora.'];
+  return(v.noBack||(!v.made&&permMezzo((mem(l.member_id)||{}).department_id,l.time_from,l.time_to))?[['short|1','Turno più corto, poi rientra',v.made?come(v):cerca],['short|0','Turno più corto, poi non rientra',v.made?come(v.noBack):cerca]]:[['short|','Turno più corto',v.made?come(v):cerca]]).concat([libero])}
+Object.assign(A,{
+  permask(v){const a=asgOf(D.me.id,+v),s=a&&effS(sdef(D.me.department_id,a.code),a);if(!s)return;document.getElementById('modal').innerHTML='';ui.pq={day:dateOf(+v),s,how:dateOf(+v)===todayStr()&&toMin(oraOra())>=pezziT(s)[0][0]?'early':'later'};permForm()},
+  permhow(v){ui.pq.note=document.getElementById('pq-n').value;ui.pq.how=v;permForm()},
+  async permsend(){const q=permQ();if(!q)return toast('Scegli ore dentro il tuo turno.');const note=document.getElementById('pq-n').value.trim();if(await run(()=>api('request_leave',{kind:'permesso',...q,note})))closeModal()},
+  permdel(v){confirmBox('Annullare questo permesso?','Annulla il permesso',async()=>{await run(()=>api('cancel_leave',{id:v}),'Permesso annullato.');ui.lv=null;render()},true)},
+  permok(v){ui.pcTorna=null;const l=permFind(v);if(!l)return toast('Richiesta già gestita.');const S=permScelte(l);
+    modal(`<h3>Permesso di <span data-notr>${h(l.name)}</span></h3><p style="margin-top:0">${fmtS(l.date_from)}, ${permH(l)}${l.note?` · <span data-notr>${h(l.note)}</span>`:''}${lvWarn(l)}</p>
+     ${S.length?S.map(([k,t,d])=>`<label class="permo"><input type="radio" name="pm" value="${k}" ${S.length<3&&k!=='off|'?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`).join(''):'<p class="muted">In quelle ore non lavora: il turno non cambia.</p>'}`,
+     `<button class="ghost" data-act="permx">Annulla</button><button class="primary" data-act="permgo" data-v="${v}">Approva</button>`)},
+  permx(){closeModal();const o=ui.pcTorna;ui.pcTorna=null;if(o){ui.pcSeen=null;computePlan(o)}},
+  async permgo(id){const tutte=document.querySelectorAll('#modal input[name=pm]'),su=[...tutte].find(x=>x.checked);if(tutte.length&&!su)return toast('Il permesso cade a metà turno: scegli prima come darlo.');
+    const[mode,back]=(su?su.value:'short|').split('|');closeModal();await run(()=>api('decide_leave',{id,approve:true,mode,...(back?{back:back==='1'}:{})}));ui.lv=null;render();A.permx()}});
 </script>
 <script>
 /* ===== Occupazione dal PMS, consegne, stampa, app installabile e offline, Face ID, la mia settimana, backup ===== */
@@ -2094,11 +2187,11 @@ api=async function(action,payload){if(!navigator.onLine&&action!=='dev_status')t
 function myWeekCard(){
   const me=D.me;if(!me.department_id||notGenerated())return'';const t=todayStr();if(t.slice(0,7)!==ui.month)return'';
   const days=[...Array(7).keys()].map(k=>addD(t,k));
-  const codeOf=(id,ds)=>{const a=D.assignments.find(x=>x.member_id===id&&x.day===ds);return a?a.code:'R'};
-  const rows=days.map(ds=>{const c=codeOf(me.id,ds),s=sdef(me.department_id,c),lv=leaveOn(me.id,ds),hn=TR(holidayName(ds));
+  const codeOf=(id,ds)=>(asgOf(id,ds)||{code:'R'}).code;
+  const rows=days.map(ds=>{const c=codeOf(me.id,ds),s=effS(sdef(me.department_id,c),asgOf(me.id,ds)),lv=leaveOn(me.id,ds),hn=TR(holidayName(ds));
     const mates=c==='R'?[]:employees(me.department_id).filter(e=>e.id!==me.id&&codeOf(e.id,ds)===c&&!inMalattia(e.id,ds)).map(e=>e.name.split(' ')[0]);
     const ev=(D.events||[]).filter(e=>e.date_from<=ds&&e.date_to>=ds);
-    return`<div class="d"><div class="dd"><small>${GG[dowOf(ds)]}</small><b>${+ds.slice(8)}</b></div><div class="grow">${s?`<span class="pill" style="${fondoT(s)}">${h(s.name)} ${shTimes(s)}</span>`:`<span class="tag">${lv?LVL[lv.kind][1]:'Riposo'}</span>`}${hn?` <span class="tag bad">${h(hn)}</span>`:''}${ev.map(e=>` <span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span>`).join('')}
+    return`<div class="d"><div class="dd"><small>${GG[dowOf(ds)]}</small><b>${+ds.slice(8)}</b></div><div class="grow">${s?`<span class="pill" style="${fondoT(s)}">${h(s.name)} ${shTimes(s)}</span>`:`<span class="tag">${lv?LVL[lv.kind][1]:'Riposo'}</span>`}${permTag(me.id,ds)}${hn?` <span class="tag bad">${h(hn)}</span>`:''}${ev.map(e=>` <span class="tag ev-${e.impact}" data-notr>${h(e.name)}</span>`).join('')}
       ${mates.length?`<div class="who">Con te: ${h(mates.join(', '))}</div>`:c!=='R'?'<div class="who">Da solo/a in questo turno</div>':''}</div></div>`}).join('');
   return`<div class="card"><h3>La mia settimana</h3><div class="wk7">${rows}</div></div>`;
 }
@@ -2156,7 +2249,7 @@ Object.assign(A,{
   print(){const teams=(ui.tab==='turni'?editableTeams():D.departments.filter(dp=>dp.id===D.me.department_id));const n=daysIn(),days=[...Array(n).keys()];
     const tbl=dp=>{const emps=employees(dp.id);return`<h2>${h(dp.name)}</h2><table><thead><tr><th class="n">${monthLabel(ui.month)}</th>${days.map(d=>`<th class="${isWe(d)||isHol(d)?'we':''}">${iniG(dow(d))}<br>${d+1}</th>`).join('')}<th>Gg</th></tr></thead><tbody>
       ${emps.map(e=>{const s=seqOf(e.id);return`<tr><td class="n">${h(e.name)}</td>${s.map((c,d)=>{const lv=c==='R'&&leaveOn(e.id,d);return`<td class="${c==='R'?'R':''}">${c==='R'?(lv?lvCode(lv.kind):'·'):h(c)}</td>`}).join('')}<td>${s.filter(x=>x!=='R').length}</td></tr>`}).join('')}</tbody></table>
-      <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span>· ${IE('riposo','day off')}</span><span>${IE(['ferie','permesso','malattia'].map(k=>lvCode(k)+' '+TR(k)).join(' · '),'AL leave · TO time off · SL sick leave')}${(D.leaves||[]).some(l=>l.kind==='assente')?` · ${lvCode('assente')} ${TR('assente')}`:''}</span></div>`};
+      <div class="leg">${shiftsOf(dp.id).map(s=>`<span><b>${h(s.code)}</b> ${h(s.name)} ${shTimes(s)}</span>`).join('')}<span>· ${IE('riposo','day off')}</span><span>${IE(['ferie','permesso','malattia'].map(k=>lvCode(k)+' '+TR(k)).join(' · '),'AL leave · TO time off · SL sick leave')}${(D.leaves||[]).some(l=>l.kind==='assente')?` · ${lvCode('assente')} ${TR('assente')}`:''}</span></div>${oreDiverse(dp.id,emps)}`};
     document.getElementById('print').innerHTML=`<h1><span data-notr>${h(D.business.name)}</span> · ${IE('Turni','Shifts for')} ${monthLabel(ui.month)}</h1><div>${isPublished(teams[0]&&teams[0].id)?IE('Pubblicati','Published'):IE('Bozza','Draft')} · ${IE('stampato il','printed on')} ${new Date().toLocaleDateString(loc())}</div>${teams.map(tbl).join('')}`;
     setTimeout(()=>window.print(),50)},
   async snadd(v){const dep=(document.getElementById('sn-dept')||{}).value||v,text=document.getElementById('sn-text').value.trim();if(!text)return toast('Scrivi la consegna');
@@ -2169,7 +2262,7 @@ Object.assign(A,{
   /* --- 20. backup --- */
   async exportall(){try{const data=await api('export_data');download(`turnario-backup-${todayStr()}.json`,JSON.stringify(data,null,1),'application/json');toast('Backup scaricato')}catch(e){toast(e.message)}},
   exportcsv(){const rows=[['Team','Persona','Data','Turno','Inizio','Fine','Mansione']];
-    D.departments.forEach(dp=>employees(dp.id).forEach(e=>seqOf(e.id).forEach((c,d)=>{const s=sdef(dp.id,c),a=D.assignments.find(x=>x.member_id===e.id&&x.day===dateOf(d));const lv=c==='R'&&leaveOn(e.id,d);rows.push([dp.name,e.name,dateOf(d),c==='R'?(lv?LVL[lv.kind][1]:'Riposo'):s?s.name:c,s?s.start_time:'',s?s.end_time:'',(a&&a.skill)||''])})));
+    D.departments.forEach(dp=>employees(dp.id).forEach(e=>seqOf(e.id).forEach((c,d)=>{const a=asgOf(e.id,d),s=effS(sdef(dp.id,c),a);const lv=c==='R'&&leaveOn(e.id,d);rows.push([dp.name,e.name,dateOf(d),c==='R'?(lv?LVL[lv.kind][1]:'Riposo'):s?s.name:c,s?s.start_time:'',s?s.end2||s.end_time:'',(a&&a.skill)||''])})));
     download(`turni-${ui.month}.csv`,'﻿'+rows.map(r=>r.map(x=>/[;"\n]/.test(x)?`"${String(x).replace(/"/g,'""')}"`:x).join(';')).join('\n'),'text/csv')},
 });
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
@@ -2249,7 +2342,7 @@ Object.assign(A,{
   rwcancel(v){confirmBox('Annullare la raccolta? I giorni segnati dal team non verranno usati.','Annulla raccolta',()=>run(()=>api('close_rework',{window_id:v,cancel:true}),'Raccolta annullata'),true)},
   rwgen(v){computePlan({from:v})},
   vchoose(){versionsSheet()},
-  async unlockkeep(v){const P=ui.preview;closeModal();try{await api('unlock_keep',{id:v});toast('Sbloccato: ricalcolo…');P.keeps=P.keeps.filter(k=>k.id!==v);D.keeps=(D.keeps||[]).filter(k=>k.id!==v);await computePlan(ui.lastGen||{})}catch(e){toast(e.message)}},
+  async unlockkeep(v){const P=ui.preview;closeModal();try{await api('unlock_keep',{id:v});toast('Sbloccato: ricalcolo…');P.keeps=P.keeps.filter(k=>k.id!==v);D.keeps=(D.keeps||[]).filter(k=>k.id!==v);await computePlan({...(ui.lastGen||{}),skipCheck:true})}catch(e){toast(e.message)}},
 });
 </script>
 <script>
@@ -2329,6 +2422,9 @@ V.mese=()=>{const html=_meseReg();const me=D.me;if(!me.department_id||notGenerat
   const bar=`<div class="card" style="background:var(--accent-soft)"><div class="ackbar"><div><b>${sn.version>1?'I tuoi turni sono stati aggiornati':'Turni pubblicati'}</b><br><small class="muted">Versione ${sn.version} · ${ago(sn.created_at)}. Conferma di averli visti.</small></div><button class="primary sm" data-act="ack" data-v="${sn.id}">Ho visto</button></div></div>`;
   const i=html.indexOf('</h2>');return i<0?bar+html:html.slice(0,i+5)+bar+html.slice(i+5)};
 async function snapData(ids){const{data,error}=await sb.from('schedule_snapshots').select('id,data,version,hash,reason,created_at,created_by,department_id').in('id',ids);if(error)throw error;return data}
+// la casella stampata porta solo la sigla del turno: chi quel giorno ha un altro orario va scritto a parte, se no il foglio dice le ore sbagliate
+function oreDiverse(dep,emps){const L=emps.flatMap(e=>seqOf(e.id).map((c,d)=>{const a=asgOf(e.id,d),s=c!=='R'&&a&&a.custom_start&&sdef(dep,c);return s?`<span data-notr>${h(e.name)} ${d+1}: ${shTimes(effS(s,a))}</span>`:''})).filter(Boolean);
+  return L.length?`<div class="leg ore"><b>Orari diversi dal solito:</b> ${L.join('')}</div>`:''}
 function printSnapshot(sn){
   const dp=dept(sn.department_id),n=daysIn(),days=[...Array(n).keys()],people={};
   sn.data.forEach(([id,nm,day,code])=>{(people[id]||(people[id]={name:nm,s:Array(n).fill('R')})).s[+day.slice(8)-1]=code});
@@ -2483,7 +2579,7 @@ A.whyme=function(){const me=D.me,team=employees(me.department_id),n=daysIn(),day
   const wOf=id=>seqOf(id).filter(c=>c!=='R').length,avg=f=>Math.round(team.reduce((a,e)=>a+f(e.id),0)/(team.length||1)*10)/10;
   const my={w:wOf(me.id),n:nightsOf(me.id),we:weOf(me.id)},av={w:avg(wOf),n:avg(nightsOf),we:avg(weOf)};
   const cmp=(a,b)=>a>b+0.6?'più della media':a<b-0.6?'meno della media':'in linea con la media';
-  const myPrefs=(D.prefs||[]).filter(p=>p.member_id===me.id),lv=(D.leaves||[]).filter(l=>l.member_id===me.id&&l.status==='approved'&&l.date_to>=dateOf(0)&&l.date_from<=dateOf(n-1));
+  const myPrefs=(D.prefs||[]).filter(p=>p.member_id===me.id),lv=(D.leaves||[]).filter(l=>l.member_id===me.id&&l.status==='approved'&&!l.time_from&&l.date_to>=dateOf(0)&&l.date_from<=dateOf(n-1));
   const lines=[`<b>${my.w}</b> giorni di lavoro, ${cmp(my.w,av.w)} del team (${av.w}).`,`<b>${my.n}</b> notti, ${cmp(my.n,av.n)} (${av.n}). Le notti si dividono anche guardando gli ultimi 12 mesi: chi ne ha fatte di più ne riceve meno.`,`<b>${my.we}</b> giorni tra weekend e festivi, ${cmp(my.we,av.we)} (${av.we}).`];
   if(lv.length)lines.push(`Ferie o permessi approvati: ${lv.map(l=>`${fmtS(l.date_from)}–${fmtS(l.date_to)}`).join(', ')} (il monte giorni si riduce di conseguenza).`);
   lines.push('Regole che valgono per tutti: almeno 11 ore tra due turni, due giorni liberi dopo le notti, massimo 5 giorni di fila, un weekend libero e 3 riposi di fila al mese.');
@@ -2767,10 +2863,9 @@ function wzSteps(){const S=[];const dp=wzDepts();
     S.push({id:'sh_'+d.key,q:`${d.name}: che orari fate?`,hint:'Scegli quante ore e la pausa, poi l\'inizio di ogni turno: la fine la calcolo io.',type:'shifts',dept:d.key,otherPh:'Es. 6:45-15:15 pausa 30, 14:45-23:15 pausa 30 · spezzato: 10-14 e 18-22',aiSchema:'{"shifts":[{"name":"","start_time":"HH:MM","end_time":"HH:MM","start2":"HH:MM o null","end2":"HH:MM o null","break_min":0,"need":1,"needWeekend":1}]}'});
     S.push({id:'need_'+d.key,q:`${d.name}: quante persone servono?`,hint:d.both?'Per ogni turno: camerieri e cuochi, nei giorni feriali e nel weekend.':'Per ogni turno: nei giorni feriali e nel weekend.',type:'needs',dept:d.key})});
   S.push({id:'people',q:HT?'Chi lavora nella struttura?':'Chi lavora nell\'attività?',hint:'Scrivi una persona per riga: nome (senza cognome), reparto, ruolo, email (facoltativa). Per i part time aggiungi "part time 24".',type:'single',options:[['list','Scrivo l\'elenco','',1],['demo','Crea persone di prova','Nomi finti, per provare subito'],['later','Le aggiungo dopo','']],otherPh:HT&&lingua()==='it'?'Mario Rossi, Ricevimento, Front Office manager, mario@hotel.it\nGiulia Bianchi, Ricevimento, receptionist, part time 24':'Mario Rossi, '+((wzRawDepts()[0]||{}).name||'Sala')+', '+(lingua()==='it'?'responsabile':TR('Responsabile'))+', mario@esempio.it\nGiulia Bianchi, '+((wzRawDepts()[0]||{}).name||'Sala')+', part time 24',otherFor:'list',aiSchema:'{"people":[{"name":"","dept":"nome reparto","job":"","email":"","part":false,"weekly_hours":40}]}'});
-  if(wzPeopleList().length)S.push({id:'org',q:'Chi fa i turni di ogni reparto?',hint:'Ho provato a indovinarlo dai ruoli: controlla. Il direttore vede e approva tutto.',type:'org'});
+  if(wzPeopleList().length)S.push({id:'org',q:'Chi fa i turni di ogni reparto?',hint:'Ho provato a indovinarlo dai ruoli: controlla. Il direttore può fare tutto, anche i turni di un reparto che ha un capo.',type:'org'});
   {const PL=wzPeopleList();if(PL.length){const O=(wzA('org').form)||wzGuessOrg(PL,wzDepts()),dirP=PL.filter(p=>p.dept==='dir'||p.manager||p.key===O.director||p.key===O.vice),L=(dirP.length?dirP:PL).slice(0,12);
     S.push({id:'privacy',q:'Chi si occupa della privacy?',hint:'È la persona che risponde dei dati del personale, di solito il direttore o il vice. Al primo accesso dovrà leggere e spuntare uno per uno i paragrafi dell\'accordo sul trattamento dei dati: non c\'è un pulsante "accetta tutto".',type:'single',options:L.map(p=>[p.key,p.name,p.job||'',p.key===O.director])})}}
-  S.push({id:'who',q:'Chi prepara i turni dei reparti?',hint:'Di solito ogni capo reparto fa i turni del suo reparto e la direzione li controlla. Potrai cambiarlo quando vuoi in Regole.',type:'single',options:[['capi','Ogni capo reparto fa il suo','La direzione li vede, li commenta e li approva',1],['dir','La direzione fa i turni di tutti','Anche dei reparti che hanno un capo']]});
   S.push({id:'times',q:'Capita spesso che qualcuno faccia un orario diverso dal turno?',hint:'Per esempio: entra 30 minuti prima, o il turno "centrale" con l\'orario deciso il giorno prima. Gli orari diversi finiscono in una sezione di note sotto la griglia.',type:'single',options:[['rare','Raramente','Gli orari dei turni sono quasi sempre quelli',1],['often','Spesso','Mostra sempre le note sugli orari'],['central','Spesso, e usiamo un turno centrale','Una persona la mattina, una la sera e una centrale con orario deciso il giorno prima']]});
   S.push({id:'rest',q:'Quali regole di riposo vuoi rispettare?',hint:'Quelle consigliate sono già selezionate (CCNL e buona pratica).',type:'multi',options:[['rest11','Almeno 11 ore tra due turni','',1],['night2','2 giorni liberi dopo le notti','',1],['max5','Massimo 5 giorni di fila (6 solo se serve)','',1],['nosingle','Niente giorni di lavoro isolati','',1],['wk','Almeno un weekend libero al mese','',1],['blk','Almeno 3 giorni di riposo di fila al mese','',1]],def:['rest11','night2','max5','nosingle','wk','blk'],otherPh:'Es. massimo 4 notti di fila'});
   S.push({id:'flex',q:'Quando mancano persone, quanto essere rigidi con queste regole?',hint:'Puoi cambiarlo quando vuoi in Regole del planning, regola per regola: ognuna si può allentare o spegnere.',type:'single',options:[['strict','Sempre rispettate','Se non bastano le persone, il turno resta scoperto e ti avviso',1],['clop','Consenti la chiusura-apertura quando serve','Es. sera fino alle 23 e mattina dopo alle 7 (minimo 8 ore di riposo)'],['soft','Flessibili quando serve a coprire i turni','Chiusura-apertura, qualche giorno di fila in più, riposi dopo le notti più corti'],['later','Lo decido dopo','']]});
@@ -2854,7 +2949,7 @@ function wzConfig(){const n=wzA('name').form||{},dp=wzDepts(),P=wzPeopleList(),R
   const notes=Object.entries(wzState().ans).filter(([k,a])=>a.other&&!/^sh_|people/.test(k)).map(([k,a])=>`${k}: ${a.other}`);
   return{privacy:wzA('privacy').choice||((wzA('org').form)||wzGuessOrg(P,dp)).director||undefined,name:n.name||'',address:n.address||'',totalRooms:+n.rooms||0,lat:(wzState().seed||{}).lat,lng:(wzState().seed||{}).lng,kind:wzHotel()?(wzA('kind').choice||'city'):wzBiz(),pms:(p=>p.other||(p.choice&&p.choice!=='none'?p.choice:''))(wzA('pms')),notes,
     departments:dp,people:P.map(p=>{const d=dp.find(x=>x.key===p.dept);return{...p,dept:p.dept||null,skills:d&&d.both?[/cuoc|chef|cucin|commis|pizzai|lavapiatt|pastic/i.test(p.job||'')?'Cucina':'Sala']:[]}}),
-    rules:{dirEditsAll:wzA('who').choice==='dir',customTimes:wzA('times').choice==='rare'||!wzA('times').choice?'rare':'often',wantCentrale:wzA('times').choice==='central',flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),staffing:wzA('staffing').choice==='lean'?'lean':'full',minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',leaveSwap:wzA('leaveswap').choice!=='no',empPrefs:(c=>({on:c!=='off',weight:c&&c!=='off'?+c:50}))(wzA('prefs').choice),
+    rules:{customTimes:wzA('times').choice==='rare'||!wzA('times').choice?'rare':'often',wantCentrale:wzA('times').choice==='central',flex:(c=>c==='clop'?{minRest:50}:c==='soft'?{minRest:60,maxConsec:70,restAfterNight:60}:{})(wzA('flex').choice),staffing:wzA('staffing').choice==='lean'?'lean':'full',minRestFloor:8,maxConsecMax:8,minRest:rm.includes('rest11')?11:9,maxConsec:rm.includes('max5')?5:6,maxConsecEx:6,restAfterNight:rm.includes('night2')?2:1,noSingleDays:rm.includes('nosingle'),freeWeekends:rm.includes('wk'),restBlock:rm.includes('blk'),managerApproval:wzA('swap').choice==='ok',leaveSwap:wzA('leaveswap').choice!=='no',empPrefs:(c=>({on:c!=='off',weight:c&&c!=='off'?+c:50}))(wzA('prefs').choice),
       availabilityMaxNo:+(wzA('avail').choice??4),availabilityDeadline:+(wzA('avail').dl||20),availabilityOverflow:wzA('avail').ov==='leave'?'leave':'block',availabilityLate:wzA('avail').late||'pref',publishBy:+(wzA('avail').pub||25),draftShare:wzA('avail').draft==='auto'?'auto':'manual',
       offerExpiryMode:(wzA('expiry').choice??'auto')==='auto'?'auto':'fixed',offerExpiryH:(wzA('expiry').choice??'auto')==='auto'?12:+wzA('expiry').choice},
     direction:{director:O.director,vice:O.vice,directorNoWeekend:['a','b',undefined].includes(wzA('dirwe').choice),viceMaxWeekends:[undefined,'a'].includes(wzA('dirwe').choice)?1:null,events:wzA('dirwe').ev!==false},
@@ -3589,10 +3684,11 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v159';
+const APP_V='v160';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
+ ['Come chiedo un permesso di poche ore?','permesso poche ore visita medica dottore uscire prima entrare tardi assentarsi','In "I miei turni" tocca Permesso nel giorno in cui lavori: scegli se entri più tardi, esci prima o esci e torni. Vedi subito il nuovo orario e le ore di permesso. La richiesta va solo a chi prepara i turni del tuo reparto.','mese','emp'],
  ['Cosa sono le disponibilità?','disponibilita non posso preferirei libero mese prossimo','Prima che escano i turni, in I miei turni tocchi i giorni del mese prossimo: rosso = non posso (riposo fisso), arancio = preferirei libero. C\'è un limite di "non posso" al mese e una data entro cui segnarli.','mese','emp'],
  ['Cos\'è la bozza dei turni?','bozza turni prima pubblicazione vedere anteprima','Se il responsabile la mostra, vedi i turni del mese prima della pubblicazione con la scritta "Bozza": possono ancora cambiare. Quando escono davvero ti arriva un avviso.','mese','all'],
  ['Posso dare le disponibilità dopo la scadenza?','ritardo tardi scadenza disponibilita dopo','Sì, finché i turni non sono pubblicati: a seconda della struttura valgono come "preferirei libero" oppure le approva il responsabile.','mese','emp'],
@@ -3614,6 +3710,7 @@ const KB=[
  ['Come cambio un singolo turno?','modificare cella turno singolo cambiare mano','In Planning turni tocca la cella e scegli il turno: la modifica resta bloccata anche se rigeneri e finisce nel registro.','turni','lead'],
  ['Come approvo ferie e richieste?','approvare ferie richieste tutte insieme','In Ferie e permessi o in Richieste trovi quelle da approvare; con due o più compare "Approva tutte".','ferie','lead'],
  ['Come inserisco un corso?','corso formazione aula orario 9 13 partecipanti','Planning › Corsi e formazione › Nuovo corso: luogo, edizioni con giorni e orari, partecipanti e come si combina con i turni. Con "Il corso ha la precedenza" si fa comunque, anche se la persona è a riposo o in turno.','corsi','lead'],
+ ['Come do un permesso di poche ore?','permesso poche ore approvare accorciare turno giorno libero rientra generare','In Richieste tocca Approva: scegli se accorciare il turno o dare il giorno libero e, se il permesso cade a metà turno, se la persona poi rientra. Se i turni di quel mese sono ancora da fare, lo cambi anche in "Prima di calcolare": il generatore cerca prima un turno che non tocca quelle ore.','richieste','lead'],
  ['Come delego i turni a un collega?','delega sostituto ferie responsabile periodo','Planning turni › Delega: scegli la persona e le date. In quel periodo può generare, cambiare e pubblicare i turni del team; poi torna tutto come prima.','turni','lead'],
  ['Come salvo un mese come modello?','modello mese tipo bassa stagione riusare','Planning turni › Modelli: salva il mese e riusalo in un altro mese; il generatore parte dal modello e lo adatta a ferie e regole.','turni','lead'],
  ['Cos\'è la votazione sui festivi?','votazione festivi natale capodanno ferragosto sorteggio','Da Planning turni › Dai dipendenti › Votazione festivo: il team vota chi vuole lavorare, poi il sorteggio equo favorisce chi vuole lavorare e chi ha fatto meno festivi.','turni','lead'],
@@ -3621,7 +3718,7 @@ const KB=[
  ['Come mando un annuncio al team?','annuncio comunicazione riunione team lettura','Annunci › Nuovo annuncio: scegli il team, scrivi e chiedi la conferma di lettura. Vedi chi l\'ha letto e puoi ricordarlo a chi manca.','annunci','lead'],
  ['Cosa sono gli avvisi nel Planning?','avvisi weekend di fila giorni di fila riposo','Ogni mattina controllo chi lavora troppi giorni di fila, chi ha 4 weekend lavorati di seguito, i turni non pubblicati e le ferie in attesa: avviso solo chi fa i turni.','turni','lead'],
  ['Come vedo la settimana di tutti i team?','settimana tutti team planning opera vista','Planning › Settimana di tutti i team: una pagina per la settimana, con camere occupate e commenti riservati ai responsabili.','settimana','lead'],
- ['Come faccio a preparare anch\'io i turni di un reparto che ha un capo?','direttore turni front office capo reparto fare anche io preparare','Regole › Chi prepara i turni › "Li faccio anch\'io". Oppure nel Planning apri il reparto e tocca "Voglio prepararli anch\'io". Puoi tornare indietro quando vuoi.','turni','dir'],
+ ['Come faccio a preparare anch\'io i turni di un reparto che ha un capo?','direttore turni front office capo reparto fare anche io preparare','La direzione può fare tutto: apri Planning turni e scegli il reparto in alto. Puoi generare, cambiare e pubblicare i turni come il capo reparto.','turni','dir'],
  ['Come importo l\'occupazione dal gestionale (PMS)?','opera protel mews ericsoft pms gestionale occupazione forecast import csv excel camere','Planning turni › Occupazione › Importa dal PMS: carica il report Forecast in CSV o Excel, riconosco data e camere occupate.','turni','lead'],
  ['Come imposto le pause dei turni?','pausa pause turno orario 30 minuti','In Regole › Codici turno ogni turno ha il campo "Pausa (min)": la pausa non conta nelle ore lavorate, nei costi e nell\'export per il consulente.','regole','dir'],
  ['Come vedo i costi del personale?','costi personale costo orario camera occupata produttivita','Report › Costi e produttività: costo stimato, ore e turni per camera occupata, team per team. Il costo orario si imposta lì o nel contratto della persona.','costi','dir'],
@@ -3635,9 +3732,9 @@ const KB=[
  ['Chi vede le note riservate?','note riservate privacy chi vede','Le note riservate le vedono solo i responsabili del team e la direzione.','','all'],
  ['Come segnalo un problema?','bug problema errore segnalare non funziona','Tocca la coccinella 🐞, oppure qui accanto la scheda "Segnala un problema": scrivi cosa è successo, allega o incolla uno screenshot. Il nostro team la vede subito, con la pagina e il dispositivo.','','all'],
  ['Meglio 6 giorni di fila o un giorno isolato?','priorita scala sei giorni fila isolato weekend libero riposi cosa conta importante sacrificare','In Regole › Vincoli e priorità › "Cosa conta di più" metti in ordine weekend libero, riposi di fila, 6 giorni di fila, giorni isolati ed equità. Quando i turni non possono essere perfetti, il generatore sacrifica prima quello che sta più in basso.','regole','dir'],
- ['Perché un riposo è di un giorno solo?','riposo riposi un giorno solo due giorni di fila a coppie staccati pausa singolo da solo','Di solito il generatore mette almeno due giorni liberi di fila. Un giorno libero da solo serve a far tornare i giorni del contratto e va bene se dopo si lavorano al massimo tre giorni. Il generatore evita cinque giorni di lavoro, uno libero e altri cinque: succede solo se quel giorno serve qualcuno in turno, se la legge non permette altro o se hai fissato tu quel giorno. In Scegli la versione tocca "riposi scomodi" per vedere chi e quando.','turni','dir'],
+ ['Perché un riposo è di un giorno solo?','riposo riposi un giorno solo due giorni di fila a coppie staccati pausa singolo da solo','Di solito il generatore mette almeno due giorni liberi di fila. Un giorno libero da solo serve a far tornare i giorni del contratto e va bene se dopo si lavorano al massimo tre giorni. Il generatore evita cinque giorni di lavoro, uno libero e altri cinque: succede solo se quel giorno serve qualcuno in turno, se la legge non permette altro o se hai fissato tu quel giorno. In Scegli la versione tocca "riposi scomodi" per vedere chi e quando. Con un riposo a settimana i giorni liberi sono quasi sempre uno alla volta.','turni','dir'],
  ['Posso fare chiusura-apertura o più giorni di fila?','chiusura apertura chiusura-apertura clopening 11 ore riposo meno giorni fila sette ignorare regola flessibile percentuale weekend','In Regole del planning ogni regola si può allentare o spegnere: Sempre, una percentuale, oppure Spenta. Per esempio la chiusura-apertura (sera fino alle 23 e mattina dopo alle 7) con un riposo minimo scelto da te. Lì scegli anche il personale: completo o all\'osso.','flex','dir'],
- ['Come registro un errore di un dipendente con le prove?','errore dipendente prove foto documenti contestazione disciplinare licenziamento registro provvedimenti ricevuta giustificazioni','Menu › Direzione › Registro provvedimenti: crea l\'episodio con data, costo e prove (foto e documenti, anche incollati), poi invia la contestazione: il dipendente conferma la lettura e ha 5 giorni per le giustificazioni. Tutto resta nello storico e si stampa il fascicolo.','provv','dir']
+ ['Come registro un errore di un dipendente con le prove?','errore dipendente prove foto documenti contestazione disciplinare licenziamento registro provvedimenti ricevuta giustificazioni','Menu › Direzione › Registro provvedimenti: crea l\'episodio con data, costo e prove (foto e documenti, anche incollati), poi invia la contestazione: il dipendente conferma la lettura e ha 5 giorni per le giustificazioni. Tutto resta nello storico e si stampa il fascicolo. È nei piani Completo e Senza limiti.','provv','dir']
 ];
 const STOP=new Set('il lo la i gli le un una uno di a da in con su per tra fra e o ma che chi come cosa dove quando perche non mi ti si ci vi ne è e al del della dei delle dal nel nella sono ho hai ha posso voglio come'.split(' '));
 const asNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ');
@@ -3934,7 +4031,7 @@ function ofBuild(T,month){const[y,mo]=month.split('-').map(Number),N=new Date(y,
   const restTok=rev.R?rev.R.t:(T.emptyCells>Object.values(T.vocab).reduce((a,b)=>a+b,0)*.15?'':'R');
   const tokFor=(m,d)=>{const day=`${month}-${pad2(d)}`,l=leaveOn(m.id,day);if(l){const k=l.kind==='malattia'?'MA':l.kind==='permesso'?'PE':'FE';return rev[k]?rev[k].t:LVL[l.kind]?LVL[l.kind][0]:k}
     const a=D.assignments.find(x=>x.member_id===m.id&&x.day===day);if(!a||a.code==='R')return restTok;const s=sdef(m.department_id,a.code);if(s&&s.is_course)return rev.CO?rev.CO.t:a.code;
-    const r=rev['S:'+a.code];if(r)return r.t;if(s&&(Object.keys(T.vocab).some(ofTime)))return fmtTime(a.custom_start?{...s,start_time:a.custom_start,end_time:a.custom_end,end2:null}:s);return a.code};
+    const r=rev['S:'+a.code];if(r)return r.t;if(s&&(Object.keys(T.vocab).some(ofTime)))return fmtTime(effS(s,a));return a.code};
   const replM=t=>{let s=ofTxt(t);OFM.forEach((mn,i)=>{const ab=mn.slice(0,3);s=s.replace(new RegExp(`\\b${mn}\\b`,'gi'),w=>keepCase(w,OFM[mo-1])).replace(new RegExp(`\\b${ab}\\b(?![a-zà])`,'gi'),w=>keepCase(w,OFM[mo-1].slice(0,3)))});
     return s.replace(/\b(19|20)\d{2}\b/g,String(y)).replace(/\b(0?[1-9]|1[0-2])\/(19|20)\d{2}\b/g,`${pad2(mo)}/${y}`)};
   const keepCase=(w,n)=>w===w.toUpperCase()?n.toUpperCase():w[0]===w[0].toUpperCase()?n[0].toUpperCase()+n.slice(1):n;
@@ -3945,7 +4042,7 @@ function ofBuild(T,month){const[y,mo]=month.split('-').map(Number),N=new Date(y,
   const mkWd=()=>{const r=blankRow();(T.wd.left||[]).forEach((v,i)=>r[i]=v);for(let d=1;d<=N;d++)r[T.c0+d-1]=styleW(T.wd.style,wdOf(d));return r};
   if(T.wd&&T.wd.off===-1)aoa.push(mkWd());aoa.push(mkHeader());if(T.wd&&T.wd.off===1)aoa.push(mkWd());
   const totFor=(m,t)=>{let h=0,days=0,rest=0,fe=0;for(let d=1;d<=N;d++){const day=`${month}-${pad2(d)}`,l=leaveOn(m.id,day);if(l){if(l.kind==='ferie')fe++;continue}const a=D.assignments.find(x=>x.member_id===m.id&&x.day===day);
-      if(!a||a.code==='R'){rest++;continue}days++;const s=sdef(m.department_id,a.code);h+=netMin(a.custom_start?{start_time:a.custom_start,end_time:a.custom_end,break_min:a.custom_break??(s||{}).break_min}:s)}
+      if(!a||a.code==='R'){rest++;continue}days++;h+=netMin(effS(sdef(m.department_id,a.code)||{},a))}
     return t.kind==='hours'?String(Math.round(h/6)/10).replace('.',','):t.kind==='days'?days:t.kind==='rest'?rest:t.kind==='ferie'?fe:''};
   const personRow=m=>{const r=blankRow();r[T.nameCol]=ofFmtName(m.name,T.nameFmt||{});T.extras.forEach(e=>{r[e.col]=e.kind==='job'?(m.job||''):e.kind==='team'?((dept(m.department_id)||{}).name||''):e.kind==='code'?(m.payroll_code||''):''});
     for(let d=1;d<=N;d++)r[T.c0+d-1]=tokFor(m,d);T.totals.forEach(t=>r[T.c0+N+(t.col-(T.c0+T.n))]=totFor(m,t));return r};
@@ -4052,10 +4149,11 @@ menuSheet=simpleMenu;quickLaunch=simpleMenu;A.menu=simpleMenu;A.ql=simpleMenu;
 // barra in alto: senza razzo (il menu ha già la ricerca)
 const _hd=operaHeader;operaHeader=function(b){return _hd(b).replace(/<button class="ghost icon" data-act="ql"[^>]*>[\s\S]*?<\/button>/,'')};
 // barra in basso: le 4 cose che servono davvero, diverse per chi fa i turni e chi li riceve
+// data-k: nelle altre lingue l'etichetta è più corta del titolo della pagina, se no tocca i bordi
 operaBottom=function(b){const ids=navItems().map(x=>x.id),ed=ids.includes('turni');
   const B=ed?[['dashboard','Home',I.home],['turni','Turni',I.cal],['oggi','Oggi',I.users],['richieste','Richieste',I.inbox],['__menu','Menu',I.menu]]
-    :[['dashboard','Home',I.home],['mese','I miei turni',I.cal],['richiedi',IE('Chiedi libero','Day off'),I.plus],['richieste','Richieste',I.inbox],['__menu','Menu',I.menu]];
-  return`<nav class="bottom">${B.filter(([id])=>id.startsWith('__')||ids.includes(id)).map(([id,l,ic])=>`<button class="${ui.tab===id?'on':''}" data-act="${id==='__menu'?'menu':'tab'}" data-v="${id}">${ic}<span>${l}</span>${id==='richieste'&&b?`<i class="badge">${b}</i>`:''}</button>`).join('')}</nav>`};
+    :[['dashboard','Home',I.home],['mese','I miei turni',I.cal,1],['richiedi','Chiedi libero',I.plus,1],['richieste','Richieste',I.inbox],['__menu','Menu',I.menu]];
+  return`<nav class="bottom">${B.filter(([id])=>id.startsWith('__')||ids.includes(id)).map(([id,l,ic,corta])=>`<button class="${ui.tab===id?'on':''}" data-act="${id==='__menu'?'menu':'tab'}" data-v="${id}">${ic}<span${corta?` data-k="${l} (barra)"`:''}>${l}</span>${id==='richieste'&&b?`<i class="badge">${b}</i>`:''}</button>`).join('')}</nav>`};
 // percorso in alto: per i report rimanda alla pagina dei report
 HUB.forEach(id=>{const f=V[id];if(typeof f==='function')V[id]=(...a)=>(navItems().some(x=>x.id==='reporthub')?`<button class="link backlink" data-act="tab" data-v="reporthub">‹ Report ed export</button>`:'')+f(...a)});
 // home: niente riquadri vuoti
@@ -4369,7 +4467,7 @@ const st=document.createElement('style');st.textContent=`.inc{cursor:pointer}.in
 .met label{display:block;padding:8px 10px;border:1px solid var(--hair);border-radius:12px;margin:6px 0}.met label small{display:block}`;document.head.appendChild(st);
 const allowed=()=>D&&isMgr();
 const _ni=navItems;navItems=function(){if(!D||!D.me)return[];const it=_ni();
-  if(allowed()&&!it.some(x=>x.id==='provv'))it.push({id:'provv',mod:'Direzione',label:'Registro provvedimenti',key:'J',show:true});
+  if(allowed()&&!it.some(x=>x.id==='provv'))it.push({id:'provv',mod:'Direzione',label:'Registro provvedimenti'+(jobLocked()?' 🔒':''),key:'J',show:true});
   if((ui.incMine||[]).length&&!it.some(x=>x.id==='comdir'))it.push({id:'comdir',mod:'I miei turni',label:'Comunicazioni della direzione',key:'',show:true});
   // menu più corto: le richieste in un gruppo solo, i report sotto Direzione, le regole flessibili dentro la pagina Regole
   const ed=it.some(x=>x.id==='turni');
@@ -4689,13 +4787,14 @@ Object.assign(A,{
  async jobtoggle(id){const x=ui.jobs.posts.find(y=>y.id===id);try{await api('job_save',{...x,questions:x.questions,status:x.status==='open'?'closed':'open'});loadJobs(true)}catch(e){toast(e.message)}},
  async jobst(v){const[id,s]=v.split('|');try{await api('job_app_status',{id,status:s});loadJobs(true)}catch(e){toast(e.message)}},
  jobshare(){const u=pubUrl();if(navigator.share)navigator.share({title:'Lavora nel turismo',url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);toast('Link copiato')}}});
-// portale lavoro (Cerca personale, Valuta un'assunzione, Pagina per chi cerca lavoro): piani Completo e Senza limiti.
+// portale lavoro (Cerca personale, Valuta un'assunzione, Pagina per chi cerca lavoro) e Registro provvedimenti: piani Completo e Senza limiti.
 // Con Gratis e Turni le voci restano nel menu con il lucchetto; gli hotel senza piano (quelli di prima) le tengono.
 const JOBLOCK={lavoro:['Cerca personale','Pubblichi le posizioni sul portale lavoro: chi cerca lavoro risponde a poche domande, senza curriculum, e la tua struttura resta anonima finché non scegli chi incontrare.'],
  assumi:['Valuta un\'assunzione','Provi sui turni veri cosa cambia con una persona in più: tempo pieno, part time, solo fine settimana o a chiamata.'],
- lavpub:['Pagina per chi cerca lavoro','È la pagina pubblica dove studenti, apprendisti e chi inizia vedono quante strutture cercano nella loro città, senza sapere quali, e si candidano.']};
-const jobLockView=k=>`<h2>${JOBLOCK[k][0]}</h2><div class="card joblock"><p>${JOBLOCK[k][1]}</p><p><b>🔒 Disponibile con i piani Completo e Senza limiti.</b></p><a class="primary" style="text-decoration:none" href="https://nicolomilan.github.io/turnario/sito.html#prezzi" target="_blank" rel="noopener">Vedi i piani</a></div>`;
-['lavoro','assumi','lavpub'].forEach(k=>{const f=V[k];V[k]=(...a)=>jobLocked()?jobLockView(k):f(...a)});
+ lavpub:['Pagina per chi cerca lavoro','È la pagina pubblica dove studenti, apprendisti e chi inizia vedono quante strutture cercano nella loro città, senza sapere quali, e si candidano.'],
+ provv:['Registro provvedimenti','Registri errori e mancanze con data, costo e prove, invii la contestazione e raccogli le giustificazioni. Resta tutto in uno storico che non si cancella.']};
+const jobLockView=k=>`<h2>${JOBLOCK[k][0]}</h2><div class="card joblock"><p>${JOBLOCK[k][1]}</p><p><b>🔒 Disponibile con i piani Completo e Senza limiti.</b></p>${k==='provv'||k==='lavoro'?'<p class="muted">Quello che hai già inserito resta salvato: lo ritrovi se cambi piano.</p>':''}<a class="primary" style="text-decoration:none" href="https://nicolomilan.github.io/turnario/sito.html#prezzi" target="_blank" rel="noopener">Vedi i piani</a></div>`;
+['lavoro','assumi','lavpub','provv'].forEach(k=>{const f=V[k];V[k]=(...a)=>jobLocked()&&(k!=='provv'||isMgr())?jobLockView(k):f(...a)});
 // ================= VALUTAZIONE DEL POSTO DI LAVORO (dipendente) =================
 const RK=[['rispetto','Rispetto e modi'],['formazione','Ti hanno insegnato il lavoro'],['orari','Orari e turni chiari'],['paga','Paga giusta e puntuale'],['ambiente','Ambiente e colleghi']];
 V.valuta=()=>{if(ui.myRate===undefined){ui.myRate=null;api('my_rating').then(r=>{ui.myRate=r.rating||null;render()}).catch(()=>{})}const r=ui.myRate;
@@ -5033,7 +5132,7 @@ const _c=A.cell;
 A.cell=function(v,t,ev){if(ui.lockMode)return _c.apply(this,arguments);
   const[id,d]=String(v).split('|'),m=mem(id);if(!m)return;const ds=dateOf(+d),cur=seqOf(id)[+d]||'R',locked=D.locks&&D.locks.has(id+'|'+ds),pub=isPublished(m.department_id);
   const opt=[{code:'R',name:'Riposo'},...shiftsOf(m.department_id)];
-  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3>${pub?`<p class="muted" style="margin-top:0">Mese pubblicato: ${h((m.name||'').split(' ')[0])} riceve un avviso del cambio.</p>`:''}
+  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3>${pub?`<p class="muted" style="margin-top:0">Mese pubblicato: ${h((m.name||'').split(' ')[0])} riceve un avviso del cambio.</p>`:''}${(p=>p?`<p style="margin-top:0">${permTag(id,+d)} <small class="muted">${p.status==='approved'?'Se il turno tocca quelle ore, si accorcia da solo.':'Lo decidi da Richieste.'}</small></p>`:'')(permitOn(id,+d))}
     <div class="csg">${opt.map(s=>`<button class="${s.code===cur?'primary':'ghost'}" data-act="cellset" data-v="${id}|${d}|${h(s.code)}"${s.code===cur?' aria-current="true"':''}><b>${h(s.code)}</b><small>${h(s.name||'')}${s.start_time?' · '+h(shTimes(s)):''}</small></button>`).join('')}</div>
     <div class="csx"><button class="ghost" data-act="celllock" data-v="${id}|${d}">${locked?'🔓 Sblocca: la rigenerazione potrà cambiarla':'🔒 Blocca: la rigenerazione non la cambia'}</button>${cur!=='R'?`<button class="ghost" data-act="cellhrs" data-v="${id}|${d}">⏱ Orario diverso solo per questo giorno…</button>`:''}</div>`,
     `<button class="ghost" data-act="mclose">Chiudi</button>`)};
@@ -5354,18 +5453,6 @@ const _asrate84=A.asrate;A.asrate=async function(v){await _asrate84.call(this,v)
     modal(`<h3>🔧 Abbiamo corretto il problema che ci hai segnalato</h3><p class="muted" data-notr>«${h(String(b.text).split('\n\n— Riaperta')[0].slice(0,160))}»</p><p>Ricontrolla e dicci: <b>è tutto a posto?</b> Finché non ci confermi, la segnalazione resta aperta.</p>`,`<button class="ghost" data-act="mclose">Più tardi</button><button class="ghost" data-act="bugko" data-v="${b.id}">No, si ripete</button><button class="primary" data-act="bugok" data-v="${b.id}">Sì, è risolto</button>`)}catch(_){}},2500)})();
 </script>
 <script>
-/* --- v86 chi prepara i turni: il direttore non tocca i reparti che hanno un capo, se non lo sceglie lui --- */
-(function(){const _vr86=V.regole;if(_vr86)V.regole=function(){const x=_vr86.apply(this,arguments);return isMgr()&&D.departments.length>1||isMgr()&&D.departments.some(d=>d.scheduler_id)?x.replace(/(<\/h2>)/,'$1'+dirSet()):x}})();
-A.dirall=function(v){const on=v==='1';run(()=>api('save_settings',{rules:{...rules(),dirEditsAll:on},shifts:[]}),on?'Ora puoi fare i turni di tutti i reparti':'Ogni capo prepara i turni del suo reparto')};
-A.dirallask=function(){confirmBox('Vuoi preparare tu anche i turni dei reparti che hanno un capo? Il capo reparto potrà sempre modificarli.',"Sì, li faccio anch'io",()=>A.dirall('1'))};
-(function(){const _vt86=V.turni;V.turni=function(){const dp=isMgr()&&ui.dept&&D.departments.find(d=>d.id===ui.dept);if(!dp||ui.preview||dirMay(dp))return _vt86.apply(this,arguments);
-  const cap=mem(dp.scheduler_id),teams=D.departments,cur=todayStr().slice(0,7),list=[...new Set([...D.months,...[0,1,2,3,4,5].map(k=>monthAdd(cur,k))])].sort();
-  const seg=teams.length>1?`<div class="seg">${teams.map(x=>`<button class="${x.id===ui.dept?'on':''}" data-act="dept" data-v="${x.id}">${h(x.name)}${dirMay(x)?'':' 👁'}</button>`).join('')}</div>`:'';
-  return`<h2>Turni</h2>${seg}<div class="toolbar">${monthPicker('f-month',list)}</div>
-   <div class="card info"><b>I turni di ${h(dp.name)} li prepara ${cap?h(cap.name):'il capo reparto'}.</b><br>Tu li vedi (anche la bozza) e puoi commentarli o approvarli. <button class="link" data-act="dirallask">Voglio prepararli anch'io</button></div>
-   ${notGenerated()?'<div class="card empty">I turni di questo mese non sono ancora stati preparati.</div>':`<div class="card" style="overflow-x:auto">${grid(dp.id,{editable:false})}</div>`}`}})();
-</script>
-<script>
 /* --- v87 orari su misura: note sotto la griglia, scorciatoie ±30 min, turno "centrale" con orario deciso il giorno prima --- */
 const isTbd=(depId,code)=>!!code&&((rules().tbd||{})[depId]||[]).includes(code);
 function hoursNotes(depId,editable){const ids=new Set(D.members.filter(m=>m.department_id===depId).map(m=>m.id)),pre=ui.month+'-',today=todayStr();
@@ -5377,7 +5464,9 @@ function hoursNotes(depId,editable){const ids=new Set(D.members.filter(m=>m.depa
   const di=ds=>+ds.slice(8)-1;
   const row=a=>{const s=sdef(depId,a.code)||{};const st=s.start_time||'',diff=st&&a.custom_start?((+a.custom_start.slice(0,2)*60+ +a.custom_start.slice(3))-(+st.slice(0,2)*60+ +st.slice(3))):0;
     const why=Math.abs(diff)>180?"":diff<0?` · entra ${-diff} min prima`:diff>0?` · entra ${diff} min dopo`:'';
-    return`<li><b data-notr>${dd(a.day)}</b> · <span data-notr>${h(name(a.member_id))}</span>: <b>${a.custom_start}–${a.custom_end}</b> <span class="muted">(turno ${h(s.name||a.code)} ${shTimes(s)}${why})</span>${editable?` <button class="link" data-act="hnedit" data-v="${a.member_id}|${di(a.day)}">cambia</button>`:''}</li>`};
+    // orario accorciato da un permesso: lo si dice a chi può leggerlo, e chi prepara i turni può annullarlo da qui
+    const p=(D.leaves||[]).find(l=>l.member_id===a.member_id&&l.time_from&&l.status==='approved'&&((l.cut||{})[a.day]||{}).o);
+    return`<li><b data-notr>${dd(a.day)}</b> · <span data-notr>${h(name(a.member_id))}</span>: <b>${shTimes(effS(s,a))}</b> <span class="muted">(turno ${h(s.name||a.code)} ${shTimes(s)}${p?'':why})</span>${p?` <span class="tag">Permesso ${permH(p)}</span>${editable?` <button class="link" data-act="permdel" data-v="${p.id}">annulla il permesso</button>`:''}`:editable?` <button class="link" data-act="hnedit" data-v="${a.member_id}|${di(a.day)}">cambia</button>`:''}</li>`};
   return`<div class="card hnotes" style="margin-top:12px"><h3 style="margin-top:0">📝 Note sugli orari · ${monthLabel(ui.month)}</h3>
    ${tbd.length?`<p style="margin:4px 0"><b>Orario da comunicare</b> (turni decisi il giorno prima):</p><ul style="margin:4px 0 10px 18px;padding:0">${tbd.map(a=>`<li><b data-notr>${dd(a.day)}</b> · <span data-notr>${h(name(a.member_id))}</span> · <span>${h((sdef(depId,a.code)||{}).name||a.code)}</span>${editable?` <button class="primary sm" data-act="hnedit" data-v="${a.member_id}|${di(a.day)}">Metti l'orario</button>`:' · <span class="muted">orario in arrivo il giorno prima</span>'}</li>`).join('')}</ul>`:''}
    ${cust.length?`<ul style="margin:4px 0 0 18px;padding:0">${cust.map(row).join('')}</ul>`:`<p class="muted" style="margin:4px 0 0">Nessun orario diverso dal solito questo mese.${editable?' Per cambiarlo a una persona tocca "Orari" sopra la griglia, poi il turno.':''}</p>`}</div>`}
@@ -5523,7 +5612,7 @@ const st=document.createElement('style');st.textContent=`.adcard{display:flex;ga
 .planbar{font-size:13px;color:var(--muted,#8e8e93);margin:4px 0 10px}.planbar b{color:inherit}`;document.head.appendChild(st);
 /* annunci della casa: nessun circuito pubblicitario esterno, niente tracciamento né cookie di terzi */
 const ADS=[
- ['Niente pubblicità con il piano Turni','Fino a 15 persone e tutte le funzioni. Ora con lo sconto del 50%.','https://nicolomilan.github.io/turnario/sito.html#prezzi','Vedi i piani'],
+ ['Niente pubblicità con il piano Turni','Fino a 15 persone e tutte le versioni dei turni che vuoi. Ora con lo sconto del 50%.','https://nicolomilan.github.io/turnario/sito.html#prezzi','Vedi i piani'],
  ['Cerchi stagionali?','Con il piano Completo pubblichi le posizioni sul portale lavoro: l\'hotel resta anonimo finché non sceglie.','https://nicolomilan.github.io/turnario/sito.html#prezzi','Scopri di più'],
  ['Più di 10 persone?','Il piano Gratis arriva a 10: 2 reparti da 6 e 2 in direzione. Con Turni arrivi a 15, con Senza limiti non hai tetto.','https://nicolomilan.github.io/turnario/sito.html#prezzi','Confronta']];
 const KEY='turnario:ad-hide';
@@ -5904,18 +5993,35 @@ const _mL=V.mese;V.mese=()=>{const h0=_mL();loadMyLoans();const L=(ui.ml||[]).fi
 /* ===== Controllo prima del calcolo: giorni impossibili, turni che nessuno può fare, picchi scoperti, monte giorni ===== */
 (function(){
 const _cp=computePlan;
-computePlan=async function(opts){opts=opts||{};const key=ui.dept+'|'+ui.month;if(opts.skipCheck||opts.simulate||ui.pcSeen===key){const o={...opts};delete o.skipCheck;return _cp(o)}
+// permessi di poche ore di questo reparto e mese (in attesa o approvati): finché ce ne sono la scheda si apre a ogni calcolo
+const conPermessi=()=>(D.leaves||[]).some(l=>l.time_from&&['pending','approved'].includes(l.status)&&l.date_from.slice(0,7)===ui.month&&l.date_from>=todayStr()&&(mem(l.member_id)||{}).department_id===ui.dept);
+computePlan=async function(opts){opts=opts||{};const key=ui.dept+'|'+ui.month;if(opts.skipCheck||opts.simulate||(ui.pcSeen===key&&!conPermessi())){const o={...opts};delete o.skipCheck;return _cp(o)}
   let r=null;try{r=await api('generate',{month:ui.month,department_id:ui.dept,...opts,precheck:true})}catch(e){return _cp(opts)}
-  const L=((r&&r.precheck)||[]).filter(x=>x.days.length||x.peaksOff.length||x.need>x.monte);if(!L.length){ui.pcSeen=key;return _cp(opts)}ui.pcOpts=opts;
-  const nm=(dep,c)=>h((sdef(dep,c)||{}).name||c);
-  modal(`<h3>Prima di calcolare</h3><p class="muted" style="margin-top:0">Ho trovato giorni che con le persone disponibili non si possono coprire del tutto. Puoi calcolare lo stesso (restano scoperti e te li segno) oppure sistemare prima.</p>
+  const all=(r&&r.precheck)||[],L=all.filter(x=>x.days.length||x.peaksOff.length||x.need>x.monte),PM=all.flatMap(x=>(x.permits||[]).map(l=>({...l,dep:x.department_id})));
+  if(!L.length&&!PM.length){ui.pcSeen=key;return _cp(opts)}
+  ui.pcOpts=opts;ui.pc={key,L,PM};pcShow()};
+function pcShow(){const{L,PM}=ui.pc,nm=(dep,c)=>h((sdef(dep,c)||{}).name||c);
+  modal(`<h3>Prima di calcolare</h3>${PM.length?`<div class="card" style="margin:8px 0"><b>Permessi di poche ore</b><p class="muted" style="font-size:13px;margin:4px 0 8px">Cerco prima un turno che non tocca quelle ore. Se non c'è, accorcio il turno. Se preferisci che non lavori, scegli il giorno libero.</p>${PM.map(pcPerm).join('')}</div>`:''}
+   ${L.length?`<p class="muted" style="margin-top:0">Ho trovato giorni che con le persone disponibili non si possono coprire del tutto. Puoi calcolare lo stesso (restano scoperti e te li segno) oppure sistemare prima.</p>`:''}
    ${L.map(x=>`<div class="card" style="margin:8px 0"><b>${h(x.name)}</b>
      ${x.need>x.monte?`<p class="tag warn" style="display:block;margin:6px 0">Nel mese servono ${x.need} turni, ma il monte giorni delle persone ne copre circa ${x.monte}: mancano circa ${x.need-x.monte} turni.</p>`:''}
      ${x.days.slice(0,10).map(d=>`<div style="margin:6px 0;font-size:14px"><b>${fmtS(d.day)}</b>: ${d.avail<d.need?`servono ${d.need} persone, ne sono disponibili ${d.avail}`:''}${d.codes.length?`${d.avail<d.need?' · ':''}${d.codes.map(c=>`${nm(x.department_id,c.code)}: servono ${c.need}, possono farlo ${c.can}`).join(' · ')}`:''}</div>`).join('')}${x.days.length>10?`<small class="muted">e altri ${x.days.length-10} giorni</small>`:''}
      ${x.peaksOff.length?`<p style="font-size:14px;margin:6px 0">Nessun turno copre il picco ${x.peaksOff.map(p=>`${p.time_from}–${p.time_to}`).join(', ')}.</p>`:''}</div>`).join('')}
-   <p class="muted" style="font-size:13px">Cosa puoi fare: chiedere a qualcuno di accorciare un "non posso", prendere in prestito una persona da un altro reparto, chiamare chi è a chiamata o abbassare il fabbisogno di quel giorno.</p>`,
-   `<button class="ghost" data-act="mclose">Sistemo prima</button><button class="primary" data-act="pcgo">Calcola lo stesso</button>`)};
-A.pcgo=function(){closeModal();ui.pcSeen=ui.dept+'|'+ui.month;computePlan({...(ui.pcOpts||{}),skipCheck:true})};
+   ${L.length?`<p class="muted" style="font-size:13px">Cosa puoi fare: chiedere a qualcuno di accorciare un "non posso", prendere in prestito una persona da un altro reparto, chiamare chi è a chiamata o abbassare il fabbisogno di quel giorno.</p>`:''}`,
+   `<button class="ghost" data-act="mclose">${L.length?'Sistemo prima':'Annulla'}</button><button class="primary" data-act="pcgo">${L.length?'Calcola lo stesso':'Calcola i turni'}</button>`,true)}
+// un permesso nella scheda: in attesa si decide, approvato si sceglie come darlo (la scelta si salva subito)
+function pcPerm(l,i){const m=mem(l.member_id)||{},att=l.status==='pending',libero=l.mode==='off',seg=(on,k,t)=>`<button class="${on?'on':''}" data-act="pcset" data-v="${i}|${k}" aria-pressed="${on}">${t}</button>`;
+  return`<div class="permq"><b data-notr>${h(m.name||'')}</b> · ${fmtS(l.day)}, ${l.from}–${l.to}${att?' <span class="tag warn">In attesa</span>':''}${l.note?`<small class="muted" data-notr>${h(l.note)}</small>`:''}${att?`<small class="muted">Finché non decidi non ne tengo conto.</small><div class="row" style="margin-top:8px"><button class="ghost sm" data-act="pcno" data-v="${l.id}">No</button><button class="primary sm" data-act="pcok" data-v="${l.id}">Approva</button></div>`
+   :`<div class="seg">${seg(!libero,'short','Turno più corto')}${seg(libero,'off','Giorno libero')}</div>${!libero&&permMezzo(l.dep,l.from,l.to)?`<div class="seg">${seg(l.back!==false,'in','Poi rientra')}${seg(l.back===false,'out','Non rientra')}</div>`:''}${!libero&&l.shifts.length?`<small class="muted">${l.shifts.map(x=>`${h(x.name)}: ${x.hours||'riposo'}`).join(' · ')}</small>`:''}`}</div>`}
+// dopo una scelta o una risposta la scheda si rilegge dal server, che ricalcola gli orari
+const pcRileggi=async()=>{const o=ui.pcOpts||{};if(!document.querySelector('#modal .box'))return;ui.pcSeen=null;await computePlan(o)};
+Object.assign(A,{
+  async pcset(v){const[i,k]=v.split('|'),l=ui.pc.PM[+i];if(!l)return;const p=k==='short'||k==='off'?{mode:k}:{back:k==='in'};if((p.mode?(l.mode||'short')===p.mode:(l.back!==false)===p.back))return;Object.assign(l,p);pcShow();
+    try{await api('permit_mode',{id:l.id,...p})}catch(e){toast(e.message)}await pcRileggi()},
+  async pcok(v){if(!permFind(v))try{const y=ui.pc.PM.find(l=>l.id===v).day.slice(0,4),r=await api('leaves_overview',{year:+y});ui.pcPend=r.pending||[]}catch(e){return toast(e.message)}A.permok(v);ui.pcTorna=ui.pcOpts||{}},
+  pcno(v){A.lvno(v);const f=confirmBox._fn,o=ui.pcOpts||{};confirmBox._fn=async()=>{await f();ui.pcSeen=null;await computePlan(o)}},
+  pcopen(){const o=ui.lastGen||{};closeModal();ui.pcSeen=null;computePlan(o)},
+  pcgo(){closeModal();ui.pcSeen=ui.pc.key;computePlan({...(ui.pcOpts||{}),skipCheck:true})}});
 })();
 </script>
 <script>
@@ -6140,7 +6246,7 @@ window.rhythmLevel=curOf;
 (function(){
 const st=document.createElement('style');st.textContent='#rg-tabs{border-radius:18px}#rg-tabs button{flex:1 0 auto}';document.head.appendChild(st);
 const TABS=[['codici','Codici turno'],['vincoli','Vincoli e priorità'],['squadra','Squadra'],['stagioni','Stagioni e picchi'],['privacy','Privacy']];
-const HOME=[[/^(Nuovo team|Turni con orario deciso|Chi prepara i turni)/,'codici'],[/^(Squadra ·|Preferenze dei dipendenti|Chi riceve le richieste)/,'squadra'],[/^(Stagioni|Picchi di lavoro|Personale in base al lavoro)/,'stagioni'],[/^(Dati e privacy|Privacy)/,'privacy']];
+const HOME=[[/^(Nuovo team|Turni con orario deciso)/,'codici'],[/^(Squadra ·|Preferenze dei dipendenti|Chi riceve le richieste)/,'squadra'],[/^(Stagioni|Picchi di lavoro|Personale in base al lavoro)/,'stagioni'],[/^(Dati e privacy|Privacy)/,'privacy']];
 const teams=()=>{const T=editableTeams();return new Set(T.map(d=>d.name.trim())).size===T.length?T:[]}; // nomi uguali: niente scelta, si vedono tutti
 const curTeam=T=>(T.find(d=>d.id===ui.rgTeam)||T[0]||{}).id;
 const _rg=V.regole;V.regole=()=>{
@@ -6216,7 +6322,7 @@ const TTL=60000;
 function lvpPaint(){
   if(!D||ui.view!=='app'||!document.querySelector('#app main'))return;
   const ae=document.activeElement,typing=!!(ae&&ae.closest&&ae.closest('#app')&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
-  const dirty=ui.tab==='ferie'&&['lv-from','lv-to','lv-note','lv-hours'].some(id=>{const el=document.getElementById(id);return !!(el&&el.value)});
+  const dirty=ui.tab==='ferie'&&['lv-from','lv-to','lv-note','lv-h1','lv-h2'].some(id=>{const el=document.getElementById(id);return !!(el&&el.value)});
   if(['richieste','dashboard','ferie'].includes(ui.tab)&&!typing&&!dirty){render();return}
   // nelle altre pagine si aggiorna solo il numero sul pulsante "Richieste" (niente ridisegno: non si perde quello che si sta scrivendo)
   const n=badge();document.querySelectorAll('nav.bottom [data-v="richieste"]').forEach(b=>{let i=b.querySelector('.badge');if(!n){if(i)i.remove();return}if(!i){i=document.createElement('i');i.className='badge';b.appendChild(i)}i.textContent=n});
@@ -6231,7 +6337,7 @@ async function lvpLoad(){
   let list=null;
   try{const rs=await Promise.all([y,y+1].map(year=>api('leaves_overview',{year})));const seen=new Set();list=[];
     rs.forEach(r=>{if(!r||!r.canDecide)return;(r.pending||[]).forEach(l=>{if(!l||seen.has(l.id))return;seen.add(l.id);
-      const p=(r.people||[]).find(x=>x.id===l.member_id)||D.members.find(m=>m.id===l.member_id)||{};if(!lvMay(l.member_id,p.department_id))return;list.push({...l,fut:+String(l.date_from).slice(0,4)>y,yearEnd:p.leftYearEnd})})});
+      const p=(r.people||[]).find(x=>x.id===l.member_id)||{};list.push({...l,fut:+String(l.date_from).slice(0,4)>y,yearEnd:p.leftYearEnd})})});
     list.sort((a,b)=>a.date_from<b.date_from?-1:a.date_from>b.date_from?1:0)}
   catch(e){console.warn('ferie in attesa: '+e.message)}
   if(gen!==lvpLoad.gen||!D||!D.me||D.me.id!==who)return;
@@ -6274,10 +6380,11 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||(t.id!=='f-from'&
   if(t.id==='f-from'){Dr.from=f;Dr.to=one||to<f?f:to}else{Dr.from=f;Dr.to=to<f?f:to}
   Dr.preview=null;render()});
 
-/* --- Personale, piano Gratis: quante persone ci sono rispetto alle 10 del piano (gli hotel dello sviluppatore possono superarle) --- */
-const _st=V.staff;V.staff=()=>{const h0=_st();try{if(!D||!D.business||D.business.plan!=='free'||!isMgr())return h0;
-  const n=D.members.filter(m=>m.active).length;
-  const bar=`<div class="planbar">${n>10?`<b>${n} persone</b> · oltre le 10 del piano Gratis`:`<b>${n} di 10 persone</b> · piano Gratis`}</div>`;
+/* --- Personale: quante persone ci sono rispetto a quelle del piano, direzione compresa (chi era già oltre le tiene, ma non ne aggiunge) --- */
+const PMAX={free:[10,'Gratis'],turni:[15,'Turni'],completo:[15,'Completo']};
+const _st=V.staff;V.staff=()=>{const h0=_st();try{const pm=D&&D.business&&PMAX[D.business.plan];if(!pm||!isMgr())return h0;
+  const n=D.members.filter(m=>m.active).length,[max,piano]=pm;
+  const bar=`<div class="planbar">${n>max?`<b>${n} persone</b> · oltre le ${max} del piano ${piano}`:`<b>${n} di ${max} persone</b> · piano ${piano}`}${n>=max&&max===15?' · per aggiungerne altre serve il piano Senza limiti':''}</div>`;
   const i=h0.indexOf('</h2>');return i<0?bar+h0:h0.slice(0,i+5)+bar+h0.slice(i+5)}catch(_){return h0}};
 
 /* --- pulsanti 🐞 e "?" sul telefono: spariscono mentre si scorre in giù, tornano scorrendo in su o in fondo alla pagina.

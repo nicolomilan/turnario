@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, mixShares, restRuns, flowPeaks, flowWindows, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
 import { faiTraduttore } from './trad.js';
 import LINGUE from './lingue.js';
+import { SENZA_ORARI, orariDi, pezzi, effetto, sistema, vincoli, durata, testoOre } from './permessi.js';
 import { leaveCount, balance, queueAfterYearEnd, previewAfterYearEnd, DEFAULT_CONTRACT } from './ferie.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
@@ -34,11 +35,13 @@ const daysIn = (m: string) => { const [y, mo] = m.split('-').map(Number); return
 const dateOf = (m: string, d: number) => `${m}-${pad(d + 1)}`;
 const idxOf = (date: string) => Number(date.slice(8, 10)) - 1;
 const addDays = (date: string, k: number) => { const t = new Date(date + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
-// giorni approvati di ferie/permesso/malattia → { 'member|YYYY-MM-DD': kind }
-async function leaveDays(b: string, from: string, to: string) {
-  const rows = await q(db.from('leaves').select('member_id,kind,date_from,date_to').eq('business_id', b).eq('status', 'approved').lte('date_from', to).gte('date_to', from)) as any[];
+// giorni interi approvati di ferie/permesso/malattia → { 'member|YYYY-MM-DD': kind }. Un permesso di poche ore non è un giorno
+// di assenza: finisce in `ore`, per chi deve saperlo
+async function leaveDays(b: string, from: string, to: string, ore: any[] = []) {
+  const rows = await q(db.from('leaves').select('member_id,kind,date_from,date_to,time_from').eq('business_id', b).eq('status', 'approved').lte('date_from', to).gte('date_to', from)) as any[];
   const out = new Map<string, string>();
-  for (const l of rows) for (let d = l.date_from < from ? from : l.date_from; d <= l.date_to && d <= to; d = addDays(d, 1)) out.set(`${l.member_id}|${d}`, l.kind);
+  for (const l of rows) { if (l.time_from) { ore.push(l); continue; }
+    for (let d = l.date_from < from ? from : l.date_from; d <= l.date_to && d <= to; d = addDays(d, 1)) out.set(`${l.member_id}|${d}`, l.kind); }
   return out;
 }
 // Codici dei giorni [from..to] per ogni persona (R se nessun turno): serve a collegare i mesi.
@@ -196,7 +199,10 @@ async function loadMonth(b: string, month: string) {
   (asg as any[]).forEach((a) => { if (seqs[a.member_id]) seqs[a.member_id][idxOf(a.day)] = a.code; });
   const lockSet = new Set((locks as any[]).map((l) => `${l.member_id}|${idxOf(l.day)}`));
   // chi è in ferie o malattia non può coprire né essere spostato in quei giorni
-  (await leaveDays(b, dateOf(month, 0), dateOf(month, n - 1))).forEach((_k, key) => { const [id, d] = key.split('|'); lockSet.add(`${id}|${idxOf(d)}`); });
+  const ore: any[] = [];
+  (await leaveDays(b, dateOf(month, 0), dateOf(month, n - 1), ore)).forEach((_k, key) => { const [id, d] = key.split('|'); lockSet.add(`${id}|${idxOf(d)}`); });
+  // chi quel giorno riposa e ha un permesso di poche ore non viene proposto per un turno
+  ore.forEach((l) => { const d = idxOf(l.date_from); if ((seqs[l.member_id]?.[d] || 'R') === 'R') lockSet.add(`${l.member_id}|${d}`); });
   const byId = new Map((members as Member[]).map((m) => [m.id, m]));
   const ids = (members as Member[]).map((m) => m.id);
   const first0 = dateOf(month, 0), last0 = dateOf(month, n - 1);
@@ -215,14 +221,18 @@ function deptCtx(c: Ctx, deptId: string | null) {
   };
 }
 // ogni modifica di un turno finisce nello storico (con chi l'ha fatta), così si può annullare
-type Meta = { actor?: string | null; source?: string; batch?: string };
+type Meta = { actor?: string | null; source?: string; batch?: string; hoursLater?: boolean }; // hoursLater: gli orari li rimette a posto chi chiama, una volta sola
 async function setCode(b: string, memberId: string, day: string, code: string, skill: string | null = null, meta: Meta = {}) {
   const old = (await q(db.from('assignments').select('code,skill').eq('member_id', memberId).eq('day', day)) as any[])[0];
   const oc = old?.code || 'R', os = old?.skill ?? null;
   if (oc === code && (code === 'R' || os === skill)) return;
   if (code === 'R') await q(db.from('assignments').delete().eq('member_id', memberId).eq('day', day));
-  else await q(db.from('assignments').upsert({ business_id: b, member_id: memberId, day, code, skill }));
+  // un orario scritto a mano vale per quel turno: se il turno cambia, si riparte dall'orario normale
+  else await q(db.from('assignments').upsert({ business_id: b, member_id: memberId, day, code, skill, ...(oc === code ? {} : SENZA_ORARI) }));
   await db.from('change_log').insert({ business_id: b, batch: meta.batch || crypto.randomUUID(), member_id: memberId, day, old_code: oc, new_code: code, old_skill: os, new_skill: code === 'R' ? null : skill, actor: meta.actor || null, source: meta.source || 'sistema' });
+  if (meta.hoursLater) return;
+  if (code !== 'R' && oc !== code) await syncPersonalHours(b, [memberId], day, day, true);
+  await syncPermits(b, [memberId], day, day, meta);
 }
 function rulesByMember(rows: any[]) {
   return Object.groupBy(rows, (r) => r.member_id) as Record<string, any[]>;
@@ -301,7 +311,7 @@ async function withReason(r: any) {
 }
 // chi accetta una richiesta mentre è in ferie rientra solo per quel giorno: le ferie di quel giorno si tolgono (il resto resta)
 async function leaveOffDay(b: string, memberId: string, day: string) {
-  const ls = await q(db.from('leaves').select('*').eq('member_id', memberId).eq('status', 'approved').lte('date_from', day).gte('date_to', day)) as any[];
+  const ls = (await q(db.from('leaves').select('*').eq('member_id', memberId).eq('status', 'approved').lte('date_from', day).gte('date_to', day)) as any[]).filter((l) => !l.time_from); // un permesso di poche ore resta
   if (!ls.length) return;
   for (const l of ls) {
     const note = `${l.note ? l.note + ' · ' : ''}rientrato il ${fmt(day)} per un cambio turno`.slice(0, 300);
@@ -323,6 +333,7 @@ async function directOffer(c: any, A: any, toId: string, day: string) {
   const lv = (await leaveDays(c.biz.id, day, day)).get(`${B.id}|${day}`);
   // a un collega si dice solo che è assente, mai il motivo
   if (lv === 'malattia' || (lv && c.rules?.leaveSwap === false)) fail(409, `${first(B)} è assente quel giorno: non si può chiedere.`);
+  if (await permitOn(B.id, day, c.shifts.find((x: any) => x.department_id === B.department_id && x.code === code))) fail(409, `${first(B)} quel giorno non è disponibile in quelle ore: non si può chiedere.`);
   const warns: string[] = [];
   if (lv) warns.push(`${first(B)} è assente quel giorno`);
   const dc = deptCtx(c, A.department_id);
@@ -435,27 +446,18 @@ const todayRome = () => new Date(Date.now() + 3600e3).toISOString().slice(0, 10)
 function delegActive(dp: any) { return !!dp?.delegate_id && (!dp.delegate_from || dp.delegate_from <= todayRome()) && (!dp.delegate_to || dp.delegate_to >= todayRome()); }
 const delegated = (me: Me, dp: any) => !!dp && dp.delegate_id === me.id && delegActive(dp);
 const schedulesDept = (me: Me, dp: any) => !!dp && (dp.scheduler_id === me.id || dp.deputy_id === me.id || delegated(me, dp));
-// può modificare turni e fabbisogni del team: responsabile, sostituto o direzione
+// può modificare turni, fabbisogni e corsi del team: responsabile, sostituto o direzione (che può fare tutto, anche nei reparti con un capo: 24/12/2026)
 async function needTeamEditor(me: Me | null, deptId: string | null) {
   needMember(me);
   const dp = await deptRow(me, deptId);
   if (!dp) fail(400, 'Team non valido.');
   if (!(schedulesDept(me, dp) || me.role === 'manager')) fail(403, 'Non gestisci i turni di questo team.');
-  if (me.role === 'manager' && !schedulesDept(me, dp) && dp.scheduler_id && !me._dev) {
-    const br = ((await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any).rules) || {};
-    if (br.dirEditsAll === false) fail(403, 'I turni di questo reparto li prepara il capo reparto. Se vuoi farli anche tu: Regole › Chi prepara i turni › "Li faccio anch\'io".');
-  }
   return dp;
 }
 // chi può gestire una persona: chi fa i turni del suo team; per chi non ha un team, la direzione
 async function needMemberEditor(me: Me | null, m: Member) {
   if (m.department_id) return needTeamEditor(me, m.department_id);
   needManager(me);
-}
-// accesso, contratto e saldi di una persona: la direzione può sempre, anche quando i turni del reparto li prepara solo il capo
-async function needPersonEditor(me: Me | null, m: Member) {
-  needMember(me);
-  if (me.role !== 'manager') await needMemberEditor(me, m);
 }
 // account da non toccare dagli hotel: sviluppatore o persona presente in più attività
 async function sharedAccount(uid: string | null) {
@@ -551,11 +553,16 @@ async function cleanProfile(m: any, p: any) {
 
 // piano Gratis: massimo 10 persone attive in tutto, 6 per reparto, 2 senza reparto (direzione) e 2 reparti
 const FREE = { total: 10, perDept: 6, noDept: 2, depts: 2 };
+// piani Turni e Completo: 15 persone attive in tutto, direzione compresa. Chi è già sopra resta com'è, ma non aggiunge altri
+const CAP15: Record<string, string> = { turni: 'Turni', completo: 'Completo' }, CAP15_N = 15;
+const pieno15 = (cap: string) => `Il piano ${cap} arriva a ${CAP15_N} persone, direzione compresa: per aggiungerne altre passa al piano Senza limiti, oppure togli chi non lavora più.`;
 const freePlan = async (b: string) => ((await q(db.from('businesses').select('plan').eq('id', b)) as any[])[0] || {}).plan === 'free';
 const FREE_UP = 'per aggiungerne altre passa al piano Turni (ora con lo sconto del 50%).';
 async function planRoom(b: string, deptId: string | null, adding = 1, moving = false) {
-  if (!(await freePlan(b))) return;
+  const plan = ((await q(db.from('businesses').select('plan').eq('id', b)) as any[])[0] || {}).plan, cap = CAP15[plan];
+  if (plan !== 'free' && (!cap || moving)) return;
   const ms = await q(db.from('members').select('id,department_id').eq('business_id', b).eq('active', true)) as any[];
+  if (cap) { if (ms.length + adding > CAP15_N) fail(402, pieno15(cap)); return; }
   if (!moving && ms.length + adding > FREE.total) fail(402, `Il piano Gratis arriva a ${FREE.total} persone in tutto: ${FREE_UP}`);
   if (!deptId) { if (ms.filter((m: any) => !m.department_id).length + adding > FREE.noDept) fail(402, `Il piano Gratis ha al massimo ${FREE.noDept} persone in direzione (senza reparto): ${FREE_UP}`); return; }
   if (ms.filter((m: any) => m.department_id === deptId).length + adding > FREE.perDept) { const dn = ((await q(db.from('departments').select('name').eq('id', deptId)) as any[])[0] || {}).name || 'questo reparto';
@@ -729,6 +736,9 @@ H.generate = async (me, p) => {
   const lockSet = new Set([...locks, ...reqLocks, ...keeps].map((l: any) => `${l.member_id}|${idxOf(l.day)}`));
   // ferie e malattie approvate: riposo fisso e monte giorni ridotto in proporzione
   const lv = await leaveDays(b, first0, last0), leaveBy: Record<string, number> = {};
+  // permessi di poche ore: quelli approvati guidano il calcolo, quelli in attesa li vede prima chi prepara i turni
+  const perms = (await q(db.from('leaves').select('id,member_id,date_from,time_from,time_to,mode,back,status,note').eq('business_id', b).in('status', ['approved', 'pending']).gte('time_from', '00:00').gte('date_from', addDays(first0, -1)).lte('date_from', addDays(last0, 1)).order('date_from')) as any[]).filter((l) => members.some((m: any) => m.id === l.member_id));
+  const permOff = new Set<string>(), hisHours = (id: string) => { const ph = members.find((m: any) => m.id === id)?.personal_hours; return ph?.start && !ph.code ? { custom_start: ph.start, custom_end: ph.end, custom_break: ph.break_min } : null; };
   // disponibilità: "non posso" = riposo fisso, "preferirei libero" = preferenza
   const crs = await courseCells(b, first0, last0), courseWarnAll: string[] = [];
   const onlyDays: Set<number> | null = Array.isArray(p.only_days) && p.only_days.length ? new Set(p.only_days.filter(isDate).filter((x: string) => x.startsWith(month)).map(idxOf)) : null;
@@ -800,6 +810,12 @@ H.generate = async (me, p) => {
       const add = (dd: number, codes: string[]) => { if (dd < 0 || dd >= n) return; const list = (memberRules[a.member_id] ||= []); const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === dd);
         if (ex) ex.codes = ex.codes.filter((x: string) => codes.includes(x)); else list.push({ kind: 'day_codes', day: dd, codes }); };
       add(d, pr.codes); if (pr.prev) add(d - 1, pr.prev); if (pr.next) add(d + 1, pr.next); }
+    // permessi di poche ore: prima si cerca un turno che non li tocca, se no si accorcia quello che perde meno; "giorno libero" = riposo
+    for (const l of perms) { if (l.status !== 'approved' || !ids.includes(l.member_id)) continue; const list = (memberRules[l.member_id] ||= []), all = sh.filter((s: any) => !s.is_course).map((s: any) => s.code);
+      for (const v of vincoli(sh, l, hisHours(l.member_id))) { const d = idxOf(v.day); if (monthOf(v.day) !== month || d < fromIdx) continue;
+        if (v.riposo) permOff.add(`${l.member_id}|${d}`);
+        if (v.vietati.length) { const ex = list.find((r: any) => r.kind === 'day_codes' && r.day === d); if (ex) ex.codes = ex.codes.filter((x: string) => !v.vietati.includes(x)); else list.push({ kind: 'day_codes', day: d, codes: all.filter((x: string) => !v.vietati.includes(x)) }); }
+        for (const x of v.accorciati) list.push({ kind: 'avoid_codes', day: d, codes: [x.code], weight: 8 + x.ore }); } }
     // settimana tipo (anche solo per un periodo): approvata vale come regola, in attesa come preferenza
     for (const pt of patRows) { if (!ids.includes(pt.member_id)) continue; const all = sh.filter((s: any) => !s.is_course).map((s: any) => s.code);
       for (let d = fromIdx; d < n; d++) { const day = dateOf(month, d); if ((pt.date_from && day < pt.date_from) || (pt.date_to && day > pt.date_to)) continue;
@@ -823,6 +839,7 @@ H.generate = async (me, p) => {
       for (let d = 0; d < n; d++) {
         if (onlyDays && !onlyDays.has(d) && d >= fromIdx) { fixed[id][d] = { code: cur[id][d], skill: curSk[id][d] }; continue; }
         if (lv.has(`${id}|${dateOf(month, d)}`) && d >= fromIdx) { fixed[id][d] = { code: 'R', skill: null }; continue; }
+        if (permOff.has(`${id}|${d}`) && !lockSet.has(`${id}|${d}`)) { fixed[id][d] = { code: 'R', skill: null }; continue; }
         if (courseFixed.has(`${id}|${d}`) && !lockSet.has(`${id}|${d}`)) { fixed[id][d] = { code: courseFixed.get(`${id}|${d}`), skill: null }; continue; }
         if (d >= fromIdx && !lockSet.has(`${id}|${d}`) && avail.some((a: any) => a.member_id === id && a.kind === 'no' && idxOf(a.day) === d)) { fixed[id][d] = { code: 'R', skill: null }; continue; }
         const ct: any = ctBy.get(id);
@@ -854,9 +871,12 @@ H.generate = async (me, p) => {
         if (c.offer_only && !avail.some((a: any) => a.member_id === id && a.kind === 'yes' && a.day === day) && (!cur0 || cur0 === 'R')) lim(d, []);
         if (c.notice_days && day < addDays(today0, Number(c.notice_days))) lim(d, cur0 && cur0 !== 'R' ? [cur0] : []); } }
     if (p.precheck) { const pc = precheck({ shifts: sh.filter((x: any) => !x.is_course), memberIds: ids, n, needs, memberRules, dow, dayAdjust, fixed, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay, holidays, rules: biz.rules, targetAdj, caps, from: fromIdx });
-      prechecks.push({ department_id: dp.id, name: dp.name, ...pc, days: pc.days.map((x: any) => ({ ...x, day: dateOf(month, x.d) })) }); continue; }
+      // i permessi di poche ore del reparto: chi prepara i turni sceglie se accorciare il turno o dare il giorno libero
+      const permits = perms.filter((l) => ids.includes(l.member_id) && monthOf(l.date_from) === month && idxOf(l.date_from) >= fromIdx).map((l) => ({ id: l.id, member_id: l.member_id, day: l.date_from, from: l.time_from, to: l.time_to, mode: l.mode, back: l.back, status: l.status, note: l.note || null,
+        shifts: sh.filter((s: any) => !s.is_course).map((s: any) => { const x = effetto(s, hisHours(l.member_id), l.date_from, [l]); return x.tocca ? { code: s.code, name: s.name, hours: x.vuoto ? null : testoOre(s, x.orari) } : null; }).filter(Boolean) }));
+      prechecks.push({ department_id: dp.id, name: dp.name, ...pc, permits, days: pc.days.map((x: any) => ({ ...x, day: dateOf(month, x.d) })) }); continue; }
     const t0 = performance.now();
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay, from: fromIdx }, (biz.rules?.restPerWeek ?? 2) >= 2 ? 2 : 5, p.simulate ? 5000 : 8000, tempo / (depts.length - nd));
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay, from: fromIdx }, 2, p.simulate ? 5000 : 8000, tempo / (depts.length - nd));
     tempo = Math.max(1, tempo - (performance.now() - t0));
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
@@ -868,6 +888,12 @@ H.generate = async (me, p) => {
       t.over ||= {}; Object.assign(t.over, v.result.over || {});
       // riposi scomodi: chi e in quali giorni
       t.shortRests ||= {}; Object.assign(t.shortRests, v.result.shortRests || {});
+      // permessi di poche ore: chi ha un turno più corto in questa versione e chi no
+      t.permits ||= [];
+      for (const l of perms) { if (l.status !== 'approved' || !ids.includes(l.member_id) || monthOf(l.date_from) !== month || idxOf(l.date_from) < fromIdx) continue;
+        const cut = [-1, 0, 1].map((k) => { const g = addDays(l.date_from, k), c = monthOf(g) === month ? v.result.seq[l.member_id][idxOf(g)] : 'R', s = sh.find((x: any) => x.code === c); if (!s || s.is_course) return null;
+          const x = effetto(s, hisHours(l.member_id), g, [l]); return x.tocca ? { day: g, code: c, hours: x.vuoto ? null : testoOre(s, x.orari) } : null; }).filter(Boolean);
+        t.permits.push({ id: l.member_id, day: l.date_from, from: l.time_from, to: l.time_to, mode: l.mode || 'short', code: v.result.seq[l.member_id][idxOf(l.date_from)], cut }); }
       // quanto la versione rispetta le preferenze di ognuno (dipendente) e le indicazioni del responsabile
       t.prefs ||= [];
       for (const id of ids) { const pf = prefs[id]; if (!pf) continue; const sq = v.result.seq[id];
@@ -884,7 +910,7 @@ H.generate = async (me, p) => {
   if (freeRuns) await q(db.from('plan_runs').insert(depts.map((d: any) => ({ business_id: b, department_id: d.id, month: first0, created_by: me.id }))));
   const pubs = await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', scope.depts)) as any[];
   return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), courseWarnings: courseWarnAll, locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
-    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [], over: v.over || {}, shortRests: v.shortRests || {} })) };
+    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [], over: v.over || {}, shortRests: v.shortRests || {}, permits: v.permits || [] })) };
 };
 
 // Applica la versione scelta: cambia solo le celle diverse, le registra nello storico, avvisa chi è toccato se il mese è pubblicato
@@ -900,7 +926,7 @@ H.apply_plan = async (me, p) => {
   const ids = dr.scope.members || members.map((m: any) => m.id);
   const fromDay = dateOf(month, from), last0 = dateOf(month, n - 1);
   const [asg, locks, reqLocks] = await Promise.all([
-    q(db.from('assignments').select('member_id,day,code,skill').eq('business_id', b).in('member_id', ids).gte('day', fromDay).lte('day', last0)),
+    q(db.from('assignments').select('member_id,day,code,skill,custom_start,custom_end,custom_start2,custom_end2,custom_break').eq('business_id', b).in('member_id', ids).gte('day', fromDay).lte('day', last0)),
     q(db.from('cell_locks').select('member_id,day').eq('business_id', b).gte('day', fromDay).lte('day', last0)),
     q(db.from('request_days').select('member_id,day').eq('business_id', b).in('status', ['approved', 'awaiting_manager']).gte('day', fromDay).lte('day', last0)),
   ]) as any[];
@@ -916,7 +942,7 @@ H.apply_plan = async (me, p) => {
     const o = cur.get(key) as any, w = want.get(key);
     const oc = o?.code || 'R', nc = w?.code || 'R';
     if (oc === nc && (nc === 'R' || (o?.skill ?? null) === (w?.skill ?? null))) continue;
-    if (nc === 'R') (dels[id] ||= []).push(day); else ups.push({ business_id: b, member_id: id, day, code: nc, skill: w.skill ?? null });
+    if (nc === 'R') (dels[id] ||= []).push(day); else ups.push({ business_id: b, member_id: id, day, code: nc, skill: w.skill ?? null, ...(oc === nc ? orariDi(o) : SENZA_ORARI) }); // gli orari scritti a mano valgono per il turno di prima
     logs.push({ business_id: b, batch, member_id: id, day, old_code: oc, new_code: nc, old_skill: o?.skill ?? null, new_skill: w?.skill ?? null, actor: me.id, source: 'piano' });
     if (oc !== nc) touched[id] = (touched[id] || 0) + 1;
   }
@@ -925,6 +951,7 @@ H.apply_plan = async (me, p) => {
   for (let i = 0; i < logs.length; i += 500) await q(db.from('change_log').insert(logs.slice(i, i + 500)));
   await syncCourseTimes(b, ids, fromDay, last0);
   await syncPersonalHours(b, ids, fromDay, last0);
+  await syncPermits(b, ids, fromDay, last0, { actor: me.id, source: 'piano', batch, nuovoDa: fromDay });
   await q(db.from('months').upsert({ business_id: b, month: dateOf(month, 0), generated_at: new Date().toISOString() }));
   await db.from('plan_drafts').delete().eq('id', dr.id);
   // la raccolta dei giorni da tenere è servita: si chiude
@@ -1058,9 +1085,11 @@ H.undo_change = async (me, p) => {
   for (const r of rows) {
     const curr = (await q(db.from('assignments').select('code').eq('member_id', r.member_id).eq('day', r.day)) as any[])[0]?.code || 'R';
     if (curr !== r.new_code) { skipped++; continue; } // nel frattempo è cambiato di nuovo: non lo tocco
-    await setCode(me.business_id, r.member_id, r.day, r.old_code, r.old_skill, { actor: me.id, source: 'annulla', batch });
+    await setCode(me.business_id, r.member_id, r.day, r.old_code, r.old_skill, { actor: me.id, source: 'annulla', batch, hoursLater: true });
     done++;
   }
+  { const gg = rows.map((r) => r.day).sort(), who = [...new Set(rows.map((r) => r.member_id))] as string[], a0 = gg[0], z0 = gg[gg.length - 1];
+    await syncPersonalHours(me.business_id, who, a0, z0); await syncPermits(me.business_id, who, a0, z0, { actor: me.id, source: 'annulla', batch }); }
   await q(db.from('change_log').update({ undone_at: new Date().toISOString() }).eq('batch', p.batch));
   { const mm = monthOf(rows[0].day), ds = [...new Set((await q(db.from('members').select('department_id').in('id', [...new Set(rows.map((r) => r.member_id))])) as any[]).map((x) => x.department_id))];
     await snapshot(ds, mm, me.id, 'Modifica annullata'); }
@@ -1115,8 +1144,10 @@ H.set_cell = async (me, p) => {
   await needTeamEditor(me, m.department_id);
   let skill: string | null = null;
   if (p.code !== 'R') {
-    const ok = await q(db.from('shift_types').select('id').eq('department_id', m.department_id).eq('code', p.code)) as any[];
+    const ok = await q(db.from('shift_types').select('*').eq('department_id', m.department_id).eq('code', p.code)) as any[];
     if (!ok.length) fail(400, 'Turno non valido per questo reparto.');
+    const pr = await permitOn(m.id, p.day, ok[0]);
+    if (pr?.vuoto) fail(400, `${first(m)} quel giorno ha un permesso dalle ${pr.l.time_from} alle ${pr.l.time_to}: di questo turno non resterebbe niente.`);
     const nd = await q(db.from('shift_needs').select('skill').eq('shift_type_id', ok[0].id)) as any[];
     skill = (p.skill && (m.skills || []).includes(p.skill)) ? p.skill : (nd.map((x) => x.skill).find((sk) => sk && (m.skills || []).includes(sk) && sk !== 'manager') || nd.map((x) => x.skill).find((sk) => sk && (m.skills || []).includes(sk)) || null);
   }
@@ -1125,14 +1156,14 @@ H.set_cell = async (me, p) => {
   // mese già pubblicato: la persona viene avvisata del cambio (p.quiet per i cambi in serie)
   if (oldCode !== p.code && m.id !== me.id && !p.quiet && m.department_id) {
     const pub = await q(db.from('publications').select('department_id').eq('department_id', m.department_id).eq('month', p.day.slice(0, 8) + '01')) as any[];
-    if (pub.length) { const st = p.code === 'R' ? null : (await q(db.from('shift_types').select('name,start_time,end_time').eq('department_id', m.department_id).eq('code', p.code)) as any[])[0];
-      const ore = st?.start_time ? ` (${String(st.start_time).slice(0, 5)}–${String(st.end_time || '').slice(0, 5)})` : '', nome = st?.name || p.code;
+    if (pub.length) { const st = p.code === 'R' ? null : (await q(db.from('shift_types').select('*').eq('department_id', m.department_id).eq('code', p.code)) as any[])[0];
+      const cella = st && (await q(db.from('assignments').select('*').eq('member_id', m.id).eq('day', p.day)) as any[])[0]; // l'orario vero: personale o accorciato da un permesso
+      const ore = st?.start_time ? ` (${testoOre(st, cella)})` : '', nome = st?.name || p.code;
       await notify(m, p.code === 'R' ? [`Turno cambiato: ${fmt(p.day)} ora sei di riposo.`, `Shift changed: you're now off on ${fmtE(p.day)}.`]
         : [`Turno cambiato: ${fmt(p.day)} ora sei di ${nome}${ore}.`, `Shift changed: on ${fmtE(p.day)} you now work ${shE(nome)}${ore}.`]); } }
   // una cella messa a mano resta bloccata: la rigenerazione non la sposta
   if (p.lock !== false) await db.from('cell_locks').upsert({ business_id: me.business_id, member_id: m.id, day: p.day });
   await log(me.business_id, `Modifica manuale: ${m.name} ${fmt(p.day)} → ${p.code === 'R' ? 'Riposo' : p.code}.`);
-  await syncPersonalHours(me.business_id, [m.id], p.day, p.day);
   return { ok: true };
 };
 
@@ -1160,7 +1191,6 @@ H.save_settings = async (me, p) => {
   if (['straordinario', 'recupero'].includes(r.swapExtra)) (rules as any).swapExtra = r.swapExtra;
   if (r.leaveSwap != null) (rules as any).leaveSwap = r.leaveSwap !== false && r.leaveSwap !== 'no';
   if (r.empPrefs != null) (rules as any).empPrefs = empPrefDef({ empPrefs: r.empPrefs });
-  if (r.dirEditsAll != null) (rules as any).dirEditsAll = !!r.dirEditsAll;
   if (r.hoursTarget != null) (rules as any).hoursTarget = !!r.hoursTarget;
   if (['strict', 'soft', 'off'].includes(r.rhythm)) (rules as any).rhythm = r.rhythm;
   if (r.rhythmW != null) (rules as any).rhythmW = int(r.rhythmW, 0, 100, 50);
@@ -1223,7 +1253,11 @@ const INC_METHOD: Record<string, string> = { mano: 'consegna a mano con firma pe
 async function needIncMgr(me: any) {
   needManager(me);
   if (me._imp && !(await devReadsNotes())) fail(403, 'Registro riservato alla direzione (accesso dello sviluppatore disattivato).');
+  if (await incLocked(me)) fail(402, 'Il Registro provvedimenti è disponibile con i piani Completo e Senza limiti.');
 }
+// come sul sito: il registro c'è con Completo e Senza limiti (e negli hotel senza piano, quelli di prima). Negli altri piani quello che è
+// già scritto resta conservato, e chi ha ricevuto una contestazione può ancora leggerla e rispondere
+const incLocked = async (me: any) => !me._dev && JOB_LOCKED_PLANS.includes(((await q(db.from('businesses').select('plan').eq('id', me.business_id)) as any[])[0] || {}).plan);
 async function incGet(me: any, id: string) {
   const r = (await q(db.from('incidents').select('*').eq('id', String(id || '')).eq('business_id', me.business_id)) as any[])[0];
   if (!r) fail(404, 'Episodio non trovato.');
@@ -1319,7 +1353,7 @@ H.inc_file_url = async (me, p) => {
   const f = (await q(db.from('incident_files').select('*').eq('id', String(p.id || '')).eq('business_id', me.business_id)) as any[])[0];
   if (!f) fail(404, 'File non trovato.');
   const inc = (await q(db.from('incidents').select('*').eq('id', f.incident_id)) as any[])[0];
-  const isMgr = me.role === 'manager' && !(me._imp && !(await devReadsNotes()));
+  const isMgr = me.role === 'manager' && !(me._imp && !(await devReadsNotes())) && !(await incLocked(me));
   if (!isMgr && !(inc && inc.member_id === me.id && inc.alert_at && f.shared)) fail(403, 'Non puoi vedere questo file.');
   const { data, error } = await db.storage.from('incidents').createSignedUrl(f.path, 300);
   if (error) fail(500, error.message);
@@ -1959,9 +1993,9 @@ H.att_report = async (me, p) => {
   const people = ms.filter((m: any) => m.department_id && (!p.department_id || m.department_id === p.department_id));
   const ids = people.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
   const [asg, pun, lv, notes] = await Promise.all([
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').in('member_id', ids).gte('day', addDays(from, -1)).lte('day', to)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_start2,custom_end2,custom_break').in('member_id', ids).gte('day', addDays(from, -1)).lte('day', to)),
     q(db.from('punches').select('member_id,day,times,dirs,updated_at').in('member_id', ids).gte('day', from).lte('day', addDays(to, 1))),
-    q(db.from('leaves').select('member_id,kind,date_from,date_to').in('member_id', ids).eq('status', 'approved').lte('date_from', to).gte('date_to', from)),
+    q(db.from('leaves').select('member_id,kind,date_from,date_to').in('member_id', ids).eq('status', 'approved').is('time_from', null).lte('date_from', to).gte('date_to', from)), // con un permesso di poche ore si timbra lo stesso
     q(db.from('attendance_notes').select('*').in('member_id', ids).gte('day', from).lte('day', to)),
   ]) as any[];
   // giorni coperti dal file: solo lì si cercano le anomalie
@@ -1982,7 +2016,7 @@ H.att_report = async (me, p) => {
     for (const a of mine) {
       if (a.day > today || !covered.has(a.day)) continue;
       const s = shifts.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) continue;
-      const hrs: [string, string][] = a.custom_start && a.custom_end ? [[a.custom_start, a.custom_end]] : [[s.start_time, s.end_time], ...(s.start2 && s.end2 ? [[s.start2, s.end2] as [string, string]] : [])];
+      const hrs: [string, string][] = a.custom_start && a.custom_end ? [[a.custom_start, a.custom_end], ...(a.custom_start2 && a.custom_end2 ? [[a.custom_start2, a.custom_end2] as [string, string]] : [])] : [[s.start_time, s.end_time], ...(s.start2 && s.end2 ? [[s.start2, s.end2] as [string, string]] : [])];
       // le due parti di un turno spezzato non si rubano le timbrature: ognuna guarda fino a metà della pausa
       const parts = hrs.map(([ps, pe]) => { const S = dayN(a.day) * 1440 + hm(ps)!; let E = dayN(a.day) * 1440 + hm(pe)!; if (E <= S) E += 1440; return { ps, pe, S, E, da: S - 180, al: E + 300 }; });
       parts.forEach((x, i) => { const y = parts[i + 1]; if (y && x.al > y.da) x.al = y.da = (x.E + y.S) / 2; });
@@ -2112,7 +2146,7 @@ H.director_report = async (me, p) => {
     q(db.from('members').select('*').eq('business_id', b).eq('active', true)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('shift_needs').select('*').eq('business_id', b)),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', b).gte('day', from).lte('day', to)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_start2,custom_end2,custom_break').eq('business_id', b).gte('day', from).lte('day', to)),
     q(db.from('assignments').select('member_id').eq('business_id', b).gte('day', `${prevM}-01`).lte('day', dateOf(prevM, daysIn(prevM) - 1))),
     q(db.from('assignments').select('member_id').eq('business_id', b).gte('day', `${lastY}-01`).lte('day', dateOf(lastY, daysIn(lastY) - 1))),
     q(db.from('events').select('*').eq('business_id', b).lte('date_from', to).gte('date_to', from)),
@@ -2335,7 +2369,7 @@ H.ping = async () => ({ ok: true, at: new Date().toISOString() });
 H.code_create = async (me, p) => {
   needMember(me);
   const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).eq('active', true)) as Member[])[0]; if (!m) fail(404, 'Persona non trovata.');
-  if (m.id !== me.id) await needPersonEditor(me, m);
+  if (m.id !== me.id) await needMemberEditor(me, m);
   if (m.role === 'manager' && me.id !== m.id) fail(403, 'La direzione accede con la sua password.');
   if (await sharedAccount(m.user_id)) fail(403, 'Questo account è usato anche in un\'altra attività: entra con la sua password.');
   if (!m.user_id) { // account senza email: indirizzo tecnico che non riceve posta
@@ -2348,7 +2382,7 @@ H.code_create = async (me, p) => {
 };
 H.code_revoke = async (me, p) => {
   needMember(me);
-  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needPersonEditor(me, m);
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needMemberEditor(me, m);
   await q(db.from('access_codes').delete().eq('member_id', m.id)); if (m.user_id) await db.rpc('end_sessions', { uid: m.user_id });
   return { ok: true, message: 'Codice disattivato e sessioni chiuse.' };
 };
@@ -2379,7 +2413,7 @@ H.code_login = async (_me, p) => {
 // sessioni: esci da tutti gli altri dispositivi (anche per conto di un dipendente che ha perso il telefono)
 H.end_sessions = async (me, p) => {
   needMember(me);
-  if (p.member_id && p.member_id !== me.id) { const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needPersonEditor(me, m);
+  if (p.member_id && p.member_id !== me.id) { const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needMemberEditor(me, m);
     if (!m.user_id) return { ok: true, n: 0 }; const { data } = await db.rpc('end_sessions', { uid: m.user_id }); await notify(m, ['Per sicurezza sei stato disconnesso da tutti i dispositivi: accedi di nuovo.', 'For security, you have been signed out of all devices: sign in again.']); return { ok: true, n: data || 0, message: `${m.name} è stato disconnesso da tutti i dispositivi.` }; }
   const { data } = await db.rpc('end_sessions', { uid: me.user_id, keep: p.keep || null });
   return { ok: true, n: data || 0 };
@@ -2606,7 +2640,7 @@ H.meet_list = async (me) => {
   const days = [...new Set(rows.map((r: any) => r.day))];
   const [asg, lv] = days.length ? await Promise.all([
     q(db.from('assignments').select('member_id,day,code,custom_start,custom_end').eq('business_id', b).in('day', days)),
-    q(db.from('leaves').select('member_id,date_from,date_to').eq('business_id', b).eq('status', 'approved').lte('date_from', days[days.length - 1]).gte('date_to', days[0])),
+    q(db.from('leaves').select('member_id,date_from,date_to').eq('business_id', b).eq('status', 'approved').is('time_from', null).lte('date_from', days[days.length - 1]).gte('date_to', days[0])),
   ]) as any[] : [[], []];
   const out = rows.map((m: any) => {
     const own = m.created_by === me.id || me.role === 'manager', G = gs.filter((g: any) => g.meeting_id === m.id), my = G.find((g: any) => g.member_id === me.id);
@@ -2671,7 +2705,7 @@ H.payroll_export = async (me, p) => {
   const [ms, ds, asg, sh, lv, cts] = await Promise.all([
     q(db.from('members').select('id,name,department_id,job,payroll_code,active').eq('business_id', b).order('name')),
     q(db.from('departments').select('id,name').eq('business_id', b).order('position')),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', b).gte('day', a0).lte('day', z0)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_start2,custom_end2,custom_break').eq('business_id', b).gte('day', a0).lte('day', z0)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('leaves').select('*').eq('business_id', b).eq('status', 'approved').lte('date_from', z0).gte('date_to', a0)),
     q(db.from('contracts').select('member_id,weekly_hours,days_per_week').eq('business_id', b)),
@@ -2680,14 +2714,14 @@ H.payroll_export = async (me, p) => {
   const cells = await courseCells(b, a0, z0);
   // ore notturne (22:00-06:00, lorde: la pausa non si toglie) e giorni festivi (anche il patrono) per il consulente
   const fest = new Set(holidaysOfMonth(month, rules?.patron));
-  const nightH = (s: any, a: any) => { const parts = a.custom_start && a.custom_end ? shiftParts({ start_time: a.custom_start, end_time: a.custom_end }) : shiftParts(s);
+  const nightH = (s: any, a: any) => { const parts = pezzi(s, a);
     const W = [[0, 360], [1320, 1800], [2760, 2880]]; let t = 0;
     for (const [st, e] of parts) for (const [x, y] of W) t += Math.max(0, Math.min(e, y) - Math.max(st, x));
     return Math.round(t / 60 * 100) / 100; };
   const people = ms.filter((m: any) => m.active || asg.some((a: any) => a.member_id === m.id)).map((m: any) => {
     const ct = cts.find((c: any) => c.member_id === m.id) || { weekly_hours: 40, days_per_week: 5 }, hpd = Number(ct.weekly_hours) / Number(ct.days_per_week);
     const days = [...Array(n).keys()].map((i) => { const day = dateOf(month, i);
-      const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day);
+      const qui = lv.filter((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day), l = qui.find((x: any) => !x.time_from) || qui[0]; // un'assenza di tutto il giorno vale più di un permesso di poche ore
       const a = asg.find((x: any) => x.member_id === m.id && x.day === day);
       const s = a && sh.find((x: any) => x.department_id === m.department_id && x.code === a.code);
       const hours = a && s ? netMinutes(s, a) / 60 : 0;
@@ -2695,7 +2729,7 @@ H.payroll_export = async (me, p) => {
       // ferie solo nei giorni lavorativi (come il saldo): domenica, festivi e sabato per chi lavora 5 giorni restano riposo
       if (l && l.kind !== 'permesso' && l.kind !== 'malattia' && !a && !leaveCount(day, day, Number(ct.days_per_week) || 6)) return { kind: 'riposo', code: '', hours: 0 };
       if (l && l.kind !== 'permesso') return { kind: l.kind === 'malattia' ? 'malattia' : 'ferie', code: '', hours: 0, leaveHours: l.kind === 'malattia' ? 0 : hpd };
-      return { kind: a ? (s?.is_course ? 'corso' : 'lavoro') : (co ? 'corso' : 'riposo'), code: a?.code || '', start: a ? (a.custom_start || s?.start_time || '') : '', end: a ? (a.custom_end || s?.end2 || s?.end_time || '') : '',
+      return { kind: a ? (s?.is_course ? 'corso' : 'lavoro') : (co ? 'corso' : 'riposo'), code: a?.code || '', start: a ? (a.custom_start || s?.start_time || '') : '', end: a ? (a.custom_start ? a.custom_end2 || a.custom_end : s?.end2 || s?.end_time || '') : '',
         hours: Math.round((hours + co) * 100) / 100, permesso: l && l.kind === 'permesso' ? Number(l.hours ?? hpd) : 0,
         night: a && s && !s.is_course ? nightH(s, a) : 0, holiday: fest.has(i) }; });
     // straordinario: ore oltre il contratto, settimana per settimana (lunedì-domenica); le settimane a cavallo del mese contano in proporzione ai giorni; ferie e permessi valgono come ore lavorate
@@ -2788,16 +2822,69 @@ async function courseCells(b: string, from: string, to: string, memberId?: strin
   return out;
 }
 // orario personale (es. tirocinante 08:30-15:15 con 45' di pausa): vale ogni volta che la persona è in turno
-async function syncPersonalHours(b: string, ids: string[], from: string, to: string) {
+async function syncPersonalHours(b: string, ids: string[], from: string, to: string, ancheBloccate = false) {
   if (!ids.length) return;
   const ms = (await q(db.from('members').select('id,personal_hours').in('id', ids)) as any[]).filter((m: any) => m.personal_hours?.start);
   if (!ms.length) return;
   const cos = new Set((await q(db.from('shift_types').select('code').eq('business_id', b).eq('is_course', true)) as any[]).map((x: any) => x.code));
-  const locks = new Set((await q(db.from('cell_locks').select('member_id,day').in('member_id', ms.map((m: any) => m.id)).gte('day', from).lte('day', to)) as any[]).map((x: any) => x.member_id + '|' + x.day));
+  const locks = new Set(ancheBloccate ? [] : (await q(db.from('cell_locks').select('member_id,day').in('member_id', ms.map((m: any) => m.id)).gte('day', from).lte('day', to)) as any[]).map((x: any) => x.member_id + '|' + x.day));
   for (const m of ms) { const ph = m.personal_hours;
     const asg = await q(db.from('assignments').select('day,code,custom_start').eq('member_id', m.id).gte('day', from).lte('day', to)) as any[];
     for (const a of asg) { if (cos.has(a.code) || (ph.code && a.code !== ph.code) || locks.has(m.id + '|' + a.day)) continue;
-      await db.from('assignments').update({ custom_start: ph.start, custom_end: ph.end, custom_break: ph.break_min }).eq('member_id', m.id).eq('day', a.day); } }
+      await db.from('assignments').update({ ...SENZA_ORARI, custom_start: ph.start, custom_end: ph.end, custom_break: ph.break_min }).eq('member_id', m.id).eq('day', a.day); } }
+}
+// permessi di poche ore: dopo ogni cambio di turni gli orari accorciati e le ore scalate tornano a posto (il conto è in permessi.js).
+// Si può rifare quante volte si vuole: se non è cambiato niente non scrive niente
+const permitRows = async (ids: string[], from: string, to: string) => (await q(db.from('leaves').select('*').in('member_id', ids).gte('time_from', '00:00').gte('date_from', addDays(from, -2)).lte('date_from', addDays(to, 2))) as any[]).filter((l) => l.status === 'approved' || l.cut);
+// caselle e turni di chi ha un permesso, per i mesi che servono
+async function permitCells(rows: any[]) {
+  const ids = [...new Set(rows.map((l) => l.member_id))] as string[], gg = rows.map((l) => l.date_from).sort(), z1 = monthOf(gg[gg.length - 1]);
+  const a0 = addDays(dateOf(monthOf(gg[0]), 0), -1), z0 = addDays(dateOf(z1, daysIn(z1) - 1), 1);
+  const [ms, asg, loans] = await Promise.all([
+    q(db.from('members').select('id,department_id').in('id', ids)),
+    qAll(() => db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_start2,custom_end2,custom_break').in('member_id', ids).gte('day', a0).lte('day', z0).order('day').order('member_id')),
+    q(db.from('loans').select('member_id,day').in('member_id', ids).gte('day', a0).lte('day', z0)),
+  ]) as any[];
+  const sh = await q(db.from('shift_types').select('*').in('department_id', [...new Set(ms.map((m: any) => m.department_id).filter(Boolean))])) as any[];
+  return new Map(ids.map((id) => {
+    const caselle: Record<string, any> = {}, dep = ms.find((m: any) => m.id === id)?.department_id;
+    for (const x of loans) if (x.member_id === id) caselle[x.day] = { code: null };
+    for (const x of asg) if (x.member_id === id) caselle[x.day] = x;
+    const mesi = new Set(Object.keys(caselle).map((d) => d.slice(0, 7)));
+    return [id, { caselle, turno: (c: string) => sh.find((s: any) => s.department_id === dep && s.code === c), fatto: (mm: string) => mesi.has(mm) }];
+  }));
+}
+async function syncPermits(b: string, who: string[], from: string, to: string, meta: Meta & { nuovoDa?: string } = {}) {
+  const ids = [...new Set(who)]; if (!ids.length) return;
+  const rows = await permitRows(ids, from, to); if (!rows.length) return;
+  await Promise.all([...(await permitCells(rows))].map(async ([id, c]) => {
+    const permessi = rows.filter((l) => l.member_id === id), r = sistema({ ...c, permessi, da: addDays(from, -1), a: addDays(to, 1), nuovoDa: meta.nuovoDa });
+    for (const x of r.cambi) {
+      if (x.riposo) await setCode(b, id, x.day, 'R', null, { actor: meta.actor, source: meta.source || 'manuale', batch: meta.batch, hoursLater: true });
+      else await q(db.from('assignments').update(x.orari).eq('member_id', id).eq('day', x.day).eq('code', x.code));
+    }
+    for (const x of r.permessi) { const l = permessi.find((y) => y.id === x.id)!;
+      if (Number(l.hours) !== x.hours || JSON.stringify(l.cut ?? null) !== JSON.stringify(x.cut)) await q(db.from('leaves').update({ hours: x.hours, cut: x.cut }).eq('id', x.id)); }
+  }));
+}
+// un turno messo quel giorno a quella persona cadrebbe dentro un suo permesso approvato?
+async function permitOn(memberId: string, day: string, shift: any) {
+  const ls = shift ? await q(db.from('leaves').select('id,date_from,time_from,time_to,back').eq('member_id', memberId).eq('status', 'approved').gte('time_from', '00:00').gte('date_from', addDays(day, -1)).lte('date_from', addDays(day, 1))) as any[] : [];
+  const x = ls.length ? effetto(shift, null, day, ls) : null;
+  return x?.tocca ? { vuoto: x.vuoto, l: ls.find((l) => x.minuti[l.id] != null) } : null;
+}
+// che cosa cambia nei turni se si approva un permesso: con il rientro e, se cade a metà turno, anche senza
+async function permitViews(ls: any[]) {
+  const out = new Map<string, any>(); if (!ls.length) return out;
+  const gg = ls.map((l) => l.date_from).sort(), altri = await permitRows([...new Set(ls.map((l) => l.member_id))] as string[], gg[0], gg[gg.length - 1]), C = await permitCells(ls.concat(altri));
+  for (const l of ls) {
+    const c = C.get(l.member_id)!, da = addDays(l.date_from, -1), a = addDays(l.date_from, 1);
+    const prova = (back: boolean) => { const r = sistema({ ...c, da, a, permessi: altri.filter((x) => x.member_id === l.member_id && x.id !== l.id).concat({ ...l, status: 'approved', mode: 'short', back, cut: null }) });
+      return { hours: r.permessi.find((x: any) => x.id === l.id)!.hours, shifts: r.cambi.map((x: any) => { const s = c.turno(x.code); return { day: x.day, code: x.code, name: s.name, before: testoOre(s, c.caselle[x.day]), after: x.riposo ? null : testoOre(s, x.orari) }; }) }; };
+    const si = prova(true), no = prova(false);
+    out.set(l.id, { made: c.fatto(monthOf(l.date_from)), ...si, noBack: JSON.stringify(si.shifts) === JSON.stringify(no.shifts) ? null : no });
+  }
+  return out;
 }
 async function syncCourseTimes(b: string, ids: string[], from: string, to: string) {
   const cells = (await courseCells(b, from, to)).filter((c: any) => ids.includes(c.member_id)); if (!cells.length) return;
@@ -2970,8 +3057,8 @@ H.week_view = async (me, p) => {
   const tids = teams.map((d: any) => d.id);
   const [ms, asg, lv, pubs, occ, cm] = await Promise.all([
     q(db.from('members').select('id,name,department_id,job').eq('business_id', me.business_id).eq('active', true).in('department_id', tids).order('name')),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
-    q(db.from('leaves').select('member_id,date_from,date_to,kind').eq('business_id', me.business_id).eq('status', 'approved').lte('date_from', to).gte('date_to', from)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_start2,custom_end2,custom_break').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
+    q(db.from('leaves').select('member_id,date_from,date_to,kind').eq('business_id', me.business_id).eq('status', 'approved').is('time_from', null).lte('date_from', to).gte('date_to', from)),
     q(db.from('publications').select('department_id,month').in('department_id', tids)),
     q(db.from('occupancy').select('day,rooms').eq('business_id', me.business_id).gte('day', from).lte('day', to)),
     me.role === 'manager' || teams.some((d: any) => schedulesDept(me, d)) ? q(db.from('day_comments').select('*').eq('business_id', me.business_id).gte('day', from).lte('day', to).order('created_at')) : Promise.resolve([]),
@@ -2985,7 +3072,7 @@ H.week_view = async (me, p) => {
     teams: teams.map((d: any) => ({ id: d.id, name: d.name, members: ms.filter((m: any) => m.department_id === d.id).map((m: any) => ({ id: m.id, name: m.name, job: m.job,
       cells: days.map((day) => { if (!editable.has(d.id) && !isPub(d.id, day)) return { code: '' };
         const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day); if (l) return { code: !editable.has(d.id) && m.id !== me.id ? 'AS' : l.kind === 'permesso' ? 'PE' : 'FE' };
-        const a = asg.find((x: any) => x.member_id === m.id && x.day === day); return a ? { code: a.code, t: a.custom_start ? `${a.custom_start}-${a.custom_end}` : null } : { code: 'R' }; }) })) })) };
+        const a = asg.find((x: any) => x.member_id === m.id && x.day === day); return a ? { code: a.code, t: a.custom_start ? `${a.custom_start}-${a.custom_end}${a.custom_start2 ? ` ${a.custom_start2}-${a.custom_end2}` : ''}` : null } : { code: 'R' }; }) })) })) };
 };
 H.day_comment = async (me, p) => {
   needMember(me);
@@ -3006,7 +3093,7 @@ H.staff_kpi = async (me, p) => {
   const [ds, ms, asg, sh, cts, occ] = await Promise.all([
     q(db.from('departments').select('id,name').eq('business_id', b).order('position')),
     q(db.from('members').select('id,name,department_id').eq('business_id', b)),
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').eq('business_id', b).gte('day', a0).lte('day', z0)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_start2,custom_end2,custom_break').eq('business_id', b).gte('day', a0).lte('day', z0)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('contracts').select('member_id,hourly_cost').eq('business_id', b)),
     q(db.from('occupancy').select('day,rooms').eq('business_id', b).gte('day', a0).lte('day', z0)),
@@ -3291,7 +3378,7 @@ H.hours_balance = async (me, p) => {
   const ids = ms.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
   const dids = [...new Set(ms.map((m: any) => m.department_id).filter(Boolean))].concat(['00000000-0000-0000-0000-000000000000']);
   const [asg, shifts, cts, lv, pubs] = await Promise.all([
-    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').in('member_id', ids).gte('day', `${year}-01-01`).lte('day', `${year}-12-31`)),
+    q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_start2,custom_end2,custom_break').in('member_id', ids).gte('day', `${year}-01-01`).lte('day', `${year}-12-31`)),
     q(db.from('shift_types').select('*').eq('business_id', b)),
     q(db.from('contracts').select('*').in('member_id', ids)),
     q(db.from('leaves').select('*').in('member_id', ids).eq('status', 'approved').lte('date_from', `${year}-12-31`).gte('date_to', `${year}-01-01`)),
@@ -3393,6 +3480,7 @@ H.save_team_setup = async (me, p) => {
       languages: (Array.isArray(v.languages) ? v.languages : []).map((x: any) => String(x).trim().toLowerCase().slice(0, 12)).filter(Boolean).slice(0, 8) }).eq('id', id));
   }
   await syncPersonalHours(me.business_id, [...ok] as string[], todayRome(), addDays(todayRome(), 120));
+  await syncPermits(me.business_id, [...ok] as string[], todayRome(), addDays(todayRome(), 120), { actor: me.id });
   const lr = (Array.isArray(p.lang_rules) ? p.lang_rules : []).slice(0, 8).map((r: any) => ({ code: String(r.code || '').slice(0, 2), lang: String(r.lang || '').trim().toLowerCase().slice(0, 12), min: Math.max(1, Math.min(5, Number(r.min) || 1)) })).filter((r: any) => r.code && r.lang);
   await q(db.from('departments').update({ lang_rules: lr }).eq('id', dp.id));
   if (Array.isArray(p.pairs)) {
@@ -3425,14 +3513,16 @@ H.set_cell_hours = async (me, p) => {
   const a = (await q(db.from('assignments').select('code').eq('member_id', m.id).eq('day', p.day)) as any[])[0];
   if (!a) fail(400, 'In quel giorno non c\'è un turno.');
   const br = p.break == null || p.break === '' ? null : Math.max(0, Math.min(180, Math.round(Number(p.break) || 0)));
-  await q(db.from('assignments').update({ custom_start: t(p.start), custom_end: t(p.end), custom_break: t(p.start) && t(p.end) ? br : null }).eq('member_id', m.id).eq('day', p.day));
+  await q(db.from('assignments').update({ ...SENZA_ORARI, ...(t(p.start) && t(p.end) ? { custom_start: t(p.start), custom_end: t(p.end), custom_break: br } : {}) }).eq('member_id', m.id).eq('day', p.day));
   await db.from('cell_locks').upsert({ business_id: me.business_id, member_id: m.id, day: p.day });
+  await syncPermits(me.business_id, [m.id], p.day, p.day, { actor: me.id }); // con un permesso quel giorno l'orario si accorcia
   // turni pubblicati: chi lavora riceve subito l'orario (serve per i turni "centrali" comunicati il giorno prima)
   try {
     const pub = (await q(db.from('publications').select('department_id').eq('month', String(p.day).slice(0, 7) + '-01').eq('department_id', m.department_id)) as any[]).length;
     if (pub && String(p.day) >= todayRome()) {
       const dd = String(p.day).split('-').reverse().slice(0, 2).join('/');
-      await notify(m, t(p.start) && t(p.end) ? [`🕘 Il tuo orario del ${dd}: ${p.start}–${p.end}.`, `🕘 Your hours on ${dd}: ${p.start}–${p.end}.`] : [`🕘 Il ${dd} torni all'orario normale del turno.`, `🕘 On ${dd} you're back to the shift's normal hours.`]);
+      const cella = (await q(db.from('assignments').select('*').eq('member_id', m.id).eq('day', p.day)) as any[])[0], ore = cella?.custom_start ? testoOre({}, cella) : '';
+      await notify(m, ore ? [`🕘 Il tuo orario del ${dd}: ${ore}.`, `🕘 Your hours on ${dd}: ${ore}.`] : [`🕘 Il ${dd} torni all'orario normale del turno.`, `🕘 On ${dd} you're back to the shift's normal hours.`]);
     }
   } catch (_) { /* l'avviso non blocca il salvataggio */ }
   return { ok: true };
@@ -3619,13 +3709,99 @@ async function approversOf(me: Member) {
 }
 const LK: Record<string, string> = { ferie: 'ferie', permesso: 'permesso', malattia: 'malattia' };
 const LKE: Record<string, string> = { ferie: 'holiday', permesso: 'time off', malattia: 'sick leave' };
+// permesso di poche ore: un giorno, da che ora a che ora. Va solo a chi prepara i turni del reparto (alla direzione se il reparto non ha un capo)
+const adesso = () => { const k = Math.floor(romeHour() * 60 + 1e-6); return `${romeDate()} ${pad(Math.floor(k / 60))}:${pad(k % 60)}`; };
+const permFine = (l: any) => `${l.time_to > l.time_from ? l.date_from : addDays(l.date_from, 1)} ${l.time_to}`;
+const permQuando = (l: any) => `${fmt(l.date_from)} dalle ${l.time_from} alle ${l.time_to}`, permQuandoE = (l: any) => `${fmtE(l.date_from)} from ${l.time_from} to ${l.time_to}`;
+function permitAsk(p: any) {
+  const T = /^([01]\d|2[0-3]):[0-5]\d$/, l = { date_from: p.from, date_to: p.from, time_from: String(p.time_from || ''), time_to: String(p.time_to || '') };
+  if (!isDate(p.from) || (p.to && p.to !== p.from)) fail(400, 'Un permesso di poche ore vale per un giorno solo.');
+  if (!T.test(l.time_from) || !T.test(l.time_to) || l.time_from === l.time_to) fail(400, 'Scrivi da che ora a che ora.');
+  const min = durata(l.time_from, l.time_to);
+  if (min < 15) fail(400, 'Il permesso più corto è di 15 minuti.');
+  if (min > 720) fail(400, 'Per più di 12 ore chiedi il giorno intero.');
+  if (permFine(l) <= adesso()) fail(400, 'Non puoi chiedere ore già passate.');
+  return { ...l, hours: Math.round((min / 60) * 100) / 100 };
+}
+// chi chiede vede l'effetto solo sui turni pubblicati: una bozza non si svela
+async function permitForMe(me: Member, l: any) {
+  const v = (await permitViews([{ id: 'nuovo', member_id: me.id, ...l }])).get('nuovo');
+  const pub = me.department_id && v.made ? await q(db.from('publications').select('department_id').eq('department_id', me.department_id).eq('month', l.date_from.slice(0, 8) + '01')) as any[] : [];
+  return pub.length ? v : null;
+}
+async function requestPermit(me: Member, p: any) {
+  const l = permitAsk(p);
+  const clash = await q(db.from('leaves').select('id,time_from').eq('member_id', me.id).in('status', ['pending', 'approved']).lte('date_from', l.date_from).gte('date_to', l.date_from)) as any[];
+  if (clash.length) fail(409, clash.some((x) => !x.time_from) ? 'Quel giorno hai già ferie, un permesso o un\'assenza di tutto il giorno.' : 'Quel giorno hai già un permesso: annullalo per chiederne un altro.');
+  const v = await permitForMe(me, l);
+  if (v && !v.shifts.length && !v.hours) fail(400, 'In quelle ore non sei in turno: il permesso non serve.');
+  const { error } = await db.from('leaves').insert({ business_id: me.business_id, member_id: me.id, kind: 'permesso', days: 0, ...l, hours: v ? v.hours : l.hours, back: p.back !== false, note: String(p.note || '').slice(0, 300) || null });
+  if (error) fail(error.code === '23505' ? 409 : 500, error.code === '23505' ? 'Quel giorno hai già un permesso: annullalo per chiederne un altro.' : error.message);
+  const chi = await approversOf(me);
+  for (const a of chi) await notify(a, [`${me.name} chiede un permesso ${permQuando(l)}.`, `${me.name} is asking for time off on ${permQuandoE(l)}.`], [`Turnario: richiesta di permesso da ${first(me)}`, `Turnario: time off request from ${first(me)}`], { urgent: false });
+  await log(me.business_id, `${me.name} ha chiesto un permesso ${permQuando(l)}.`);
+  return { ok: true, message: chi.length ? `Richiesta inviata a ${chi.map(first).join(', ')}.` : 'Richiesta inviata.' };
+}
+// l'orario di quel giorno dopo una decisione, da dire alla persona: "Il tuo orario: 07:00–13:30." oppure "Quel giorno sei di riposo."
+const permitTell = (v: any): Txt => v.shifts.length ? (v.shifts.every((x: any) => !x.after) ? ['Quel giorno sei di riposo.', "You're off that day."] : [`Il tuo orario: ${v.shifts.filter((x: any) => x.after).map((x: any) => `${fmt(x.day)} ${x.after}`).join(', ')}.`, `Your hours: ${v.shifts.filter((x: any) => x.after).map((x: any) => `${fmtE(x.day)} ${x.after}`).join(', ')}.`]) : ['', ''];
+async function decidePermit(me: Member, m: Member, l: any, p: any) {
+  const ok = !!p.approve, v = (await permitViews([l])).get(l.id), libero = p.mode === 'off';
+  if (ok && !['short', 'off'].includes(p.mode)) fail(400, 'Scegli: turno più corto o giorno libero.');
+  if (ok && !libero && v.noBack && typeof p.back !== 'boolean') fail(400, `Il permesso cade a metà turno: scegli se ${first(m)} poi rientra.`);
+  const back = typeof p.back === 'boolean' ? p.back : l.back !== false, dopo = !libero && !back && v.noBack ? v.noBack : v;
+  // se due responsabili decidono insieme vale la prima risposta
+  const fatto = await q(db.from('leaves').update({ status: ok ? 'approved' : 'rejected', decided_by: me.id, decided_at: new Date().toISOString(), ...(ok ? { mode: libero ? 'off' : 'short', back } : {}) }).eq('id', l.id).eq('status', 'pending').select('id')) as any[];
+  if (!fatto.length) fail(409, 'Richiesta già gestita.');
+  let holes = 0;
+  if (ok) {
+    const batch = crypto.randomUUID();
+    if (libero) for (const x of v.shifts) await setCode(me.business_id, m.id, x.day, 'R', null, { actor: me.id, source: 'manuale', batch, hoursLater: true });
+    await syncPermits(me.business_id, [m.id], l.date_from, l.date_from, { actor: me.id, source: 'manuale', batch });
+    holes = v.shifts.length ? (libero ? v.shifts.length : dopo.shifts.filter((x: any) => !x.after).length) : 0;
+  }
+  const dice = ok ? permitTell(libero ? { shifts: v.shifts.map((x: any) => ({ ...x, after: null })) } : dopo) : ['', ''], msg: Txt = ok ? [`Permesso approvato: ${permQuando(l)}.`, `Time off approved: ${permQuandoE(l)}.`] : [`Permesso non approvato: ${permQuando(l)}.`, `Time off not approved: ${permQuandoE(l)}.`];
+  await notify(m, dice[0] ? `${await say(m, msg)} ${await say(m, dice)}` : msg, [`Turnario: permesso ${ok ? 'approvato' : 'non approvato'}`, `Turnario: time off ${ok ? 'approved' : 'not approved'}`]);
+  for (const a of await approversOf(m)) if (a.id !== me.id) await notify(a, [`${me.name} ha ${ok ? 'approvato' : 'rifiutato'} il permesso di ${m.name} (${permQuando(l)}).`, `${me.name} ${ok ? 'approved' : 'declined'} ${m.name}'s time off (${permQuandoE(l)}).`], undefined, { urgent: false });
+  await log(me.business_id, `${me.name} ha ${ok ? 'approvato' : 'rifiutato'} il permesso di ${m.name} (${permQuando(l)}).`);
+  return { ok: true, holes, from: l.date_from, message: ok ? (holes ? 'Approvato. Il turno di quel giorno ora è scoperto.' : 'Approvato.') : 'Rifiutato.' };
+}
+// la persona ritira il permesso, oppure chi prepara i turni ne annulla uno già approvato: l'orario del turno torna quello di prima
+async function cancelPermit(me: Member, l: any) {
+  const mio = l.member_id === me.id, m = mio ? me : await q(db.from('members').select('*').eq('id', l.member_id).single()) as Member;
+  if (!mio) await needMemberEditor(me, m);
+  else if (l.status === 'approved' && `${l.date_from} ${l.time_from}` <= adesso()) fail(400, 'Il permesso è già cominciato: chiedi al responsabile.');
+  const tolto = l.status === 'approved' && (l.mode === 'off' || Object.values(l.cut || {}).some((x: any) => x.v));
+  const fatto = await q(db.from('leaves').update({ status: 'cancelled' }).eq('id', l.id).eq('status', l.status).select('id')) as any[];
+  if (!fatto.length) fail(409, 'Richiesta già gestita.');
+  if (l.status === 'approved') await syncPermits(me.business_id, [m.id], l.date_from, l.date_from, { actor: me.id });
+  if (mio) for (const a of await approversOf(me)) await notify(a, l.status !== 'approved' ? [`${me.name} ha ritirato la richiesta di permesso ${permQuando(l)}.`, `${me.name} withdrew the time off request for ${permQuandoE(l)}.`]
+    : tolto ? [`${me.name} ha annullato il permesso ${permQuando(l)}. Quel giorno ora riposa: se serve, rimetti il turno.`, `${me.name} cancelled the time off on ${permQuandoE(l)}. It's now a day off: put the shift back if needed.`]
+    : [`${me.name} ha annullato il permesso ${permQuando(l)}: il turno torna intero.`, `${me.name} cancelled the time off on ${permQuandoE(l)}: the shift is back to full length.`], undefined, { urgent: false });
+  else await notify(m, Object.values(l.cut || {}).some((x: any) => x.o) ? [`Il permesso ${permQuando(l)} è annullato: il tuo turno torna all'orario normale.`, `Your time off on ${permQuandoE(l)} is cancelled: your shift is back to its normal hours.`]
+    : [`Il permesso ${permQuando(l)} è annullato.`, `Your time off on ${permQuandoE(l)} is cancelled.`]);
+  await log(me.business_id, `${me.name} ha annullato il permesso di ${m.name} (${permQuando(l)}).`);
+  return { ok: true, message: tolto ? 'Permesso annullato. Quel giorno resta di riposo finché non viene rimesso un turno.' : 'Permesso annullato.' };
+}
+// prima di calcolare i turni: per un permesso già approvato si sceglie ancora tra turno più corto e giorno libero
+H.permit_mode = async (me, p) => {
+  needMember(me);
+  const l = (await q(db.from('leaves').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
+  if (!l || !l.time_from || l.status !== 'approved') fail(404, 'Permesso non trovato.');
+  await needMemberEditor(me, await q(db.from('members').select('*').eq('id', l.member_id).single()) as Member);
+  if (p.mode && !['short', 'off'].includes(p.mode)) fail(400, 'Scegli: turno più corto o giorno libero.');
+  await q(db.from('leaves').update({ ...(p.mode ? { mode: p.mode } : {}), ...(typeof p.back === 'boolean' ? { back: p.back } : {}) }).eq('id', l.id));
+  await syncPermits(me.business_id, [l.member_id], l.date_from, l.date_from, { actor: me.id });
+  return { ok: true };
+};
 H.request_leave = async (me, p) => {
   needMember(me);
+  if (p.time_from || p.time_to) return requestPermit(me, p);
   const kind = p.kind === 'permesso' ? 'permesso' : 'ferie';
   if (!isDate(p.from) || !isDate(p.to) || p.to < p.from) fail(400, 'Date non valide.');
   if (p.from < new Date().toISOString().slice(0, 10)) fail(400, 'Non puoi chiedere giorni già passati.');
   if ((Date.parse(p.to) - Date.parse(p.from)) / 864e5 > 31) fail(400, 'Massimo 31 giorni per richiesta.');
-  const clash = await q(db.from('leaves').select('id').eq('member_id', me.id).in('status', ['pending', 'approved']).lte('date_from', p.to).gte('date_to', p.from)) as any[];
+  const clash = await q(db.from('leaves').select('id,date_from,time_from').eq('member_id', me.id).in('status', ['pending', 'approved']).lte('date_from', p.to).gte('date_to', p.from)) as any[];
+  const poche = clash.find((l) => l.time_from); if (poche) fail(409, `Hai già un permesso di poche ore ${fmt(poche.date_from)}: annullalo e poi chiedi i giorni interi.`);
   if (clash.length) fail(409, 'Hai già ferie o una richiesta in quei giorni.');
   const days = leaveCount(p.from, p.to);
   const hours = kind === 'permesso' && Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : null;
@@ -3636,8 +3812,9 @@ H.request_leave = async (me, p) => {
 };
 H.cancel_leave = async (me, p) => {
   needMember(me);
-  const l = (await q(db.from('leaves').select('*').eq('id', p.id).eq('member_id', me.id)) as any[])[0];
-  if (!l || !['pending', 'approved'].includes(l.status)) fail(404, 'Richiesta non trovata.');
+  const l = (await q(db.from('leaves').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
+  if (!l || !['pending', 'approved'].includes(l.status) || (l.member_id !== me.id && !l.time_from)) fail(404, 'Richiesta non trovata.');
+  if (l.time_from) return cancelPermit(me, l);
   if (l.status === 'approved' && l.date_from <= new Date().toISOString().slice(0, 10)) fail(400, 'Le ferie sono già iniziate: chiedi al responsabile.');
   await q(db.from('leaves').update({ status: 'cancelled' }).eq('id', l.id));
   for (const a of await leaveWatchers(me)) await notify(a, l.status === 'approved' ? [`${me.name} ha annullato ${LK[l.kind]} dal ${fmt(l.date_from)} al ${fmt(l.date_to)}: puoi rigenerare quei giorni.`, `${me.name} cancelled ${LKE[l.kind]} from ${fmtE(l.date_from)} to ${fmtE(l.date_to)}: you can recalculate those days.`]
@@ -3649,9 +3826,9 @@ H.decide_leave = async (me, p) => {
   const l = (await q(db.from('leaves').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
   if (!l || l.status !== 'pending') fail(409, 'Richiesta già gestita.');
   const m = await q(db.from('members').select('*').eq('id', l.member_id).single()) as Member;
-  // le ferie di chi guida il reparto le decide la direzione, anche se i turni del reparto li prepara solo lui (dirEditsAll spento)
-  if (!(me.role === 'manager' && (await deptRow(me, m.department_id))?.scheduler_id === m.id)) await needMemberEditor(me, m);
+  await needMemberEditor(me, m);
   if (m.id === me.id && me.role !== 'manager') fail(403, 'Le tue ferie le approva la direzione.');
+  if (l.time_from) return decidePermit(me, m, l, p);
   const ok = !!p.approve;
   await q(db.from('leaves').update({ status: ok ? 'approved' : 'rejected', decided_by: me.id, decided_at: new Date().toISOString() }).eq('id', l.id));
   let holes = 0;
@@ -3671,7 +3848,7 @@ H.decide_leave = async (me, p) => {
 H.set_contract = async (me, p) => {
   needMember(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
-  await needPersonEditor(me, m);
+  await needMemberEditor(me, m);
   const n = (v: any, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x * 2) / 2)) : d; };
   const kind = ['part', 'call'].includes(p.kind) ? p.kind : 'full';
   const parts = Array.isArray(p.part_days) ? [...new Set(p.part_days.map(Number).filter((x: number) => x >= 0 && x <= 6))] : null;
@@ -3694,7 +3871,7 @@ H.set_contract = async (me, p) => {
 H.save_payslip = async (me, p) => {
   needMember(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
-  await needPersonEditor(me, m);
+  await needMemberEditor(me, m);
   if (!isMonth(p.period)) fail(400, 'Mese della busta paga non valido.');
   const num = (v: any) => v === '' || v == null ? null : (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : null);
   const ll = num(p.leave_left), rl = num(p.rol_left_hours);
@@ -3706,7 +3883,7 @@ H.save_payslip = async (me, p) => {
 H.set_balance = async (me, p) => {
   needMember(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
-  await needPersonEditor(me, m);
+  await needMemberEditor(me, m);
   const year = Math.round(Number(p.year)), num = (v: any, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(99, Math.max(0, Math.round(x * 2) / 2)) : d; };
   if (!(year >= 2020 && year <= 2100)) fail(400, 'Anno non valido.');
   // il residuo può essere sotto zero (ferie anticipate) e avere i centesimi, come quello calcolato
@@ -3772,7 +3949,7 @@ H.leaves_overview = async (me, p) => {
       // quante persone dello stesso team sono già via (o lo chiedono) negli stessi giorni
       let overlap = 0;
       for (let d = l.date_from; d <= l.date_to; d = addDays(d, 1)) {
-        const k = lv.filter((x: any) => x.id !== l.id && ['approved', 'pending'].includes(x.status) && x.date_from <= d && x.date_to >= d && people.find((y: any) => y.id === x.member_id)?.department_id === pm.department_id).length;
+        const k = lv.filter((x: any) => x.id !== l.id && !x.time_from && ['approved', 'pending'].includes(x.status) && x.date_from <= d && x.date_to >= d && people.find((y: any) => y.id === x.member_id)?.department_id === pm.department_id).length;
         overlap = Math.max(overlap, k);
       }
       return { ...l, name: pm.name, overlap, summer: isSummer(l), summerPrev: pm.summerPrev, left: pm.left };
@@ -3781,6 +3958,9 @@ H.leaves_overview = async (me, p) => {
   pending.forEach((l: any, i: number) => (l.priority = i + 1));
   // avviso per chi approva: saldo a fine anno se si approva anche questa (cumulativo per persona, nell'ordine della coda)
   queueAfterYearEnd(pending, (id: string) => bal[id]);
+  // permessi di poche ore: come cambia il turno se si approva
+  const views = await permitViews(pending.filter((l: any) => l.time_from));
+  for (const l of pending) if (views.has(l.id)) l.permit = views.get(l.id);
   return { year, people, pending, mine: lv.filter((l: any) => l.member_id === me.id), canDecide: mine.length > 0 };
 };
 // Avviso per chi chiede, prima di inviare: saldo a fine anno se la richiesta fosse approvata.
@@ -3791,6 +3971,10 @@ H.leave_preview = async (me, p) => {
   const kind = p.kind === 'permesso' ? 'permesso' : 'ferie', year = Number(p.from.slice(0, 4));
   if (!(year >= 2020 && year <= 2100)) return { ok: false };
   const F = await ferieData([me.id], year), b = balance(year, F.of(me.id), F.today);
+  if (p.time_from || p.time_to) {
+    const l = permitAsk(p), v = await permitForMe(me, l), hours = v ? v.hours : l.hours;
+    return { ok: true, year, unit: 'ore', hours, permit: v, afterYearEnd: previewAfterYearEnd(b, { kind: 'permesso', ...l, days: 0, hours }) };
+  }
   const hours = kind === 'permesso' && Number(p.hours) > 0 ? Math.min(24, Math.round(Number(p.hours) * 2) / 2) : null;
   return { ok: true, year, unit: kind === 'permesso' ? 'ore' : 'giorni', afterYearEnd: previewAfterYearEnd(b, { kind, date_from: p.from, date_to: p.to, days: leaveCount(p.from, p.to), hours }) };
 };
@@ -3803,8 +3987,10 @@ H.report_absence = async (me, p) => {
   const from = isDate(p.from) ? p.from : today, to = isDate(p.to) && p.to >= from ? p.to : from;
   if (from < addDays(today, -1)) fail(400, 'Si può segnalare da ieri in poi.');
   if ((Date.parse(to) - Date.parse(from)) / 864e5 > 13) fail(400, 'Massimo 14 giorni: poi usa le ferie o rigenera.');
-  const clash = await q(db.from('leaves').select('id').eq('member_id', target.id).eq('status', 'approved').lte('date_from', to).gte('date_to', from)) as any[];
-  if (clash.length) fail(409, 'In quei giorni risulta già un\'assenza.');
+  const lvs = await q(db.from('leaves').select('id,status,time_from').eq('member_id', target.id).in('status', ['approved', 'pending']).lte('date_from', to).gte('date_to', from)) as any[], poche = lvs.filter((l) => l.time_from).map((l) => l.id);
+  if (lvs.some((l) => l.status === 'approved' && !l.time_from)) fail(409, 'In quei giorni risulta già un\'assenza.');
+  // chi sta a casa malato non usa il permesso di poche ore: si annulla da solo
+  if (poche.length) { await q(db.from('leaves').update({ status: 'cancelled' }).in('id', poche)); await syncPermits(me.business_id, [target.id], from, to, { actor: me.id }); }
   await q(db.from('leaves').insert({ business_id: me.business_id, member_id: target.id, kind: 'malattia', date_from: from, date_to: to, days: 0, status: 'approved', decided_by: me.id, decided_at: new Date().toISOString(), note: String(p.note || '').slice(0, 300) || null }));
   let sent = 0, uncovered = 0;
   // per ogni mese toccato: una richiesta urgente con le proposte ai colleghi
@@ -3932,6 +4118,8 @@ H.loan_save = async (me, p) => {
   const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', b).eq('active', true)) as any[])[0] as Member; if (!m) fail(404, 'Persona non trovata.');
   if (m.department_id === dp.id) fail(400, 'Fa già parte di questo reparto: mettila in turno dalla griglia.');
   if ((await leaveDays(b, p.day, p.day)).has(`${m.id}|${p.day}`)) fail(409, `${m.name} quel giorno è in ferie o assente.`);
+  { const pr = await permitOn(m.id, p.day, (await q(db.from('shift_types').select('*').eq('department_id', dp.id).eq('code', p.code)) as any[])[0]);
+    if (pr) fail(409, `${m.name} quel giorno non c'è dalle ${pr.l.time_from} alle ${pr.l.time_to}: scegli un altro turno o un'altra persona.`); }
   const own = (await q(db.from('assignments').select('code').eq('member_id', m.id).eq('day', p.day)) as any[])[0];
   if (own && own.code !== 'R') {
     // è in turno nel suo reparto: lo può spostare solo chi fa anche quei turni (o la direzione)
@@ -3941,6 +4129,7 @@ H.loan_save = async (me, p) => {
     await db.from('change_log').insert({ business_id: b, batch: crypto.randomUUID(), member_id: m.id, day: p.day, old_code: own.code, new_code: 'R', actor: me.id, source: 'prestito' });
   }
   await q(db.from('loans').upsert({ member_id: m.id, day: p.day, business_id: b, department_id: dp.id, code: p.code, created_by: me.id }));
+  await syncPermits(b, [m.id], p.day, p.day, { actor: me.id });
   if (p.often) await q(db.from('member_teams').upsert({ member_id: m.id, department_id: dp.id, business_id: b }));
   await notify(m, [`Il ${fmt(p.day)} lavori in ${dp.name} (turno ${p.code}).`, `On ${fmtE(p.day)} you work in ${dp.name} (shift ${p.code}).`]);
   if (m.department_id) { const src = (await q(db.from('departments').select('*').eq('id', m.department_id)) as any[])[0];
@@ -3951,6 +4140,7 @@ H.loan_save = async (me, p) => {
 H.loan_delete = async (me, p) => {
   needMember(me); const l = (await q(db.from('loans').select('*').eq('member_id', p.member_id).eq('day', p.day).eq('business_id', me.business_id)) as any[])[0]; if (!l) fail(404, 'Prestito non trovato.');
   await needTeamEditor(me, l.department_id); await q(db.from('loans').delete().eq('member_id', l.member_id).eq('day', l.day));
+  await syncPermits(me.business_id, [l.member_id], l.day, l.day, { actor: me.id });
   const m = (await q(db.from('members').select('*').eq('id', l.member_id)) as Member[])[0]; await notify(m, [`Il prestito del ${fmt(l.day)} è annullato: quel giorno sei di riposo, salvo turni nel tuo reparto.`, `The loan on ${fmtE(l.day)} is cancelled: you're off that day, unless you have a shift in your own team.`]);
   return { ok: true };
 };
@@ -4355,6 +4545,7 @@ H.setup_quick = async (me, p) => {
     if (ppl.filter((x: any) => !x.dept).length + 1 > FREE.noDept) fail(402, `Il piano Gratis ha al massimo ${FREE.noDept} persone in direzione, tu compreso.`);
     for (const d of depts) if (ppl.filter((x: any) => x.dept === d.key).length > FREE.perDept) fail(402, `Il piano Gratis arriva a ${FREE.perDept} persone per reparto: ${String(d.name || '')}.`);
   }
+  if (CAP15[biz0.plan] && ppl.length + 1 > CAP15_N) fail(402, pieno15(CAP15[biz0.plan]));
   return await applySetup(c, { b: me.business_id, me, biz: biz0 });
 };
 async function applySetup(c: any, into: { b: string; me: Me; biz: any } | null) {
@@ -4378,7 +4569,7 @@ async function applySetup(c: any, into: { b: string; me: Me; biz: any } | null) 
     attendance: c.attendance ? { tolIn: num(c.attendance.tolIn, 0, 60, 5), tolOut: num(c.attendance.tolOut, 0, 60, 5), grave: 30, extra: 30, retentionMonths: 2, viewers: [], askEmployee: true, portal: str(c.attendance.portal, 40) } : undefined,
     directorReport: c.directorReport ? { fields: (c.directorReport.fields || []).slice(0, 30).map((x: any) => str(x, 40)), notify: !!c.directorReport.notify } : undefined,
     pms: str(c.pms, 40) || undefined,
-    dirEditsAll: r.dirEditsAll === true, leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r), rhythm: ['strict', 'soft', 'off'].includes(r.rhythm) ? r.rhythm : 'strict', rhythmW: num(r.rhythmW, 0, 100, 50),
+    leaveSwap: r.leaveSwap !== false, empPrefs: empPrefDef(r), rhythm: ['strict', 'soft', 'off'].includes(r.rhythm) ? r.rhythm : 'strict', rhythmW: num(r.rhythmW, 0, 100, 50),
     customTimes: ['often', 'rare'].includes(r.customTimes) ? r.customTimes : undefined, wantCentrale: r.wantCentrale === true || undefined,
     setup: { by: 'wizard', at: new Date().toISOString(), kind: str(c.kind, 60), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 40).map((x: any) => str(x, 300)) },
   };
