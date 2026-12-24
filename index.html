@@ -213,7 +213,7 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12px}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 
 /* segmented */
-.seg{display:inline-flex;flex-wrap:wrap;border-radius:999px;padding:4px;margin-bottom:14px;gap:2px}
+.seg{display:inline-flex;flex-wrap:wrap;border-radius:24px;padding:4px;margin-bottom:14px;gap:2px}
 .seg button{min-height:38px;padding:0 18px;border-radius:999px;font-weight:600;font-size:14.5px;color:var(--muted);transition:background .3s var(--ease),color .2s}
 .seg button.on{background:var(--glass-strong);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08),inset 0 1px 0 var(--edge)}
 
@@ -444,6 +444,8 @@ nav.bottom .rocket::before{display:none}
     --grad-deep:linear-gradient(135deg,#0A66C2 0%,#1A73D9 55%,#3D8BEB 100%)}
   nav.bottom .rocket{box-shadow:0 8px 22px -8px rgba(26,115,217,.6),inset 0 1px 0 rgba(255,255,255,.22)}
   .primary{box-shadow:0 8px 20px -10px rgba(26,115,217,.6),inset 0 1px 0 rgba(255,255,255,.18)}
+  /* l'icona dell'orologio e del calendario nei campi: chiara sul fondo scuro */
+  input[type=date],input[type=time],input[type=month]{color-scheme:dark}
 }
 
 @media (prefers-color-scheme:dark){
@@ -512,10 +514,15 @@ const dowOf=s=>new Date(s+'T12:00:00').getDay();
 const dow=d=>dowOf(dateOf(d));
 const isWe=d=>{const w=dow(d);return w===0||w===6};
 // orari del turno, anche spezzato (10:00–14:00 / 18:00–22:00)
-const shTimes=s=>s?`${s.start_time}–${s.end_time}${s.start2&&s.end2?` / ${s.start2}–${s.end2}`:''}`:'';
+const shTimes=s=>s?`${s.on?fmtS(s.on)+' ':''}${s.start_time}–${s.end_time}${s.start2&&s.end2?` / ${s.start2}–${s.end2}`:''}`:'';
 // l'orario vero di una casella: quello del turno, o il suo se ne ha uno (scelto a mano o accorciato da un permesso di poche ore)
 const asgOf=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return D.assignments.find(a=>a.member_id===id&&a.day===ds)};
-const effS=(s,a)=>s&&a&&a.custom_start&&a.custom_end?{...s,start_time:a.custom_start,end_time:a.custom_end,start2:a.custom_start2||null,end2:a.custom_end2||null,break_min:a.custom_break??s.break_min}:s;
+// una notte accorciata può cominciare dopo mezzanotte (01:30–07:30 di una 23:00–07:30): on = il giorno dopo, e si scrive accanto all'orario
+const effS=(s,a)=>{if(!(s&&a&&a.custom_start&&a.custom_end))return s;const e={...s,start_time:a.custom_start,end_time:a.custom_end,start2:a.custom_start2||null,end2:a.custom_end2||null,break_min:a.custom_break??s.break_min};
+  const T=pezziT(s),[[x,y]]=pezziT(e);return T.length&&x<T[0][0]&&T.reduce((t,[p,q])=>t+Math.max(0,Math.min(q,y+1440)-Math.max(p,x+1440)),0)*2>=y-x?{...e,on:addD(a.day,1)}:e};
+// le ore di una casella scritte dal server ("07:00–11:00, 13:00–15:30") come riga dei turni, e lette con la data se serve
+const daOre=(ore,day)=>{const[a,b]=ore.split(', ').map(t=>t.split('–'));return{day,custom_start:a[0],custom_end:a[1],custom_start2:b?b[0]:null,custom_end2:b?b[1]:null}};
+const conData=(s,ore,day)=>{const e=effS(s,daOre(ore,day));return(e&&e.on?fmtS(e.on)+' ':'')+ore};
 // festività italiane (Pasqua compresa): contano come weekend per l'equità
 function easterOf(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),hh=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-hh-k)%7,m=Math.floor((a+11*hh+22*l)/451);return[Math.floor((hh+l-7*m+114)/31),((hh+l-7*m+114)%31)+1]}
 const HOLC={};
@@ -692,6 +699,8 @@ const leaveOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves|
 // permesso di poche ore (dalle–alle, in attesa o approvato): non è un'assenza, la persona lavora con l'orario accorciato
 const permitOn=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).find(l=>l.member_id===id&&l.time_from&&l.date_from===ds&&['pending','approved'].includes(l.status))};
 const permH=l=>`${l.time_from}–${l.time_to}`;
+// il permesso che ha accorciato questa casella: cut tiene l'orario di prima (b)
+const permCut=(id,ds)=>(D.leaves||[]).find(l=>l.member_id===id&&l.time_from&&l.status==='approved'&&((l.cut||{})[ds]||{}).b);
 // chi è malato non copre il turno che resta scritto sul suo nome finché un collega non lo prende. Ferie e permessi no: lì ha un turno solo chi ha accettato di rientrare quel giorno
 const inMalattia=(id,d)=>{const ds=typeof d==='number'?dateOf(d):d;return(D.leaves||[]).some(l=>l.member_id===id&&l.kind==='malattia'&&l.status==='approved'&&l.date_from<=ds&&l.date_to>=ds)};
 const initials=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
@@ -1834,7 +1843,7 @@ function previewAssignments(){
   const P=ui.preview,ids=new Set(P.memberIds),v=P.variants.find(x=>x.key===P.key);
   const keep=D.assignments.filter(a=>!(ids.has(a.member_id)&&inMonth(a.day)));
   // un turno accorciato da un permesso si vede già con i suoi orari: "07:00–11:00, 13:00–15:30"
-  const corti=new Map();(v.permits||[]).forEach(p=>p.cut.forEach(x=>{if(!x.hours)return;const[a,b]=x.hours.split(', ').map(t=>t.split('–'));corti.set(p.id+'|'+x.day,{custom_start:a[0],custom_end:a[1],custom_start2:b?b[0]:null,custom_end2:b?b[1]:null})}));
+  const corti=new Map();(v.permits||[]).forEach(p=>p.cut.forEach(x=>{if(x.hours)corti.set(p.id+'|'+x.day,daOre(x.hours,x.day))}));
   return keep.concat(v.rows.map(([id,d,c,sk])=>({member_id:id,day:dateOf(d),code:c,skill:sk,...corti.get(id+'|'+dateOf(d))})));
 }
 function withPreview(fn){if(!ui.preview)return fn();const save=D.assignments;D.assignments=previewAssignments();try{return fn()}finally{D.assignments=save}}
@@ -1880,7 +1889,7 @@ function overLine(v){const o=v&&v.over;if(!o)return'';
   return xs.length?`<p class="muted overl" style="font-size:13px;margin:8px 0 0">Turno in più: ${xs.map(x=>`${h(x.n)} ${x.t}`).join(' · ')}</p>`:''}
 // i permessi di poche ore in una versione: turno accorciato, un altro turno (intero), riposo o giorno libero
 function permLine(v){const xs=(v&&v.permits)||[];if(!xs.length)return'';
-  const cosa=p=>{const c=p.cut.filter(x=>x.hours),s=sdef(ui.preview.dept,p.code);return c.length?c.map(x=>`${h((sdef(ui.preview.dept,x.code)||{}).name||x.code)} ${x.hours}`).join(', '):p.mode==='off'?'giorno libero':s?`${h(s.name)}, turno intero`:'riposo'};
+  const cosa=p=>{const c=p.cut.filter(x=>x.hours),s=sdef(ui.preview.dept,p.code);return c.length?c.map(x=>{const y=sdef(ui.preview.dept,x.code)||{};return`${h(y.name||x.code)} ${conData(y,x.hours,x.day)}`}).join(', '):p.mode==='off'?'giorno libero':s?`${h(s.name)}, turno intero`:'riposo'};
   return`<div class="muted overl" style="font-size:13px;margin:8px 0 10px"><b>Permessi</b>${xs.map(p=>`<div>${h(first(p.id))} · ${fmtS(p.day)}: ${cosa(p)}</div>`).join('')}</div>`}
 function versionsSheet(){
   const P=ui.preview;if(!P)return;
@@ -2024,7 +2033,7 @@ async function lvPreview(){const g=id=>(document.getElementById(id)||{}).value||
 async function lvEffect(q){let r=null;try{r=await api('leave_preview',q)}catch(e){return q.time_from?`<span class="tag warn lunga">${h(e.message)}</span>`:''}
   if(!(r&&r.ok))return'';const v=r.permit,out=[];
   if(v&&!v.shifts.length&&!v.hours)return'<span class="tag warn lunga">In quelle ore non sei in turno: il permesso non serve.</span>';
-  if(v&&v.shifts.length)out.push(`<span>${v.shifts.every(x=>!x.after)?'Del turno non resta niente: quel giorno sei di riposo.':`Con il permesso il tuo turno diventa ${v.shifts.filter(x=>x.after).map(x=>(v.shifts.length>1?fmtS(x.day)+' ':'')+x.after).join(', ')}.`}</span> <span>Ore di permesso: ${fmtN(v.hours)}.</span>${v.noBack?' <span>Se poi rientri lo decide il responsabile.</span>':''}`);
+  if(v&&v.shifts.length)out.push(`<span>${v.shifts.every(x=>!x.after)?'Del turno non resta niente: quel giorno sei di riposo.':`Con il permesso il tuo turno diventa ${v.shifts.map(x=>(v.shifts.length>1||x.on!==x.day?fmtS(x.on)+' ':'')+(x.after||'riposo')).join(', ')}.`}</span> <span>Ore di permesso: ${fmtN(v.hours)}.</span>${v.noBack?' <span>Se poi rientri lo decide il responsabile.</span>':''}`);
   else if(q.time_from&&!v)out.push('<span class="muted">I turni di quel giorno non sono ancora pubblicati: chi li prepara ne tiene conto.</span>');
   if(r.afterYearEnd<0)out.push(`<span class="tag warn lunga">A fine ${r.year} resteresti a ${fmtN(r.afterYearEnd).replace('-','−')} ${r.unit==='ore'?'ore':'giorni'}: decide il responsabile.</span>`);
   return out.join('<br>')}
@@ -2077,9 +2086,9 @@ Object.assign(A,{
 `;document.head.appendChild(st)})();
 const PST={pending:['In attesa','warn'],approved:['Approvato','ok'],rejected:['Non approvato','bad'],cancelled:['Annullato','']};
 const oreTxt=x=>`${fmtN(x)} ${+x===1?'ora':'ore'}`;
-function permTag(id,d){const l=permitOn(id,d);return l?` <span class="tag ${l.status==='approved'?'ok':'warn'}">Permesso ${permH(l)}${l.status==='pending'?' · in attesa':l.mode==='off'?' · giorno libero':''}</span>`:''}
+function permTag(id,d){const l=permitOn(id,d);return l?` <span class="tag lunga ${l.status==='approved'?'ok':'warn'}">Permesso ${permH(l)}${l.status==='pending'?' · in attesa':l.mode==='off'?' · giorno libero':''}</span>`:''}
 // pezzi di lavoro di un turno, in minuti dalla mezzanotte del suo giorno: un turno di notte va oltre 1440
-function pezziT(s){const out=[];let dopo=0;for(const[a,z]of[[s.start_time,s.end_time],[s.start2,s.end2]]){if(!a||!z)continue;let x=toMin(a),y=toMin(z);while(x<dopo)x+=1440;while(y<=x)y+=1440;out.push([x,y]);dopo=y}return out}
+function pezziT(s){const out=[];let dopo=s.on?1440:0;for(const[a,z]of[[s.start_time,s.end_time],[s.start2,s.end2]]){if(!a||!z)continue;let x=toMin(a),y=toMin(z);while(x<dopo)x+=1440;while(y<=x)y+=1440;out.push([x,y]);dopo=y}return out}
 const oraM=x=>`${pad(Math.floor(x%1440/60))}:${pad(x%60)}`;
 // un turno del reparto potrebbe restare tagliato in due da queste ore?
 function permMezzo(dep,da,a){const A=toMin(da),Z=toMin(a)>A?toMin(a):toMin(a)+1440;return shiftsOf(dep).some(s=>{if(s.is_course)return false;const P=pezziT(s);return P.length&&[0,1440].some(k=>A+k>P[0][0]&&Z+k<P[P.length-1][1])})}
@@ -2095,9 +2104,9 @@ const oraOra=()=>new Date().toTimeString().slice(0,5);
 function permSi(id,d){const a=asgOf(id,d),s=a&&effS(sdef((mem(id)||{}).department_id,a.code),a);if(!s||s.is_course)return false;
   const P=pezziT(s),f=P.length?P[P.length-1][1]-15:0;return!!P.length&&`${addD(a.day,Math.floor(f/1440))} ${oraM(f)}`>`${todayStr()} ${oraOra()}`}
 // dalle scelte della finestra al giorno e alle ore del permesso; niente se le ore non stanno dentro il turno
-function permRange(how,s,day,a,b){const P=pezziT(s),S=P[0][0],E=P[P.length-1][1],m=t=>{const x=toMin(t);return x<S?x+1440:x};
-  const da=how==='later'?S:a&&m(a),al=how==='early'?E:how==='later'?a&&m(a):b&&m(b);
-  return da&&al&&da<al&&al<=E?{from:addD(day,Math.floor(da/1440)),to:addD(day,Math.floor(da/1440)),time_from:oraM(da),time_to:oraM(al)}:null}
+function permRange(how,s,day,a,b){const P=pezziT(s),S=P[0][0],E=P[P.length-1][1],m=t=>{if(!t)return null;const x=toMin(t);return x<S?x+1440:x};
+  const da=how==='later'?S:m(a),al=how==='early'?E:m(how==='later'?a:b);
+  return da!=null&&al!=null&&da<al&&al<=E?{from:addD(day,Math.floor(da/1440)),to:addD(day,Math.floor(da/1440)),time_from:oraM(da),time_to:oraM(al)}:null}
 function permForm(){const Q=ui.pq,P=pezziT(Q.s),S=P[0][0],E=P[P.length-1][1],
   // turno di oggi già cominciato: niente "entro più tardi", e si parte dalla prossima ora intera
   ora=Q.day===todayStr()?toMin(oraOra()):-1,su=ora>=S,poi=su?Math.min(E-15,Math.ceil((ora+1)/60)*60):S,PW=su?PHOW.slice(1):PHOW,out=su?poi:Math.min(S+120,E),t=(id,l,v)=>`<label class="f">${l}<input type="time" id="${id}" value="${oraM(v)}"></label>`;
@@ -2115,13 +2124,13 @@ document.addEventListener('change',e=>{if(e.target&&['pq-a','pq-b'].includes(e.t
 
 /* --- decisione di chi prepara i turni --- */
 function permRow(l,prio){const v=l.permit||{shifts:[]};
-  return`<div class="lvrow dec"><div>${prio?`<span class="prio" title="Priorità">${prio}</span>`:''}<b>${h(l.name)}</b> · Permesso<br><small>${fmtS(l.date_from)}, ${permH(l)}${v.hours?' · '+oreTxt(v.hours):''}</small><br><small>${v.shifts.length?v.shifts.map(x=>`${h(x.name)} ${x.before} → ${x.after||'riposo'}`).join(' · '):v.made?'In quelle ore non lavora: il turno non cambia.':'I turni di quel giorno non ci sono ancora.'}</small>${lvWarn(l)}${l.note?`<br><small data-notr>${h(l.note)}</small>`:''}</div>
+  return`<div class="lvrow dec"><div>${prio?`<span class="prio" title="Priorità">${prio}</span>`:''}<b>${h(l.name)}</b> · Permesso<br><small>${fmtS(l.date_from)}, ${permH(l)}${v.hours?' · '+oreTxt(v.hours):''}</small><br><small>${v.shifts.length?v.shifts.map(x=>`${v.shifts.length>1?fmtS(x.day)+', ':''}${h(x.name)} ${x.before} → ${x.on!==x.day?fmtS(x.on)+' ':''}${x.after||'riposo'}`).join(' · '):v.made?'In quelle ore non lavora: il turno non cambia.':'I turni di quel giorno non ci sono ancora.'}</small>${lvWarn(l)}${l.note?`<br><small data-notr>${h(l.note)}</small>`:''}</div>
     <div class="row" style="flex-wrap:nowrap"><button class="ghost sm" data-act="lvno" data-v="${l.id}">No</button><button class="primary sm" data-act="permok" data-v="${l.id}">Approva</button></div></div>`}
 const permFind=id=>[...((ui.lvp||{}).list||[]),...((ui.lv||{}).pending||[]),...(ui.pcPend||[])].find(l=>l.id===id);
 // [valore, titolo, spiegazione]: il turno più corto (tagliato a metà: con il rientro o senza) oppure il giorno libero
-function permScelte(l){const v=l.permit||{shifts:[]},come=x=>`<span>${x.shifts.map(s=>`${x.shifts.length>1?fmtS(s.day)+', ':''}${h(s.name)}: ${s.after||'riposo'}`).join(' · ')}.</span> <span>Ore di permesso: ${fmtN(x.hours)}.</span>`;
+function permScelte(l){const v=l.permit||{shifts:[]},come=x=>`<span>${x.shifts.map(s=>`${x.shifts.length>1||s.on!==s.day?fmtS(s.on)+', ':''}${h(s.name)}: ${s.after||'riposo'}`).join(' · ')}.</span> <span>Ore di permesso: ${fmtN(x.hours)}.</span>`;
   if(v.made&&!v.shifts.length)return[];const cerca='Cerco prima un turno che non tocca quelle ore. Se non c\'è, lo accorcio.';
-  const libero=['off|','Giorno libero','Quel giorno non lavora. Non si scala nessuna ora.'];
+  const altri=(v.off||[]).filter(s=>s.day!==l.date_from),libero=['off|','Giorno libero',`<span>Quel giorno non lavora. Non si scala nessuna ora.</span>${altri.length?` <span>Si toglie anche il turno di ${altri.map(s=>fmtS(s.day)).join(', ')}.</span>`:''}`];
   return(v.noBack||(!v.made&&permMezzo((mem(l.member_id)||{}).department_id,l.time_from,l.time_to))?[['short|1','Turno più corto, poi rientra',v.made?come(v):cerca],['short|0','Turno più corto, poi non rientra',v.made?come(v.noBack):cerca]]:[['short|','Turno più corto',v.made?come(v):cerca]]).concat([libero])}
 Object.assign(A,{
   permask(v){const a=asgOf(D.me.id,+v),s=a&&effS(sdef(D.me.department_id,a.code),a);if(!s)return;document.getElementById('modal').innerHTML='';ui.pq={day:dateOf(+v),s,how:dateOf(+v)===todayStr()&&toMin(oraOra())>=pezziT(s)[0][0]?'early':'later'};permForm()},
@@ -2423,7 +2432,7 @@ V.mese=()=>{const html=_meseReg();const me=D.me;if(!me.department_id||notGenerat
   const i=html.indexOf('</h2>');return i<0?bar+html:html.slice(0,i+5)+bar+html.slice(i+5)};
 async function snapData(ids){const{data,error}=await sb.from('schedule_snapshots').select('id,data,version,hash,reason,created_at,created_by,department_id').in('id',ids);if(error)throw error;return data}
 // la casella stampata porta solo la sigla del turno: chi quel giorno ha un altro orario va scritto a parte, se no il foglio dice le ore sbagliate
-function oreDiverse(dep,emps){const L=emps.flatMap(e=>seqOf(e.id).map((c,d)=>{const a=asgOf(e.id,d),s=c!=='R'&&a&&a.custom_start&&sdef(dep,c);return s?`<span data-notr>${h(e.name)} ${d+1}: ${shTimes(effS(s,a))}</span>`:''})).filter(Boolean);
+function oreDiverse(dep,emps){const L=emps.flatMap(e=>seqOf(e.id).map((c,d)=>{const a=asgOf(e.id,d),s=c!=='R'&&a&&a.custom_start&&sdef(dep,c);return s?`<span data-notr>${h(e.name)} ${d+1}: ${TR(shTimes(effS(s,a)))}</span>`:''})).filter(Boolean);
   return L.length?`<div class="leg ore"><b>Orari diversi dal solito:</b> ${L.join('')}</div>`:''}
 function printSnapshot(sn){
   const dp=dept(sn.department_id),n=daysIn(),days=[...Array(n).keys()],people={};
@@ -2547,8 +2556,10 @@ versionsSheet=function(){_vsQ();const P=ui.preview;if(!P)return;document.querySe
 const _cellH=A.cell;
 A.cell=function(v,t,ev){if(ui.lockMode!=='h')return _cellH.apply(this,arguments);const[id,d]=v.split('|'),ds=dateOf(+d),a=D.assignments.find(x=>x.member_id===id&&x.day===ds);
   if(!a)return toast('In quel giorno non c\'è un turno');const s=sdef((mem(id)||{}).department_id,a.code)||{};
-  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3><p class="muted">Turno ${h(s.name||a.code)} (${shTimes(s)}). Scegli un orario solo per questo giorno.</p><div class="two"><label class="f">Dalle<input type="time" id="ch-s" value="${a.custom_start||s.start_time||''}"></label><label class="f">Alle<input type="time" id="ch-e" value="${a.custom_end||s.end_time||''}"></label></div><label class="f">Pausa (minuti)<input type="number" id="ch-b" min="0" max="180" step="5" value="${a.custom_break??s.break_min??0}"></label>`,
-   `${a.custom_start?`<button class="ghost danger" data-act="cellhours" data-v="${id}|${ds}|reset">Togli</button>`:''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="cellhours" data-v="${id}|${ds}">Salva</button>`)};
+  // con un permesso si parte dall'orario intero: quelle ore le toglie il server a ogni salvataggio
+  const p=permCut(id,ds),o=p?p.cut[ds].b||{}:a,q=p||permitOn(id,+d);
+  modal(`<h3>${h(name(id))} · ${fmt(+d)}</h3><p class="muted">Turno ${h(s.name||a.code)} (${shTimes(s)}). Scegli un orario solo per questo giorno.</p>${q&&q.status==='approved'?`<p><span class="tag ok">Permesso ${permH(q)}</span> <small class="muted">Se il turno tocca quelle ore, si accorcia da solo.</small></p>`:''}<div class="two"><label class="f">Dalle<input type="time" id="ch-s" value="${o.custom_start||s.start_time||''}"></label><label class="f">Alle<input type="time" id="ch-e" value="${o.custom_end||s.end_time||''}"></label></div><label class="f">Pausa (minuti)<input type="number" id="ch-b" min="0" max="180" step="5" value="${o.custom_break??s.break_min??0}"></label>`,
+   `${o.custom_start?`<button class="ghost danger" data-act="cellhours" data-v="${id}|${ds}|reset">Togli</button>`:''}<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="cellhours" data-v="${id}|${ds}">Salva</button>`)};
 A.lockmode=function(v){ui.lockMode=v==='1'?true:v==='h'?'h':false;render()};
 A.cellhours=async function(v){const[id,day,r]=v.split('|');const start=r?null:document.getElementById('ch-s').value,end=r?null:document.getElementById('ch-e').value,brk=r?null:document.getElementById('ch-b').value;closeModal();await run(()=>api('set_cell_hours',{member_id:id,day,start,end,break:brk}),r?'Orario tolto':'Orario salvato')};
 /* --- 16, 17, 18. squadra --- */
@@ -5465,7 +5476,7 @@ function hoursNotes(depId,editable){const ids=new Set(D.members.filter(m=>m.depa
   const row=a=>{const s=sdef(depId,a.code)||{};const st=s.start_time||'',diff=st&&a.custom_start?((+a.custom_start.slice(0,2)*60+ +a.custom_start.slice(3))-(+st.slice(0,2)*60+ +st.slice(3))):0;
     const why=Math.abs(diff)>180?"":diff<0?` · entra ${-diff} min prima`:diff>0?` · entra ${diff} min dopo`:'';
     // orario accorciato da un permesso: lo si dice a chi può leggerlo, e chi prepara i turni può annullarlo da qui
-    const p=(D.leaves||[]).find(l=>l.member_id===a.member_id&&l.time_from&&l.status==='approved'&&((l.cut||{})[a.day]||{}).o);
+    const p=permCut(a.member_id,a.day);
     return`<li><b data-notr>${dd(a.day)}</b> · <span data-notr>${h(name(a.member_id))}</span>: <b>${shTimes(effS(s,a))}</b> <span class="muted">(turno ${h(s.name||a.code)} ${shTimes(s)}${p?'':why})</span>${p?` <span class="tag">Permesso ${permH(p)}</span>${editable?` <button class="link" data-act="permdel" data-v="${p.id}">annulla il permesso</button>`:''}`:editable?` <button class="link" data-act="hnedit" data-v="${a.member_id}|${di(a.day)}">cambia</button>`:''}</li>`};
   return`<div class="card hnotes" style="margin-top:12px"><h3 style="margin-top:0">📝 Note sugli orari · ${monthLabel(ui.month)}</h3>
    ${tbd.length?`<p style="margin:4px 0"><b>Orario da comunicare</b> (turni decisi il giorno prima):</p><ul style="margin:4px 0 10px 18px;padding:0">${tbd.map(a=>`<li><b data-notr>${dd(a.day)}</b> · <span data-notr>${h(name(a.member_id))}</span> · <span>${h((sdef(depId,a.code)||{}).name||a.code)}</span>${editable?` <button class="primary sm" data-act="hnedit" data-v="${a.member_id}|${di(a.day)}">Metti l'orario</button>`:' · <span class="muted">orario in arrivo il giorno prima</span>'}</li>`).join('')}</ul>`:''}
@@ -6010,9 +6021,9 @@ function pcShow(){const{L,PM}=ui.pc,nm=(dep,c)=>h((sdef(dep,c)||{}).name||c);
    ${L.length?`<p class="muted" style="font-size:13px">Cosa puoi fare: chiedere a qualcuno di accorciare un "non posso", prendere in prestito una persona da un altro reparto, chiamare chi è a chiamata o abbassare il fabbisogno di quel giorno.</p>`:''}`,
    `<button class="ghost" data-act="mclose">${L.length?'Sistemo prima':'Annulla'}</button><button class="primary" data-act="pcgo">${L.length?'Calcola lo stesso':'Calcola i turni'}</button>`,true)}
 // un permesso nella scheda: in attesa si decide, approvato si sceglie come darlo (la scelta si salva subito)
-function pcPerm(l,i){const m=mem(l.member_id)||{},att=l.status==='pending',libero=l.mode==='off',seg=(on,k,t)=>`<button class="${on?'on':''}" data-act="pcset" data-v="${i}|${k}" aria-pressed="${on}">${t}</button>`;
-  return`<div class="permq"><b data-notr>${h(m.name||'')}</b> · ${fmtS(l.day)}, ${l.from}–${l.to}${att?' <span class="tag warn">In attesa</span>':''}${l.note?`<small class="muted" data-notr>${h(l.note)}</small>`:''}${att?`<small class="muted">Finché non decidi non ne tengo conto.</small><div class="row" style="margin-top:8px"><button class="ghost sm" data-act="pcno" data-v="${l.id}">No</button><button class="primary sm" data-act="pcok" data-v="${l.id}">Approva</button></div>`
-   :`<div class="seg">${seg(!libero,'short','Turno più corto')}${seg(libero,'off','Giorno libero')}</div>${!libero&&permMezzo(l.dep,l.from,l.to)?`<div class="seg">${seg(l.back!==false,'in','Poi rientra')}${seg(l.back===false,'out','Non rientra')}</div>`:''}${!libero&&l.shifts.length?`<small class="muted">${l.shifts.map(x=>`${h(x.name)}: ${x.hours||'riposo'}`).join(' · ')}</small>`:''}`}</div>`}
+function pcPerm(l,i){const m=mem(l.member_id)||{},att=l.status==='pending',libero=l.mode==='off',mio=l.member_id===D.me.id&&!isMgr(),seg=(on,k,t)=>`<button class="${on?'on':''}" data-act="pcset" data-v="${i}|${k}" aria-pressed="${on}">${t}</button>`;
+  return`<div class="permq"><b data-notr>${h(m.name||'')}</b> · ${fmtS(l.day)}, ${l.from}–${l.to}${att?' <span class="tag warn">In attesa</span>':''}${l.note?`<small class="muted" data-notr>${h(l.note)}</small>`:''}${att&&mio?'<small class="muted">Decide un altro responsabile: finché non risponde non ne tengo conto.</small>':att?`<small class="muted">Finché non decidi non ne tengo conto.</small><div class="row" style="margin-top:8px"><button class="ghost sm" data-act="pcno" data-v="${l.id}">No</button><button class="primary sm" data-act="pcok" data-v="${l.id}">Approva</button></div>`
+   :`${mio?`<small>${libero?'Giorno libero':'Turno più corto'}</small>`:`<div class="seg">${seg(!libero,'short','Turno più corto')}${seg(libero,'off','Giorno libero')}</div>${!libero&&permMezzo(l.dep,l.from,l.to)?`<div class="seg">${seg(l.back!==false,'in','Poi rientra')}${seg(l.back===false,'out','Non rientra')}</div>`:''}`}${!libero&&l.shifts.length?`<small class="muted">${l.shifts.map(x=>`${h(x.name)}: ${x.hours?conData(sdef(l.dep,x.code),x.hours,l.day):'riposo'}`).join(' · ')}</small>`:''}`}</div>`}
 // dopo una scelta o una risposta la scheda si rilegge dal server, che ricalcola gli orari
 const pcRileggi=async()=>{const o=ui.pcOpts||{};if(!document.querySelector('#modal .box'))return;ui.pcSeen=null;await computePlan(o)};
 Object.assign(A,{

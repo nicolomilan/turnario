@@ -49,7 +49,7 @@ r=await chiama('sara','request_leave',{kind:'ferie',from:'2027-01-11',to:'2027-0
 ok('lunedì–domenica con 5 giorni a settimana: 6 giorni, il sabato conta (26 giorni su settimane di 6)',r.stato===200&&T.leaves[0].days===6&&T.leaves[0].status==='pending',[r,T.leaves]);
 r=await chiama('luca','request_leave',{kind:'ferie',from:'2027-01-11',to:'2027-01-17'});
 ok('senza contratto salvato: lo stesso conto',T.leaves[1].days===6,T.leaves[1]);
-r=await chiama('sara','request_leave',{kind:'permesso',from:'2027-01-13',to:'2027-01-13',hours:2});
+r=await chiama('sara','request_leave',{kind:'permesso',from:'2027-01-13',to:'2027-01-13'});
 ok('giorni già chiesti: non si chiedono due volte (409)',r.stato===409&&T.leaves.length===2,r);
 // 21 giorni già usati nel 2026: ne restano 5. Dal 30/12 al 9/1 sono 8 giorni, di cui 2 nel 2026.
 T.leaves=[ferie('x','sara','2026-08-03','2026-08-27',21,{status:'approved'})];

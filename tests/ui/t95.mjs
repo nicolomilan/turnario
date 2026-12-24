@@ -31,6 +31,7 @@ r=await chiedi('sara','08:00','09:00');ok('un secondo permesso lo stesso giorno 
 r=await chiama('sara','request_leave',{kind:'ferie',from:'2027-01-13',to:'2027-01-15'});ok('ferie sopra un permesso: si spiega che cosa annullare (409)',r.stato===409&&/permesso di poche ore gio 14 gen/.test(r.error),r);
 for(const[nome,da,z,testo,o]of[['ore uguali','10:00','10:00',/da che ora a che ora/],['ora scritta male','25:00','10:00',/da che ora a che ora/],['dieci minuti','10:00','10:10',/15 minuti/],['tredici ore','07:00','20:00',/12 ore/],['due giorni','10:00','12:00',/un giorno solo/,{to:'2027-01-15'}],['ore già passate','08:00','10:00',/già passate/,{from:'2027-01-07',to:'2027-01-07'}]]){
   hotel();r=await chiedi('sara',da,z,o||{});ok(nome+': non si può (400)',r.stato===400&&testo.test(r.error)&&!(T.leaves||[]).length,r)}
+hotel();r=await chiama('sara','request_leave',{kind:'permesso',from:G,to:G,hours:3});ok('una pagina vecchia chiede "3 ore" senza orario: non diventa un giorno intero (400)',r.stato===400&&/da che ora a che ora/.test(r.error)&&!(T.leaves||[]).length,[r,T.leaves]);
 hotel();r=await chiedi('sara','12:00','14:00',{from:'2027-01-07',to:'2027-01-07'});ok('oggi, in ore non ancora passate, dove non si lavora: non serve (400)',r.stato===400&&/non sei in turno/.test(r.error),r);
 r=await chiedi('sara','18:00','20:00');ok('fuori dal turno pubblicato: non serve (400)',r.stato===400&&/non sei in turno/.test(r.error),r);
 r=await chiedi('capo','10:00','12:00',{from:'2027-02-03',to:'2027-02-03'});a=avvisi();ok('se chiede il capo, lo sa chi lo sostituisce (non lui)',r.stato===200&&a.length===1&&a[0].startsWith('vice'),a);
@@ -54,7 +55,7 @@ ok('turno più corto: 07:00–13:30, due ore scalate',r.stato===200&&r.holes===0
 ok('Sara riceve il nuovo orario, il vice sa che è fatto',a.some(x=>/^sara: Permesso approvato: gio 14 gen dalle 13:30 alle 15:30\. Il tuo orario: gio 14 gen 07:00–13:30\.$/.test(x))&&a.some(x=>x.startsWith('vice'))&&a.length===2,a);
 ok('lo storico visibile al reparto non parla di permessi',!(T.change_log||[]).some(x=>/permess/i.test(x.source+(x.note||''))),T.change_log);
 r=await chiama('vice','decide_leave',{id,approve:false});ok('già deciso (409)',r.stato===409&&L().status==='approved',r);
-r=await chiama('sara','cancel_leave',{id});ok('Sara annulla: il turno torna intero',r.stato===200&&cella('sara')==='M'&&L().status==='cancelled'&&L().cut===null,[r,cella('sara'),L()]);
+r=await chiama('sara','cancel_leave',{id});ok('Sara annulla: il turno torna intero',r.stato===200&&cella('sara')==='M'&&L().status==='cancelled'&&T.assignments.find(x=>x.member_id==='sara'&&x.day===G).custom_ref===null,[r,cella('sara'),L()]);
 id=await nuovo('11:00','13:00');r=await chiama('capo','decide_leave',{id,approve:true,mode:'short'});ok('a metà turno il capo deve dire se rientra (400)',r.stato===400&&/rientra/.test(r.error),r);
 r=await chiama('capo','decide_leave',{id,approve:true,mode:'short',back:true});ok('rientra: due pezzi',cella('sara')==='M 07:00-11:00 13:00-15:30'&&L().hours===2,[r,cella('sara')]);
 id=await nuovo('11:00','13:00');await chiama('capo','decide_leave',{id,approve:true,mode:'short',back:false});ok('non rientra: finisce alle 11, si scalano solo le due ore chieste',cella('sara')==='M 07:00-11:00'&&L().hours===2,[cella('sara'),L()]);

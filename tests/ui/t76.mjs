@@ -44,7 +44,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   w.eval(`D.business.rules={...D.business.rules,dirEditsAll:false};D.departments[0].scheduler_id='m2';window.__ore=false;
    window.__ko=false;const _o=api;api=async(a,p)=>{if(a!=='leaves_overview')return _o(a,p);window.__n=(window.__n||0)+1;if(window.__ko)throw new Error('rete');
     const P=(id,member_id)=>({id,member_id,kind:'ferie',status:'pending',date_from:'2026-12-28',date_to:'2026-12-29',days:2,name:'Persona '+member_id,left:9,afterYearEnd:9,unit:'giorni',created_at:'2026-12-18T10:00:00Z'});
-    return{year:p.year,canDecide:true,mine:[],people:[{id:'m2',name:'Persona m2',department_id:'d1'},{id:'m3',name:'Persona m3',department_id:'d1'}],pending:p.year===2026?[P('capo','m2'),P('altro','m3'),...(window.__ore?[{...P('ore','m3'),kind:'permesso',date_from:'2026-12-22',date_to:'2026-12-22',time_from:'07:00',time_to:'09:00',back:true,days:0,hours:2,unit:'ore',permit:{made:true,hours:2,shifts:[{day:'2026-12-22',code:'M',name:'Mattina',before:'07:00–15:00',after:'09:00–15:00'}],noBack:null}}]:[])]:[]}};
+    return{year:p.year,canDecide:true,mine:[],people:[{id:'m2',name:'Persona m2',department_id:'d1'},{id:'m3',name:'Persona m3',department_id:'d1'}],pending:p.year===2026?[P('capo','m2'),P('altro','m3'),...(window.__ore?[{...P('ore','m3'),kind:'permesso',date_from:'2026-12-22',date_to:'2026-12-22',time_from:'07:00',time_to:'09:00',back:true,days:0,hours:2,unit:'ore',permit:{made:true,hours:2,shifts:[{day:'2026-12-22',on:'2026-12-22',code:'M',name:'Mattina',before:'07:00–15:00',after:'09:00–15:00'}],noBack:null}}]:[])]:[]}};
    ui.lvp=null;ui.tab='richieste';render();lvpLoad()`);await wait(200);
   const txt=()=>D.querySelector('#app main').textContent.replace(/\s+/g,' ');
   ok('la direzione vede e può decidere sia la richiesta del capo reparto sia quella del suo team',!!D.querySelector('#app [data-act="lvok"][data-v="capo"]')&&!!D.querySelector('#app [data-act="lvok"][data-v="altro"]')&&w.eval('reqQueue().lv.length')===2,txt().slice(0,300));
@@ -53,7 +53,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   {const f=await ferie();ok('Ferie e permessi: pulsanti su tutte e due, con "Approva tutte"',f.si==='capo,altro'&&f.no==='capo,altro'&&f.tutte&&f.chi===0,f)}
   // un permesso di poche ore si decide aprendolo (turno più corto o giorno libero?): non ha "Approva" a un tocco e "Approva tutte" lo lascia stare
   w.eval("window.__ore=true;lvpStale();lvpLoad()");await wait(200);
-  {const f=await ferie();ok('un permesso di poche ore in attesa ha "Decidi", non "Approva"',f.si==='capo,altro'&&!!D.querySelector('#app [data-act="permok"][data-v="ore"]'),[f,txt().slice(0,400)]);
+  {const f=await ferie();ok('un permesso di poche ore si apre per scegliere, non si approva con un tocco',f.si==='capo,altro'&&!!D.querySelector('#app [data-act="permok"][data-v="ore"]'),[f,txt().slice(0,400)]);
    const prima=calls.length;await click('bulk','lvok');await click('mok');await wait(400);
    const dec=calls.slice(prima).filter(c=>c.action==='decide_leave').map(c=>c.id);ok('"Approva tutte" decide le due ferie e non il permesso di poche ore',dec.join()==='capo,altro',dec)}
   w.eval("window.__ore=false;closeModal();lvpStale();lvpLoad();ui.tab='richieste';render()");await wait(200);

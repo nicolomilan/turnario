@@ -10,7 +10,7 @@ const CHIAVI=Object.fromEntries(Object.entries({'member_id':'access_codes calend
   'business_id,month':'attendance_reports months','department_id,month':'draft_shares publications','member_id,year':'leave_balances','business_id,day':'occupancy','member_id,snapshot_id':'acknowledgements','announcement_id,member_id':'announcement_reads',
   'member_id,thread_id':'chat_reads','course_id,member_id':'course_people','poll_id,member_id':'holiday_votes','meeting_id,member_id':'meeting_guests','member_id,department_id':'member_teams','member_id,side':'pref_profiles','business_id,alias':'punch_aliases',
   'business_id,key':'alert_log','key':'platform_settings','name':'app_secrets','endpoint':'dev_push push_subs','key,window_start':'rate_limits','user_id':'platform_admins'}).flatMap(([k,t])=>t.split(' ').map(x=>[x,k.split(',')])));
-const BASE={leaves:{status:'pending',days:0,hours:null,note:null},board_posts:{status:'open'},offers:{status:'pending'},holiday_polls:{status:'open'},members:{active:true}}; // valori predefiniti delle colonne, come nel database vero
+const BASE={leaves:{status:'pending',days:0,hours:null,note:null,cut:null,cut_n:0},board_posts:{status:'open'},offers:{status:'pending'},holiday_polls:{status:'open'},members:{active:true}}; // valori predefiniti delle colonne, come nel database vero
 const T={},EMAIL=[],PUSH=[];
 const righe=t=>T[t]||=[];
 class Lettura{
