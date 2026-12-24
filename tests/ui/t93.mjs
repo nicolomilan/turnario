@@ -28,6 +28,6 @@ console.log('Nella pagina');
 {const {w,errs}=await boot({published:false});w.eval(`ui.month='2026-12';ui.dept='d1'`);
  w.eval("(()=>{const f=api;api=async(a,p)=>{const r=await f(a,p);if(a==='generate'&&r.variants){r.from='2026-12-10';r.variants.forEach(v=>{v.rows=[];v.metrics.uncovered=5})}return r}})();computePlan({from:'2026-12-10'})");await wait(500);
  const D=w.document,c=[...D.querySelectorAll('#modal .mets>div')].find(x=>/scopert/i.test(x.textContent));ok('ogni versione dice quanti turni sono scoperti',!!c,D.querySelector('#modal')?.textContent.slice(0,200));
- c?.click();await wait(50);const voci=[...D.querySelectorAll('#modal .vexp li')].map(x=>x.textContent),giorni=voci.map(x=>+/(\d+) dic/.exec(x)?.[1]);ok('un tocco elenca i giorni, solo dal 10 in poi',giorni.length>0&&giorni.every(x=>x>=10),voci);
+ c?.click();await wait(50);const voci=[...D.querySelectorAll('#modal .vexp li')].map(x=>x.textContent),giorni=voci.map(x=>+/(\d+) dic/.exec(x)?.[1]);ok('un tocco elenca i giorni, solo dal 10 in poi',giorni.length>0&&giorni.every(x=>x>=10),voci);ok('… e dice quale turno manca',voci.length>0&&voci.every(x=>/· [A-Z]{1,3}( · [^(]+)? \(\d+\/\d+\)$/.test(x)),voci);
  ok('nessun errore',!errs.length,errs.slice(0,2))}
 console.log(bad?`\nMESE GIÀ INIZIATO: ${bad} PROBLEMI`:'\nMESE GIÀ INIZIATO: TUTTO OK');process.exit(bad?1:0);
