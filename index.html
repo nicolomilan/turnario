@@ -541,7 +541,7 @@ const LINGUE={it:'Italiano',en:'English',de:'Deutsch',fr:'Français',es:'Españo
 const LOCI={it:'it-IT',en:'en-GB',de:'de-DE',fr:'fr-FR',es:'es-ES',pt:'pt-PT',nl:'nl-NL',pl:'pl-PL',el:'el-GR',hr:'hr-HR'};
 const TRAD={},LINP={};
 // con ?lang=de si guarda l'app in una lingua senza cambiare il profilo
-const LQ=(()=>{try{const q=new URLSearchParams(location.search).get('lang');return LINGUE[q]?q:null}catch(_){return null}})();
+const LQ=(()=>{try{const q=new URLSearchParams(location.search).get('lang');return/^[a-z]{2}$/.test(q||'')&&LINGUE[q]?q:null}catch(_){return null}})();
 // prima di entrare: la lingua scelta nella pagina di accesso o nel menu del sito
 const linguaFuori=()=>{let l='it';try{l=String(localStorage.getItem('turnario-lingua')||'it').slice(0,2)}catch(_){}return LINGUE[l]?l:'it'};
 const linguaVoluta=()=>/^dev/.test(ui.view)?'it':LQ||(D&&D.me?(LINGUE[D.me.lang]?D.me.lang:'it'):linguaFuori());

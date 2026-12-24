@@ -1,8 +1,7 @@
 # Ramo di prova: tutte le schermate con il motore di Safari e lo schermo di un iPhone, in dieci lingue. Dati finti, nessuna password, main non si tocca.
 name: Schermate iPhone
 on:
-  push:
-    branches: [prove-diagnosi]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
