@@ -24,5 +24,8 @@ ok('configurazione: tipo bar, nessuna camera, 4 turni',c.kind==='bar'&&!c.totalR
 w.eval("wzOpen()");await click('wzpick','shop');await click('wznext');D.getElementById('wz-name').value='Moda';await click('wznext');await click('wznext');
 ok('negozio: vendita con due turni',/Vendita e cassa: che orari/.test(T())&&/Mattina 09:00–15:00/.test(T()));
 await goto('contract');ok('negozio: contratto Commercio',/Commercio/.test(D.querySelector('#wz .opt.on').textContent));
+// Value: protects=chi dirige entra con il ruolo della direzione; fails_when=nell'elenco c'è "Direttrice" e l'installazione non la riconosce; why_new=si riconosceva solo "Direttore"; seam=wzPeople + wzGuessOrg; no_claim=altri titoli scritti a mano
+const chi=l=>w.eval(`(()=>{const d=[{key:'dir',name:'Direzione'},{key:'fo',name:'Ricevimento'}],P=wzPeople(${JSON.stringify(l+'\nAndrea, Ricevimento, Front Office manager')},d);return JSON.stringify({m:P.filter(p=>p.manager).map(p=>p.name),o:wzGuessOrg(P,d)})})()`);
+for(const [r,m,v] of [['Laura, Direzione, Direttrice',['Laura'],undefined],['Marco, Direzione, Direttore',['Marco'],undefined],['Elena, Direzione, Vice direttrice',[],'p0']]){const x=JSON.parse(chi(r));ok(`"${r.split(', ')[2]}" riconosciuto`,JSON.stringify(x.m)===JSON.stringify(m)&&x.o.vice===v&&(v||x.o.director==='p0'),JSON.stringify(x))}
 ok('nessun errore',!errs.length,errs.join(' | '));
 console.log(bad?`INSTALLAZIONE PER OGNI ATTIVITÀ: ${bad} PROBLEMI`:'INSTALLAZIONE PER OGNI ATTIVITÀ: TUTTO OK');process.exit(bad?1:0);

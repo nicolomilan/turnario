@@ -56,7 +56,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   // lettura non riuscita: si dice, non "Niente da gestire"
   w.eval("window.__ko=true;ui.lvp=null;render();lvpLoad()");await wait(200);
   ok('errore di caricamento: si dice e c\'è "Riprova", niente "Niente da gestire"',/Non riesco a caricare le ferie in attesa\. Riprova/.test(txt())&&!/Niente da gestire/.test(txt()),txt().slice(0,300));
-  w.eval("D.offers=[{id:'o1',to_member:D.me.id,status:'pending',created_at:new Date().toISOString()}];ui.tab='dashboard';render()");await wait(80);
+  w.eval("D.offers=[{id:'o1',to_member:D.me.id,status:'pending',day:todayStr(),created_at:new Date().toISOString()}];ui.tab='dashboard';render()");await wait(80);
   ok('… e la tessera in Home dice "non caricate", non "0 ferie e permessi da approvare"',/Ferie in attesa: non caricate/.test(txt())&&!/0 ferie e permessi da approvare/.test(txt()),txt().slice(0,400));w.eval('D.offers=[]');
   w.eval("window.__ko=false;ui.tab='richieste';render()");await click('lvpretry');await wait(200);
   ok('"Riprova" le carica',w.eval('reqQueue().lv.length')===2&&!/Non riesco a caricare/.test(txt()),txt().slice(0,300));
@@ -99,8 +99,8 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   const wk=[...D.querySelectorAll('#app .wk')].map(x=>x.textContent);
   ok('"Settimana del 7 dic" (con il mese)',wk.length&&wk.every(x=>/^Settimana (del |dell')\d{1,2} dic$/.test(x)),wk.join(' | '));
   // inglese: frasi rimaste
-  w.eval("D.me.lang='en'");
-  const tr=s=>w.eval(`(()=>{const d=document.createElement('div');d.textContent=${JSON.stringify(s)};translateEN(d);return d.textContent})()`);
+  w.eval("D.me.lang='en'");await w.eval("caricaLingua('en')");
+  const tr=s=>w.eval(`(()=>{const d=document.createElement('div');d.textContent=${JSON.stringify(s)};traduci(d);return d.textContent})()`);
   const cases=[['Sono pubblicati i turni di dicembre 2026.','The December 2026 shifts are published.'],['Settimana del 7 dic','Week of 7 Dec'],["Settimana dell'8 dic",'Week of 8 Dec'],
     ['Turni pubblicati, cambi, richieste e annunci ti arrivano subito.','Published shifts, swaps, requests and announcements reach you right away.'],['Attiva le notifiche','Turn on notifications'],
     ['Full time 40h/5gg · maturate 26 di 26 gg, usate 0','Full time 40h/5d · accrued 26 of 26 days, used 0'],['ferie oggi','leave today'],['Da solo/a in questo turno','Alone on this shift'],

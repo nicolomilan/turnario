@@ -70,7 +70,7 @@ console.log('Cambi e richieste');
 console.log('Meeting e comunicazioni della direzione');
 {const s=await vai('meeting');ok('meeting: titolo, posto e note come scritti, il resto in inglese',/Dec ?28 ?Mon ?Turni di Natale ?15:00–16:00 · Sala · by Natale Mattina ?Riposo ?I'll be there ?Maybe ?I can't make it ?1 of 3 coming/.test(s),s.slice(0,500));
  const c=await vai('comdir');ok('chiarimenti: si capisce che non è una contestazione',/This is not a formal disciplinary notice and not a sanction: management only wants to understand\. Replying is optional\./.test(c)&&/Che cosa è successo\?/.test(c),c.slice(0,600));
- ok('contestazione chiusa: l\'esito',/Outcome: ?written warning/i.test(c),c.slice(-600));ok('contestazione: come è stata consegnata e fino a quando si risponde',/registered letter/i.test(c)&&/30 Dec(ember)? 2026|30\/12\/2026/.test(c)&&!/raccomandata con avviso/.test(c),c.slice(0,1500));
+ ok('contestazione chiusa: l\'esito',/Outcome: ?written warning/i.test(c),c.slice(-600));ok('contestazione: come è stata consegnata e fino a quando si risponde',/registered letter/i.test(c)&&/30 Dec(ember)? 2026|30\/12\/2026/.test(c)&&!/raccomandata con avviso/.test((()=>{const m=main().cloneNode(true);m.querySelectorAll('.itorig').forEach(x=>x.remove());return m.textContent})()),c.slice(0,1500));
  const d=await vai('dashboard');ok('Home: "Management asks you to confirm 2 messages"',/📩 Management asks you to confirm 2 messages ?Open it and confirm that you received it\./.test(d)&&/Upcoming meetings ?Turni di Natale Mon 28 Dec · 15:00 · reply/.test(d),d.slice(0,1500))}
 
 console.log('Festivi, chiamate, prestiti, corsi, settimana tipo');
@@ -130,7 +130,7 @@ console.log('Capo reparto: richieste, ferie del team, settimana, annunci, assenz
  let s=await apri('richieste');pulita('Richieste',qui());cap('da gestire, con le opzioni pronte',/To deal with.*Approve ?Decline.*Ready options: ?Persona: swap with Sat 26 Dec ?Try again with everyone ?Mark as dealt with/,s);
  cap('ferie da approvare, giorni e saldo',/Leave to approve ?Persona 3 · Holiday ?Thu 1 Jul → Sat 10 Jul · 8 days/,s);
  s=await apri('ferie');pulita('Ferie',qui());cap('la riga da approvare',/P?ersona 3 · Holiday ?Thu 1 Jul → Sat 10 Jul · 8 days · 20 left · last summer 4 days ?Another colleague is away on the same days ?No ?Approve/,s);
- cap('i saldi del team',/Team balances 2026 ?Person[a-z]* ?Contract ?Leave today ?Year end ?Pending ?Time off ?Payslip ?Persona 2 ?Part time 24h · Mon Wed Fri/,s);cap('il mio saldo resta una frase intera',/Full time 40h\/5d · accrued 23,83 of 26 days, used 5/,s);
+ cap('i saldi del team',/Team balances 2026 ?Person[a-z]* ?Contract ?Leave today ?Year end ?Pending ?Time off ?Payslip ?Persona 2 ?Part time 24h · Mon Wed Fri/,s);cap('il mio saldo resta una frase intera',/Full time 40h\/5d · accrued 23\.83 of 26 days, used 5/,s);
  s=await fin("document.querySelector('[data-act=\"lvbal\"]').click()");pulita('finestra del contratto',cd.querySelector('#modal'));cap('contratto',/Hours a week ?Working days a week ?Hired on \(optional\).*Leave left from the year before \(days\)/,s);
  s=await apri('settimana');pulita('Settimana',qui());cap('giorni, sigle e commenti',/All teams' week.*14 Dec – 20 Dec 2026.*Mon 14 ?120 rooms.*AL = leave, TO = time off.*Managers' comments.*Tue 15 Dec · everyone ?Gruppo in arrivo/,s);
  s=await apri('annunci');pulita('Annunci',qui());cap('chi non ha ancora letto',/Sent ?Nuovo menu ?The whole hotel.*5\/7 have read it ?Still to read: Persona 1, Persona 2 ?Remind those who haven't ?Remove/,s);

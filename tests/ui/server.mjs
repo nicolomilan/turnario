@@ -5,7 +5,7 @@ import {build} from 'esbuild';
 import path from 'node:path';import {fileURLToPath} from 'node:url';
 const API=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../supabase/functions/api/main.ts');
 const MAX=1000; // come il database vero: al massimo 1000 righe per lettura
-const CHIAVI={leave_balances:['member_id','year'],contracts:['member_id'],assignments:['member_id','day']};
+const CHIAVI={leave_balances:['member_id','year'],contracts:['member_id'],assignments:['member_id','day'],punches:['member_id','day']};
 const BASE={leaves:{status:'pending',days:0,hours:null,note:null},board_posts:{status:'open'},offers:{status:'pending'},holiday_polls:{status:'open'}}; // valori predefiniti delle colonne, come nel database vero
 const T={},EMAIL=[],PUSH=[];
 const righe=t=>T[t]||=[];
@@ -35,7 +35,7 @@ class Lettura{
     if(!this.una)return{data:out,error:null};
     return out.length===1||(this.forse&&!out.length)?{data:out[0]||null,error:null}:{data:null,error:{message:'attesa una riga, trovate '+out.length}}}
 }
-globalThis.__finto=()=>({from:t=>new Lettura(t),rpc:async()=>({data:true,error:null}),auth:{admin:{updateUserById:async()=>({data:{},error:null}),getUserById:async()=>({data:{user:{}},error:null})},getUser:async id=>({data:{user:id?{id}:null},error:null})}});
+globalThis.__finto=()=>({from:t=>new Lettura(t),rpc:async()=>({data:true,error:null}),auth:{admin:{createUser:async u=>({data:{user:{id:'nuovo-'+u.email}},error:null}),updateUserById:async()=>({data:{},error:null}),getUserById:async()=>({data:{user:{}},error:null})},getUser:async id=>({data:{user:id?{id}:null},error:null})}});
 export async function avvia(oggi='2026-12-22T10:00:00Z'){
   const ora=Date.parse(oggi),Vera=Date;globalThis.Date=class extends Vera{constructor(...a){super(...(a.length?a:[ora]))}static now(){return ora}};
   const CHIAVE={RESEND_API_KEY:'finta',APP_URL:'https://hotel.test/turnario/'};
