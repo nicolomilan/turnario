@@ -99,8 +99,8 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   const wk=[...D.querySelectorAll('#app .wk')].map(x=>x.textContent);
   ok('"Settimana del 7 dic" (con il mese)',wk.length&&wk.every(x=>/^Settimana (del |dell')\d{1,2} dic$/.test(x)),wk.join(' | '));
   // inglese: frasi rimaste
-  w.eval("D.me.lang='en'");
-  const tr=s=>w.eval(`(()=>{const d=document.createElement('div');d.textContent=${JSON.stringify(s)};translateEN(d);return d.textContent})()`);
+  w.eval("D.me.lang='en'");await w.eval("caricaLingua('en')");
+  const tr=s=>w.eval(`(()=>{const d=document.createElement('div');d.textContent=${JSON.stringify(s)};traduci(d);return d.textContent})()`);
   const cases=[['Sono pubblicati i turni di dicembre 2026.','The December 2026 shifts are published.'],['Settimana del 7 dic','Week of 7 Dec'],["Settimana dell'8 dic",'Week of 8 Dec'],
     ['Turni pubblicati, cambi, richieste e annunci ti arrivano subito.','Published shifts, swaps, requests and announcements reach you right away.'],['Attiva le notifiche','Turn on notifications'],
     ['Full time 40h/5gg · maturate 26 di 26 gg, usate 0','Full time 40h/5d · accrued 26 of 26 days, used 0'],['ferie oggi','leave today'],['Da solo/a in questo turno','Alone on this shift'],

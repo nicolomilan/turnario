@@ -1,6 +1,8 @@
 // Turnario API — tutte le scritture passano da qui (il client ha solo lettura via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { findOffers, offerValid, swapOptions, CTX_DAYS, planVariants, planMetrics, holidaysOfMonth, italianHolidays, nightCodes, targetDays, slotsFor, applyAdjust, peakAdjust, precheck, mixShares, restRuns, flowPeaks, flowWindows, comfortStats, weekendsOf, netMinutes, priorityLevels, habitsRows, reportState, matchBug, bugAutoFix, mixMet } from './logic.js';
+import { faiTraduttore } from './trad.js';
+import LINGUE from './lingue.js';
 import { leaveCount, balance, queueAfterYearEnd, previewAfterYearEnd, DEFAULT_CONTRACT } from './ferie.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
@@ -75,10 +77,11 @@ async function limit(key: string, max: number, windowS: number, strict = false) 
 }
 async function log(b: string, text: string) { await db.from('audit_log').insert({ business_id: b, text }); }
 
-async function sendEmail(to: string, subject: string, text: string, en = false) {
+const APRI: Record<string, string> = { it: 'Apri Turnario', en: 'Open Turnario', de: 'Turnario öffnen', fr: 'Ouvrir Turnario', es: 'Abrir Turnario', pt: 'Abrir o Turnario', nl: 'Turnario openen', pl: 'Otwórz Turnario', el: 'Άνοιξε το Turnario', hr: 'Otvori Turnario' };
+async function sendEmail(to: string, subject: string, text: string, lingua = 'it') {
   if (!RESEND || !to) return;
   try {
-    const body = text + (APP_URL ? `\n\n${en ? 'Open Turnario' : 'Apri Turnario'}: ${APP_URL}` : '');
+    const body = text + (APP_URL ? `\n\n${APRI[lingua] || APRI.it}: ${APP_URL}` : '');
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
@@ -88,16 +91,43 @@ async function sendEmail(to: string, subject: string, text: string, en = false) 
   } catch (e) { console.warn('resend error', e); }
 }
 type Member = { id: string; business_id: string; user_id: string | null; department_id: string | null; name: string; email: string; role: string; job: string | null; active: boolean; skills: string[]; lang?: string | null; _dev?: boolean; _imp?: boolean };
-// avvisi in due lingue: [italiano, inglese]. In inglese solo a chi l'ha scelto nel profilo; la direzione li riceve in italiano, come le sue pagine
+// avvisi nella lingua scelta nel profilo. Italiano e inglese sono scritti qui ([italiano, inglese]); le altre lingue, e gli avvisi scritti solo in
+// italiano, escono dal testo italiano con lo stesso traduttore dell'app (trad.js) e il dizionario degli avvisi (lingue.js, fatto da docs/LINGUE.md)
 type Txt = string | [it: string, en: string];
-const inEnglish = (m: { lang?: string | null; role?: string }) => m.lang === 'en' && m.role !== 'manager';
-const say = (m: { lang?: string | null; role?: string }, x: Txt) => (Array.isArray(x) ? x[inEnglish(m) ? 1 : 0] : x);
+const LINGUE_OK = ['it', 'en', 'de', 'fr', 'es', 'pt', 'nl', 'pl', 'el', 'hr'];
+const linguaDi = (m: { lang?: string | null }) => (m.lang && LINGUE_OK.includes(m.lang) ? m.lang : 'it');
+// chi viene aggiunto parte con la lingua di chi lo aggiunge, email di benvenuto compresa; poi la cambia quando vuole dal profilo
+const linguaNuovi = (me: { lang?: string | null }) => (linguaDi(me) === 'it' ? {} : { lang: linguaDi(me) });
+const TRAD: Record<string, any> = {}, NOMI = new Map<string, { t: number; n: Set<string> }>();
+let nomiOra = new Set<string>();
+// nomi di persone, reparti e hotel: dentro un avviso non si traducono mai, anche quando sono parole comuni ("Domenica", "Bar")
+async function nomiDi(biz: string) {
+  const c = NOMI.get(biz); if (!biz || (c && Date.now() - c.t < 3e5)) return c?.n || new Set<string>();
+  const n = new Set<string>();
+  try {
+    const [ms, ds, b] = await Promise.all([q(db.from('members').select('name').eq('business_id', biz)), q(db.from('departments').select('name').eq('business_id', biz)), q(db.from('businesses').select('name').eq('id', biz))]) as any[];
+    (ms || []).forEach((m: any) => { n.add(m.name); n.add(String(m.name || '').split(' ')[0]); }); [...(ds || []), ...(b || [])].forEach((x: any) => n.add(x.name));
+  } catch (e: any) { console.warn('nomi', e?.message); return n; }
+  NOMI.set(biz, { t: Date.now(), n }); return n;
+}
+async function say(m: { lang?: string | null; business_id?: string }, x: Txt): Promise<string> {
+  const l = linguaDi(m), it = Array.isArray(x) ? x[0] : x;
+  if (l === 'it') return it;
+  if (l === 'en' && Array.isArray(x)) return x[1];
+  const dz = (LINGUE as any)[l]; if (!dz) return it;
+  const biz = m.business_id || '', n = await nomiDi(biz);
+  try {
+    const T = TRAD[l] ||= faiTraduttore(l, dz, () => nomiOra, null);
+    if (nomiOra !== n) { nomiOra = n; Object.values(TRAD).forEach((t: any) => t.vuota()); } // un altro hotel, o i nomi riletti
+    return T(it) || it;
+  } catch (e: any) { console.warn('lingua', l, e?.message); return it; } // meglio un avviso in italiano che nessun avviso
+}
 async function notify(m: Member | undefined, msg: Txt, subject?: Txt, opts?: PushOpts) {
   if (!m) return;
-  const text = say(m, msg);
+  const text = await say(m, msg);
   await db.from('notifications').insert({ business_id: m.business_id, member_id: m.id, text });
   await sendPush(m.id, text, opts ?? { urgent: urgentText(Array.isArray(msg) ? msg[0] : msg) }).catch((e) => console.warn('push', e?.message));
-  if (subject) await sendEmail(m.email, say(m, subject), text, inEnglish(m));
+  if (subject) await sendEmail(m.email, await say(m, subject), text, linguaDi(m));
 }
 // notifiche push sul telefono (Web Push, gratis): chiavi VAPID salvate nel database
 let _wp: any = null;
@@ -233,7 +263,7 @@ async function afterOfferClosed(c: Ctx, dayId: string) {
   if (day.status !== 'pending') return;
   const pend = await q(db.from('offers').select('id').eq('request_day_id', dayId).eq('status', 'pending')) as any[];
   if (pend.length) return;
-  const req = await q(db.from('requests').select('*').eq('id', day.request_id).single()) as any;
+  const req = await withReason(await q(db.from('requests').select('*').eq('id', day.request_id).single()));
   const A = c.byId.get(req.member_id)!;
   // richiesta a un collega preciso: se dice di no non si chiede ad altri da soli
   const dir = await q(db.from('offers').select('to_member').eq('request_day_id', dayId).eq('direct', true)) as any[];
@@ -261,6 +291,13 @@ async function afterOfferClosed(c: Ctx, dayId: string) {
 }
 const rangeIdx = (from: string, to: string) => { const a: number[] = []; for (let d = idxOf(from); d <= idxOf(to); d++) a.push(d); return a; };
 
+// le richieste le leggono tutti nell'hotel: per la malattia non si scrive il motivo. Chi le gestisce lo ricava dall'assenza registrata nello stesso momento
+const isSickReq = (r: any, lv: any[]) => r.kind === 'malattia' || lv.some((l: any) => l.kind === 'malattia' && l.member_id === r.member_id && l.date_from <= r.date_from && l.date_to >= r.date_from && Math.abs(Date.parse(l.created_at) - Date.parse(r.created_at)) < 3e5);
+async function withReason(r: any) {
+  if (!r?.member_id || r.kind === 'scambio') return r;
+  const lv = await q(db.from('leaves').select('member_id,kind,date_from,date_to,created_at').eq('member_id', r.member_id).eq('kind', 'malattia').lte('date_from', r.date_from).gte('date_to', r.date_from)) as any[];
+  return isSickReq(r, lv) ? { ...r, kind: 'malattia' } : r;
+}
 // chi accetta una richiesta mentre è in ferie rientra solo per quel giorno: le ferie di quel giorno si tolgono (il resto resta)
 async function leaveOffDay(b: string, memberId: string, day: string) {
   const ls = await q(db.from('leaves').select('*').eq('member_id', memberId).eq('status', 'approved').lte('date_from', day).gte('date_to', day)) as any[];
@@ -283,11 +320,10 @@ async function directOffer(c: any, A: any, toId: string, day: string) {
   if (!code || code === 'R') fail(400, 'Quel giorno sei già a riposo.');
   if (c.seqs[B.id][d] !== 'R') fail(409, `${first(B)} lavora già quel giorno: non può prendere anche il tuo turno.`);
   const lv = (await leaveDays(c.biz.id, day, day)).get(`${B.id}|${day}`);
-  const LKN: Record<string, string> = { ferie: 'in ferie', permesso: 'in permesso', malattia: 'in malattia' };
-  if (lv === 'malattia') fail(409, `${first(B)} è in malattia quel giorno: non si può chiedere.`);
-  if (lv && c.rules?.leaveSwap === false) fail(409, `${first(B)} è ${lv === 'permesso' ? 'in permesso' : 'in ferie'} quel giorno e in questa struttura chi è in ferie non riceve richieste di cambio.`);
+  // a un collega si dice solo che è assente, mai il motivo
+  if (lv === 'malattia' || (lv && c.rules?.leaveSwap === false)) fail(409, `${first(B)} è assente quel giorno: non si può chiedere.`);
   const warns: string[] = [];
-  if (lv) warns.push(`${first(B)} è ${LKN[lv] || 'assente'} quel giorno`);
+  if (lv) warns.push(`${first(B)} è assente quel giorno`);
   const dc = deptCtx(c, A.department_id);
   const nice = lv ? null : findOffers(dc, A.id, d, [d]).find((o: any) => o.to === B.id);
   if (nice) return { to: B.id, type: nice.type, d2: nice.d2, s2: nice.s2, score: nice.score, forced: false, warn: null, warns };
@@ -527,13 +563,13 @@ H.add_member = async (me, p) => {
   if (p.department_id && !(await q(db.from('departments').select('id').eq('id', p.department_id).eq('business_id', me.business_id)) as any[]).length) fail(400, 'Team non valido.');
   // persona di prova (senza account) creata dallo sviluppatore
   if (me._dev && !p.email) {
-    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: demoEmail(name), role: p.role === 'manager' ? 'manager' : 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
+    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: demoEmail(name), role: p.role === 'manager' ? 'manager' : 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills), ...linguaNuovi(me) }).select().single()) as Member;
     await log(me.business_id, `Aggiunta persona di prova ${name}.`);
     return { ok: true, member: m };
   }
   // persona senza email: entrerà con il codice di accesso (o QR) creato dal responsabile
   if (p.no_email) {
-    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: `senza-email-${crypto.randomUUID().slice(0, 8)}@turnario.invalid`, role: 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
+    const m = await q(db.from('members').insert({ business_id: me.business_id, department_id: p.department_id || null, name, email: `senza-email-${crypto.randomUUID().slice(0, 8)}@turnario.invalid`, role: 'employee', job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills), ...linguaNuovi(me) }).select().single()) as Member;
     await log(me.business_id, `${me.name} ha aggiunto ${name} (accesso con codice).`);
     return { ok: true, member: m };
   }
@@ -547,9 +583,13 @@ H.add_member = async (me, p) => {
   } else if (role === 'employee') fail(400, 'Scegli un team.');
   const pw = tempPassword();
   const user = await createAuthUser(email, pw, name, true);
-  const m = await q(db.from('members').insert({ business_id: me.business_id, user_id: user.id, department_id: dept, name, email, role, job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills) }).select().single()) as Member;
+  const m = await q(db.from('members').insert({ business_id: me.business_id, user_id: user.id, department_id: dept, name, email, role, job: String(p.job || '').trim() || null, skills: cleanSkills(p.skills), ...linguaNuovi(me) }).select().single()) as Member;
   await log(me.business_id, `${me.name} ha aggiunto ${name}.`);
-  await sendEmail(email, 'Il tuo account Turnario', `Ciao ${name.split(' ')[0]},\n${me.name} ti ha aggiunto su Turnario.\n\nEmail: ${email}\nPassword temporanea: ${pw}\n\nAl primo accesso cambiala dal tuo profilo.`);
+  NOMI.delete(me.business_id); // il nome nuovo vale da subito ("Ciao …,")
+  const benvenuto: Txt[] = [[`Ciao ${name.split(' ')[0]},`, `Hi ${name.split(' ')[0]},`], [`${me.name} ti ha aggiunto su Turnario.`, `${me.name} has added you to Turnario.`], '', `Email: ${email}`,
+    [`Password temporanea: ${pw}`, `Temporary password: ${pw}`], '', ['Al primo accesso cambiala dal tuo profilo.', 'Please change it from your profile the first time you sign in.']];
+  const righe: string[] = []; for (const r of benvenuto) righe.push(r ? await say(m, r) : '');
+  await sendEmail(email, await say(m, ['Il tuo account Turnario', 'Your Turnario account']), righe.join('\n'), linguaDi(m));
   return { ok: true, member: m, password: pw };
 };
 
@@ -575,7 +615,7 @@ H.reset_password = async (me, p) => {
   const pw = tempPassword();
   const { error } = await db.auth.admin.updateUserById(m.user_id, { password: pw, user_metadata: { name: m.name, must_change: true } });
   if (error) fail(400, error.message);
-  await sendEmail(m.email, say(m, ['Nuova password Turnario', 'Your new Turnario password']), say(m, [`La tua nuova password temporanea è: ${pw}`, `Your new temporary password is: ${pw}`]), inEnglish(m));
+  await sendEmail(m.email, await say(m, ['Nuova password Turnario', 'Your new Turnario password']), await say(m, [`La tua nuova password temporanea è: ${pw}`, `Your new temporary password is: ${pw}`]), linguaDi(m));
   return { ok: true, password: pw };
 };
 
@@ -808,7 +848,7 @@ H.generate = async (me, p) => {
         if (c.notice_days && day < addDays(today0, Number(c.notice_days))) lim(d, cur0 && cur0 !== 'R' ? [cur0] : []); } }
     if (p.precheck) { const pc = precheck({ shifts: sh.filter((x: any) => !x.is_course), memberIds: ids, n, needs, memberRules, dow, dayAdjust, fixed, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay, holidays, rules: biz.rules, targetAdj, caps, from: fromIdx });
       prechecks.push({ department_id: dp.id, name: dp.name, ...pc, days: pc.days.map((x: any) => ({ ...x, day: dateOf(month, x.d) })) }); continue; }
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay }, p.simulate ? 12 : 30);
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay }, p.simulate ? 4 : 5, p.simulate ? 5000 : Math.max(5000, Math.round(60000 / Math.max(5, depts.length))));
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };
       const m = planMetrics(v.result, ids, sh, dow, holidays, history);
@@ -817,6 +857,8 @@ H.generate = async (me, p) => {
       for (const id of ids) v.result.seq[id].forEach((c: string, d: number) => { if (c !== 'R') t.rows.push([id, d, c, v.result.skillSeq[id][d]]); });
       // chi ha il turno in più in questa versione (ore oltre il monte o giorni oltre il contratto): i team si uniscono per persona
       t.over ||= {}; Object.assign(t.over, v.result.over || {});
+      // riposi scomodi: chi e in quali giorni
+      t.shortRests ||= {}; Object.assign(t.shortRests, v.result.shortRests || {});
       // quanto la versione rispetta le preferenze di ognuno (dipendente) e le indicazioni del responsabile
       t.prefs ||= [];
       for (const id of ids) { const pf = prefs[id]; if (!pf) continue; const sq = v.result.seq[id];
@@ -833,7 +875,7 @@ H.generate = async (me, p) => {
   if (freeRuns) await q(db.from('plan_runs').insert(depts.map((d: any) => ({ business_id: b, department_id: d.id, month: first0, created_by: me.id }))));
   const pubs = await q(db.from('publications').select('department_id').eq('month', first0).in('department_id', scope.depts)) as any[];
   return { ok: true, draft_id: draft.id, from: dateOf(month, fromIdx), courseWarnings: courseWarnAll, locked, keeps: keeps.filter((k: any) => members.some((m: any) => m.id === k.member_id)), published: pubs.length === scope.depts.length, partial: pubs.length > 0 && pubs.length < scope.depts.length,
-    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [], over: v.over || {} })) };
+    variants: variants.map((v: any) => ({ key: v.key, label: v.label, hint: v.hint, metrics: v.metrics, rows: v.rows, prefs: v.prefs || [], over: v.over || {}, shortRests: v.shortRests || {} })) };
 };
 
 // Applica la versione scelta: cambia solo le celle diverse, le registra nello storico, avvisa chi è toccato se il mese è pubblicato
@@ -1641,7 +1683,7 @@ H.accept_offer = async (me, p) => {
     await q(db.from('offers').update({ status: 'accepted' }).eq('id', o.id));
     const others = await q(db.from('offers').update({ status: 'superseded' }).eq('request_day_id', o.request_day_id).eq('status', 'pending').select()) as any[];
     for (const x of others) await notify(c.byId.get(x.to_member), [`La richiesta di ${first(A)} per ${fmt(o.day)} è già stata coperta da ${first(me)}.`, `${first(me)} has already covered ${first(A)}'s request for ${fmtE(o.day)}.`]);
-    const rq = (await q(db.from('requests').select('kind').eq('id', o.request_id)) as any[])[0] || {};
+    const rq = await withReason((await q(db.from('requests').select('kind,member_id,date_from,created_at').eq('id', o.request_id)) as any[])[0] || {});
     // modalità dei cambi scelta dall'hotel: "approve" = serve l'ok del capo reparto, "notify" = si applica subito e il capo riceve solo un avviso
     // (senza scelta esplicita: come prima, scambio diretto con ok e copertura secondo managerApproval). Malattia: niente attese
     const mode = c.rules.swapMode || (rq.kind === 'scambio' || c.rules.managerApproval ? 'approve' : 'auto');
@@ -1727,7 +1769,7 @@ H.reject_day = async (me, p) => {
 H.retry_day = async (me, p) => {
   const day = await dayForManager(me, p.request_day_id);
   if (day.status !== 'failed') fail(409, 'Questa richiesta non è senza copertura.');
-  const req = await q(db.from('requests').select('*').eq('id', day.request_id).single()) as any;
+  const req = await withReason(await q(db.from('requests').select('*').eq('id', day.request_id).single()));
   const c = await loadMonth(me.business_id, monthOf(day.day));
   const A = c.byId.get(day.member_id)!;
   const offs = findOffers(deptCtx(c, A.department_id), A.id, idxOf(day.day), rangeIdx(req.date_from, req.date_to)).slice(0, 6);
@@ -2011,7 +2053,7 @@ async function habitsFor(b: string, months = 6, only?: string) {
     qAll(() => own(db.from('availability').select('member_id,kind,late,ask_answer,day').eq('business_id', b).gte('day', since)).order('day').order('member_id')),
     qAll(() => db.from('publications').select('department_id,month,published_at').eq('business_id', b).order('month').order('department_id')),
   ]) as any[];
-  return { months, since, rows: habitsRows({ members, reqs, rds, offs, lvs, av, pubs, only: only || null }) };
+  return { months, since, rows: habitsRows({ members, reqs: reqs.map((r: any) => (isSickReq(r, lvs) ? { ...r, kind: 'malattia' } : r)), rds, offs, lvs, av, pubs, only: only || null }) };
 }
 H.people_habits = async (me, p) => {
   await needDirection(me);
@@ -2371,10 +2413,10 @@ H.push_subscribe = async (me, p) => {
   if (p.off) { await db.from('push_subs').delete().eq('endpoint', s.endpoint).eq('member_id', me.id); return { ok: true }; }
   await q(db.from('push_subs').upsert({ endpoint: s.endpoint, member_id: me.id, business_id: me.business_id, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, ua: String(p.ua || '').slice(0, 160) }));
   // quiet: riallineamento automatico all'avvio dell'app, senza mandare la notifica di conferma
-  if (!p.quiet) await sendPush(me.id, say(me, ['Notifiche attive: qui arrivano turni, cambi e richieste.', 'Notifications are on: shifts, swaps and requests arrive here.']), { force: true }).catch((e) => console.warn('push', e?.message));
+  if (!p.quiet) await sendPush(me.id, await say(me, ['Notifiche attive: qui arrivano turni, cambi e richieste.', 'Notifications are on: shifts, swaps and requests arrive here.']), { force: true }).catch((e) => console.warn('push', e?.message));
   return { ok: true };
 };
-H.push_test = async (me) => { needMember(me); try { await sendPush(me.id, say(me, ['Prova: le notifiche funzionano 👍', 'Test: notifications work 👍']), { force: true }); } catch (e: any) { fail(500, 'Invio non riuscito: ' + (e?.message || 'errore')); } return { ok: true }; };
+H.push_test = async (me) => { needMember(me); try { await sendPush(me.id, await say(me, ['Prova: le notifiche funzionano 👍', 'Test: notifications work 👍']), { force: true }); } catch (e: any) { fail(500, 'Invio non riuscito: ' + (e?.message || 'errore')); } return { ok: true }; };
 // annunci al team con conferma di lettura
 H.ann_create = async (me, p) => {
   needMember(me);
@@ -2551,7 +2593,7 @@ H.meet_list = async (me) => {
       author: ms.find((x: any) => x.id === m.created_by)?.name || '', answer: my ? my.answer : null, guest: !!my, count: G.length, yes: G.filter((g: any) => g.answer === 'yes').length };
     if (own) r.guests = G.map((g: any) => { const p = ms.find((x: any) => x.id === g.member_id); if (!p) return null;
       const a = asg.find((x: any) => x.member_id === g.member_id && x.day === m.day), off = lv.some((l: any) => l.member_id === g.member_id && l.date_from <= m.day && l.date_to >= m.day);
-      return { id: p.id, name: p.name, department_id: p.department_id, answer: g.answer, shift: off ? 'FERIE' : a ? a.code : null }; }).filter(Boolean);
+      return { id: p.id, name: p.name, department_id: p.department_id, answer: g.answer, shift: off ? 'ASSENTE' : a ? a.code : null }; }).filter(Boolean);
     return r; });
   return { meetings: out, canNew, people: canNew ? ms : [] };
 };
@@ -2921,7 +2963,7 @@ H.week_view = async (me, p) => {
     comments: cm.filter((c: any) => !c.department_id || tids.includes(c.department_id)).map((c: any) => ({ ...c, author_name: names.get(c.author) || '' })),
     teams: teams.map((d: any) => ({ id: d.id, name: d.name, members: ms.filter((m: any) => m.department_id === d.id).map((m: any) => ({ id: m.id, name: m.name, job: m.job,
       cells: days.map((day) => { if (!editable.has(d.id) && !isPub(d.id, day)) return { code: '' };
-        const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day); if (l) return { code: l.kind === 'permesso' ? 'PE' : 'FE' };
+        const l = lv.find((x: any) => x.member_id === m.id && x.date_from <= day && x.date_to >= day); if (l) return { code: !editable.has(d.id) && m.id !== me.id ? 'AS' : l.kind === 'permesso' ? 'PE' : 'FE' };
         const a = asg.find((x: any) => x.member_id === m.id && x.day === day); return a ? { code: a.code, t: a.custom_start ? `${a.custom_start}-${a.custom_end}` : null } : { code: 'R' }; }) })) })) };
 };
 H.day_comment = async (me, p) => {
@@ -3262,7 +3304,7 @@ H.set_reminder = async (me, p) => {
   await q(db.from('calendar_tokens').update({ reminder: r }).eq('member_id', me.id));
   return { ok: true };
 };
-H.set_lang = async (me, p) => { needMember(me); await q(db.from('members').update({ lang: p.lang === 'en' ? 'en' : 'it' }).eq('id', me.id)); return { ok: true }; };
+H.set_lang = async (me, p) => { needMember(me); await q(db.from('members').update({ lang: linguaDi({ lang: String(p.lang || '') }) }).eq('id', me.id)); return { ok: true }; };
 // votazione per un festivo: chi vuole lavorare, chi preferisce libero; poi sorteggio equo
 // i titoli li scrive la pagina ("Chi si propone per lavorare a Natale (25 dicembre)?"): chi usa l'inglese legge la stessa domanda con la data
 const pollE = (t: string, day: string) => /^Chi (si propone per lavorare|lavora) (a|il) .+\?$/.test(t) ? `Who volunteers to work on ${fmtE(day)}?` : t;
@@ -3273,7 +3315,7 @@ H.poll_create = async (me, p) => {
   const title = String(p.title || '').trim().slice(0, 80) || `Chi lavora il ${fmt(p.day)}?`, titleE = pollE(title, p.day);
   await q(db.from('holiday_polls').insert({ business_id: me.business_id, department_id: dp.id, day: p.day, title, need, closes_at: new Date(Date.now() + hours * 3600e3).toISOString(), created_by: me.id }));
   const team = await q(db.from('members').select('*').eq('department_id', dp.id).eq('active', true)) as Member[];
-  for (const t of team) if (t.id !== me.id) await notify(t, [`✋ ${title} Servono ${need} persone: se vuoi lavorare tocca "Mi propongo" in Il mio mese.`, `✋ ${titleE} ${need} ${need === 1 ? 'person' : 'people'} needed: if you want to work, tap "I volunteer" in My month.`], [`Turnario: ${title}`, `Turnario: ${titleE}`]);
+  for (const t of team) if (t.id !== me.id) await notify(t, [`✋ ${title} ${need === 1 ? 'Serve' : 'Servono'} ${need} ${need === 1 ? 'persona' : 'persone'}: se vuoi lavorare tocca "Mi propongo" in Il mio mese.`, `✋ ${titleE} ${need} ${need === 1 ? 'person' : 'people'} needed: if you want to work, tap "I volunteer" in My month.`], [`Turnario: ${title}`, `Turnario: ${titleE}`]);
   return { ok: true };
 };
 H.poll_vote = async (me, p) => {
@@ -3749,13 +3791,13 @@ H.report_absence = async (me, p) => {
     const a = from > dateOf(m0, 0) ? from : dateOf(m0, 0), z = to < dateOf(m0, daysIn(m0) - 1) ? to : dateOf(m0, daysIn(m0) - 1);
     const ex = rangeIdx(a, z), work = ex.filter((d) => c.seqs[target.id][d] !== 'R' && dateOf(m0, d) >= today);
     if (!work.length) continue;
-    const req = await q(db.from('requests').insert({ business_id: me.business_id, member_id: target.id, date_from: a, date_to: z, kind: 'malattia', note: 'Malattia' }).select().single()) as any;
+    const req = await q(db.from('requests').insert({ business_id: me.business_id, member_id: target.id, date_from: a, date_to: z }).select().single()) as any; // senza motivo: la leggono anche i colleghi
     // la persona malata non va bloccata sui suoi stessi giorni da coprire
     const dc = { ...deptCtx(c, target.department_id), locked: (id: string, d: number) => (id === target.id && ex.includes(d) ? false : c.locked(id, d)) };
     for (const d of work) {
       const day = await q(db.from('request_days').insert({ business_id: me.business_id, request_id: req.id, member_id: target.id, day: dateOf(m0, d), shift_code: c.seqs[target.id][d], status: 'pending' }).select().single()) as any;
       const offs = findOffers(dc, target.id, d, ex).slice(0, Math.max(4, c.rules.sendTo * 2));
-      if (offs.length) { await sendOffers(c, req, day, offs); sent += offs.length; }
+      if (offs.length) { await sendOffers(c, { ...req, kind: 'malattia' }, day, offs); sent += offs.length; }
       else { uncovered++; await q(db.from('request_days').update({ status: 'failed' }).eq('id', day.id)); }
     }
   }
@@ -4521,12 +4563,12 @@ H.quiet_digest = async (_me, p) => {
   const k = (await q(db.from('app_secrets').select('value').eq('name', 'agent_key')) as any[])[0]?.value;
   if (!k || p.key !== k) fail(403, 'No.');
   const rows = await q(db.from('notify_prefs').select('*').gt('held', 0).limit(500)) as any[];
-  const chi = rows.length ? await q(db.from('members').select('id,lang,role').in('id', rows.map((r) => r.member_id))) as any[] : [];
+  const chi = rows.length ? await q(db.from('members').select('id,business_id,lang').in('id', rows.map((r) => r.member_id))) as any[] : [];
   let sent = 0;
   for (const r of rows) {
     if (inQuiet(r)) continue;
     await db.from('notify_prefs').update({ held: 0, held_since: null }).eq('member_id', r.member_id);
-    await sendPush(r.member_id, say(chi.find((x) => x.id === r.member_id) || {}, [`Durante il silenzio: ${r.held} ${r.held === 1 ? 'avviso' : 'avvisi'}. Aprili in Turnario.`, `While Do not disturb was on: ${r.held} ${r.held === 1 ? 'notification' : 'notifications'}. Open Turnario to read ${r.held === 1 ? 'it' : 'them'}.`]), { force: true }).catch((e) => console.warn('push', e?.message));
+    await sendPush(r.member_id, await say(chi.find((x) => x.id === r.member_id) || {}, [`Durante il silenzio: ${r.held} ${r.held === 1 ? 'avviso' : 'avvisi'}. ${r.held === 1 ? 'Aprilo' : 'Aprili'} in Turnario.`, `While Do not disturb was on: ${r.held} ${r.held === 1 ? 'notification' : 'notifications'}. Open Turnario to read ${r.held === 1 ? 'it' : 'them'}.`]), { force: true }).catch((e) => console.warn('push', e?.message));
     sent++;
   }
   return { ok: true, sent };
@@ -4702,8 +4744,8 @@ H.chat_send = async (me, p) => {
   // senza testo si nomina l'allegato, nella lingua di chi riceve
   const push: Txt = text ? corto(text) : p.voice && nf === 1 ? [corto('🎤 Messaggio vocale'), corto('🎤 Voice message')] : nf === 1 ? [corto('📎 1 allegato'), corto('📎 1 attachment')] : [corto(`📎 ${nf} allegati`), corto(`📎 ${nf} attachments`)];
   const to = await chatRecipients(me, t, cx);
-  const chi = text || !to.length ? [] : await q(db.from('members').select('id,lang,role').in('id', to)) as any[];
-  await Promise.all(to.map((id) => sendPush(id, say(chi.find((x) => x.id === id) || {}, push)).catch((e) => console.warn('chat push', e?.message))));
+  const chi = text || !to.length ? [] : await q(db.from('members').select('id,business_id,lang').in('id', to)) as any[];
+  await Promise.all(to.map(async (id) => sendPush(id, await say(chi.find((x) => x.id === id) || {}, push)).catch((e) => console.warn('chat push', e?.message))));
   return { ok: true, item: chatOut(m, me) };
 };
 H.chat_delete = async (me, p) => {
