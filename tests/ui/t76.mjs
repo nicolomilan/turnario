@@ -56,7 +56,7 @@ const change=(w,id,v)=>{const el=w.document.getElementById(id);el.value=String(v
   // lettura non riuscita: si dice, non "Niente da gestire"
   w.eval("window.__ko=true;ui.lvp=null;render();lvpLoad()");await wait(200);
   ok('errore di caricamento: si dice e c\'è "Riprova", niente "Niente da gestire"',/Non riesco a caricare le ferie in attesa\. Riprova/.test(txt())&&!/Niente da gestire/.test(txt()),txt().slice(0,300));
-  w.eval("D.offers=[{id:'o1',to_member:D.me.id,status:'pending',created_at:new Date().toISOString()}];ui.tab='dashboard';render()");await wait(80);
+  w.eval("D.offers=[{id:'o1',to_member:D.me.id,status:'pending',day:todayStr(),created_at:new Date().toISOString()}];ui.tab='dashboard';render()");await wait(80);
   ok('… e la tessera in Home dice "non caricate", non "0 ferie e permessi da approvare"',/Ferie in attesa: non caricate/.test(txt())&&!/0 ferie e permessi da approvare/.test(txt()),txt().slice(0,400));w.eval('D.offers=[]');
   w.eval("window.__ko=false;ui.tab='richieste';render()");await click('lvpretry');await wait(200);
   ok('"Riprova" le carica',w.eval('reqQueue().lv.length')===2&&!/Non riesco a caricare/.test(txt()),txt().slice(0,300));

@@ -186,7 +186,7 @@ nav.bottom .badge{position:absolute;top:2px;left:calc(50% + 6px)}
 p.tag{white-space:normal;overflow-wrap:anywhere;border-radius:14px;line-height:1.45;padding:8px 12px}
 /* telefoni stretti: etichette con un testo lungo, nomi di eventi e testi con un indirizzo web vanno a capo invece di allargare la pagina */
 @media(max-width:340px){.primary,.ghost{white-space:normal}}
-body{overflow-wrap:break-word}:where(.row>*){max-width:100%}.ohead>div,.d>.grow,.lvrow>:first-child{min-width:0}
+body{overflow-wrap:break-word}@media screen{th{overflow-wrap:normal}}:where(.row>*){max-width:100%}.ohead>div,.d>.grow,.lvrow>:first-child{min-width:0}
 .tag.ev-busy,.tag.ev-quiet,.tag.ev-info,.tag.lunga,.patc .tag,.lvrow>:first-child .tag{display:inline-block;max-width:100%;white-space:normal;line-height:1.4;border-radius:14px}
 
 /* grid */
@@ -365,7 +365,7 @@ nav.bottom .rocket span{color:#fff}
 .cal7 .bar{height:5px;border-radius:3px}
 .cal7 .lbl{font-size:10px;line-height:1.1;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rep{width:100%;border-collapse:collapse;font-size:13.5px}
-.rep th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:center;padding:6px 4px;border-bottom:1px solid var(--hair);overflow-wrap:normal}
+.rep th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:center;padding:6px 4px;border-bottom:1px solid var(--hair)}
 .rep th:first-child,.rep td:first-child{text-align:left}
 .rep td{text-align:center;padding:8px 4px;border-bottom:1px solid var(--hair)}
 .rep td.bad{color:var(--bad);font-weight:700}.rep td.good{color:var(--ok)}
@@ -864,7 +864,7 @@ function lightCol(c){const m=/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(c||'')
 function confirmBox(text,ok,fn,danger){modal(`<p>${text}</p>`,`<button class="ghost" data-act="mclose">Annulla</button><button class="primary" data-act="mok" ${danger?'style="background:#B91C1C"':''}>${h(ok)}</button>`);confirmBox._fn=fn}
 const closeModal=()=>document.getElementById('modal').innerHTML='';
 
-function pendingOffersForMe(){return D.offers.filter(o=>o.to_member===D.me.id&&o.status==='pending')}
+function pendingOffersForMe(){return D.offers.filter(o=>o.to_member===D.me.id&&o.status==='pending'&&o.day>=todayStr())}
 // Un solo conteggio per il numero su "Richieste", la tessera Home e la pagina Richieste:
 // richieste del team da gestire + proposte di cambio per me + ferie e permessi da approvare.
 // Le notifiche non entrano: hanno il loro numero sulla campanella.
@@ -2986,7 +2986,7 @@ function availCard(){const me=D.me,m=EMP.next,n=new Date(+m.slice(0,4),+m.slice(
   cells+='</div>';
   return`<div class="card"><h3>Disponibilità per ${monthLabel(m)}</h3><p class="muted" style="font-size:13px">${closed?`Raccolta chiusa il ${dl}: per cambi chiedi al responsabile.`:`Tocca un giorno: <span class="avk no">non posso</span> → <span class="avk pref">preferirei libero</span> → niente. Entro il ${dl} del mese${maxNo?`, massimo ${maxNo} "non posso"`:' (qui si indicano solo preferenze)'}.`}</p>${cells}
   <p class="muted" style="font-size:12px;margin-top:6px">${mine.filter(a=>a.kind==='no').length} non posso · ${mine.filter(a=>a.kind==='pref').length} preferenze. Il responsabile le vede quando crea i turni.</p></div>`}
-function boardCard(){const me=D.me,posts=EMP.board.filter(p=>p.department_id===me.department_id);
+function boardCard(){const me=D.me,posts=EMP.board.filter(p=>p.department_id===me.department_id&&p.day>=todayStr());
   const mineUp=D.assignments.filter(a=>a.member_id===me.id&&a.code!=='R'&&a.day>todayStr()).sort((a,b)=>a.day<b.day?-1:1).slice(0,40);
   const busy=d=>D.assignments.some(a=>a.member_id===me.id&&a.day===d&&a.code!=='R');
   const row=p=>{const own=p.member_id===me.id;return`<div class="bprow"><span class="code" style="${fondoT(sdef(p.department_id,p.code))}">${h(p.code)}</span><div style="flex:1"><b>${fmtS(p.day)}</b> · ${own?IE('il tuo turno','your shift'):`<span data-notr>${h(name(p.member_id))}</span>`}${p.note?`<br><small class="muted" data-notr>${h(p.note)}</small>`:''}${p.status==='pending'?`<br><small class="muted">${IE('In attesa del responsabile','Waiting for your manager')} · <span data-notr>${h(name(p.taken_by))}</span></small>`:''}</div>
