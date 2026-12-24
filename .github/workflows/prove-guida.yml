@@ -19,7 +19,7 @@ jobs:
           (cd tests/ui && npm install --no-audit --no-fund --silent)
           cd .github/iphone && npm install --no-audit --no-fund --silent && npx playwright install --with-deps webkit > /tmp/installa.txt 2>&1 || { tail -20 /tmp/installa.txt; exit 1; }
       - name: Prova
-        run: PW="$PWD/.github/iphone/package.json" node .github/iphone/permessi.mjs "$PWD" /tmp/foto
+        run: PW="$PWD/.github/iphone/package.json" node .github/iphone/cella.mjs "$PWD" /tmp/foto
       - name: Foto su un ramo a parte (prove-guida-foto-numero)
         if: always()
         run: |
