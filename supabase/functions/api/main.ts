@@ -211,6 +211,7 @@ function deptCtx(c: Ctx, deptId: string | null) {
     skills: Object.fromEntries(c.members.map((m) => [m.id, m.skills || []])),
     shifts: c.shifts.filter((s) => s.department_id === deptId),
     colleagues: c.members.filter((m) => m.active && m.department_id === deptId).map((m) => m.id),
+    open: (d: number, code: string) => { const g = dateOf(c.month, d), t = romeDate(), s = c.shifts.find((x) => x.department_id === deptId && x.code === code); return g > t || (g === t && !!s && hm(s.start_time)! > romeHour() * 60); },
   };
 }
 // ogni modifica di un turno finisce nello storico (con chi l'ha fatta), così si può annullare
@@ -1666,7 +1667,7 @@ H.create_request = async (me, p) => {
 H.accept_offer = async (me, p) => {
   needMember(me);
   const o = await q(db.from('offers').select('*').eq('id', p.offer_id).eq('to_member', me.id).single()) as any;
-  if (o.status !== 'pending') fail(409, 'Questa proposta non è più attiva.');
+  if (o.status !== 'pending' || o.day < romeDate()) fail(409, 'Questa proposta non è più attiva.');
   // Blocco atomico: solo il primo che arriva cambia lo stato da pending a claiming.
   const claimed = await q(db.from('request_days').update({ status: 'claiming', covered_by: me.id }).eq('id', o.request_day_id).eq('status', 'pending').select()) as any[];
   if (!claimed.length) fail(409, 'Un collega ha già accettato prima di te.');
@@ -1743,9 +1744,10 @@ H.approve_day = async (me, p) => {
   if (day.status !== 'awaiting_manager') fail(409, 'Già gestita.');
   const o = (await q(db.from('offers').select('*').eq('request_day_id', day.id).eq('status', 'accepted')) as any[])[0];
   // sblocca il giorno prima di validare (altrimenti il lock blocca lo scambio stesso)
+  // qui decide il responsabile su un cambio già accettato: se approva tardi vale anche per un giorno passato (open: undefined)
   await q(db.from('request_days').update({ status: 'claiming' }).eq('id', day.id));
   const c = await loadMonth(me.business_id, monthOf(day.day));
-  if (o && (o.forced ? (c.seqs[o.from_member][idxOf(o.day)] === o.shift_code && c.seqs[o.to_member][idxOf(o.day)] === 'R') : offerValid(deptCtx(c, c.byId.get(o.from_member)!.department_id), toLogicOffer(o)))) {
+  if (o && (o.forced ? (c.seqs[o.from_member][idxOf(o.day)] === o.shift_code && c.seqs[o.to_member][idxOf(o.day)] === 'R') : offerValid({ ...deptCtx(c, c.byId.get(o.from_member)!.department_id), open: undefined }, toLogicOffer(o)))) {
     await applyOffer(c, o);
     await q(db.from('request_days').update({ status: 'approved' }).eq('id', day.id));
     await notify(c.byId.get(o.from_member), [`Il responsabile ha approvato: ${fmt(o.day)} sei libero/a.`, `Your manager approved: you're off on ${fmtE(o.day)}.`], [`Turnario: ${fmt(o.day)} approvato`, `Turnario: ${fmtE(o.day)} approved`]);
@@ -3223,6 +3225,7 @@ H.board_post = async (me, p) => {
   return { ok: true, message: 'Turno messo in bacheca: i colleghi liberi sono stati avvisati.' };
 };
 async function boardApply(me: Me, post: any, takerId: string) {
+  if (post.day < romeDate()) fail(409, 'Il turno non è più disponibile.');
   const c = await loadMonth(me.business_id, monthOf(post.day));
   const o = { from: post.member_id, to: takerId, d: idxOf(post.day), shift: post.code, type: 'cover' };
   if (c.seqs[post.member_id]?.[o.d] !== post.code) fail(409, 'Il turno nel frattempo è cambiato.');
@@ -3235,7 +3238,7 @@ async function boardApply(me: Me, post: any, takerId: string) {
 H.board_take = async (me, p) => {
   needMember(me);
   const post = (await q(db.from('board_posts').select('*').eq('id', p.id).eq('business_id', me.business_id)) as any[])[0];
-  if (!post || post.status !== 'open') fail(409, 'Il turno non è più disponibile.');
+  if (!post || post.status !== 'open' || post.day < romeDate()) fail(409, 'Il turno non è più disponibile.');
   if (post.member_id === me.id || post.department_id !== me.department_id) fail(403, 'Non puoi prendere questo turno.');
   const biz = await q(db.from('businesses').select('rules').eq('id', me.business_id).single()) as any;
   const owner = await q(db.from('members').select('*').eq('id', post.member_id).single()) as Member;

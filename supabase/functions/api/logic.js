@@ -1045,7 +1045,8 @@ export function holidaysOfMonth(month, patron) {
 }
 
 // Trova i colleghi che possono coprire il giorno d del richiedente a.
-// ctx: { seqs, skillSeqs, skills, memberRules, dow, colleagues, shifts, rules, n, locked(id,d), pre, post }
+// ctx: { seqs, skillSeqs, skills, memberRules, dow, colleagues, shifts, rules, n, locked(id,d), pre, post, open(d,turno) }
+// open dice se un turno si può ancora dare in cambio: non quelli passati né quelli di oggi già cominciati
 export function findOffers(ctx, a, d, exDays = [], exEmps = []) {
   const { seqs, colleagues, shifts, n, locked } = ctx, rules = ctx.rules, rules0 = ctx.rules, HR = hardRules(rules);
   const dow = ctx.dow || (() => -1), MR = (id) => (ctx.memberRules || {})[id] || [];
@@ -1064,7 +1065,7 @@ export function findOffers(ctx, a, d, exDays = [], exEmps = []) {
     const vB = V(b, sb);
     let best = null;
     for (let d2 = 0; d2 < n; d2++) {
-      if (d2 === d || exDays.includes(d2) || sa[d2] !== 'R' || sb[d2] === 'R' || locked(a, d2) || !has(a, skillOf(b, d2))) continue;
+      if (d2 === d || exDays.includes(d2) || sa[d2] !== 'R' || sb[d2] === 'R' || (ctx.open && !ctx.open(d2, sb[d2])) || locked(a, d2) || !has(a, skillOf(b, d2))) continue;
       const s2 = sb[d2];
       const na = [...sa]; na[d] = 'R'; na[d2] = s2;
       const nb = [...sb]; nb[d] = sh; nb[d2] = 'R';
@@ -1111,6 +1112,7 @@ export function offerValid(ctx, o) {
   const sa = seqs[o.from], sb = seqs[o.to];
   if (!sa || !sb) return false;
   if (sa[o.d] !== o.shift || sb[o.d] !== 'R' || locked(o.to, o.d)) return false;
+  if (o.type === 'swap' && ctx.open && !ctx.open(o.d2, o.s2)) return false;
   if (!has(o.to, ctx.skillSeqs?.[o.from]?.[o.d] ?? null)) return false;
   const na = [...sa], nb = [...sb];
   na[o.d] = 'R'; nb[o.d] = o.shift;
