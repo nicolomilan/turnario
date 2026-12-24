@@ -4807,5 +4807,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Er is {1} persoon nodig: wil je werken, tik dan op \"Ik meld me aan\" in Mijn maand.",
 "Sostituzione di una persona assente":"Vervanging van iemand die afwezig is",
 "Es. Anna ha chiesto di fare il pomeriggio":"Bijv. Anna wilde graag de middagdienst",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Schrijf geen persoonlijke redenen of gezondheidsredenen: het hele team zou ze lezen."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Schrijf geen persoonlijke redenen of gezondheidsredenen: het hele team zou ze lezen.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Comfortregels: minstens {0} vrije dagen achter elkaar, minstens {1} {1:vrij weekend|vrije weekenden}, geen losse dagen, maximaal {2} dagen achter elkaar ({3} alleen in uitzonderingen).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfortregels: minstens {0} {0:vrij weekend|vrije weekenden}, geen losse dagen, maximaal {1} dagen achter elkaar ({2} alleen in uitzonderingen).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfortregels: minstens {0} {0:vrij weekend|vrije weekenden}, geen losse dagen, maximaal {1} dagen achter elkaar ({2} alleen in uitzonderingen).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfortregels: minstens {0} vrije dagen achter elkaar, geen losse dagen, maximaal {1} dagen achter elkaar ({2} alleen in uitzonderingen).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Comfortregels: geen losse dagen, maximaal {0} dagen achter elkaar ({1} alleen in uitzonderingen).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Uren van diensten × contractkosten. Wie geen kosten in het contract heeft, telt niet mee: vul de uurkosten in bij de rapportinstellingen"
 }}

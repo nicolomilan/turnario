@@ -4817,5 +4817,11 @@
 "{0} Serve {1} persona: se vuoi lavorare tocca \"Mi propongo\" in Il mio mese.":"{0} Potrebna je {1} osoba: ako želiš raditi, dodirni „Javljam se” u „Moj mjesec”.",
 "Sostituzione di una persona assente":"Zamjena za odsutnu osobu",
 "Es. Anna ha chiesto di fare il pomeriggio":"Npr. Anna je tražila popodnevnu smjenu",
-"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Ne piši osobne ni zdravstvene razloge: pročitao bi ih cijeli tim."
+"Non scrivere motivi personali o di salute: li leggerebbe tutto il team.":"Ne piši osobne ni zdravstvene razloge: pročitao bi ih cijeli tim.",
+"Regole di comodità: almeno {0} riposi di fila, almeno {1} weekend liberi, niente giorni isolati, massimo {2} giorni di fila ({3} solo in casi eccezionali).":"Pravila udobnosti: slobodni dani zaredom najmanje {0}, slobodni vikendi najmanje {1}, bez izoliranih dana, najviše {2} {2:dan|dana|dana} zaredom ({3} samo iznimno).",
+"Regole di comodità: almeno {0} weekend libero, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Pravila udobnosti: slobodni vikendi najmanje {0}, bez izoliranih dana, najviše {1} {1:dan|dana|dana} zaredom ({2} samo iznimno).",
+"Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Pravila udobnosti: slobodni vikendi najmanje {0}, bez izoliranih dana, najviše {1} {1:dan|dana|dana} zaredom ({2} samo iznimno).",
+"Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Pravila udobnosti: slobodni dani zaredom najmanje {0}, bez izoliranih dana, najviše {1} {1:dan|dana|dana} zaredom ({2} samo iznimno).",
+"Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Pravila udobnosti: bez izoliranih dana, najviše {0} {0:dan|dana|dana} zaredom ({1} samo iznimno).",
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Sati smjena × trošak iz ugovora. Tko nema trošak u ugovoru, ne računa se: upiši trošak sata u postavkama izvješća"
 }}
