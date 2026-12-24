@@ -1,0 +1,7 @@
+manager:it::light:free: 31 pagine, 332 schermate, lingua it, 0 da guardare, 31 foto, 52 s, note: ! preferenze: bozza: null is not an object (evaluating 'document.getElementById('pref-text').value='Preferisco le mattine. Il sabato non posso. Al massimo 3 notti al mese. Meglio non il lunedi.'') / ! preferenze: niente regole: null is not an object (evaluating 'document.getElementById('pref-text').value='Bla bla.'')
+manager:de::light:free: 31 pagine, 332 schermate, lingua de, 0 da guardare, 31 foto, 53 s, note: ! preferenze: bozza: null is not an object (evaluating 'document.getElementById('pref-text').value='Preferisco le mattine. Il sabato non posso. Al massimo 3 notti al mese. Meglio non il lunedi.'') / ! preferenze: niente regole: null is not an object (evaluating 'document.getElementById('pref-text').value='Bla bla.'')
+emp:pt::light:free: 17 pagine, 168 schermate, lingua pt, 0 da guardare, 17 foto, 31 s
+manager:it::dark:turni: 31 pagine, 332 schermate, lingua it, 0 da guardare, 31 foto, 43 s, note: ! preferenze: bozza: null is not an object (evaluating 'document.getElementById('pref-text').value='Preferisco le mattine. Il sabato non posso. Al massimo 3 notti al mese. Meglio non il lunedi.'') / ! preferenze: niente regole: null is not an object (evaluating 'document.getElementById('pref-text').value='Bla bla.'')
+manager:en:vuoto:dark: 31 pagine, 247 schermate, lingua en, 0 da guardare, 31 foto, 37 s
+emp:hr::dark: 17 pagine, 168 schermate, lingua hr, 0 da guardare, 17 foto, 25 s
+finito in 125 s
