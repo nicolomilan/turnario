@@ -1,0 +1,62 @@
+# Ramo di prova: tutte le schermate con il motore di Safari e lo schermo di un iPhone, in dieci lingue. Dati finti, nessuna password, main non si tocca.
+name: Schermate iPhone
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        telefono:
+          - { m: normale, nome: 'iPhone 15' }
+          - { m: piccolo, nome: 'iPhone SE (3rd gen)' }
+        gruppo:
+          - { n: 1, casi: 'manager:it emp:en head:de manager:fr emp:es head:pt' }
+          - { n: 2, casi: 'manager:nl emp:pl head:el manager:hr emp:it head:en' }
+          - { n: 3, casi: 'manager:de emp:fr head:es manager:pt emp:nl head:pl' }
+          - { n: 4, casi: 'manager:el emp:hr head:it manager:en emp:de head:fr' }
+          - { n: 5, casi: 'manager:es emp:pt head:nl manager:pl emp:el head:hr' }
+          - { n: 6, casi: 'emp:de:vuoto head:el:vuoto manager:fr:vuoto emp:it::dark head:de::dark manager:el::dark' }
+          - { n: 7, casi: 'emp:pl:errori head:hr:errori manager:nl:errori emp:es::light:turni head:it::light:turni manager:fr::light:turni' }
+          - { n: 8, casi: 'manager:it::light:free manager:de::light:free emp:pt::light:free manager:it::dark:turni manager:en:vuoto:dark emp:hr::dark' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Strumenti
+        run: |
+          (cd tests/ui && npm install --no-audit --no-fund --silent)
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter > /tmp/caratteri.txt 2>&1; fc-list | grep -ci inter # il carattere più vicino a quello dell'iPhone
+          cd .github/iphone && npm install --no-audit --no-fund --silent && npx playwright install --with-deps webkit > /tmp/installa.txt 2>&1 || { tail -20 /tmp/installa.txt; exit 1; }
+      - name: Schermate
+        run: |
+          set +e
+          export PW="$PWD/.github/iphone/package.json" PARALLELI=2 IPHONE="${{ matrix.telefono.nome }}"
+          mkdir -p /tmp/uscita/fogli
+          node .github/iphone/schermate.mjs "$PWD" wk iphone /tmp/uscita/foto ${{ matrix.gruppo.casi }} > /tmp/uscita/giro-${{ matrix.gruppo.n }}.txt 2>&1
+          e=$?
+          for f in /tmp/uscita/foto/esito-*.json; do p=$(basename "$f" .json); p=${p#esito-}; node .github/iphone/foglio.mjs /tmp/uscita/foto "$p" "/tmp/uscita/fogli/${{ matrix.telefono.m }}_$p.jpg" 8 240; cp "$f" "/tmp/uscita/fogli/${{ matrix.telefono.m }}_esito-$p.json"; done
+          cp /tmp/uscita/giro-${{ matrix.gruppo.n }}.txt /tmp/uscita/fogli/${{ matrix.telefono.m }}_giro-${{ matrix.gruppo.n }}.txt
+          node -e 'const s=require("fs").readFileSync(process.argv[1],"utf8").slice(-3000);console.log("::notice title=${{ matrix.telefono.m }} ${{ matrix.gruppo.n }}::"+s.replace(/%/g,"%25").replace(/\r/g,"").replace(/\n/g,"%0A"))' /tmp/uscita/giro-${{ matrix.gruppo.n }}.txt
+          exit $e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'fogli-${{ matrix.telefono.m }}-${{ matrix.gruppo.n }}', path: /tmp/uscita/fogli, retention-days: 3 }
+  raccolta:
+    needs: iphone
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/fogli, merge-multiple: true }
+      - name: Risultati su un ramo a parte (prove-iphone-foto-numero)
+        run: |
+          git checkout -q --orphan prove-iphone-foto && git rm -rfq . && cp /tmp/fogli/* . && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Schermate iPhone: dati finti" && git push -q origin HEAD:refs/heads/prove-iphone-foto-${{ github.run_number }}
