@@ -452,6 +452,11 @@ async function needMemberEditor(me: Me | null, m: Member) {
   if (m.department_id) return needTeamEditor(me, m.department_id);
   needManager(me);
 }
+// accesso, contratto e saldi di una persona: la direzione può sempre, anche quando i turni del reparto li prepara solo il capo
+async function needPersonEditor(me: Me | null, m: Member) {
+  needMember(me);
+  if (me.role !== 'manager') await needMemberEditor(me, m);
+}
 // account da non toccare dagli hotel: sviluppatore o persona presente in più attività
 async function sharedAccount(uid: string | null) {
   if (!uid) return false;
@@ -1580,8 +1585,11 @@ H.add_shift = async (me, p) => {
   const code = String(p.code || '').trim().toUpperCase();
   if (!/^[A-Z]{1,2}$/.test(code) || code === 'R') fail(400, 'Sigla: 1-2 lettere, diversa da R.');
   if (!/^\d\d:\d\d$/.test(p.start_time) || !/^\d\d:\d\d$/.test(p.end_time)) fail(400, 'Orari non validi.');
+  // ogni turno ha il suo colore: il primo che nel reparto non c'è ancora, così non se ne confondono due
   const colors = ['#D97706', '#2563EB', '#4C1D95', '#0F9F6E', '#BE123C', '#0E7490', '#A21CAF'];
-  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, break_min: breakCheck({ ...p, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null }), name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color: colors[Math.floor(Math.random() * colors.length)], position: 99 });
+  const usati = ((await q(db.from('shift_types').select('color').eq('department_id', p.department_id))) || []).map((s: any) => String(s.color || '').toUpperCase());
+  const color = colors.find((c) => !usati.includes(c)) || colors[usati.length % colors.length];
+  const { error } = await db.from('shift_types').insert({ business_id: me.business_id, department_id: p.department_id, code, break_min: breakCheck({ ...p, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null }), name: String(p.name || code).trim(), start_time: p.start_time, end_time: p.end_time, start2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.start2 : null, end2: /^\d\d:\d\d$/.test(p.start2 || '') && /^\d\d:\d\d$/.test(p.end2 || '') ? p.end2 : null, need: Math.max(0, Number(p.need) || 1), color, position: 99 });
   if (error) fail(400, /duplicate/.test(error.message) ? 'Sigla già usata in questo reparto.' : error.message);
   return { ok: true };
 };
@@ -2140,7 +2148,8 @@ H.director_report = async (me, p) => {
   const withOcc = perDay.filter((x) => x.rooms);
   S.perRoom = { hasOcc: withOcc.length > 0, totalRooms: total, avg: withOcc.length ? Math.round((withOcc.reduce((t, x) => t + x.staff / (x.rooms || 1), 0) / withOcc.length) * 100) / 100 : null,
     peaks: withOcc.sort((a, c) => c.staff / (c.rooms || 1) - a.staff / (a.rooms || 1)).slice(0, 3).map((x) => ({ day: x.day, staff: x.staff, rooms: x.rooms })) };
-  // 3, 4, 18. organico: necessario contro assegnato, giorno per giorno
+  // 3, 4, 18. organico: necessario contro assegnato, giorno per giorno. Il turno di chi è malato, finché nessuno lo prende, è un posto scoperto: l'organico previsto non cambia
+  const malato = (id: string, day: string) => lv.some((l: any) => l.kind === 'malattia' && l.member_id === id && l.date_from <= day && l.date_to >= day);
   const seasonOn = (day: string) => { const md = day.slice(5); return seasons.filter((x: any) => x.from_md <= x.to_md ? md >= x.from_md && md <= x.to_md : md >= x.from_md || md <= x.to_md); };
   let under = 0, over = 0, uncovered = 0; const underDays: any[] = [], evStats: any[] = [];
   const holM = new Set(holidaysOfMonth(month, rules?.patron)), pkAll = await q(db.from('dept_peaks').select('*').eq('business_id', b)) as any[];
@@ -2154,7 +2163,7 @@ H.director_report = async (me, p) => {
         .concat(seasonOn(day).flatMap((x: any) => x.closed ? sh.map((s: any) => ({ shift_code: s.code, delta: -99 })) : (x.adjustments || []).filter((a: any) => a.department_id === d.id)));
       const spc = holM.has(i) ? 7 : holM.has(i + 1) ? 8 : null, slots = applyAdjust(peakAdjust(sh, slotsFor(sh, needs, dow(i), spc), pkAll.filter((x: any) => x.department_id === d.id), dow(i), spc), adj);
       let need = 0, have = 0;
-      for (const s of sh) { const nd = slots.filter((x: any) => x.code === s.code).reduce((t: number, x: any) => t + x.need, 0), hv = asg.filter((a: any) => a.day === day && a.code === s.code && teamOf(a.member_id) === d.id).length; need += nd; have += hv; if (hv < nd) uncovered += nd - hv; }
+      for (const s of sh) { const nd = slots.filter((x: any) => x.code === s.code).reduce((t: number, x: any) => t + x.need, 0), on = asg.filter((a: any) => a.day === day && a.code === s.code && teamOf(a.member_id) === d.id), here = on.filter((a: any) => !malato(a.member_id, day)).length; need += nd; have += on.length; if (here < nd) uncovered += nd - here; }
       if (have < need) { under++; underDays.push({ day, team: d.name, missing: need - have }); } else if (have > need) over++;
       if (ev.length) evStats.push({ day, team: d.name, event: ev.map((e: any) => e.name).join(', '), need, have });
     }
@@ -2326,7 +2335,7 @@ H.ping = async () => ({ ok: true, at: new Date().toISOString() });
 H.code_create = async (me, p) => {
   needMember(me);
   const m = (await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).eq('active', true)) as Member[])[0]; if (!m) fail(404, 'Persona non trovata.');
-  if (m.id !== me.id) await needMemberEditor(me, m);
+  if (m.id !== me.id) await needPersonEditor(me, m);
   if (m.role === 'manager' && me.id !== m.id) fail(403, 'La direzione accede con la sua password.');
   if (await sharedAccount(m.user_id)) fail(403, 'Questo account è usato anche in un\'altra attività: entra con la sua password.');
   if (!m.user_id) { // account senza email: indirizzo tecnico che non riceve posta
@@ -2339,7 +2348,7 @@ H.code_create = async (me, p) => {
 };
 H.code_revoke = async (me, p) => {
   needMember(me);
-  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needMemberEditor(me, m);
+  const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needPersonEditor(me, m);
   await q(db.from('access_codes').delete().eq('member_id', m.id)); if (m.user_id) await db.rpc('end_sessions', { uid: m.user_id });
   return { ok: true, message: 'Codice disattivato e sessioni chiuse.' };
 };
@@ -2370,7 +2379,7 @@ H.code_login = async (_me, p) => {
 // sessioni: esci da tutti gli altri dispositivi (anche per conto di un dipendente che ha perso il telefono)
 H.end_sessions = async (me, p) => {
   needMember(me);
-  if (p.member_id && p.member_id !== me.id) { const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needMemberEditor(me, m);
+  if (p.member_id && p.member_id !== me.id) { const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member; await needPersonEditor(me, m);
     if (!m.user_id) return { ok: true, n: 0 }; const { data } = await db.rpc('end_sessions', { uid: m.user_id }); await notify(m, ['Per sicurezza sei stato disconnesso da tutti i dispositivi: accedi di nuovo.', 'For security, you have been signed out of all devices: sign in again.']); return { ok: true, n: data || 0, message: `${m.name} è stato disconnesso da tutti i dispositivi.` }; }
   const { data } = await db.rpc('end_sessions', { uid: me.user_id, keep: p.keep || null });
   return { ok: true, n: data || 0 };
@@ -3662,7 +3671,7 @@ H.decide_leave = async (me, p) => {
 H.set_contract = async (me, p) => {
   needMember(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
-  await needMemberEditor(me, m);
+  await needPersonEditor(me, m);
   const n = (v: any, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x * 2) / 2)) : d; };
   const kind = ['part', 'call'].includes(p.kind) ? p.kind : 'full';
   const parts = Array.isArray(p.part_days) ? [...new Set(p.part_days.map(Number).filter((x: number) => x >= 0 && x <= 6))] : null;
@@ -3685,7 +3694,7 @@ H.set_contract = async (me, p) => {
 H.save_payslip = async (me, p) => {
   needMember(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
-  await needMemberEditor(me, m);
+  await needPersonEditor(me, m);
   if (!isMonth(p.period)) fail(400, 'Mese della busta paga non valido.');
   const num = (v: any) => v === '' || v == null ? null : (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : null);
   const ll = num(p.leave_left), rl = num(p.rol_left_hours);
@@ -3697,7 +3706,7 @@ H.save_payslip = async (me, p) => {
 H.set_balance = async (me, p) => {
   needMember(me);
   const m = await q(db.from('members').select('*').eq('id', p.member_id).eq('business_id', me.business_id).single()) as Member;
-  await needMemberEditor(me, m);
+  await needPersonEditor(me, m);
   const year = Math.round(Number(p.year)), num = (v: any, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(99, Math.max(0, Math.round(x * 2) / 2)) : d; };
   if (!(year >= 2020 && year <= 2100)) fail(400, 'Anno non valido.');
   // il residuo può essere sotto zero (ferie anticipate) e avere i centesimi, come quello calcolato

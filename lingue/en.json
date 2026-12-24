@@ -4694,5 +4694,7 @@
 "Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfort rules: at least {0} free {0:weekend|weekends}, no isolated days, at most {1} days in a row ({2} only in exceptional cases).",
 "Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Comfort rules: at least {0} days off in a row, no isolated days, at most {1} days in a row ({2} only in exceptional cases).",
 "Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Comfort rules: no isolated days, at most {0} days in a row ({1} only in exceptional cases).",
-"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Shift hours × contract cost. People with no cost in their contract are not counted: enter the hourly cost in the report settings"
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Shift hours × contract cost. People with no cost in their contract are not counted: enter the hourly cost in the report settings",
+"{0} turno scoperto":"{0} uncovered shift",
+"posto scoperto nel mese":"place unfilled this month"
 }}

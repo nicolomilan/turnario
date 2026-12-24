@@ -4815,5 +4815,7 @@
 "Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Komfortregeln: mindestens {0} {0:freies Wochenende|freie Wochenenden}, keine einzelnen Arbeitstage, höchstens {1} Tage am Stück ({2} nur in Ausnahmefällen).",
 "Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Komfortregeln: mindestens {0} freie Tage am Stück, keine einzelnen Arbeitstage, höchstens {1} Tage am Stück ({2} nur in Ausnahmefällen).",
 "Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Komfortregeln: keine einzelnen Arbeitstage, höchstens {0} Tage am Stück ({1} nur in Ausnahmefällen).",
-"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Schichtstunden × Vertragskosten. Wer keine Kosten im Vertrag hat, wird nicht mitgezählt: Trag den Stundensatz in den Berichtseinstellungen ein"
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Schichtstunden × Vertragskosten. Wer keine Kosten im Vertrag hat, wird nicht mitgezählt: Trag den Stundensatz in den Berichtseinstellungen ein",
+"{0} turno scoperto":"{0} unbesetzte Schicht",
+"posto scoperto nel mese":"unbesetzter Platz im Monat"
 }}

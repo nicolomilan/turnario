@@ -36,24 +36,24 @@ export function breakGaps(seq, ids, shifts, n) {
 // minuti pagati di un turno: le ore (anche in due parti) meno la pausa
 export const minuti = (s) => Math.max(0, dura(s.start_time, s.end_time) + (s.start2 && s.end2 ? dura(s.start2, s.end2) : 0) - (s.break_min || 0));
 
-// Reparti di prova: ognuno ha le sue persone. Ogni turno: codice, nome, inizio, fine, persone, tono del blu (1 mattina … 4 notte), seconda parte.
+// Reparti di prova: ognuno ha le sue persone. Ogni turno: codice, nome, inizio, fine, persone, colore, seconda parte.
 // needs: [turno, giorno della settimana, persone]; closed: giorni di chiusura; fair: persone in più nei giorni di fiera.
 export const PRESETS = {
   fo: { tab: 'Reception hotel', name: 'Reception d’hotel 24 ore', staff: ['Anna', 'Luca', 'Sara', 'Marco', 'Giulia', 'Paolo', 'Elena'],
-    shifts: [['M', 'Mattina', '07:00', '15:30', 1, 1], ['C', 'Centrale', '10:30', '19:30', 1, 2], ['P', 'Pomeriggio', '15:00', '23:30', 1, 3], ['N', 'Notte', '23:00', '07:10', 1, 4]], fair: { P: 1 } },
+    shifts: [['M', 'Mattina', '07:00', '15:30', 1, '#D97706'], ['C', 'Centrale', '10:30', '19:30', 1, '#0F9F6E'], ['P', 'Pomeriggio', '15:00', '23:30', 1, '#2563EB'], ['N', 'Notte', '23:00', '07:10', 1, '#5B3FD1']], fair: { P: 1 } },
   hk: { tab: 'Pulizie camere', name: 'Pulizie delle camere d’hotel', staff: ['Rosa', 'Tiziana', 'Carlo', 'Irina', 'Teresa', 'Samuele', 'Lucia', 'Miriam'],
-    shifts: [['M', 'Camere', '09:30', '16:00', 3, 1], ['PA', 'Partenze', '09:30', '13:30', 0, 2], ['C', 'Couverture (sera)', '18:00', '21:00', 1, 4]],
+    shifts: [['M', 'Camere', '09:30', '16:00', 3, '#0F9F6E'], ['PA', 'Partenze', '09:30', '13:30', 0, '#0E7490'], ['C', 'Couverture (sera)', '18:00', '21:00', 1, '#B45309']],
     needs: [['PA', 6, 2], ['PA', 0, 2], ['PA', 5, 1]], fair: { M: 1 } },
   rist: { tab: 'Ristorante', group: 'rist', sub: 'Sala', name: 'Ristorante · sala', closed: [1], staff: ['Davide', 'Chiara', 'Omar', 'Martina', 'Pietro', 'Sofia', 'Andrea', 'Noemi', 'Simone', 'Valentina'],
-    shifts: [['PR', 'Pranzo', '11:00', '15:30', 2, 1], ['CE', 'Cena', '18:00', '23:30', 3, 3], ['CH', 'Cena e chiusura sala', '18:30', '00:30', 1, 4], ['SP', 'Spezzato', '11:00', '15:00', 0, 2, '19:00', '23:00']],
+    shifts: [['PR', 'Pranzo', '11:00', '15:30', 2, '#D1365A'], ['CE', 'Cena', '18:00', '23:30', 3, '#A21CAF'], ['CH', 'Cena e chiusura sala', '18:30', '00:30', 1, '#6D28D9'], ['SP', 'Spezzato', '11:00', '15:00', 0, '#0E7490', '19:00', '23:00']],
     needs: [['PR', 2, 1], ['CE', 2, 1], ['PR', 5, 3], ['CE', 5, 4], ['PR', 6, 3], ['CE', 6, 4], ['PR', 0, 2], ['SP', 0, 1], ['CE', 0, 1]], fair: { CE: 1 } },
   cuc: { group: 'rist', sub: 'Cucina', name: 'Ristorante · cucina', closed: [1], staff: ['Giorgio', 'Fatima', 'Riccardo', 'Cristina', 'Hassan', 'Lorenzo', 'Gloria', 'Edoardo'],
-    shifts: [['PP', 'Preparazione', '07:30', '13:30', 1, 1], ['PR', 'Pranzo', '10:00', '15:00', 2, 2], ['CE', 'Cena', '17:00', '23:00', 2, 4], ['SC', 'Spezzato', '10:00', '14:00', 0, 3, '18:00', '22:00']],
+    shifts: [['PP', 'Preparazione', '07:30', '13:30', 1, '#0F9F6E'], ['PR', 'Pranzo', '10:00', '15:00', 2, '#D1365A'], ['CE', 'Cena', '17:00', '23:00', 2, '#A21CAF'], ['SC', 'Spezzato', '10:00', '14:00', 0, '#0E7490', '18:00', '22:00']],
     needs: [['PR', 2, 1], ['CE', 2, 1], ['CE', 5, 3], ['CE', 6, 3], ['SC', 0, 1], ['CE', 0, 1], ['PP', 0, 0]], fair: { CE: 1 } },
   rbar: { group: 'rist', sub: 'Bar', name: 'Ristorante · bar', closed: [1], staff: ['Stefano', 'Ilaria', 'Greta', 'Nicola'], lend: { i: 3, days: 15, on: [5, 6, 0], from: 'dalla sala' },
-    shifts: [['BP', 'Bar pranzo', '11:00', '15:30', 1, 1], ['BS', 'Bar sera', '18:00', '24:00', 1, 4]], needs: [['BS', 5, 2], ['BS', 6, 2]] },
+    shifts: [['BP', 'Bar pranzo', '11:00', '15:30', 1, '#D97706'], ['BS', 'Bar sera', '18:00', '24:00', 1, '#2563EB']], needs: [['BS', 5, 2], ['BS', 6, 2]] },
   bar: { tab: 'Caffetteria', name: 'Caffetteria · orari insoliti', staff: ['Alessia', 'Matteo', 'Irene', 'Karim', 'Beatrice', 'Tommaso'],
-    shifts: [['A', 'Apertura', '05:45', '13:45', 1, 1], ['CO', 'Colazioni', '07:00', '10:30', 1, 2], ['SP', 'Spezzato', '07:00', '10:00', 0, 3, '16:00', '20:00'], ['P', 'Pomeriggio', '13:30', '19:30', 1, 4]],
+    shifts: [['A', 'Apertura', '05:45', '13:45', 1, '#D97706'], ['CO', 'Colazioni', '07:00', '10:30', 1, '#C2410C'], ['SP', 'Spezzato', '07:00', '10:00', 0, '#0E7490', '16:00', '20:00'], ['P', 'Pomeriggio', '13:30', '19:30', 1, '#2563EB']],
     needs: [['SP', 5, 1], ['SP', 6, 1], ['SP', 0, 1]], fair: { CO: 1 } },
 };
 
@@ -65,7 +65,7 @@ const VERSIONI = [
 // Il mese di un reparto in tre versioni. T traduce i nomi dei turni; fiera: quattro giorni con più persone; persone: quante (di base quelle del reparto)
 export function mese(p, y, m, { T = (x) => x, fiera = false, persone = p.staff.length, seme = 1 } = {}) {
   const n = new Date(y, m, 0).getDate(), dow = (d) => new Date(y, m - 1, d + 1).getDay(), ids = Array.from({ length: persone }, (_, i) => 'p' + i), closed = p.closed || [];
-  const shifts = p.shifts.map(([code, name, start_time, end_time, need, tono, start2, end2]) => ({ code, name: T(name), start_time, end_time, start2: start2 || null, end2: end2 || null, need, tono, break_min: breakOf(code, start_time, end_time, !!start2), optional: name === 'Centrale' }));
+  const shifts = p.shifts.map(([code, name, start_time, end_time, need, color, start2, end2]) => ({ code, name: T(name), start_time, end_time, start2: start2 || null, end2: end2 || null, need, color, break_min: breakOf(code, start_time, end_time, !!start2), optional: name === 'Centrale' }));
   const needs = [...(p.needs || []), ...closed.flatMap((w) => p.shifts.map((x) => [x[0], w, 0]))], fair = [];
   if (fiera) { let d = 9; while (d < n && dow(d) !== 4) d++; for (let k = d; k < Math.min(n, d + 4); k++) fair.push(k); } // da giovedì a domenica, a metà mese
   const plus = (d) => (fair.includes(d) && !(closed.length && dow(d) === 0) ? p.fair || {} : {}); // chi chiude il lunedì riposa di domenica o di martedì: la domenica niente persone in più

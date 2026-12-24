@@ -7,7 +7,7 @@ Riferimento scelto dal titolare: livello di cura di Apple, struttura classica de
 - Scuro (dal 19/12/2026, B · Nero): fondo #000000, tessere #121214 / #18191C, testo #F2F3F5, secondario #9EA3AB, linee #2A2C31. Luci e sfumature solo in blu (#0A66C2, #1A73D9, #3D8BEB, #6CB4FF), anche la pillola delle novità.
 - Accento: blu del logo #0A66C2 (pulsanti, tessera "occupazione", bordo del piano Completo). Link su scuro #6CB4FF.
 - Sfumatura del marchio (`--grad`) per i dettagli che devono brillare (titolo d'apertura, numeri, barre, bordi luminosi), solo nei blu: chiaro #004F9E → #0A66C2 → #3D8BEB; scuro, più luminosa, #B9DAFF → #6CB4FF → #1A73D9. Mai sul testo lungo.
-- Colori dei turni presi dai reparti dell'app (mattina ambra, pomeriggio blu, notte viola).
+- Colori dei turni (dal 24/12/2026, com'erano fino alla v153): ogni turno ha la sua tinta piena con la sigla bianca, e i turni sono la sola cosa colorata dell'app e del sito. Di partenza: mattina #D97706, pomeriggio #2563EB, notte #4C1D95 (sul sito #5B3FD1), colazione e centrale #0F9F6E, sera #BE123C, giornata #0E7490. Il colore è salvato per ogni turno dell'hotel (`shift_types.color`); nello stesso reparto due turni non hanno mai la stessa tinta (`coloraTurni` in `index.html`). Tutto il resto resta nero, grigio e blu. Rosso solo per avvisi, festivi e "non posso".
 
 ## App (index.html), stesso stile dal 19/12/2026 (v153)
 - Accento #0A66C2 (testo blu #0A5DB0; su scuro #1A73D9, testo #6CB4FF). Fondo chiaro #F2F2F7 in tinta unita con un alone blu leggerissimo in cima (niente luci colorate); scuro nero #000000 con tessere #121214, solo blu. Pagina di accesso nel tema scuro: per ora restano le luci calde di prima.

@@ -1,4 +1,4 @@
-<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4 e poster-it.jpg; per ora solo italiano). Stile del sito (23/12/2026): nero, grigi e gradazioni del blu dell'app; turni in quattro toni di blu, dalla mattina chiara alla notte scura, con riposi di almeno due giorni; nomi diversi per reparto. Per rifarlo: servi la cartella del repository (node .claude/mcp/anteprima.mjs) e apri a 1920×1080 http://127.0.0.1:4321/docs/video-presentazione.html?lang=it (logo e schermate arrivano da ../icons e ../sito/img, il carattere Inter da jsdelivr); aspetta window.READY, poi per ogni fotogramma (DUR secondi a 30 fps) chiama seek(t) e fai lo screenshot. Il video di dicembre 2026 è fatto così con Playwright + Edge senza profilo, codificando in H.264 dentro il browser (WebCodecs con l'encoder hardware, + mp4-muxer con moov in testa), senza ffmpeg. QP scelto fotogramma per fotogramma: 30 quando l'immagine è ferma, fino a 37 nelle dissolvenze e nei movimenti grandi. Fotogrammi chiave (QP 30) subito dopo ogni dissolvenza (s 6.3, 15.1, 21.1, 26.2, 30, 34.1, 43.1, 51.1, 59.1, 64.6, 69.1, 75.3: senza, restano scie della scena prima sullo sfondo bianco) e quando ogni scena è ferma (s 12.4, 19.1, 39.8, 49.1, 56.3, 62.7, 66.6, 72.5, 77.8: senza, resta la qualità bassa del movimento). Se cambiano i tempi delle scene, vanno spostati anche questi. Risultato: circa 3,8 MB per 81 s. Il file è 1920×1088: 4 righe ripetute sopra e 4 sotto, perché a 1080 l'encoder del browser lascia una riga verde in fondo; sul sito il riquadro 16:9 con object-fit:cover mostra esattamente i 1920×1080 della pagina. Poster: il fotogramma a 5 s in JPEG. -->
+<!-- Sorgente del video di presentazione (sito/video/turnario-it.mp4 e poster-it.jpg; per ora solo italiano). Stile del sito (23/12/2026): nero, grigi e gradazioni del blu dell'app; solo i turni sono colorati, uno per tinta (24/12/2026), con riposi di almeno due giorni; nomi diversi per reparto. Per rifarlo: servi la cartella del repository (node .claude/mcp/anteprima.mjs) e apri a 1920×1080 http://127.0.0.1:4321/docs/video-presentazione.html?lang=it (logo e schermate arrivano da ../icons e ../sito/img, il carattere Inter da jsdelivr); aspetta window.READY, poi per ogni fotogramma (DUR secondi a 30 fps) chiama seek(t) e fai lo screenshot. Il video di dicembre 2026 è fatto così con Playwright + Edge senza profilo, codificando in H.264 dentro il browser (WebCodecs con l'encoder hardware, + mp4-muxer con moov in testa), senza ffmpeg. QP scelto fotogramma per fotogramma: 30 quando l'immagine è ferma, fino a 37 nelle dissolvenze e nei movimenti grandi. Fotogrammi chiave (QP 30) subito dopo ogni dissolvenza (s 6.3, 15.1, 21.1, 26.2, 30, 34.1, 43.1, 51.1, 59.1, 64.6, 69.1, 75.3: senza, restano scie della scena prima sullo sfondo bianco) e quando ogni scena è ferma (s 12.4, 19.1, 39.8, 49.1, 56.3, 62.7, 66.6, 72.5, 77.8: senza, resta la qualità bassa del movimento). Se cambiano i tempi delle scene, vanno spostati anche questi. Risultato: circa 3,8 MB per 81 s. Il file è 1920×1088: 4 righe ripetute sopra e 4 sotto, perché a 1080 l'encoder del browser lascia una riga verde in fondo; sul sito il riquadro 16:9 con object-fit:cover mostra esattamente i 1920×1080 della pagina. Poster: il fotogramma a 5 s in JPEG. -->
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8">
 <style>
@@ -234,7 +234,7 @@ en:{tag1:"This month's shifts.",tag2:'Done for you.',any:'For hotels, restaurant
  fpp:'up to 10 employees<br>with ads',f15:'up to 15 employees',fun:'unlimited employees',eur:v=>'€'+(v%1?v.toFixed(2):v),
  fine:'Prices exclude VAT. Paid plans: one-year subscription, paid monthly, + €195 setup.',
  end1:'Next month,',end2:'let Turnario do it.',endu:'nicolomilan.github.io/turnario'}}[LANG];
-const COL={M:['#DCEBFF','#0A4C94'],C:['#B5D6FF','#083F7C'],P:['#1A73D9','#fff'],N:['#0B3763','#fff']};
+const COL={M:['#D97706','#fff'],C:['#0F9F6E','#fff'],P:['#2563EB','#fff'],N:['#5B3FD1','#fff']};
 const PL=['PPRRMMMMMRRPPP','MMRRPPPPPRRMMM','RRCCCCCRRPPPNN','CCRRNNNRRMMCCC','MMMMMRRPPPRRCC','NNNNRRCCCCCRRR','PPPPPRRNNNNNRR'];
 const NM=['Anna','Luca','Sara','Marco','Giulia','Paolo','Elena'];
 const st=(d,k,t,o)=>`--d:${d}s;${k?`--k:${k};`:''}${t?`--t:${t}s;`:''}${o!=null?`--o:${o}s;`:''}`;
@@ -250,7 +250,7 @@ const ico=(k,c,cls)=>`<span class="ico${cls?' '+cls:''}" style="--c:${c}">${svg(
 function grid(t0){let h=`<div class="gr" style="margin-bottom:10px"><div></div>${[...Array(14).keys()].map(i=>`<div class="hd">${T.wd[i%7]}<br><b style="color:#1d1d1f;font-size:22px">${i+1}</b></div>`).join('')}</div>`;
  PL.forEach((r,y)=>{h+=`<div class="gr" style="margin-bottom:8px"><div class="n">${NM[y]}</div>${r.split('').map((c,x)=>c==='R'?`<div class="cell e"></div>`:`<div class="cell fx" style="${st((t0+(x*7+y)*0.022).toFixed(3),'drop',.5)}background:${COL[c][0]};color:${COL[c][1]}">${c}</div>`).join('')}</div>`});return h}
 /* le tre versioni in piccolo, come sul sito: quattro persone per dieci giorni, mai un riposo da solo */
-const MG=['11111..333..3333..11333..4444444..1111..','1111..444433..1111....44444...333..33333','33333..111111..33333..1111..3344444..111'],BARRE={1:'#9CCBFF',3:'#1A73D9',4:'#0B3763'};
+const MG=['11111..333..3333..11333..4444444..1111..','1111..444433..1111....44444...333..33333','33333..111111..33333..1111..3344444..111'],BARRE={1:'#D97706',3:'#2563EB',4:'#5B3FD1'};
 const mg=k=>MG[k].split('').map(c=>`<i style="background:${BARRE[c]||'#e5e5ea'}"></i>`).join('');
 const bars=[...Array(30).keys()].map(i=>{const v=.35+.5*Math.abs(Math.sin(i*.45))+(i%7>4?.12:0);return Math.min(.97,v)});
 /* gradazione di blu in un punto (0–1) */
@@ -297,7 +297,7 @@ H+=`<div class="scene tile" style="--s:${S3}s;--e:${S3+12.4}s"><div class="h2 fx
    <div class="file" style="left:150px;top:240px;animation:fly 1.8s var(--E) ${S3+1.4}s both;--x:150px;--y:185px"><span style="color:#0A66C2;display:flex">${svg('img',1.7)}</span>${T.fx3}</div>
    <div class="okp fx" style="${st(S3+3.3,'pop',.8)}"><i class="ck" style="--c:#0A66C2">${svg('check',2.6)}</i>${T.imp}</div>
    <div class="sk fx" style="${st(S3+2.3,'upS',.8)}"><div class="skh"><b>${T.rep}</b><span>${T.repS}</span></div>
-    ${skr('Marta',0,'#9CCBFF 0.00% 35.71%,transparent 35.71% 50.00%,#1A73D9 50.00% 85.71%,transparent 85.71% 100.00%')}${skr('Enrico',1,'#0B3763 0.00% 14.29%,transparent 14.29% 28.57%,#9CCBFF 28.57% 64.29%,transparent 64.29% 78.57%,#9CCBFF 78.57% 100.00%')}${skr('Silvia',2,'#9CCBFF 0.00% 21.43%,transparent 21.43% 35.71%,#1A73D9 35.71% 71.43%,transparent 71.43% 85.71%,#1A73D9 85.71% 100.00%')}${skr('Diego',3,'transparent 0.00% 14.29%,#0B3763 14.29% 50.00%,transparent 50.00% 64.29%,#9CCBFF 64.29% 100.00%')}</div></div>
+    ${skr('Marta',0,'#D97706 0.00% 35.71%,transparent 35.71% 50.00%,#2563EB 50.00% 85.71%,transparent 85.71% 100.00%')}${skr('Enrico',1,'#5B3FD1 0.00% 14.29%,transparent 14.29% 28.57%,#D97706 28.57% 64.29%,transparent 64.29% 78.57%,#D97706 78.57% 100.00%')}${skr('Silvia',2,'#D97706 0.00% 21.43%,transparent 21.43% 35.71%,#2563EB 35.71% 71.43%,transparent 71.43% 85.71%,#2563EB 85.71% 100.00%')}${skr('Diego',3,'transparent 0.00% 14.29%,#5B3FD1 14.29% 50.00%,transparent 50.00% 64.29%,#D97706 64.29% 100.00%')}</div></div>
   <div class="vis" style="--d:${S3+4.6}s;--o:${S3+8.3}s">
    <div class="mini" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanL 1s var(--E) ${S3+5.6}s forwards"><b>${T.v1}</b><div class="mg">${mg(0)}</div></div>
    <div class="mini r" style="animation:pop .8s var(--E) ${S3+4.8}s both,fanR 1s var(--E) ${S3+5.6}s forwards"><b>${T.v3}</b><div class="mg">${mg(1)}</div></div>
@@ -318,8 +318,8 @@ H+=`<div class="scene" style="--s:${S4}s;--e:${S4+8.4}s">
  <div class="bul fx" style="left:150px;top:515px;--c:#1A73D9;${st(S4+2.9,'left',.9)}"><i></i>${T.k2}</div>
  <div class="bul fx" style="left:150px;top:600px;--c:#3D8BEB;${st(S4+3.4,'left',.9)}"><i></i>${T.k3}</div>
  <div class="bul fx" style="left:150px;top:685px;--c:#004F9E;${st(S4+3.9,'left',.9)}"><i></i>${T.k4}</div>
- <div class="fx" style="${st(S4+.6,'rise',1.6)}">${galaxy('../sito/img/tel-mese-light.jpg?v=4','left:1010px;top:178px')}</div>
- <div class="fx" style="${st(S4+.85,'rise',1.6)}">${iphone('../sito/img/tel-richiedi-light.jpg?v=3','','left:1420px;top:232px')}</div>
+ <div class="fx" style="${st(S4+.6,'rise',1.6)}">${galaxy('../sito/img/tel-mese-light.jpg?v=158','left:1010px;top:178px')}</div>
+ <div class="fx" style="${st(S4+.85,'rise',1.6)}">${iphone('../sito/img/tel-richiedi-light.jpg?v=158','','left:1420px;top:232px')}</div>
  <div class="noti fx" style="left:1000px;width:800px;top:40px;${st(S4+4.8,'notiIn',.9)}"><img src="../icons/icon-192.png" alt=""><div><b>Turnario</b><span>${T.n1}</span></div></div></div>`;
 /* S5 43–51: cambi senza telefonate */
 const S5=43;
@@ -336,7 +336,7 @@ H+=`<div class="scene dark" style="--s:${S6}s;--e:${S6+7.4}s">
  <div class="aur" style="left:820px;top:-40px;width:1160px;height:1160px;background:radial-gradient(closest-side at 34% 36%,rgba(108,180,255,.35),transparent),radial-gradient(closest-side at 68% 62%,rgba(26,115,217,.5),transparent),radial-gradient(circle,rgba(45,140,235,.5),rgba(10,102,194,.18) 40%,transparent 68%)"></div>
  <div class="h2 fx" style="position:absolute;left:150px;top:150px;width:840px;${st(S6+.3)}">${T.dir}</div>
  ${dc('inbox','#3D8BEB',T.d1,T.d1s,420,S6+2.2)}${dc('hist','#1A73D9',T.d2,T.d2s,548,S6+2.9)}${dc('chat','#6CB4FF',T.d3,T.d3s,676,S6+3.6)}${dc('fold','#9CCBFF',T.d4,T.d4s,804,S6+4.3)}
- <div class="fx" style="${st(S6+.6,'rise',1.6)}">${iphone('../sito/img/tel-oggi-dark.jpg?v=3','dk','left:1200px;top:105px;width:410px')}</div></div>`;
+ <div class="fx" style="${st(S6+.6,'rise',1.6)}">${iphone('../sito/img/tel-oggi-dark.jpg?v=158','dk','left:1200px;top:105px;width:410px')}</div></div>`;
 /* S7 59–64: negli hotel, il personale dall'occupazione */
 const S7=59;
 H+=`<div class="scene" style="--s:${S7}s;--e:${S7+4.9}s"><div class="c h2 fx" style="top:90px;${st(S7+.3)}">${T.hotel}</div><div class="c sub fx" style="top:220px;${st(S7+.7)}">${T.occ}</div>

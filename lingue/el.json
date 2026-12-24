@@ -4821,5 +4821,7 @@
 "Regole di comodità: almeno {0} weekend liberi, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Κανόνες άνεσης: τουλάχιστον {0} {0:ελεύθερο Σαββατοκύριακο|ελεύθερα Σαββατοκύριακα}, χωρίς μεμονωμένες μέρες, έως {1} συνεχόμενες μέρες ({2} μόνο σε εξαιρετικές περιπτώσεις).",
 "Regole di comodità: almeno {0} riposi di fila, niente giorni isolati, massimo {1} giorni di fila ({2} solo in casi eccezionali).":"Κανόνες άνεσης: τουλάχιστον {0} συνεχόμενα ρεπό, χωρίς μεμονωμένες μέρες, έως {1} συνεχόμενες μέρες ({2} μόνο σε εξαιρετικές περιπτώσεις).",
 "Regole di comodità: niente giorni isolati, massimo {0} giorni di fila ({1} solo in casi eccezionali).":"Κανόνες άνεσης: χωρίς μεμονωμένες μέρες, έως {0} συνεχόμενες μέρες ({1} μόνο σε εξαιρετικές περιπτώσεις).",
-"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Ώρες βαρδιών × κόστος σύμβασης. Όποιος δεν έχει κόστος στη σύμβαση δεν υπολογίζεται: δήλωσε το ωριαίο κόστος στις ρυθμίσεις της αναφοράς"
+"Ore dei turni × costo del contratto. Chi non ha un costo nel contratto non è contato: indica il costo orario nelle impostazioni del report":"Ώρες βαρδιών × κόστος σύμβασης. Όποιος δεν έχει κόστος στη σύμβαση δεν υπολογίζεται: δήλωσε το ωριαίο κόστος στις ρυθμίσεις της αναφοράς",
+"{0} turno scoperto":"{0} ακάλυπτη βάρδια",
+"posto scoperto nel mese":"ακάλυπτη θέση τον μήνα"
 }}

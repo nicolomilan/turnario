@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="icons/sito-logo.svg?v=3">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/sito-192.png?v=3">
 <link rel="apple-touch-icon" href="icons/sito-apple-touch.png?v=3">
-<link rel="modulepreload" href="prova.js?v=5">
+<link rel="modulepreload" href="prova.js?v=6">
 <script>(function(d){var t=null;try{t=sessionStorage.getItem('turnario-tema-sito')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark'){d.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#000000'}})(document.documentElement)</script>
 <style>
 
@@ -90,10 +90,9 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:1000px;fo
 .g .tot{width:52px;color:var(--ink3);font-weight:600}
 .g tbody tr+tr td{border-top:1px solid var(--line2)}
 /* turni in quattro toni del blu: mattina chiara, notte scura. Il primo colore è il fondo, il secondo la lettera, il terzo le barre */
-.t1{--tb:#DCEBFF;--tf:#0A4C94;--tl:#9CCBFF}.t2{--tb:#B5D6FF;--tf:#083F7C;--tl:#5AA2F0}.t3{--tb:#1A73D9;--tf:#fff;--tl:#1A73D9}.t4{--tb:#0B3763;--tf:#fff;--tl:#0B3763}
-[data-theme=dark] .t1{--tb:#8FC3FF;--tf:#05264A;--tl:#B9DAFF}[data-theme=dark] .t2{--tb:#4E97EA;--tf:#04203F;--tl:#6CB4FF}[data-theme=dark] .t3{--tb:#1A5FB4;--tf:#fff;--tl:#1A73D9}[data-theme=dark] .t4{--tb:#1B2A3D;--tf:#9CCBFF;--tl:#2C4E78}
-.legend i.t1,.legend i.t2,.legend i.t3,.legend i.t4{background:var(--tb)}
-.g td.c span{display:grid;place-items:center;margin:0 auto;background:var(--tb);color:var(--tf);width:calc(100% - 6px);max-width:30px;height:28px;border-radius:8px;font-weight:700;font-size:13px}
+/* i turni sono le sole cose colorate della pagina: ognuno ha la sua tinta, vedi prova.js */
+.legend i.tt{background:var(--tb)}
+.g td.c span{display:grid;place-items:center;margin:0 auto;background:var(--tb);color:#fff;width:calc(100% - 6px);max-width:30px;height:28px;border-radius:8px;font-weight:700;font-size:13px}
 .g td.r span{color:var(--line);font-weight:400}
 .kpi{display:flex;gap:clamp(18px,4vw,48px);flex-wrap:wrap;margin-top:18px;color:var(--ink3);font-size:15px}
 .kpi b{color:var(--ink);font-weight:600;font-size:17px;margin-right:4px}
@@ -253,7 +252,7 @@ b.addEventListener('click',function(){var t=d.dataset.theme==='dark'?'light':'da
 var mq=matchMedia('(prefers-color-scheme: dark)'),fm=function(e){try{sessionStorage.removeItem('turnario-tema-sito')}catch(_){}set(e.matches?'dark':'light')};if(mq.addEventListener)mq.addEventListener('change',fm);else if(mq.addListener)mq.addListener(fm)})();
 </script>
 <script type="module">
-import { PRESETS, mese, gapsOf, breakGaps } from './prova.js?v=5';
+import { PRESETS, mese, gapsOf, breakGaps } from './prova.js?v=6';
 let MAX = 7; const MIN = 5, REP = Object.fromEntries(Object.entries(PRESETS).filter(([k]) => k !== 'rbar')); // il bar del ristorante ha solo quattro persone: resta sul sito
 const T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
 const WD = (() => { const f = new Intl.DateTimeFormat(LOC, { weekday: 'short' }); return [...Array(7).keys()].map((k) => f.format(new Date(2024, 0, 7 + k)).replace('.', '')); })();
@@ -302,11 +301,11 @@ function paint(anim) {
   $('#hint').textContent = T(v.hint);
   $('#tabs').innerHTML = V.map((x, i) => `<button type="button" role="tab" aria-selected="${i === tab}" data-tab="${i}">${esc(T(x.label))}</button>`).join('');
   const days = [...Array(n).keys()]; let k = 0;
-  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''}">${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(labels[i])}</th>${r.seq[e].map((c) => c === 'R' ? '<td class="r"><span>·</span></td>' : `<td class="c" title="${esc(labels[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}${byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : ''}"><span class="t${byc[c].tono}" style="--d:${k++}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td></tr>`).join('')}</tbody>`;
+  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''}">${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(labels[i])}</th>${r.seq[e].map((c) => c === 'R' ? '<td class="r"><span>·</span></td>' : `<td class="c" title="${esc(labels[i])} · ${esc(byc[c].name)} ${byc[c].start_time}–${byc[c].end_time}${byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : ''}"><span style="--tb:${byc[c].color};--d:${k++}">${esc(c)}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill', 'idle'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
   const gaps = gapsOf(r.seq, ids, shifts, needs, n, dow), bg = breakGaps(r.seq, ids, shifts, n);
   if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td></tr>`);
-  $('#legend').innerHTML = shifts.map((s) => `<span><i class="t${s.tono}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.closed ? `<span>${esc(T('Chiuso il lunedì'))}</span>` : '');
+  $('#legend').innerHTML = shifts.map((s) => `<span><i class="tt" style="--tb:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span>· ${esc(T('libero'))}</span>` + (p.closed ? `<span>${esc(T('Chiuso il lunedì'))}</span>` : '');
   const warn = [];
   const miss = gaps.reduce((a, x) => a + x.reduce((b, g) => b + g.k, 0), 0);
   if (miss) warn.push(T('Mancano persone in {n} turni: li vedi nella riga rossa.', { n: miss }));

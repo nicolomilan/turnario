@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="icons/sito-logo.svg?v=3">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/sito-192.png?v=3">
 <link rel="apple-touch-icon" href="icons/sito-apple-touch.png?v=3">
-<link rel="modulepreload" href="prova.js?v=5">
+<link rel="modulepreload" href="prova.js?v=6">
 <style>
 :root{
   --bg:#fff;--tile:#f5f5f7;--tile2:#fff;--ink:#1d1d1f;--ink2:#424245;--ink3:#6e6e73;--line:#d2d2d7;--line2:#e8e8ed;
@@ -108,10 +108,10 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:1000px;fo
 .g thead th.ev{background:color-mix(in srgb,var(--blue) 14%,transparent)}.g td.ev{background:color-mix(in srgb,var(--blue) 7%,transparent)}.evdot{background:color-mix(in srgb,var(--blue) 12%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--blue) 45%,transparent)}
 .g tbody tr+tr td{border-top:1px solid var(--line2)}
 /* turni in quattro toni del blu: mattina chiara, notte scura. Il primo colore è il fondo, il secondo la lettera, il terzo le barre */
-.t1{--tb:#DCEBFF;--tf:#0A4C94;--tl:#9CCBFF}.t2{--tb:#B5D6FF;--tf:#083F7C;--tl:#5AA2F0}.t3{--tb:#1A73D9;--tf:#fff;--tl:#1A73D9}.t4{--tb:#0B3763;--tf:#fff;--tl:#0B3763}
-[data-theme=dark] .t1{--tb:#8FC3FF;--tf:#05264A;--tl:#B9DAFF}[data-theme=dark] .t2{--tb:#4E97EA;--tf:#04203F;--tl:#6CB4FF}[data-theme=dark] .t3{--tb:#1A5FB4;--tf:#fff;--tl:#1A73D9}[data-theme=dark] .t4{--tb:#1B2A3D;--tf:#9CCBFF;--tl:#2C4E78}
-.legend i.t1,.legend i.t2,.legend i.t3,.legend i.t4{background:var(--tb)}
-.g td.c span{display:grid;place-items:center;margin:0 auto;background:var(--tb);color:var(--tf);width:calc(100% - 6px);max-width:30px;height:28px;border-radius:8px;font-weight:700;font-size:13px}
+/* i turni sono le sole cose colorate della pagina: ognuno ha la sua tinta (reparti di prova: prova.js) */
+.t1{--tb:#D97706}.t2{--tb:#0F9F6E}.t3{--tb:#2563EB}.t4{--tb:#5B3FD1}
+.legend i.tt{background:var(--tb)}
+.g td.c span{display:grid;place-items:center;margin:0 auto;background:var(--tb);color:#fff;width:calc(100% - 6px);max-width:30px;height:28px;border-radius:8px;font-weight:700;font-size:13px}
 .g td.r span{color:var(--line);font-weight:400}
 .kpi{display:flex;gap:clamp(18px,4vw,48px);flex-wrap:wrap;margin-top:18px;color:var(--ink3);font-size:15px}
 .kpi b{color:var(--ink);font-weight:600;font-size:17px;margin-right:4px}
@@ -422,7 +422,7 @@ html.anim.pinm .n3{transform:translateY(calc((1 - clamp(0,var(--p) * 3 - 2,1)) *
 .skr{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px;height:30px;opacity:clamp(0,calc(var(--p) * 5 - 1.2 - var(--n) * .7),1)}
 .skr i{font-style:normal;font-weight:600;font-size:14px}
 .skr u{height:12px;border-radius:6px;background:var(--sg);transform-origin:0 50%;transform:scaleX(clamp(0,calc(var(--p) * 4 - 1.4 - var(--n) * .5),1))}
-.s1{--b1:#9CCBFF;--b3:#1A73D9;--b4:#0B3763}[data-theme=dark] .s1{--b1:#B9DAFF;--b4:#2C4E78}
+.s1{--b1:#D97706;--b3:#2563EB;--b4:#5B3FD1}
 .skr:nth-of-type(2){--sg:linear-gradient(90deg,var(--b1) 0.00% 35.71%,transparent 35.71% 50.00%,var(--b3) 50.00% 85.71%,transparent 85.71% 100.00%)}
 .skr:nth-of-type(3){--sg:linear-gradient(90deg,var(--b4) 0.00% 14.29%,transparent 14.29% 28.57%,var(--b1) 28.57% 64.29%,transparent 64.29% 78.57%,var(--b1) 78.57% 100.00%)}
 .skr:nth-of-type(4){--sg:linear-gradient(90deg,var(--b1) 0.00% 21.43%,transparent 21.43% 35.71%,var(--b3) 35.71% 71.43%,transparent 71.43% 85.71%,var(--b3) 85.71% 100.00%)}
@@ -434,7 +434,7 @@ html.anim.pinm .n3{transform:translateY(calc((1 - clamp(0,var(--p) * 3 - 2,1)) *
 .mini.sel{z-index:2;box-shadow:0 30px 60px -24px rgba(0,40,100,.5)}
 .mini.sel::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 3px var(--blue);opacity:clamp(0,calc((var(--p) - .6) * 2.7),1);pointer-events:none}
 .mg{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
-.mg i{aspect-ratio:1;border-radius:4px;background:var(--tl,var(--line2))}
+.mg i{aspect-ratio:1;border-radius:4px;background:var(--tb,var(--line2))}
 .lock{position:absolute;inset:0;padding:8% 9%;color:#fff;text-align:center;background:radial-gradient(120% 80% at 20% 0%,#4DA3FF 0%,#0A66C2 40%,#062a57 100%)}
 .clock{font-size:clamp(56px,7vw,92px);font-weight:700;letter-spacing:-.04em;line-height:1;margin-top:4%}
 .date{font-weight:500;opacity:.85;margin-top:6px}
@@ -638,7 +638,7 @@ html.ivon .mhint{opacity:0!important}
     <div class="wrap">
       <h2 class="h2 center">Turnario, in poco più di un minuto.</h2>
       <div class="vbox">
-        <video id="film" playsinline preload="none" poster="sito/video/poster-it.jpg?v=154" width="1920" height="1080"><source src="sito/video/turnario-it.mp4?v=154" type="video/mp4"></video>
+        <video id="film" playsinline preload="none" poster="sito/video/poster-it.jpg?v=158" width="1920" height="1080"><source src="sito/video/turnario-it.mp4?v=158" type="video/mp4"></video>
         <button class="vplay" type="button" aria-label="Guarda il video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
       </div>
     </div>
@@ -676,8 +676,8 @@ html.ivon .mhint{opacity:0!important}
         <p class="sub" style="margin:18px auto 0;max-width:36ch">Ognuno vede i suoi turni sul telefono e chiede ferie e permessi dall'app.</p>
       </div>
       <div class="phones">
-        <div class="phone gal"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="cam"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><svg viewBox="0 0 12 12"><path d="M12 0v12H0z"/></svg><em>87%</em></span></div><img class="ld-l" src="sito/img/tel-mese-light.jpg?v=4" alt="La schermata I miei turni di gennaio, con il prossimo turno e la settimana." width="780" height="1514" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/tel-mese-dark.jpg?v=4" alt="La schermata I miei turni di gennaio, con il prossimo turno e la settimana." width="780" height="1514" loading="lazy" decoding="async"><div class="nav3" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 6v12M12 6v12M17 6v12"/></svg><svg viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="4.5"/></svg><svg viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></div></div></div></div>
-        <div class="phone iph"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img class="ld-l" src="sito/img/tel-richiedi-light.jpg?v=3" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="780" height="1588" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/tel-richiedi-dark.jpg?v=3" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="780" height="1588" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
+        <div class="phone gal"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="cam"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><svg viewBox="0 0 12 12"><path d="M12 0v12H0z"/></svg><em>87%</em></span></div><img class="ld-l" src="sito/img/tel-mese-light.jpg?v=158" alt="La schermata I miei turni di gennaio, con il prossimo turno e la settimana." width="780" height="1514" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/tel-mese-dark.jpg?v=158" alt="La schermata I miei turni di gennaio, con il prossimo turno e la settimana." width="780" height="1514" loading="lazy" decoding="async"><div class="nav3" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 6v12M12 6v12M17 6v12"/></svg><svg viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="4.5"/></svg><svg viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></div></div></div></div>
+        <div class="phone iph"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img class="ld-l" src="sito/img/tel-richiedi-light.jpg?v=158" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="780" height="1588" loading="lazy" decoding="async"><img class="ld-d" src="sito/img/tel-richiedi-dark.jpg?v=158" alt="La schermata Chiedi un giorno libero, con la spiegazione dei tre passaggi." width="780" height="1588" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
       </div>
       <div class="trio four">
         <div><h3>Disponibilità</h3><p>Prima del mese si segnano i giorni "non posso" o "preferirei libero", e Turnario ne tiene conto.</p></div>
@@ -700,7 +700,7 @@ html.ivon .mhint{opacity:0!important}
           <div><h3>Registro provvedimenti</h3><p>Ogni errore o mancanza resta nella cartella del dipendente, con le prove. Niente si cancella.</p></div>
         </div>
       </div>
-      <div class="phone iph dk"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img src="sito/img/tel-oggi-dark.jpg?v=3" alt="La schermata In turno di oggi: Front Office con mattina, pomeriggio e notte." width="780" height="1588" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
+      <div class="phone iph dk"><div class="dev"><div class="scr"><div class="sb"><span class="tm">9:41</span><i class="isl"></i><span class="ic" aria-hidden="true"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.5 1.5a4.4 4.4 0 0 0-6.2 0zM1 4.4a9.9 9.9 0 0 1 14 0l-1.4 1.4a7.9 7.9 0 0 0-11.2 0z"/></svg><b class="bat"><i></i></b></span></div><img src="sito/img/tel-oggi-dark.jpg?v=158" alt="La schermata In turno di oggi: Front Office con mattina, pomeriggio e notte." width="780" height="1588" loading="lazy" decoding="async"><i class="home" aria-hidden="true"></i></div></div></div>
     </div>
   </section>
 
@@ -1112,7 +1112,7 @@ b.addEventListener('click',function(){box.classList.add('playing');v.controls=tr
 v.addEventListener('play',function(){box.classList.add('playing')});v.addEventListener('ended',function(){box.classList.remove('playing')});})();
 </script>
 <script type="module">
-import { PRESETS, mese, minuti, gapsOf, breakGaps } from './prova.js?v=5';
+import { PRESETS, mese, minuti, gapsOf, breakGaps } from './prova.js?v=6';
 let NAMES = PRESETS.fo.staff;
 const T = window.T || ((x) => x), LOC = window.LANG_LOCALE || 'it-IT';
 const WD = (() => { const f = new Intl.DateTimeFormat(LOC, { weekday: 'short' }); return [...Array(7).keys()].map((k) => f.format(new Date(2024, 0, 7 + k)).replace('.', '')); })();
@@ -1175,11 +1175,11 @@ function paint(anim) {
   const days = [...Array(n).keys()];
   let k = 0; const f = Math.min(1, 160 / Math.max(1, ids.reduce((a, e) => a + r.seq[e].filter((c) => c !== 'R').length, 0))); // animazione: al massimo un secondo e mezzo
   const HR = Object.fromEntries(shifts.map((s) => [s.code, minuti(s) / 60])), cu = (i, d) => CU[tab + '|' + i + '|' + d], cuH = (i, d, c) => { const x = cu(i, d); return x ? minuti({ start_time: x.s, end_time: x.e, break_min: x.b }) / 60 : HR[c] || 0; }, wk = (e) => { const i = ids.indexOf(e); return Math.round((r.seq[e].reduce((a, c, d) => a + (c === 'R' ? 0 : cuH(i, d, c)), 0) * 7) / n); };
-  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''} ${fair.includes(d) ? 'ev' : ''}"${fair.includes(d) ? ` title="${esc(T('Fiera'))}"` : ''}>${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th><th class="tot" scope="col">${esc(T('Ore/sett.'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(NAMES[i])}${p.lend && p.lend.i === i ? `<small class="lend">${esc(T(p.lend.from))}</small>` : ''}</th>${r.seq[e].map((c, d) => c === 'R' ? `<td class="r${fair.includes(d) ? ' ev' : ''}"><span>·</span></td>` : `<td class="c${fair.includes(d) ? ' ev' : ''}${cu(i, d) ? ' mod' : ''}" tabindex="0" data-e="${i}" data-d="${d}" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${cu(i, d) ? cu(i, d).s + '–' + cu(i, d).e + ' · ' + esc(T('pausa')) + ' ' + cu(i, d).b + '′ (' + esc(T('modificato')) + ')' : byc[c].start_time + '–' + byc[c].end_time + (byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : '')}"><span class="t${byc[c].tono}" style="--d:${Math.round(k++ * f)}">${esc(c)}${cu(i, d) ? '<i class="cu"></i>' : ''}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td><td class="tot">${wk(e)}</td></tr>`).join('')}</tbody>`;
+  $('#grid').innerHTML = `<thead><tr><th class="who" scope="col">${esc(T('Persona'))}</th>${days.map((d) => `<th scope="col" class="${we(d) ? 'we' : ''} ${fair.includes(d) ? 'ev' : ''}"${fair.includes(d) ? ` title="${esc(T('Fiera'))}"` : ''}>${WD[dow(d)]}<b>${d + 1}</b></th>`).join('')}<th class="tot" scope="col">${esc(T('Liberi'))}</th><th class="tot" scope="col">${esc(T('Ore/sett.'))}</th></tr></thead><tbody>${ids.map((e, i) => `<tr><th class="who" scope="row">${esc(NAMES[i])}${p.lend && p.lend.i === i ? `<small class="lend">${esc(T(p.lend.from))}</small>` : ''}</th>${r.seq[e].map((c, d) => c === 'R' ? `<td class="r${fair.includes(d) ? ' ev' : ''}"><span>·</span></td>` : `<td class="c${fair.includes(d) ? ' ev' : ''}${cu(i, d) ? ' mod' : ''}" tabindex="0" data-e="${i}" data-d="${d}" title="${esc(NAMES[i])} · ${esc(byc[c].name)} ${cu(i, d) ? cu(i, d).s + '–' + cu(i, d).e + ' · ' + esc(T('pausa')) + ' ' + cu(i, d).b + '′ (' + esc(T('modificato')) + ')' : byc[c].start_time + '–' + byc[c].end_time + (byc[c].start2 ? ' + ' + byc[c].start2 + '–' + byc[c].end2 : '')}"><span style="--tb:${byc[c].color};--d:${Math.round(k++ * f)}">${esc(c)}${cu(i, d) ? '<i class="cu"></i>' : ''}</span></td>`).join('')}<td class="tot">${r.seq[e].filter((c) => c === 'R').length}</td><td class="tot">${wk(e)}</td></tr>`).join('')}</tbody>`;
   const g = $('#grid'), sc = document.querySelector('.scan'); g.classList.remove('fill'); sc.classList.remove('go'); if (anim) { void g.offsetWidth; g.classList.add('fill'); sc.classList.add('go'); }
   const gaps = gapsOf(r.seq, ids, shifts, needs, n, dow, plus), bg = breakGaps(r.seq, ids, shifts, n);
   if (gaps.some((x) => x.length)) $('#grid').querySelector('tbody').insertAdjacentHTML('beforeend', `<tr class="missrow"><th class="who" scope="row">${esc(T('Scoperti'))}</th>${gaps.map((x) => x.length ? `<td title="${esc(x.map((g) => T('Manca') + ' ' + g.k + ' · ' + g.name).join(', '))}"><span class="miss">${x.reduce((a, g) => a + g.k, 0)}</span></td>` : '<td></td>').join('')}<td class="tot"></td><td class="tot"></td></tr>`);
-  $('#legend').innerHTML = shifts.map((s) => `<span><i class="t${s.tono}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span><i class="lib"></i>${esc(T('libero'))}</span>` + (fair.length ? `<span><i class="evdot"></i>${esc(T('Fiera dal {a} al {b}: lavorano quasi tutti', { a: fair[0] + 1, b: fair[fair.length - 1] + 1 }))}</span>` : '') + (p.closed ? `<span>${esc(T('Chiuso il lunedì'))}</span>` : '') + `<span><i class="cu"></i>${esc(T('Turno con orario o pausa modificati'))}</span>`;
+  $('#legend').innerHTML = shifts.map((s) => `<span><i class="tt" style="--tb:${s.color}"></i>${s.code} ${esc(s.name)} ${s.start_time}–${s.end_time}${s.start2 ? ` + ${s.start2}–${s.end2}` : ''}${s.break_min ? ` · ${esc(T('pausa'))} ${s.break_min}′` : ''}</span>`).join('') + `<span><i class="lib"></i>${esc(T('libero'))}</span>` + (fair.length ? `<span><i class="evdot"></i>${esc(T('Fiera dal {a} al {b}: lavorano quasi tutti', { a: fair[0] + 1, b: fair[fair.length - 1] + 1 }))}</span>` : '') + (p.closed ? `<span>${esc(T('Chiuso il lunedì'))}</span>` : '') + `<span><i class="cu"></i>${esc(T('Turno con orario o pausa modificati'))}</span>`;
   const warn = [], ncu = Object.keys(CU).filter((x) => x.startsWith(tab + '|')).length;
   if (ncu) warn.push(ncu === 1 ? T('1 turno modificato: lo riconosci dal bordo blu.') : T('{n} turni modificati: li riconosci dal bordo blu.', { n: ncu }));
   const miss = gaps.reduce((a, x) => a + x.reduce((b, g) => b + g.k, 0), 0);

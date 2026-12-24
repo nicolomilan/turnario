@@ -1,12 +1,13 @@
 // Turnario: l'app si apre subito e si legge anche senza rete.
 // La pagina va sempre prima in rete (così ricevi gli aggiornamenti), le librerie restano in cache.
-const V = 'turnario-v157';
+const V = 'turnario-v158';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.hostname.endsWith('supabase.co')) return; // i dati non passano dalla cache
+  if (/\.mp4$/.test(url.pathname)) return; // i video sono grandi e arrivano a pezzi: li chiede direttamente il browser
   if (url.origin === location.origin) {
     // la pagina sempre fresca dal server (GitHub Pages altrimenti la tiene in cache 10 minuti)
     const fresh = req.mode === 'navigate' || /\.html?$|\/$/.test(url.pathname) ? new Request(req, { cache: 'no-store' }) : req;
