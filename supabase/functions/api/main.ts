@@ -1947,13 +1947,15 @@ H.att_report = async (me, p) => {
   const ids = people.map((m: any) => m.id).concat(['00000000-0000-0000-0000-000000000000']);
   const [asg, pun, lv, notes] = await Promise.all([
     q(db.from('assignments').select('member_id,day,code,custom_start,custom_end,custom_break').in('member_id', ids).gte('day', addDays(from, -1)).lte('day', to)),
-    q(db.from('punches').select('member_id,day,times,dirs').in('member_id', ids).gte('day', from).lte('day', addDays(to, 1))),
+    q(db.from('punches').select('member_id,day,times,dirs,updated_at').in('member_id', ids).gte('day', from).lte('day', addDays(to, 1))),
     q(db.from('leaves').select('member_id,kind,date_from,date_to').in('member_id', ids).eq('status', 'approved').lte('date_from', to).gte('date_to', from)),
     q(db.from('attendance_notes').select('*').in('member_id', ids).gte('day', from).lte('day', to)),
   ]) as any[];
   // giorni coperti dal file: solo lì si cercano le anomalie
   const covered = new Set(pun.map((x: any) => x.day));
   const D0 = Date.parse(from + 'T00:00:00Z') / 864e5, dayN = (d: string) => Date.parse(d + 'T00:00:00Z') / 864e5 - D0;
+  // un turno si giudica solo se era già finito quando il file è stato caricato: chi è ancora al lavoro, o deve cominciare, non ha dimenticato niente
+  const ult = new Date(pun.reduce((t: number, x: any) => Math.max(t, Date.parse(x.updated_at) || 0), 0) || Date.now()), fino = dayN(romeDate(ult)) * 1440 + Math.round(romeHour(ult) * 60);
   const anomalies: any[] = [], stats = new Map<string, any>();
   for (const m of people) {
     const st = { id: m.id, name: m.name, department_id: m.department_id, planned: 0, checked: 0, onTime: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, missing: 0, incomplete: 0, unplanned: 0, extraMin: 0 };
@@ -1967,14 +1969,19 @@ H.att_report = async (me, p) => {
     for (const a of mine) {
       if (a.day > today || !covered.has(a.day)) continue;
       const s = shifts.find((x: any) => x.department_id === m.department_id && x.code === a.code); if (!s) continue;
+      const hrs: [string, string][] = a.custom_start && a.custom_end ? [[a.custom_start, a.custom_end]] : [[s.start_time, s.end_time], ...(s.start2 && s.end2 ? [[s.start2, s.end2] as [string, string]] : [])];
+      // le due parti di un turno spezzato non si rubano le timbrature: ognuna guarda fino a metà della pausa
+      const parts = hrs.map(([ps, pe]) => { const S = dayN(a.day) * 1440 + hm(ps)!; let E = dayN(a.day) * 1440 + hm(pe)!; if (E <= S) E += 1440; return { ps, pe, S, E, da: S - 180, al: E + 300 }; });
+      parts.forEach((x, i) => { const y = parts[i + 1]; if (y && x.al > y.da) x.al = y.da = (x.E + y.S) / 2; });
+      const near = (x: any) => pts.filter((y) => !y.used && y.t >= x.da && y.t <= x.al), done = parts.filter((x) => x.E <= fino);
+      parts.filter((x) => x.E > fino).forEach((x) => near(x).forEach((y) => (y.used = true)));
+      if (!done.length) continue;
       st.planned++;
       if (onLeave(a.day)) continue;
       st.checked++;
-      const parts: [string, string][] = a.custom_start && a.custom_end ? [[a.custom_start, a.custom_end]] : [[s.start_time, s.end_time], ...(s.start2 && s.end2 ? [[s.start2, s.end2] as [string, string]] : [])];
       let dayOk = true;
-      for (const [ps, pe] of parts) {
-        const S = dayN(a.day) * 1440 + hm(ps)!; let E = dayN(a.day) * 1440 + hm(pe)!; if (E <= S) E += 1440;
-        const win = pts.filter((x) => !x.used && x.t >= S - 180 && x.t <= E + 300);
+      for (const part of done) {
+        const { ps, pe, S, E } = part, win = near(part);
         const ins = win.filter((x) => x.dir !== 'U' && x.t <= (S + E) / 2), outs = win.filter((x) => x.dir !== 'E' && x.t >= (S + E) / 2);
         const inP = ins[0], outP = outs[outs.length - 1];
         win.forEach((x) => (x.used = true));
