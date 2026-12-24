@@ -856,7 +856,7 @@ H.generate = async (me, p) => {
     if (p.precheck) { const pc = precheck({ shifts: sh.filter((x: any) => !x.is_course), memberIds: ids, n, needs, memberRules, dow, dayAdjust, fixed, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay, holidays, rules: biz.rules, targetAdj, caps, from: fromIdx });
       prechecks.push({ department_id: dp.id, name: dp.name, ...pc, days: pc.days.map((x: any) => ({ ...x, day: dateOf(month, x.d) })) }); continue; }
     const t0 = performance.now();
-    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay }, (biz.rules?.restPerWeek ?? 2) >= 2 ? 2 : 5, p.simulate ? 5000 : 8000, tempo / (depts.length - nd));
+    const V = planVariants({ shifts: sh, memberIds: ids, n, rules: biz.rules, seedBase: y * 12 + mo + Math.floor(Math.random() * 1000), pre, skills, needs, memberRules, dow, dayAdjust, fixed, history, holidays, current, targetAdj, team, prefs, caps, lastResort, hoursT, peaks: peakRows.filter((x: any) => x.department_id === dp.id), dayPeaks: flowDay, from: fromIdx }, (biz.rules?.restPerWeek ?? 2) >= 2 ? 2 : 5, p.simulate ? 5000 : 8000, tempo / (depts.length - nd));
     tempo = Math.max(1, tempo - (performance.now() - t0));
     V.forEach((v: any, k: number) => {
       const t = variants[k] ||= { key: v.key, label: v.label, hint: v.hint, metrics: null, rows: [] };

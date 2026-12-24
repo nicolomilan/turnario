@@ -3589,7 +3589,7 @@ const _loadAllS=loadAll;loadAll=async function(){const r=await _loadAllS.apply(t
 
 <script>
 /* ===== Assistente: domande (gratis, senza IA) e segnalazione dei problemi ===== */
-const APP_V='v158';
+const APP_V='v159';
 const KB=[
  ['Come chiedo un giorno libero?','giorno libero chiedere cambio scambio collega riposo','In "Chiedi un giorno libero" scegli il giorno: Turnario propone lo scambio ai colleghi compatibili e il primo che accetta aggiorna i turni. Se nessuno risponde in tempo, la richiesta passa al responsabile.','richiedi','emp'],
  ['Come chiedo le ferie o un permesso?','ferie vacanze permesso rol chiedere giorni','Vai in "Ferie e permessi", scegli le date (o le ore per un permesso) e invia: il responsabile approva e vedi subito quanti giorni ti restano.','ferie','all'],
@@ -4218,7 +4218,7 @@ function details(P,v,k){const ids=P.memberIds||[],n=daysIn(),out=[];
   else if(k==='comfortMisses'){const R=rules(),blk=R.restBlock||0,fw=R.freeWeekends||0;ids.forEach(id=>{const s=seqFor(v,id);let we=0;for(let d=0;d<n-1;d++)if(dow(d)===6&&s[d]==='R'&&s[d+1]==='R')we++;let mx=0,run=0;s.forEach(c=>{run=c==='R'?run+1:0;mx=Math.max(mx,run)});const why=[];if(fw>0&&we<fw)why.push(fw>1?`meno di ${fw} weekend liberi`:'nessun weekend libero');if(blk>1&&mx<blk)why.push(`nessun blocco di ${blk} giorni di riposo di fila (massimo ${mx})`);if(why.length)out.push(`${nm(id)}: ${why.join(' e ')}`)})}
   else if(k==='nightsSpread'||k==='weekendSpread'||k==='holidaySpread'){const cnt=ids.map(id=>{const s=seqFor(v,id);let x=0;for(let d=0;d<n;d++){if(s[d]==='R')continue;if(k==='nightsSpread'&&isNightC(id,s[d]))x++;if(k==='weekendSpread'&&isWe(d))x++;if(k==='holidaySpread'&&isHol(d))x++}return[id,x]}).filter(x=>k!=='nightsSpread'||x[1]>0||true).sort((a,b)=>b[1]-a[1]);
     if(cnt.length){const top=cnt.slice(0,2),low=cnt.slice(-2).reverse();out.push(`Di più questo mese: ${top.map(([i,x])=>`${nm(i)} (${x})`).join(', ')}`);out.push(`Di meno questo mese: ${low.map(([i,x])=>`${nm(i)} (${x})`).join(', ')}`)}}
-  else if(k==='uncovered'){const days=[];try{withPreview(()=>{(covRows(P.dept,employees(P.dept),[...Array(n).keys()])||[]).forEach(r=>r.cells.forEach((c,d)=>{if(c&&c.need>c.k)days.push(`${fmt(d)} · ${(r.sl&&(r.sl.code+(r.sl.skill?' '+r.sl.skill:'')))||''} (${c.k}/${c.need})`)}))})}catch(_){}days.slice(0,8).forEach(x=>out.push(x))}
+  else if(k==='uncovered'){const days=[];try{withPreview(()=>{(covRows(P.dept,employees(P.dept),[...Array(n).keys()])||[]).forEach(r=>r.cells.forEach((c,d)=>{if(c&&c.need>c.k&&d>=(P.from||0))days.push(`${fmt(d)} · ${r.label.replace(' · copertura','')} (${c.k}/${c.need})`)}))})}catch(_){}days.slice(0,8).forEach(x=>out.push(x))}
   return out}
 A.vexp=function(v,t){const[key,k]=v.split('|'),P=ui.preview;if(!P)return;const card=t.closest('.vcard');const old=card.querySelector('.vexp');const was=old&&old.dataset.k===k;if(old)old.remove();card.querySelectorAll('.mets div.open').forEach(x=>x.classList.remove('open'));if(was)return;
   const vv=P.variants.find(x=>x.key===key),m=vv.metrics[k],D0=DEF[k]||[k,''],list=details(P,vv,k);t.classList.add('open');
