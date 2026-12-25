@@ -10,7 +10,7 @@ const seen=el=>{for(let x=el;x;x=x.parentElement)if(x.hidden)return false;return
  ok('si vede solo il primo reparto',seen(card('Front Office'))&&!seen(card('Housekeeping')));
  ok('campi ora nascosti fuori dalla scheda',[...D.querySelectorAll('#app main input[type=time]')].filter(seen).every(i=>card('Front Office').contains(i)));
  const n=D.querySelector('[data-sh="s1|name"]');n.value='Mattina corta';
- const homes={vincoli:['Vincoli','Cosa conta di più','Regole del planning','Ore di lavoro','Turni spezzati','Ritmo sonno-veglia'],squadra:['Squadra · Front Office','Chi riceve le richieste','Preferenze dei dipendenti'],stagioni:['Stagioni','Picchi di lavoro · Front Office','Personale in base al lavoro · Front Office'],privacy:['Dati e privacy'],codici:['Front Office','Chi prepara i turni','Nuovo team','Turni con orario deciso']};
+ const homes={vincoli:['Vincoli','Cosa conta di più','Regole del planning','Ore di lavoro','Turni spezzati','Ritmo sonno-veglia'],squadra:['Squadra · Front Office','Chi riceve le richieste','Preferenze dei dipendenti'],stagioni:['Stagioni','Picchi di lavoro · Front Office','Personale in base al lavoro · Front Office'],privacy:['Dati e privacy'],codici:['Front Office','Nuovo team','Turni con orario deciso']};
  for(const [k,L] of Object.entries(homes)){await click('rgtab',k);const no=L.filter(t=>!card(t)||!seen(card(t)));ok('scheda '+k,!no.length&&tabs().filter(b=>b.classList.contains('on')).length===1,no)}
  const s=D.querySelector('[data-rg=codici] [data-rgteam]');s.value='d2';s.dispatchEvent(new w.Event('change',{bubbles:true}));
  ok('cambio reparto vale in tutte le schede',seen(card('Housekeeping'))&&!seen(card('Front Office'))&&[...D.querySelectorAll('[data-rgteam]')].every(x=>x.value==='d2'));

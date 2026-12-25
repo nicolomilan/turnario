@@ -37,7 +37,7 @@ ok(`i riposi da soli diminuiscono (${unoPrima} senza, ${uno} con)`,uno<unoPrima*
 ok(`giorni del contratto che mancano: ${mancaPrima} senza, ${manca} con`,manca<=mancaPrima,[mancaPrima,manca]);
 ok(`copertura: turni scoperti ${scopPrima} senza, ${scop} con`,scop<=scopPrima,[scopPrima,scop]);
 console.log('Quando non si fa');
-{const o=mese(3,{memberIds:persone(6),rules:{...REGOLE,restPerWeek:1,maxConsec:6}}),a=JSON.stringify(planVariants(o,3,0).map(v=>v.result.seq)),b=JSON.stringify(planVariants(o,3,9000).map(v=>v.result.seq));ok('un solo riposo a settimana: il mese resta quello di prima',a===b);
+{const o=mese(3,{memberIds:persone(6),rules:{...REGOLE,restPerWeek:1,maxConsec:6}}),a=JSON.stringify(planVariants(o,3,0).map(v=>v.result.seq)),b=JSON.stringify(planVariants(o,3,9000).map(v=>v.result.seq));ok('un solo riposo a settimana: si sistema anche qui',a!==b);
  const X=(t,pre='',fisso)=>shortRests([...t],[...pre],fisso).join();ok('5 giorni, un riposo e altri 5 contano; con 3 giorni dopo no',X('MMMMMRMMMMMRR')==='5'&&X('MMMMMRMMMRR')===''&&X('MMMMMRMMMMRR')==='5'&&X('MMMRRMMMMM')==='');
  ok('un giorno fissato (ferie, richiesta) non conta; a cavallo del mese conta anche il mese prima',X('MRMMMMM','',d=>d===1)===''&&X('RMMMM','MM')==='0'&&X('MMMMRR','MMR')==='-1'&&X('MR','')==='');
  const s={shifts:[{code:'M',start_time:'08:00',end_time:'16:00',need:1}],memberIds:['a'],n:31,dow:dow(1),rules:REGOLE,seed:7};ok('una persona sola: nessun errore',generateDept({...s,refine:9000}).seq.a.length===31)}

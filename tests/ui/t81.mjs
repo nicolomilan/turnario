@@ -17,9 +17,7 @@ console.log('Chi decide ferie e permessi');
 // Value: protects=ogni richiesta ha qualcuno che può approvarla, e nessun altro; fails_when=la direzione resta bloccata sulle ferie
 //   del capo reparto, o un collega decide; why_new=il server non aveva prove; seam=database finto; no_claim=le regole RLS del database vero
 hotel({dirEditsAll:false});T.leaves=[ferie('a','sara','2027-01-11','2027-01-13',3),ferie('b','capo','2027-01-18','2027-01-19',2),ferie('c','luca','2027-01-20','2027-01-20',1)];
-let r=await chiama('direttore','decide_leave',{id:'a',approve:true});
-ok('i turni della sala li prepara il capo: la direzione non decide le ferie di Sara (403)',r.stato===403&&stato('a')==='pending',r);
-r=await chiama('capo','decide_leave',{id:'b',approve:true});
+let r=await chiama('capo','decide_leave',{id:'b',approve:true});
 ok('il capo non approva le proprie ferie (403)',r.stato===403&&/le approva la direzione/.test(r.error)&&stato('b')==='pending',r);
 r=await chiama('direttore','decide_leave',{id:'b',approve:true});
 ok('le ferie del capo le approva la direzione',r.stato===200&&stato('b')==='approved',r);
@@ -27,6 +25,8 @@ r=await chiama('luca','decide_leave',{id:'a',approve:true});
 ok('un collega non decide (403)',r.stato===403&&stato('a')==='pending',r);
 r=await chiama('direttore','decide_leave',{id:'c',approve:true});
 ok('reparto senza capo: decide la direzione',r.stato===200&&stato('c')==='approved',r);
+T.leaves.push(ferie('d','sara','2027-03-01','2027-03-02',2));r=await chiama('direttore','decide_leave',{id:'d',approve:true});
+ok('la direzione decide anche dove c\'è un capo, e la vecchia scelta "solo il capo" non conta più (v160)',r.stato===200&&stato('d')==='approved',r);
 
 console.log('Che cosa resta scritto');
 T.assignments=[{business_id:B,member_id:'sara',day:'2027-01-12',code:'M'},{business_id:B,member_id:'sara',day:'2027-01-14',code:'M'},{business_id:B,member_id:'luca',day:'2027-01-12',code:'M'}];
@@ -49,7 +49,7 @@ r=await chiama('sara','request_leave',{kind:'ferie',from:'2027-01-11',to:'2027-0
 ok('lunedì–domenica con 5 giorni a settimana: 6 giorni, il sabato conta (26 giorni su settimane di 6)',r.stato===200&&T.leaves[0].days===6&&T.leaves[0].status==='pending',[r,T.leaves]);
 r=await chiama('luca','request_leave',{kind:'ferie',from:'2027-01-11',to:'2027-01-17'});
 ok('senza contratto salvato: lo stesso conto',T.leaves[1].days===6,T.leaves[1]);
-r=await chiama('sara','request_leave',{kind:'permesso',from:'2027-01-13',to:'2027-01-13',hours:2});
+r=await chiama('sara','request_leave',{kind:'permesso',from:'2027-01-13',to:'2027-01-13'});
 ok('giorni già chiesti: non si chiedono due volte (409)',r.stato===409&&T.leaves.length===2,r);
 // 21 giorni già usati nel 2026: ne restano 5. Dal 30/12 al 9/1 sono 8 giorni, di cui 2 nel 2026.
 T.leaves=[ferie('x','sara','2026-08-03','2026-08-27',21,{status:'approved'})];
@@ -111,8 +111,8 @@ T.businesses[0].plan='free';r=await chiama('','jobs_list');ok('se il piano scend
 r=await chiama('','job_apply',{post_id:id,name:'Prova',contact:'prova@example.com',privacy:true});ok('… e non riceve candidature (404)',r.stato===404&&!(T.job_applications||[]).length,r);
 
 console.log('Chi gestisce accessi e contratti');
-// Value: protects=la direzione dà il codice, scollega un telefono perso e scrive contratti e saldi anche quando i turni li prepara solo il capo;
-//   fails_when=torna il 403 dei turni su queste azioni, oppure un collega o il capo di un altro reparto ci riesce; why_new=la direzione poteva aggiungere
+// Value: protects=la direzione dà il codice, scollega un telefono perso e scrive contratti e saldi in ogni reparto;
+//   fails_when=torna un 403 per la direzione su queste azioni, oppure un collega o il capo di un altro reparto ci riesce; why_new=la direzione poteva aggiungere
 //   una persona senza email ma non il suo codice; seam=database finto; no_claim=l'invio delle notifiche
 hotel({dirEditsAll:false});T.members.push(persona('vice','manager',null));T.access_codes=[];T.contracts=[];T.leave_balances=[];T.payslip_readings=[];
 r=await chiama('direttore','code_create',{member_id:'sara'});ok('la direzione crea il codice di Sara',r.stato===200&&/\S{6,}/.test(r.code||'')&&T.access_codes.length===1,r);
@@ -122,7 +122,7 @@ r=await chiama('direttore','set_contract',{member_id:'sara',kind:'part',weekly_h
 r=await chiama('direttore','set_balance',{member_id:'sara',year:2027,entitled:26,carried:3});ok('la direzione scrive i giorni rimasti',r.stato===200,r);
 r=await chiama('direttore','save_payslip',{member_id:'sara',period:'2026-11',leave_left:4,rol_left_hours:10});ok('la direzione registra la busta paga',r.stato===200&&T.payslip_readings.length===1,r);
 r=await chiama('capo','code_create',{member_id:'sara'});ok('il capo crea il codice per il suo reparto',r.stato===200&&T.access_codes.length===1,r);
-for(const [chi,az,dati,per] of [['capo','code_create',{member_id:'luca'},'il capo della sala non tocca la cucina'],['luca','code_create',{member_id:'sara'},'un collega non crea codici'],['luca','set_contract',{member_id:'sara',kind:'full',weekly_hours:40,days_per_week:5},'un collega non cambia i contratti'],['luca','end_sessions',{member_id:'sara'},'un collega non scollega nessuno'],['direttore','code_create',{member_id:'vice'},'niente codice per chi è in direzione'],['direttore','toggle_lock',{member_id:'sara',day:'2027-01-11'},'i turni della sala restano al capo']]){r=await chiama(chi,az,dati);ok(per+' (403)',r.stato===403,r)}
+for(const [chi,az,dati,per] of [['capo','code_create',{member_id:'luca'},'il capo della sala non tocca la cucina'],['luca','code_create',{member_id:'sara'},'un collega non crea codici'],['luca','set_contract',{member_id:'sara',kind:'full',weekly_hours:40,days_per_week:5},'un collega non cambia i contratti'],['luca','end_sessions',{member_id:'sara'},'un collega non scollega nessuno'],['direttore','code_create',{member_id:'vice'},'niente codice per chi è in direzione']]){r=await chiama(chi,az,dati);ok(per+' (403)',r.stato===403,r)}
 console.log('Report della direzione: il turno di chi è malato');
 // Value: protects=la direzione vede scoperto il turno di chi è malato finché un collega non lo prende; fails_when=quel turno resta contato come
 //   coperto, oppure la malattia cambia l'organico previsto e il voto di chi ha fatto i turni; why_new=la pagina del capo reparto e il report
